@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>توصيل ثنية الحد</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0f766e">
+  <link href="https://googleapis.com" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="top"><b>🛵 توصيل ثنية الحد</b></header>
+
+  <main>
+    <div class="svc" style="grid-template-columns:1fr 1fr">
+      <a class="btn big" href="/order?s=delivery">🛵 توصيل عادي</a>
+      <a class="btn big" href="/order?s=parcel">📦 توصيل طرود</a>
+      <a class="btn big" href="/order?s=taxi">🚕 تاكسي</a>
+      <a class="btn big" href="/order?s=seat">💺 حجز مقعد</a>
+    </div>
+
+    <div class="card">
+      <a class="btn blue big" href="/track">📍 تتبع طلبي</a>
+    </div>
+
+    <div class="card" id="installCard" style="display:none">
+      <button type="button" class="btn big" id="installBtn">📲 تثبيت تطبيق توصيل ثنية الحد</button>
+      <p id="iosHint" style="display:none;margin:8px 0 0">على iPhone: اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية».</p>
+    </div>
+  </main>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js');
+    }
+
+    let installPrompt = null;
+    const installCard = document.getElementById('installCard');
+    const installBtn = document.getElementById('installBtn');
+    const iosHint = document.getElementById('iosHint');
+    const ua = navigator.userAgent.toLowerCase();
+    const isIos = ua.includes('iphone') || ua.includes('ipad') || ua.includes('ipod');
+    const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      installPrompt = e;
+      installCard.style.display = 'block';
+    });
+
+    installBtn.onclick = async () => {
+      if (!installPrompt) return;
+      installPrompt.prompt();
+      await installPrompt.userChoice;
+      installPrompt = null;
+      installCard.style.display = 'none';
+    };
+
+    if (isIos && !isStandalone) {
+      installCard.style.display = 'block';
+      installBtn.style.display = 'none';
+      iosHint.style.display = 'block';
+    }
+  </script>
+</body>
+</html>
