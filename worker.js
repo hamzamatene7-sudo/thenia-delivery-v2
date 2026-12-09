@@ -1,7 +1,7 @@
 // =====================================================================
 //  توصيل ثنية الحد v2 — Cloudflare Worker (D1 + Telegram + Static Assets)
 //  الأسرار المطلوبة: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID,
-//                    TELEGRAM_WEBHOOK_SECRET, ADMIN_PASSWORD
+//                    TELEGRAM_WEBHOOK_SECRET, ADMIN_PASSWORD, DRIVER_PIN_SALT
 // =====================================================================
 
 const SERVICES = {
@@ -618,7 +618,348 @@ async function adminRoutes(req, env, url, path) {
     try { await tg(env, 'sendMessage', { chat_id: env.TELEGRAM_CHAT_ID, text: '✅ تم ربط بوت توصيل ثنية الحد بنجاح' }); test = true; } catch (e) { test = e.message; }
     return json({ ok: !!r, webhook: new URL(req.url).origin + '/telegram/webhook', test_message: test });
   }
+
+  // ---- حضور السائقين
+  if (path === '/api/admin/drivers' && method === 'POST') return adminAddDriver(req, env);
+  if ((m = path.match(/^\/api\/admin\/drivers\/(\d+)$/)) && method === 'PATCH') return adminPatchDriver(req, env, Number(m[1]));
+  if (path === '/api/admin/shifts' && method === 'GET') return adminShifts(env);
+  // ---- التجميع الليلي
+  if (path === '/api/admin/night-pools') {
+    if (method === 'GET') return adminNightPools(env);
+    if (method === 'POST') return adminCreateNightPool(req, env);
+  }
+  if ((m = path.match(/^\/api\/admin\/night-pools\/bookings\/(\d+)\/(confirm|cancel)$/)) && method === 'POST')
+    return m[2] === 'confirm' ? adminConfirmBooking(env, Number(m[1])) : adminCancelBooking(env, Number(m[1]));
+  if ((m = path.match(/^\/api\/admin\/night-pools\/(\d+)\/dispatch$/)) && method === 'POST') return adminDispatchPool(req, env, Number(m[1]));
   throw bad('مسار غير موجود', 404);
+}
+
+// =====================================================================
+//  حضور السائقين + التجميع الليلي  (إضافة — لا تمسّ تيليغرام ولا الـ Webhook)
+//  سر إضافي مطلوب: DRIVER_PIN_SALT  (ملح ثابت لتجزئة أكواد السائقين SHA-256)
+// =====================================================================
+const DRIVER_ROLES = ['taxi', 'delivery', 'both'];
+const ONLINE_TTL = 7200;                 // كل تفعيل "أونلاين" صالح ساعتين
+const TZ_OFFSET = 3600;                  // Africa/Algiers = UTC+1 ثابت (بلا توقيت صيفي)
+const PIN_RE = /^[A-Za-z0-9]{6,32}$/;
+const PIN_MAX_FAILS = 5, PIN_WINDOW = 600;
+const NIGHT_FROM = 20, NIGHT_TO = 7;     // 20:00 → 07:00
+
+const algiers = t => { const d = new Date((t + TZ_OFFSET) * 1000); return { date: d.toISOString().slice(0, 10), hour: d.getUTCHours() }; };
+const isNightWindow = t => { const h = algiers(t).hour; return h >= NIGHT_FROM || h < NIGHT_TO; };
+function nightWindowEnd(t) {             // أقرب 07:00 (الجزائر) بعد t
+  const local = t + TZ_OFFSET, s = local % 86400, day0 = local - s;
+  return (s < NIGHT_TO * 3600 ? day0 : day0 + 86400) + NIGHT_TO * 3600 - TZ_OFFSET;
+}
+const isLive = (d, t) => d.is_active === 1 && d.is_online === 1 && d.online_until != null && d.online_until > t;
+const nightErr = 'التجميع الليلي متاح بين 20:00 و07:00 (توقيت الجزائر) فقط';
+
+async function pinHash(env, pin) {
+  if (!env.DRIVER_PIN_SALT) throw new HttpError(500, 'ميزة السائقين غير مفعّلة: أضف السر DRIVER_PIN_SALT ثم أعد النشر');
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(env.DRIVER_PIN_SALT + ':' + pin));
+  return hex(new Uint8Array(buf));
+}
+
+// ---------------------------------------------------------------- السائق (بالكود فقط)
+async function driverByPin(req, env, pinIn) {
+  const ip = ipOf(req), key = 'pin:' + ip, t = now();
+  const lk = await env.DB.prepare('SELECT n,reset_at FROM rate_limits WHERE k=?').bind(key).first();
+  if (lk && lk.reset_at >= t && lk.n >= PIN_MAX_FAILS) throw bad(`محاولات خاطئة كثيرة، حاول بعد ${Math.max(1, Math.ceil((lk.reset_at - t) / 60))} دقيقة`, 429);
+  const pin = String(pinIn ?? '').trim();
+  let d = null;
+  if (PIN_RE.test(pin)) d = await env.DB.prepare('SELECT * FROM drivers WHERE pin_hash=?').bind(await pinHash(env, pin)).first();
+  if (!d || d.is_active !== 1) {         // نفس الرسالة للكود الخاطئ والحساب الموقوف (لا تسريب)
+    await limit(env, key, PIN_MAX_FAILS, PIN_WINDOW);   // لا يُحتسب إلا الفشل
+    throw bad('الكود غير صحيح', 403);
+  }
+  return d;
+}
+
+const driverState = (d, t) => isLive(d, t)
+  ? { is_online: true, active_service: d.active_service, online_until: d.online_until, seconds_left: d.online_until - t }
+  : { is_online: false, active_service: null, online_until: null, seconds_left: 0 };
+
+async function driverShift(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const action = b.action;
+  if (!['status', 'start', 'renew', 'leave', 'absent'].includes(action)) throw bad('إجراء غير معروف');
+  const d = await driverByPin(req, env, b.pin);
+  const t = now(), today = algiers(t).date, live = isLive(d, t);
+  const note = String(b.note ?? '').trim().slice(0, 300) || null;
+  const lapsed = (d.online_until != null && d.online_until <= t) ? d.online_until : t;   // وقت انتهاء الصلاحية إن سقط تلقائياً
+  const endAt = live ? t : lapsed;
+  const DB = env.DB, st = [];
+  const closeStale = () => DB.prepare(`UPDATE driver_shifts SET status='left', ended_at=?, note=COALESCE(note,?) WHERE driver_id=? AND status='present' AND ended_at IS NULL`)
+    .bind(lapsed, 'انتهت الصلاحية تلقائياً (لم يجدّد السائق)', d.id);
+  const closeLeft = () => DB.prepare(`UPDATE driver_shifts SET status='left', ended_at=?, note=COALESCE(?,note) WHERE driver_id=? AND status='present' AND ended_at IS NULL`)
+    .bind(endAt, note, d.id);
+  const goOffline = () => DB.prepare('UPDATE drivers SET is_online=0, online_until=NULL, last_seen_at=? WHERE id=?').bind(t, d.id);
+
+  if (action === 'start') {
+    const service = String(b.service ?? '').trim() || d.role;           // بلا اختيار ⇒ دوره
+    if (!DRIVER_ROLES.includes(service)) throw bad('الخدمة غير صالحة (taxi / delivery / both)');
+    if (d.role !== 'both' && service !== d.role) throw bad('دورك لا يسمح بهذه الخدمة', 403);
+    const until = t + ONLINE_TTL;
+    if (live) {                                                          // أونلاين أصلاً: تغيير الخدمة + تمديد
+      st.push(DB.prepare('UPDATE drivers SET active_service=?, online_until=?, last_seen_at=? WHERE id=?').bind(service, until, t, d.id));
+      st.push(DB.prepare(`UPDATE driver_shifts SET service=? WHERE driver_id=? AND status='present' AND ended_at IS NULL`).bind(service, d.id));
+    } else {
+      st.push(closeStale());                                             // شفت قديم لم يُغلق
+      st.push(DB.prepare(`INSERT INTO driver_shifts(driver_id,shift_date,service,status,started_at,note) VALUES(?,?,?,'present',?,?)`).bind(d.id, today, service, t, note));
+      st.push(DB.prepare('UPDATE drivers SET is_online=1, active_service=?, online_until=?, last_seen_at=? WHERE id=?').bind(service, until, t, d.id));
+    }
+  } else if (action === 'renew') {
+    if (!live) throw bad('انتهى تفعيلك أو لم تسجّل حضورك بعد — اضغط «حاضر وأونلاين»', 409);
+    st.push(DB.prepare('UPDATE drivers SET online_until=?, last_seen_at=? WHERE id=?').bind(t + ONLINE_TTL, t, d.id));
+  } else if (action === 'leave') {
+    const open = await DB.prepare(`SELECT id FROM driver_shifts WHERE driver_id=? AND status='present' AND ended_at IS NULL`).bind(d.id).first();
+    if (!live && !open) throw bad('لست مسجّلاً أونلاين حالياً', 409);
+    st.push(closeLeft(), goOffline());
+  } else if (action === 'absent') {
+    if (!note) throw bad('اكتب سبب الغياب');
+    st.push(closeLeft(), goOffline());
+    const ab = await DB.prepare(`SELECT id FROM driver_shifts WHERE driver_id=? AND shift_date=? AND status='absent'`).bind(d.id, today).first();
+    st.push(ab ? DB.prepare('UPDATE driver_shifts SET note=?, started_at=? WHERE id=?').bind(note, t, ab.id)
+      : DB.prepare(`INSERT INTO driver_shifts(driver_id,shift_date,service,status,started_at,note) VALUES(?,?,NULL,'absent',?,?)`).bind(d.id, today, t, note));
+  }
+  if (st.length) await DB.batch(st);
+  const fresh = await DB.prepare('SELECT * FROM drivers WHERE id=?').bind(d.id).first();
+  return json({ ok: true, name: fresh.name, role: fresh.role, ...driverState(fresh, t) });
+}
+
+// ---------------------------------------------------------------- التوفّر العام: أعداد فقط
+async function availability(env) {
+  const t = now();
+  const r = await env.DB.prepare(
+    `SELECT COALESCE(SUM(CASE WHEN active_service IN ('taxi','both') THEN 1 ELSE 0 END),0) AS taxi,
+            COALESCE(SUM(CASE WHEN active_service IN ('delivery','both') THEN 1 ELSE 0 END),0) AS delivery,
+            MAX(last_seen_at) AS seen
+       FROM drivers WHERE is_active = 1 AND is_online = 1 AND online_until > ?`).bind(t).first();
+  return json({ taxi_online: r.taxi, delivery_online: r.delivery, updated_at: r.seen != null ? r.seen : t });
+}
+
+// ---------------------------------------------------------------- إدارة السائقين
+async function adminAddDriver(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const name = String(b.name || '').trim().slice(0, 60);
+  if (name.length < 2) throw bad('اكتب اسم السائق');
+  const phone = normPhone(b.phone); if (!phone) throw bad('رقم الهاتف غير صالح');
+  if (!DRIVER_ROLES.includes(b.role)) throw bad('الدور غير صالح (taxi / delivery / both)');
+  const pin = String(b.pin ?? '').trim();
+  if (!PIN_RE.test(pin)) throw bad('الكود: من 6 إلى 32 حرفاً/رقماً (A-Z a-z 0-9)');
+  const h = await pinHash(env, pin);
+  const dup = bad('هذا الكود مستعمل عند سائق آخر، اختر كوداً مختلفاً', 409);
+  if (await env.DB.prepare('SELECT 1 AS x FROM drivers WHERE pin_hash=?').bind(h).first()) throw dup;
+  let r;
+  try { r = await env.DB.prepare('INSERT INTO drivers(name,phone,role,pin_hash) VALUES(?,?,?,?)').bind(name, phone, b.role, h).run(); }
+  catch (e) { if (/UNIQUE/i.test(e.message)) throw dup; throw e; }
+  return json({ ok: true, id: r.meta.last_row_id });
+}
+
+async function adminPatchDriver(req, env, id) {
+  const b = await req.json().catch(() => ({}));
+  const d = await env.DB.prepare('SELECT id FROM drivers WHERE id=?').bind(id).first();
+  if (!d) throw bad('السائق غير موجود', 404);
+  const t = now(), sets = [], vals = [];
+  let off = false, why = null;
+  if (b.phone !== undefined) { const p = normPhone(b.phone); if (!p) throw bad('رقم الهاتف غير صالح'); sets.push('phone=?'); vals.push(p); }
+  if (b.is_active !== undefined) {
+    const a = (b.is_active === true || b.is_active === 1 || b.is_active === '1') ? 1 : 0;
+    sets.push('is_active=?'); vals.push(a);
+    if (!a) { off = true; why = 'أُوقف الحساب من الإدارة'; }
+  }
+  if (b.force_offline === true) { off = true; why = why || 'أُطفئ من الإدارة'; }
+  if (b.pin !== undefined) {
+    const pin = String(b.pin ?? '').trim();
+    if (!PIN_RE.test(pin)) throw bad('الكود: من 6 إلى 32 حرفاً/رقماً (A-Z a-z 0-9)');
+    const h = await pinHash(env, pin);
+    const other = await env.DB.prepare('SELECT id FROM drivers WHERE pin_hash=? AND id<>?').bind(h, id).first();
+    if (other) throw bad('هذا الكود مستعمل عند سائق آخر، اختر كوداً مختلفاً', 409);
+    sets.push('pin_hash=?'); vals.push(h);
+  }
+  if (!sets.length && !off) throw bad('لا يوجد ما يُعدَّل');
+  if (off) sets.push('is_online=0', 'online_until=NULL');
+  const st = [env.DB.prepare(`UPDATE drivers SET ${sets.join(',')} WHERE id=?`).bind(...vals, id)];
+  if (off) st.push(env.DB.prepare(`UPDATE driver_shifts SET status='left', ended_at=?, note=COALESCE(note,?) WHERE driver_id=? AND status='present' AND ended_at IS NULL`).bind(t, why, id));
+  try { await env.DB.batch(st); }
+  catch (e) { if (/UNIQUE/i.test(e.message)) throw bad('هذا الكود مستعمل عند سائق آخر، اختر كوداً مختلفاً', 409); throw e; }
+  return json({ ok: true });
+}
+
+async function adminShifts(env) {
+  const t = now(), today = algiers(t).date;
+  const drivers = (await env.DB.prepare('SELECT id,name,phone,role,is_active,is_online,active_service,online_until,last_seen_at FROM drivers ORDER BY is_active DESC, name').all()).results || [];
+  // سجل اليوم + أي شفت ما زال مفتوحاً (بدأ قبل منتصف الليل وما زال حاضراً) خلال آخر 24 ساعة
+  const shifts = (await env.DB.prepare(
+    `SELECT id,driver_id,shift_date,service,status,started_at,ended_at,note FROM driver_shifts
+      WHERE shift_date=? OR (status='present' AND ended_at IS NULL AND started_at > ?) ORDER BY id`).bind(today, t - 86400).all()).results || [];
+  return json({
+    now: t, today,
+    drivers: drivers.map(d => {
+      const live = isLive(d, t);
+      return {
+        id: d.id, name: d.name, phone: d.phone, role: d.role, is_active: d.is_active,
+        is_online: live,                                   // الحقيقي: is_active AND is_online AND online_until > الآن
+        active_service: live ? d.active_service : null,
+        minutes_left: live ? Math.ceil((d.online_until - t) / 60) : 0,
+        last_seen_at: d.last_seen_at,
+        today: shifts.filter(s => s.driver_id === d.id)
+      };
+    })
+  });
+}
+
+// ---------------------------------------------------------------- التجميع الليلي
+const confirmedSeats = async (env, poolId) =>
+  (await env.DB.prepare(`SELECT COALESCE(SUM(seats_requested),0) AS n FROM night_pool_bookings WHERE pool_id=? AND status='confirmed'`).bind(poolId).first()).n;
+
+async function nightPoolsPublic(env) {
+  const t = now();
+  if (!isNightWindow(t)) return json({ is_night_window: false, pools: [] });
+  const rows = (await env.DB.prepare(
+    `SELECT p.id, p.from_name, p.to_name, p.pickup_label, p.seat_price, p.target_seats, p.expires_at,
+            COALESCE((SELECT SUM(b.seats_requested) FROM night_pool_bookings b WHERE b.pool_id=p.id AND b.status='confirmed'),0) AS confirmed
+       FROM night_pools p WHERE p.status='open' AND p.expires_at > ? ORDER BY p.expires_at`).bind(t).all()).results || [];
+  // لا أسماء ولا هواتف ركاب أو سائقين هنا (id فقط لإتمام الحجز)
+  return json({
+    is_night_window: true,
+    pools: rows.map(p => ({
+      id: p.id, from_name: p.from_name, to_name: p.to_name, pickup_label: p.pickup_label, seat_price: p.seat_price,
+      confirmed_seats: p.confirmed, remaining_seats: Math.max(0, p.target_seats - p.confirmed), expires_at: p.expires_at
+    }))
+  });
+}
+
+async function bookNightPool(req, env, id) {
+  if (!(await limit(env, 'nbook:' + ipOf(req), 6, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const t = now();
+  if (!isNightWindow(t)) throw bad(nightErr);
+  const b = await req.json().catch(() => ({}));
+  const name = String(b.name || '').trim().slice(0, 60);
+  if (name.length < 2) throw bad('اكتب اسمك');
+  const phone = normPhone(b.phone); if (!phone) throw bad('رقم الهاتف غير صالح');
+  const seats = Number(b.seats ?? 1);
+  if (!Number.isInteger(seats) || seats < 1 || seats > 4) throw bad('عدد المقاعد من 1 إلى 4');
+  const p = await env.DB.prepare('SELECT * FROM night_pools WHERE id=?').bind(id).first();
+  if (!p || p.status !== 'open' || p.expires_at <= t) throw bad('هذه المجموعة لم تعد متاحة', 409);
+  const remaining = p.target_seats - await confirmedSeats(env, id);
+  if (seats > remaining) throw bad(remaining > 0 ? `المقاعد المتبقية ${remaining} فقط` : 'اكتملت المقاعد', 409);
+  const dup = await env.DB.prepare(`SELECT 1 AS x FROM night_pool_bookings WHERE pool_id=? AND customer_phone=? AND status IN ('pending','confirmed')`).bind(id, phone).first();
+  if (dup) throw bad('لديك طلب حجز في هذه المجموعة بالفعل', 409);
+  await env.DB.prepare(`INSERT INTO night_pool_bookings(pool_id,customer_name,customer_phone,seats_requested,status) VALUES(?,?,?,?,'pending')`).bind(id, name, phone, seats).run();
+  return json({ ok: true, status: 'pending', message: 'تم تسجيل طلبك. سيتصل بك المدير لتأكيد المقعد — المقعد لا يُحتسب إلا بعد التأكيد.' });
+}
+
+async function adminNightPools(env) {
+  const t = now();
+  await env.DB.prepare(`UPDATE night_pools SET status='expired' WHERE status='open' AND expires_at <= ?`).bind(t).run();
+  const pools = (await env.DB.prepare(
+    `SELECT p.*, d.name AS driver_name FROM night_pools p LEFT JOIN drivers d ON d.id=p.assigned_driver_id
+      WHERE p.status IN ('open','ready') OR p.created_at >= datetime('now','-1 day') ORDER BY p.id DESC LIMIT 40`).all()).results || [];
+  const ids = pools.map(p => p.id);
+  const bks = ids.length ? ((await env.DB.prepare(
+    `SELECT id,pool_id,customer_name,customer_phone,seats_requested,status,created_at FROM night_pool_bookings
+      WHERE pool_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`).bind(...ids).all()).results || []) : [];
+  const taxis = (await env.DB.prepare(
+    `SELECT id,name,phone,active_service,online_until FROM drivers
+      WHERE is_active = 1 AND is_online = 1 AND online_until > ? AND active_service IN ('taxi','both') ORDER BY name`).bind(t).all()).results || [];
+  return json({
+    is_night_window: isNightWindow(t), now: t,
+    pools: pools.map(p => {
+      const mine = bks.filter(x => x.pool_id === p.id);
+      const confirmed = mine.filter(x => x.status === 'confirmed').reduce((s, x) => s + x.seats_requested, 0);
+      return {
+        id: p.id, from_name: p.from_name, to_name: p.to_name, pickup_label: p.pickup_label, target_seats: p.target_seats,
+        seat_price: p.seat_price, status: p.status, expires_at: p.expires_at, driver_name: p.driver_name || null,
+        confirmed_seats: confirmed, remaining_seats: Math.max(0, p.target_seats - confirmed), bookings: mine
+      };
+    }),
+    online_taxis: taxis.map(x => ({ id: x.id, name: x.name, phone: x.phone, active_service: x.active_service, minutes_left: Math.ceil((x.online_until - t) / 60) }))
+  });
+}
+
+async function adminCreateNightPool(req, env) {
+  const t = now();
+  if (!isNightWindow(t)) throw bad(nightErr);
+  const b = await req.json().catch(() => ({}));
+  const fromId = Number(b.from_neighborhood_id || NaN), toId = Number(b.to_neighborhood_id || NaN);
+  if (!Number.isInteger(fromId) || !Number.isInteger(toId)) throw bad('اختر حيّ الانطلاق وحيّ الوصول');
+  if (fromId === toId) throw bad('حيّ الانطلاق وحيّ الوصول يجب أن يختلفا');
+  const from = await env.DB.prepare('SELECT id,name FROM neighborhoods WHERE id=? AND active=1').bind(fromId).first();
+  const to = await env.DB.prepare('SELECT id,name FROM neighborhoods WHERE id=? AND active=1').bind(toId).first();
+  if (!from || !to) throw bad('أحد الحيّين غير موجود أو غير ظاهر للزبائن');
+  const pickup = String(b.pickup_label || '').trim().slice(0, 80);
+  if (pickup.length < 2) throw bad('اكتب نقطة التجمع بوضوح');
+  const target = b.target_seats == null || b.target_seats === '' ? 4 : Number(b.target_seats);
+  if (!Number.isInteger(target) || target < 1 || target > 8) throw bad('عدد المقاعد المستهدف من 1 إلى 8');
+  const price = Number(b.seat_price);
+  if (!Number.isInteger(price) || price < 1 || price > 1e6) throw bad('سعر المقعد غير صالح');
+  const dur = b.duration_minutes == null || b.duration_minutes === '' ? 45 : Number(b.duration_minutes);
+  if (!Number.isInteger(dur) || dur < 5 || dur > 240) throw bad('المهلة من 5 إلى 240 دقيقة');
+  const expires = Math.min(t + dur * 60, nightWindowEnd(t));          // لا تتجاوز نهاية نافذة الليل 07:00
+  const r = await env.DB.prepare(
+    `INSERT INTO night_pools(from_neighborhood_id,to_neighborhood_id,from_name,to_name,pickup_label,target_seats,seat_price,expires_at) VALUES(?,?,?,?,?,?,?,?)`)
+    .bind(from.id, to.id, from.name, to.name, pickup, target, price, expires).run();
+  return json({ ok: true, id: r.meta.last_row_id, expires_at: expires });
+}
+
+async function adminConfirmBooking(env, bookingId) {
+  const t = now();
+  const bk = await env.DB.prepare('SELECT * FROM night_pool_bookings WHERE id=?').bind(bookingId).first();
+  if (!bk) throw bad('الحجز غير موجود', 404);
+  const pool = await env.DB.prepare('SELECT * FROM night_pools WHERE id=?').bind(bk.pool_id).first();
+  if (bk.status === 'confirmed') return json({ ok: true, already: true, confirmed_seats: await confirmedSeats(env, bk.pool_id), pool_status: pool.status });
+  if (bk.status !== 'pending') throw bad('هذا الحجز ملغى', 409);
+  if (pool.status === 'ready' || pool.status === 'dispatched') throw bad('اكتمل عدد المقاعد لهذه المجموعة', 409);
+  if (pool.status !== 'open' || pool.expires_at <= t) throw bad('انتهت مهلة هذه المجموعة', 409);
+  // تأكيد ذرّي: لا يتجاوز المؤكَّد target_seats حتى مع طلبين متزامنين
+  const r = await env.DB.prepare(
+    `UPDATE night_pool_bookings SET status='confirmed'
+      WHERE id=? AND status='pending'
+        AND (SELECT COALESCE(SUM(seats_requested),0) FROM night_pool_bookings WHERE pool_id=? AND status='confirmed') + seats_requested
+            <= (SELECT target_seats FROM night_pools WHERE id=? AND status='open')`).bind(bookingId, bk.pool_id, bk.pool_id).run();
+  if (!r.meta.changes) throw bad('لا يمكن تأكيد هذا الحجز: عدد مقاعده يتجاوز المقاعد المتبقية', 409);
+  const confirmed = await confirmedSeats(env, bk.pool_id);
+  let ready = false;
+  if (confirmed >= pool.target_seats) {
+    const u = await env.DB.prepare(`UPDATE night_pools SET status='ready' WHERE id=? AND status='open'`).bind(bk.pool_id).run();
+    ready = u.meta.changes === 1;        // الانتقال يحدث مرة واحدة ⇒ إشعار واحد فقط
+  }
+  if (ready) {
+    await notifyTg(env, {}, `🌙 <b>تجميع ليلي جاهز</b>\n🚕 من ${esc(pool.from_name)} ← إلى ${esc(pool.to_name)}\n📍 نقطة التجمع: ${esc(pool.pickup_label)}\n💺 المقاعد المؤكدة: ${confirmed}/${pool.target_seats}\n💰 الإجمالي: ${money(confirmed * pool.seat_price)}\nافتح /admin ← 🌙 التجميع الليلي، واتصل بطاكسي أونلاين ثم أكّد الإرسال.`);
+  }
+  return json({ ok: true, confirmed_seats: confirmed, remaining_seats: Math.max(0, pool.target_seats - confirmed), pool_status: ready ? 'ready' : 'open' });
+}
+
+async function adminCancelBooking(env, bookingId) {
+  const bk = await env.DB.prepare('SELECT * FROM night_pool_bookings WHERE id=?').bind(bookingId).first();
+  if (!bk) throw bad('الحجز غير موجود', 404);
+  if (bk.status === 'cancelled') return json({ ok: true });
+  if (bk.status === 'confirmed') {
+    const pool = await env.DB.prepare('SELECT status FROM night_pools WHERE id=?').bind(bk.pool_id).first();
+    if (!pool || pool.status !== 'open') throw bad('لا يمكن إلغاء حجز مؤكَّد بعد اكتمال المجموعة أو إرسالها', 409);
+  }
+  await env.DB.prepare(`UPDATE night_pool_bookings SET status='cancelled' WHERE id=?`).bind(bookingId).run();
+  return json({ ok: true });
+}
+
+async function adminDispatchPool(req, env, poolId) {
+  const t = now();
+  const b = await req.json().catch(() => ({}));
+  const driverId = Number(b.driver_id);
+  if (!Number.isInteger(driverId)) throw bad('اختر سائق التاكسي');
+  const p = await env.DB.prepare('SELECT * FROM night_pools WHERE id=?').bind(poolId).first();
+  if (!p) throw bad('المجموعة غير موجودة', 404);
+  if (p.status === 'dispatched') throw bad('تم إرسال طاكسي لهذه المجموعة من قبل', 409);
+  if (p.status !== 'ready') throw bad('المجموعة لم تكتمل بعد (يجب أن تكون جاهزة)', 409);
+  const drv = await env.DB.prepare(
+    `SELECT id,name,phone FROM drivers WHERE id=? AND is_active = 1 AND is_online = 1 AND online_until > ? AND active_service IN ('taxi','both')`).bind(driverId, t).first();
+  if (!drv) throw bad('هذا السائق ليس أونلاين للتاكسي الآن — اختر سائقاً آخر', 409);
+  const u = await env.DB.prepare(`UPDATE night_pools SET assigned_driver_id=?, status='dispatched' WHERE id=? AND status='ready'`).bind(drv.id, poolId).run();
+  if (!u.meta.changes) throw bad('تم إرسال طاكسي لهذه المجموعة من قبل', 409);
+  const seats = await confirmedSeats(env, poolId), total = seats * p.seat_price;
+  const text = `🚕 تجميع ليلي\nمن ${p.from_name} ← إلى ${p.to_name}\n📍 نقطة التجمع: ${p.pickup_label}\n👥 عدد الركاب: ${seats}\n💰 السعر الإجمالي: ${money(total)}`;
+  return json({ ok: true, driver: { id: drv.id, name: drv.name }, passengers: seats, total, whatsapp_text: text, whatsapp_url: waLink(drv.phone, text), tel: 'tel:' + drv.phone });
 }
 
 // ---------------------------------------------------------------- router
@@ -657,6 +998,10 @@ export default {
         }
         if (path === '/api/track/update' && req.method === 'POST') return await customerUpdate(req, env);
         if (path === '/api/photo' && req.method === 'GET') return await servePhoto(req, env, url);
+        if (path === '/api/availability' && req.method === 'GET') return await availability(env);
+        if (path === '/api/driver/shift' && req.method === 'POST') return await driverShift(req, env);
+        if (path === '/api/night-pools' && req.method === 'GET') return await nightPoolsPublic(env);
+        { const nm = path.match(/^\/api\/night-pools\/(\d+)\/book$/); if (nm && req.method === 'POST') return await bookNightPool(req, env, Number(nm[1])); }
         throw bad('مسار غير موجود', 404);
       }
       // الواجهة الثابتة
