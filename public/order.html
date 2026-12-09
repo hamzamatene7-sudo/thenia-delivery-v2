@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اطلب الآن — توصيل ثنية الحد</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>window.API_BASE = '';  /* إذا كانت الواجهة على Pages ضع هنا رابط الـ Worker الكامل */</script>
+</head>
+<body>
+<header class="top"><b>🛵 توصيل ثنية الحد</b><a href="/track" id="lastLink" class="hide">تتبع طلبي</a></header>
+<main>
+<div id="done" class="card hide"></div>
+<div id="formBox">
+ <div class="card" id="avail"></div>
+ <div class="svc" id="svc"></div>
+ <div class="card hide" id="nightBox"></div>
+
+ <div class="card">
+  <label class="l" for="phone">📞 رقم الهاتف</label>
+  <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="05XXXXXXXX">
+  <div class="msg" id="crm"></div>
+  <label class="l" for="name">👤 الاسم واللقب</label>
+  <input id="name" autocomplete="name" placeholder="الاسم واللقب">
+ </div>
+
+ <div class="card" id="pickupBox"></div>
+ <div class="card" id="dropBox"></div>
+
+ <div class="card">
+  <div id="shopRow"><label class="l" for="shop">🏪 من أين نجلب طلبك؟ (اسم المحل - اختياري)</label><input id="shop" maxlength="80" placeholder="مثال: صيدلية الأمل / مخبزة ..."></div>
+  <div id="itemsRow"><label class="l" for="items">🛍 قيمة مشترياتك التقريبية (دج)</label><input id="items" type="number" min="0" inputmode="numeric" placeholder="0"></div>
+  <div id="seatRow"><label class="l" for="seats">💺 عدد المقاعد</label><select id="seats"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+  <label class="l" for="note" id="noteL">📝 ملاحظات / تفاصيل الطلب</label>
+  <textarea id="note" rows="3" maxlength="1000" placeholder="اكتب طلبك بالتفصيل..."></textarea>
+  <label class="l">📷 صورة (اختياري) — وصفة طبية، منتج مطلوب، طرد...</label>
+  <input id="pic" type="file" accept="image/*">
+  <img id="prev" class="photo-prev hide" alt="">
+  <button type="button" id="rmPic" class="btn grey sm hide">✖ إزالة الصورة</button>
+ </div>
+
+ <div class="card price" id="price"></div>
+ <div class="card">
+  <div class="msg err" id="err" role="alert"></div>
+  <button type="button" id="send" class="btn green big">✅ إرسال الطلب</button>
+ </div>
+</div>
+</main>
+<script src="/js/common.js"></script>
+<script src="/js/order.js"></script>
+</body>
+</html>

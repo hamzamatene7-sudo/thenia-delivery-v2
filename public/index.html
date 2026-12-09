@@ -1,67 +1,63 @@
 <!DOCTYPE html>
 <html dir="rtl" lang="ar">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>توصيل ثنية الحد</title>
-  <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#0f766e">
-  <link href="https://googleapis.com" rel="stylesheet">
-  <link rel="stylesheet" href="/css/app.css">
-</head>
-<body>
-  <header class="top"><b>🛵 توصيل ثنية الحد</b></header>
-
-  <main>
-    <div class="svc" style="grid-template-columns:1fr 1fr">
-      <a class="btn big" href="/order?s=delivery">🛵 توصيل عادي</a>
-      <a class="btn big" href="/order?s=parcel">📦 توصيل طرود</a>
-      <a class="btn big" href="/order?s=taxi">🚕 تاكسي</a>
-      <a class="btn big" href="/order?s=seat">💺 حجز مقعد</a>
-    </div>
-
-    <div class="card">
-      <a class="btn blue big" href="/track">📍 تتبع طلبي</a>
-    </div>
-
-    <div class="card" id="installCard" style="display:none">
-      <button type="button" class="btn big" id="installBtn">📲 تثبيت تطبيق توصيل ثنية الحد</button>
-      <p id="iosHint" style="display:none;margin:8px 0 0">على iPhone: اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية».</p>
-    </div>
-  </main>
-
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js');
-    }
-
-    let installPrompt = null;
-    const installCard = document.getElementById('installCard');
-    const installBtn = document.getElementById('installBtn');
-    const iosHint = document.getElementById('iosHint');
-    const ua = navigator.userAgent.toLowerCase();
-    const isIos = ua.includes('iphone') || ua.includes('ipad') || ua.includes('ipod');
-    const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      installPrompt = e;
-      installCard.style.display = 'block';
-    });
-
-    installBtn.onclick = async () => {
-      if (!installPrompt) return;
-      installPrompt.prompt();
-      await installPrompt.userChoice;
-      installPrompt = null;
-      installCard.style.display = 'none';
-    };
-
-    if (isIos && !isStandalone) {
-      installCard.style.display = 'block';
-      installBtn.style.display = 'none';
-      iosHint.style.display = 'block';
-    }
-  </script>
-</body>
-</html>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>توصيل ثنية الحد</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/css/app.css"></head>
+<body><header class="top"><b>🛵 توصيل ثنية الحد</b></header>
+<main><div id="cust"><div class="card" id="avail"></div><div class="svc" style="grid-template-columns:1fr 1fr">
+<a class="btn big" href="/order?s=delivery">🛵 توصيل عادي</a><a class="btn big" href="/order?s=parcel">📦 توصيل طرود</a>
+<a class="btn big" href="/order?s=taxi">🚕 تاكسي</a><a class="btn big" href="/order?s=seat">💺 حجز مقعد</a></div>
+<div class="card"><a class="btn blue big" href="/track">📍 تتبع طلبي</a></div></div>
+<div id="driver" class="hide"></div></main>
+<script>window.API_BASE = '';</script>
+<script src="/js/common.js"></script>
+<script>
+/* /?driver=1 فقط يبني لوحة السائق؛ بدونه لا يوجد أي زر أو خانة كود في الصفحة */
+(function () {
+  if (new URLSearchParams(location.search).get('driver') !== '1') { loadAvailability($('avail')); return; }
+  document.title = 'لوحة السائق'; $('cust').classList.add('hide');
+  const root = $('driver'); root.classList.remove('hide');
+  const LBL = { taxi: '🚕 تاكسي', delivery: '🛵 توصيل', both: '🚕🛵 الاثنان معاً' };
+  let PIN = '', deadline = 0, tick = null, svcNow = null;
+  try { PIN = sessionStorage.getItem('th_drv') || ''; } catch { }
+  const card = el('div', { className: 'card' }), ctl = el('div', { className: 'card hide' });
+  const pin = el('input', { type: 'password', placeholder: 'كودك الخاص', autocomplete: 'off', value: PIN, style: 'direction:ltr;text-align:center' });
+  const enter = el('button', { type: 'button', className: 'btn blue big', textContent: '🔓 دخول' });
+  const err = el('div', { className: 'msg err', role: 'alert' });
+  card.append(el('h3', { textContent: '🚗 لوحة السائق' }), pin, enter, err);
+  const hello = el('div', { className: 'msg' }), state = el('div', { className: 'drv-state' });
+  const sel = el('select', { 'aria-label': 'الخدمة' });
+  const note = el('textarea', { rows: 2, maxLength: 300, placeholder: 'سبب (إلزامي عند «غياب اليوم»، اختياري عند «رايح / أوفلاين»)' });
+  const ok = el('div', { className: 'msg' });
+  const mk = (cls, txt, act) => el('button', { type: 'button', className: 'btn big ' + cls, style: 'margin-top:8px', textContent: txt, onclick: () => call(act) });
+  ctl.append(hello, state, el('label', { className: 'l', textContent: 'ماذا تخدم اليوم؟' }), sel,
+    mk('green', '✅ حاضر وأونلاين', 'start'), mk('blue', '🔄 تجديد ساعتين', 'renew'), mk('grey', '🚪 رايح / أوفلاين', 'leave'),
+    el('label', { className: 'l', textContent: '📝 السبب' }), note, mk('red', '🚫 غياب اليوم', 'absent'), ok,
+    el('button', { type: 'button', className: 'btn grey sm', style: 'margin-top:12px', textContent: 'تغيير الكود / خروج', onclick: () => { PIN = ''; try { sessionStorage.removeItem('th_drv'); } catch { } clearInterval(tick); ctl.classList.add('hide'); card.classList.remove('hide'); pin.value = ''; } }));
+  root.append(card, ctl);
+  function paint() {
+    const left = Math.floor((deadline - Date.now()) / 1000);
+    if (svcNow && left > 0) { const m = Math.floor(left / 60), s = left % 60; state.textContent = `🟢 أونلاين (${LBL[svcNow]}) — تبقّى ${m}:${String(s).padStart(2, '0')}`; state.style.color = '#059669'; }
+    else { state.textContent = svcNow ? '⏰ انتهت الساعتان — أنت أوفلاين، جدّد حضورك' : '⚪ أنت أوفلاين'; state.style.color = svcNow ? '#b45309' : '#64748b'; svcNow = null; }
+  }
+  function apply(r) {
+    card.classList.add('hide'); ctl.classList.remove('hide');
+    hello.textContent = '👋 ' + r.name;
+    const allowed = r.role === 'both' ? ['taxi', 'delivery', 'both'] : [r.role], keep = sel.value;
+    sel.textContent = ''; allowed.forEach(k => sel.append(el('option', { value: k, textContent: LBL[k] })));
+    sel.value = r.active_service || (allowed.includes(keep) ? keep : allowed[0]);
+    deadline = Date.now() + r.seconds_left * 1000; svcNow = r.is_online ? r.active_service : null;
+    clearInterval(tick); tick = setInterval(paint, 1000); paint();
+  }
+  async function call(action) {
+    err.textContent = ok.textContent = ''; ok.className = 'msg';
+    try {
+      const r = await api('driver/shift', { json: { pin: pin.value.trim(), action, service: sel.value || undefined, note: note.value.trim() || undefined } });
+      try { sessionStorage.setItem('th_drv', pin.value.trim()); } catch { }
+      apply(r);
+      if (action !== 'status') { ok.textContent = { start: '✔ تم تسجيل حضورك — أنت أونلاين لساعتين', renew: '✔ تم التجديد لساعتين', leave: '✔ تم تسجيل خروجك — أنت أوفلاين', absent: '✔ تم تسجيل غياب اليوم' }[action]; if (action === 'leave' || action === 'absent') note.value = ''; }
+    } catch (e) { (ctl.classList.contains('hide') ? err : ok).textContent = '❌ ' + e.message; if (!ctl.classList.contains('hide')) ok.className = 'msg err'; }
+  }
+  enter.onclick = () => call('status'); pin.onkeydown = e => { if (e.key === 'Enter') enter.click(); };
+  if (PIN) call('status');
+})();
+</script></body></html>

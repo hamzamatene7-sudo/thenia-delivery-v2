@@ -1,99 +1,80 @@
 <!DOCTYPE html>
 <html dir="rtl" lang="ar">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>إدارة توصيل ثنية الحد</title>
-  <style>
-    body{font-family:sans-serif;max-width:680px;margin:16px auto;padding:0 12px;background:#f8fafc;color:#0f172a}
-    .card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin:12px 0}
-    input,button{padding:10px;font-size:15px;border-radius:8px;border:1px solid #cbd5e1}
-    button{background:#0f766e;color:#fff;border:0;cursor:pointer}
-    .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-    li{padding:6px 0;border-bottom:1px solid #f1f5f9}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة الإدارة — توصيل ثنية الحد</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>window.API_BASE = '';</script>
 </head>
 <body>
-  <h2>إدارة توصيل ثنية الحد</h2>
-
-  <div class="card">
-    <div class="row">
-      <input id="pw" type="password" placeholder="ADMIN_PASSWORD" style="flex:1">
-      <button id="loginBtn" type="button">دخول وتحميل الأحياء</button>
-    </div>
-    <p id="msg" style="margin:8px 0 0"></p>
+<header class="top"><b>🔒 لوحة الإدارة</b><a href="#" id="logout" class="hide">خروج</a></header>
+<main>
+ <div class="card" id="login">
+  <h3>تسجيل الدخول</h3>
+  <input id="pw" type="password" placeholder="كلمة سر الإدارة" autocomplete="current-password">
+  <div class="msg err" id="lerr"></div>
+  <button class="btn big" id="lgo" type="button">دخول</button>
+ </div>
+ <div id="app" class="hide">
+  <div class="card" id="onlineBox"></div>
+  <div class="tabs" id="tabs">
+   <button data-t="orders" class="on">📋 الطلبات</button><button data-t="hoods">🏘 الأحياء</button>
+   <button data-t="drivers">🚗 السائقون</button><button data-t="night">🌙 التجميع الليلي</button>
+   <button data-t="settings">⚙️ الإعدادات</button><button data-t="customers">👥 الزبائن</button>
   </div>
-
-  <div class="card">
-    <b>إضافة حي</b>
-    <div class="row">
-      <input id="nbName" placeholder="اسم الحي (مثلاً: وسط المدينة)" style="flex:1">
-      <button id="addBtn" type="button">إضافة</button>
-    </div>
-    <ul id="list" style="padding-right:18px"></ul>
-  </div>
-
-  <script>
-    const pwEl = document.getElementById('pw');
-    const msgEl = document.getElementById('msg');
-    const listEl = document.getElementById('list');
-    let token = sessionStorage.getItem('adm_tok') || '';
-
-    async function login() {
-      const password = pwEl.value.trim();
-      if (!password) return !!token;
-      const r = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password, pass: password, key: password, admin_password: password })
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.token) {
-        msgEl.textContent = d.error || 'فشل تسجيل الدخول';
-        return false;
-      }
-      token = d.token;
-      sessionStorage.setItem('adm_tok', token);
-      return true;
-    }
-
-    async function api(url, opts = {}) {
-      const r = await fetch(url, {
-        ...opts,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + token,
-          ...(opts.headers || {})
-        }
-      });
-      return { ok: r.ok, data: await r.json().catch(() => ({})) };
-    }
-
-    async function load() {
-      msgEl.textContent = '...';
-      if (pwEl.value.trim() || !token) {
-        if (!(await login())) return;
-      }
-      const { ok, data } = await api('/api/admin/neighborhoods');
-      if (!ok) { msgEl.textContent = data.error || 'فشل التحميل'; return; }
-      const items = Array.isArray(data) ? data : (data.neighborhoods || data.items || []);
-      msgEl.textContent = 'تم التحميل: ' + items.length;
-      listEl.innerHTML = items.map(x => `<li>${x.name || JSON.stringify(x)}</li>`).join('');
-    }
-
-    document.getElementById('loginBtn').onclick = load;
-    document.getElementById('addBtn').onclick = async () => {
-      const name = document.getElementById('nbName').value.trim();
-      if (!name) return;
-      const { ok, data } = await api('/api/admin/neighborhoods', {
-        method: 'POST',
-        body: JSON.stringify({ name })
-      });
-      msgEl.textContent = ok ? 'تمت الإضافة' : (data.error || 'فشل الحفظ');
-      if (ok) { document.getElementById('nbName').value = ''; load(); }
-    };
-
-    if (token) load();
-  </script>
+  <section id="t-orders">
+   <div class="card row"><select id="fstatus"><option value="">كل الحالات</option></select><button class="btn grey" id="reload" type="button">🔄 تحديث</button></div>
+   <div id="orders"></div>
+  </section>
+  <section id="t-hoods" class="hide">
+   <div class="card">
+    <h3 id="hform-t">➕ إضافة حي / حومة</h3>
+    <input id="hn" placeholder="اسم الحي">
+    <div class="row"><input id="hlat" type="number" step="any" placeholder="خط العرض lat"><input id="hlng" type="number" step="any" placeholder="خط الطول lng"></div>
+    <div class="msg">اضغط على الخريطة لتعبئة الإحداثيات تلقائياً 👇</div>
+    <div id="hmap" class="mapbox"></div>
+    <div class="row"><input id="hfee" type="number" min="0" placeholder="سعر التوصيل (دج)"><input id="hsort" type="number" placeholder="الترتيب (0)"></div>
+    <label class="l"><input id="hact" type="checkbox" checked style="width:auto"> ظاهر للزبائن</label>
+    <div class="row"><button class="btn green" id="hsave" type="button">💾 حفظ</button><button class="btn grey hide" id="hcancel" type="button">إلغاء التعديل</button></div>
+    <div class="msg err" id="herr"></div>
+   </div>
+   <div class="card"><table id="htable"></table></div>
+  </section>
+  <section id="t-drivers" class="hide">
+   <div class="card">
+    <h3>➕ إضافة سائق</h3>
+    <input id="dn" placeholder="الاسم">
+    <input id="dp" type="tel" inputmode="numeric" placeholder="الهاتف 05XXXXXXXX">
+    <select id="dr"><option value="delivery">🛵 توصيل (delivery)</option><option value="taxi">🚕 تاكسي (taxi)</option><option value="both">🚕🛵 الاثنان (both)</option></select>
+    <input id="dk" placeholder="كود الدخول (6–32 حرفاً/رقماً، فريد لكل سائق)" autocomplete="off" style="direction:ltr">
+    <div class="msg err" id="derr"></div>
+    <button class="btn green" id="dadd" type="button">💾 إضافة السائق</button>
+   </div>
+   <div class="card"><h3>📅 حضور اليوم</h3><table id="dtoday"></table></div>
+   <div class="card"><h3>👥 كل السائقين</h3><table id="dtable"></table></div>
+  </section>
+  <section id="t-night" class="hide">
+   <div class="card">
+    <h3>➕ فتح تجميع ليلي (20:00 – 07:00)</h3>
+    <label class="l" for="nfrom">من حي (الانطلاق)</label><select id="nfrom"></select>
+    <label class="l" for="nto">إلى حي (الوصول)</label><select id="nto"></select>
+    <input id="npick" maxlength="80" placeholder="نقطة التجمع (مثال: أمام مقهى ... / محطة ...)">
+    <div class="row"><input id="nseats" type="number" min="1" max="8" value="4" placeholder="عدد المقاعد"><input id="nprice" type="number" min="1" placeholder="سعر المقعد (دج)"><input id="ndur" type="number" min="5" max="240" value="45" placeholder="المهلة (دقيقة)"></div>
+    <div class="msg err" id="nerr"></div>
+    <div class="row"><button class="btn green" id="nadd" type="button">🌙 فتح التجميع</button><button class="btn grey" id="nreload" type="button">🔄 تحديث</button></div>
+   </div>
+   <div id="npools"></div>
+  </section>
+  <section id="t-settings" class="hide"><div class="card" id="sbox"></div></section>
+  <section id="t-customers" class="hide"><div class="card"><table id="ctable"></table></div></section>
+ </div>
+</main>
+<script src="/js/common.js"></script>
+<script src="/js/admin.js"></script>
 </body>
 </html>
