@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>إدارة توصيل ثنية الحد</title>
+  <style>
+    body{font-family:sans-serif;max-width:680px;margin:16px auto;padding:0 12px;background:#f8fafc;color:#0f172a}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin:12px 0}
+    input,button{padding:10px;font-size:15px;border-radius:8px;border:1px solid #cbd5e1}
+    button{background:#0f766e;color:#fff;border:0;cursor:pointer}
+    .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    li{padding:6px 0;border-bottom:1px solid #f1f5f9}
+  </style>
+</head>
+<body>
+  <h2>إدارة توصيل ثنية الحد</h2>
+
+  <div class="card">
+    <div class="row">
+      <input id="key" type="password" placeholder="ADMIN_PASSWORD" style="flex:1">
+      <button id="loadBtn" type="button">دخول وتحميل الأحياء</button>
+    </div>
+    <p id="msg" style="margin:8px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <b>إضافة حي</b>
+    <div class="row">
+      <input id="nbName" placeholder="اسم الحي (مثلاً: وسط المدينة)" style="flex:1">
+      <button id="addBtn" type="button">إضافة</button>
+    </div>
+    <ul id="list" style="padding-right:18px"></ul>
+  </div>
+
+  <script>
+    const keyEl = document.getElementById('key');
+    const msgEl = document.getElementById('msg');
+    const listEl = document.getElementById('list');
+    keyEl.value = sessionStorage.getItem('adm_key') || '';
+
+    async function api(url, opts = {}) {
+      const k = keyEl.value.trim();
+      sessionStorage.setItem('adm_key', k);
+      const r = await fetch(url, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Key': k, ...(opts.headers || {}) }
+      });
+      return { ok: r.ok, data: await r.json().catch(() => ({})) };
+    }
+
+    async function load() {
+      msgEl.textContent = '...';
+      const { ok, data } = await api('/api/admin/neighborhoods');
+      if (!ok) { msgEl.textContent = data.error || 'فشل التحميل'; return; }
+      const items = Array.isArray(data) ? data : (data.neighborhoods || data.items || []);
+      msgEl.textContent = 'تم التحميل: ' + items.length;
+      listEl.innerHTML = items.map(x => `<li>${x.name || JSON.stringify(x)}</li>`).join('');
+    }
+
+    document.getElementById('loadBtn').onclick = load;
+    document.getElementById('addBtn').onclick = async () => {
+      const name = document.getElementById('nbName').value.trim();
+      if (!name) return;
+      const { ok, data } = await api('/api/admin/neighborhoods', { method: 'POST', body: JSON.stringify({ name }) });
+      msgEl.textContent = ok ? 'تمت الإضافة' : (data.error || 'فشل الحفظ');
+      if (ok) { document.getElementById('nbName').value = ''; load(); }
+    };
+  </script>
+</body>
+</html>
