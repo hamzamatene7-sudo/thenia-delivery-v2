@@ -1,0 +1,109 @@
+-- Cloudflare D1 schema — توصيل ثنية الحد v2
+-- التشغيل:  wrangler d1 execute thenia-db --remote --file=schema.sql
+
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS neighborhoods (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT    NOT NULL,
+  lat        REAL    NOT NULL,
+  lng        REAL    NOT NULL,
+  fee        INTEGER NOT NULL DEFAULT 0,      -- سعر التوصيل لهذا الحي (دج)
+  active     INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS customers (
+  phone           TEXT PRIMARY KEY,            -- 0XXXXXXXXX (المفتاح الأساسي)
+  name            TEXT NOT NULL,
+  neighborhood_id INTEGER REFERENCES neighborhoods(id) ON DELETE SET NULL,
+  last_lat        REAL,
+  last_lng        REAL,
+  orders_count    INTEGER NOT NULL DEFAULT 0,
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  code          TEXT NOT NULL UNIQUE,          -- TH-101 ...
+  track_token   TEXT NOT NULL,                 -- سر رابط التتبع
+  service       TEXT NOT NULL CHECK (service IN ('delivery','parcel','taxi','seat')),
+  status        TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending','accepted','on_the_way','delivered','cancelled',
+                                  'alt_proposed','alt_approved','alt_rejected')),
+  customer_phone TEXT NOT NULL,
+  customer_name  TEXT NOT NULL,
+  seats          INTEGER NOT NULL DEFAULT 1,
+
+  -- نقطة الاستلام / الانطلاق (اختيارية في التوصيل العادي)
+  pickup_lat REAL, pickup_lng REAL, pickup_label TEXT,
+  pickup_hood_id INTEGER,
+  -- نقطة التسليم / الوجهة
+  drop_lat REAL, drop_lng REAL, drop_label TEXT,
+  drop_hood_id INTEGER,
+
+  note TEXT NOT NULL DEFAULT '',
+
+  -- التسعير
+  items_total  INTEGER NOT NULL DEFAULT 0,     -- قيمة المنتجات
+  fee_base     INTEGER NOT NULL DEFAULT 0,     -- سعر التوصيل قبل قاعدة المجاني
+  free_delivery INTEGER NOT NULL DEFAULT 0,    -- 1 = تم تصفير التوصيل تلقائياً
+  fee_override INTEGER,                        -- تعديل يدوي من الإدارة (NULL = تلقائي)
+
+  -- الصورة الأصلية (Telegram file_id)
+  photo_file_id TEXT,
+
+  -- البديل
+  alt_state   TEXT NOT NULL DEFAULT 'none'
+              CHECK (alt_state IN ('none','proposed','approved','rejected','withdrawn')),
+  alt_name    TEXT,
+  alt_price   INTEGER,                         -- القيمة الجديدة للمنتجات (NULL = لم يتغير)
+  alt_note    TEXT,
+  alt_file_id TEXT,
+
+  -- تيليغرام
+  tg_message_id INTEGER,
+  tg_has_photo  INTEGER NOT NULL DEFAULT 0,
+  tg_ok         INTEGER NOT NULL DEFAULT 0,
+
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_orders_status  ON orders(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_phone   ON orders(customer_phone);
+CREATE INDEX IF NOT EXISTS idx_orders_tgmsg   ON orders(tg_message_id);
+
+CREATE TABLE IF NOT EXISTS order_events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id   INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  actor      TEXT NOT NULL,                    -- customer | admin | telegram | system
+  event      TEXT NOT NULL,
+  detail     TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_events_order ON order_events(order_id);
+
+-- تحديد المعدل (حماية من الإساءة)
+CREATE TABLE IF NOT EXISTS rate_limits (
+  k        TEXT PRIMARY KEY,
+  n        INTEGER NOT NULL,
+  reset_at INTEGER NOT NULL
+);
+
+-- الإعدادات الافتراضية (تُعدَّل من لوحة الإدارة)
+INSERT OR IGNORE INTO settings(key,value) VALUES
+ ('free_delivery_threshold','3000'),  -- 0 = معطّل
+ ('center_lat','35.8667'),
+ ('center_lng','2.0167'),
+ ('base_fee','100'),
+ ('per_km','30'),
+ ('road_factor','1.3'),
+ ('taxi_base','150'),
+ ('taxi_per_km','40'),
+ ('seat_base','50'),
+ ('seat_per_km','15'),
+ ('site_url','');
