@@ -45,7 +45,7 @@
       const r = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password })
+        body: JSON.stringify({ password, pass: password, key: password, admin_password: password })
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.token) {
