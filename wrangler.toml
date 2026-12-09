@@ -12,8 +12,7 @@ html_handling = "none"
 [[d1_databases]]
 binding = "DB"
 database_name = "thenia-db"
-database_id = "ضع-هنا-database_id-من-أمر-d1-create"
-
+database_id = "e09dd756-ef64-48ca-91ac-bf7fb6f39b7d"
 [vars]
 SITE_URL = ""   # اختياري: https://your-domain.com  (يُستعمل في روابط التتبع)
 
