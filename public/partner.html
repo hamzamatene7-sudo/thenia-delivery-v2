@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>نقطة شحن go rasidi — matene</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;padding:16px;background:#0b0f17;color:#eef2f8;font-family:system-ui,Tahoma,sans-serif;line-height:1.5}
+    .card{max-width:420px;margin:0 auto;background:#141b27;border:1px solid #253044;border-radius:18px;padding:16px}
+    .brand{text-align:center;margin-bottom:12px}
+    .brand img{width:84px;height:84px;object-fit:contain;border-radius:14px;background:#0b0f17;padding:6px;border:1px solid #253044}
+    .brand h1{margin:8px 0 2px;font-size:19px;color:#e0b84a}
+    .brand small{color:#8d9ab0;font-size:13px}
+    label{display:block;margin-top:10px;font-size:14px}
+    input,button{width:100%;margin-top:5px;padding:12px;border-radius:12px;font:inherit;font-size:16px}
+    input{background:#0b0f17;color:#fff;border:1px solid #253044}
+    .ltr{direction:ltr;text-align:left}
+    button{margin-top:14px;border:0;background:#e0b84a;color:#111;font-weight:800;cursor:pointer}
+    button:disabled{opacity:.6;cursor:not-allowed}
+    #msg{margin-top:12px;padding:10px;border-radius:12px;background:#0b0f17;border:1px solid #253044;font-size:14px;white-space:pre-line}
+    #msg.ok{border-color:#2e7d32;color:#b8f5c4}
+    #msg.err{border-color:#a33;color:#ffb4b4}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">
+      <img src="/logo.png" alt="matene" onerror="this.style.display='none'">
+      <h1>go rasidi — نقطة شحن</h1>
+      <small>شحن رصيد التوصيل بعد قبض المبلغ كاش</small>
+    </div>
+
+    <form id="f">
+      <label>رقم المحل
+        <input id="pid" type="number" min="1" inputmode="numeric" required placeholder="مثلاً: 1">
+      </label>
+
+      <label>كود المحل
+        <input id="pin" type="password" autocomplete="off" required placeholder="الكود من matene">
+      </label>
+
+      <label>رقم هاتف الزبون
+        <input id="phone" class="ltr" type="tel" inputmode="tel" required placeholder="05 / 06 / 07 ...">
+      </label>
+
+      <label>المبلغ (دج)
+        <input id="amount" type="number" min="100" max="5000" step="50" inputmode="numeric" required placeholder="100 إلى 5000">
+      </label>
+
+      <button id="go" type="submit">شحن الرصيد</button>
+    </form>
+
+    <div id="msg">اقبض المبلغ كاش أولاً ثم اضغط شحن الرصيد.</div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    $('f').onsubmit = async (e) => {
+      e.preventDefault();
+      const partner_id = Number($('pid').value);
+      const pin = $('pin').value.trim();
+      const phone = $('phone').value.trim();
+      const amount_dzd = Math.floor(Number($('amount').value));
+
+      if (!partner_id || !pin || !phone || amount_dzd < 100 || amount_dzd > 5000) {
+        $('msg').className = 'err';
+        $('msg').textContent = 'تأكّد من رقم المحل، الكود، الهاتف، والمبلغ (100 إلى 5000 دج).';
+        return;
+      }
+
+      if (!confirm(`تأكيد شحن ${amount_dzd} دج للرقم ${phone}؟`)) return;
+
+      $('go').disabled = true;
+      $('msg').className = '';
+      $('msg').textContent = 'جارٍ الشحن...';
+
+      try {
+        const r = await fetch('/api/partner/topup', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ partner_id, pin, phone, amount_dzd })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          $('msg').className = 'err';
+          $('msg').textContent = d.error || `خطأ (${r.status})`;
+          return;
+        }
+        $('msg').className = 'ok';
+        $('msg').textContent =
+          `تم شحن ${d.added_dzd} دج للرقم ${d.phone}\nالسقف المتبقي: ${d.quota_left_dzd} دج`;
+        $('phone').value = '';
+        $('amount').value = '';
+      } catch {
+        $('msg').className = 'err';
+        $('msg').textContent = 'تعذّر الاتصال بالخادم — لا تعِد الضغط قبل التحقّق.';
+      } finally {
+        $('go').disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
