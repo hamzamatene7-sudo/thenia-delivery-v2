@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>حضور السائق — ثنية الحد</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f6f7f9; color: #111; }
+    .card { max-width: 420px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 4px #0001; }
+    label { display: block; margin-top: 10px; font-size: 14px; }
+    input, select, button { width: 100%; padding: 11px; margin-top: 5px; box-sizing: border-box; font-size: 16px; border-radius: 8px; border: 1px solid #ccc; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    button { border: 0; font-weight: 700; cursor: pointer; }
+    .go { background: #136c37; color: #fff; }
+    .renew { background: #1d4ed8; color: #fff; }
+    .stop { background: #b91c1c; color: #fff; }
+    .chk { background: #e5e7eb; color: #111; }
+    #msg { margin-top: 12px; padding: 10px; border-radius: 8px; background: #f3f4f6; font-size: 14px; white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1 style="margin:0 0 6px;font-size:20px">حضور السائق</h1>
+    <div style="font-size:13px;color:#555">الأونلاين يبقى ساعتين — جدّد أو أوقف كي تكمّل.</div>
+
+    <label>كود السائق
+      <input id="pin" type="password" autocomplete="off" placeholder="6 إلى 32 حرفاً/رقماً">
+    </label>
+
+    <label>الخدمة
+      <select id="service">
+        <option value="delivery">توصيل (delivery)</option>
+        <option value="taxi">تاكسي (taxi)</option>
+      </select>
+    </label>
+
+    <label>ملاحظة (اختيارية)
+      <input id="note" maxlength="300" placeholder="مثلاً: متواجد وسط المدينة">
+    </label>
+
+    <div class="row">
+      <button type="button" class="go" data-act="start">بدء الخدمة</button>
+      <button type="button" class="renew" data-act="renew">تمديد ساعتين</button>
+      <button type="button" class="stop" data-act="leave">إنهاء (أوفلاين)</button>
+      <button type="button" class="chk" data-act="status">فحص الحالة</button>
+    </div>
+
+    <div id="msg">أدخل الكود واضغط بدء الخدمة.</div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    async function send(action) {
+      const pin = $('pin').value.trim();
+      if (!pin) { $('msg').textContent = 'اكتب كود السائق أولاً.'; return; }
+      $('msg').textContent = 'جارٍ الإرسال...';
+      try {
+        const r = await fetch('/api/driver/shift', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            action,
+            pin,
+            service: $('service').value,
+            note: $('note').value.trim()
+          })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { $('msg').textContent = d.error || `خطأ (${r.status})`; return; }
+        const st = d.state || d;
+        if (st.is_online) {
+          const min = Math.max(0, Math.ceil((st.seconds_left || 0) / 60));
+          $('msg').textContent = `أونلاين (${st.active_service || $('service').value})\nالوقت المتبقي: ~${min} دقيقة`;
+        } else {
+          $('msg').textContent = 'أوفلاين حالياً.';
+        }
+      } catch {
+        $('msg').textContent = 'تعذّر الاتصال بالخادم — جرّب بعد قليل.';
+      }
+    }
+
+    document.querySelectorAll('button[data-act]').forEach((b) => {
+      b.onclick = () => send(b.dataset.act);
+    });
+  </script>
+</body>
+</html>
