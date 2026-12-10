@@ -751,7 +751,8 @@ async function adminAddDriver(req, env) {
   const dup = bad('هذا الكود مستعمل عند سائق آخر، اختر كوداً مختلفاً', 409);
   if (await env.DB.prepare('SELECT 1 AS x FROM drivers WHERE pin_hash=?').bind(h).first()) throw dup;
   let r;
-  try { r = await env.DB.prepare('INSERT INTO drivers(name,phone,role,pin_hash) VALUES(?,?,?,?)').bind(name, phone, b.role, h).run(); }
+ try { r= await env.DB.prepare('INSERT INTO drivers(name,phone,role,pin_hash,created_at) VALUES(?,?,?,?,?)').bind(name, phone, b.role, h, now()).run(); }
+    
   catch (e) { if (/UNIQUE/i.test(e.message)) throw dup; throw e; }
   return json({ ok: true, id: r.meta.last_row_id });
 }
