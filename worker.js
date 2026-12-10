@@ -961,6 +961,139 @@ async function adminDispatchPool(req, env, poolId) {
   const seats = await confirmedSeats(env, poolId), total = seats * p.seat_price;
   const text = `🚕 تجميع ليلي\nمن ${p.from_name} ← إلى ${p.to_name}\n📍 نقطة التجمع: ${p.pickup_label}\n👥 عدد الركاب: ${seats}\n💰 السعر الإجمالي: ${money(total)}`;
   return json({ ok: true, driver: { id: drv.id, name: drv.name }, passengers: seats, total, whatsapp_text: text, whatsapp_url: waLink(drv.phone, text), tel: 'tel:' + drv.phone });
+}async function adminTopupGoRasidi(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم الهاتف غير صالح');
+  const amount = Math.floor(num(b.amount_dzd));
+  if (amount < 0 || amount > 5000) throw bad('المبلغ بين 0 و 5000 دج');
+  const pin = String(b.pin || '').trim();
+  if (pin && (pin.length < 6 || pin.length > 32 || !/^[A-Za-z0-9]+$/.test(pin))) {
+    throw bad('الكود من 6 إلى 32 حرفاً أو رقماً إنجليزياً');
+  }
+  if (!amount && !pin) throw bad('اكتب مبلغ الشحن أو كوداً جديداً');
+  const ts = now();
+  const ref = String(b.ref || '').trim().slice(0, 60) || null;
+  const pinHash = pin ? await hmac(env.DRIVER_PIN_SALT, `cust:${phone}:${pin}`) : null;
+  const stmts = [
+    env.DB.prepare(`
+      INSERT INTO customers(phone, name, orders_count, balance_dzd, pin_hash, created_at, updated_at)
+      VALUES(?, ?, 0, ?, ?, ?, ?)
+      ON CONFLICT(phone) DO UPDATE SET
+        balance_dzd = balance_dzd + excluded.balance_dzd,
+        pin_hash = COALESCE(excluded.pin_hash, customers.pin_hash),
+        updated_at = excluded.updated_at
+    `).bind(phone, String(b.name || 'زبون').trim().slice(0, 60), amount, pinHash, ts, ts)
+  ];
+  if (amount > 0) {
+    stmts.push(env.DB.prepare(
+      'INSERT INTO customer_ledger(phone, amount_dzd, reason, order_code, created_at) VALUES(?,?,?,?,?)'
+    ).bind(phone, amount, ref ? `go rasidi (${ref})` : 'go rasidi — محل matene', ref, ts));
+  }
+  await env.DB.batch(stmts);
+  return json({ ok: true, phone, added_dzd: amount, pin_updated: !!pinHash });
+}
+
+async function partnerGoRasidiTopup(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const partnerId = Number(b.partner_id);
+  if (!(await limit(env, `gp:${partnerId}:${ipOf(req)}`, 10, 300))) throw bad('محاولات كثيرة، انتظر قليلاً', 429);
+  const p = await env.DB.prepare('SELECT id, name, pin_hash, quota_dzd, active FROM go_partners WHERE id=?').bind(partnerId).first();
+  if (!p || !p.active) throw bad('المحل غير مفعّل', 403);
+  const pin = String(b.pin || '').trim();
+  if (!safeEq(p.pin_hash, await hmac(env.DRIVER_PIN_SALT, `partner:${p.id}:${pin}`))) throw bad('كود المحل غير صحيح', 401);
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم الزبون غير صالح');
+  const amount = Math.floor(num(b.amount_dzd));
+  if (amount < 100 || amount > 5000) throw bad('المبلغ بين 100 و 5000 دج');
+  const take = await env.DB.prepare(
+    'UPDATE go_partners SET quota_dzd = quota_dzd - ? WHERE id=? AND active=1 AND quota_dzd >= ?'
+  ).bind(amount, p.id, amount).run();
+  if (!take.meta.changes) throw bad('سقف المحل غير كافٍ — تواصل مع matene');
+  const ts = now();
+  try {
+    await env.DB.batch([
+      env.DB.prepare(`
+        INSERT INTO customers(phone, name, orders_count, balance_dzd, created_at, updated_at)
+        VALUES(?, 'زبون', 0, ?, ?, ?)
+        ON CONFLICT(phone) DO UPDATE SET balance_dzd = balance_dzd + excluded.balance_dzd, updated_at = excluded.updated_at
+      `).bind(phone, amount, ts, ts),
+      env.DB.prepare(
+        'INSERT INTO customer_ledger(phone, amount_dzd, reason, partner_id, created_at) VALUES(?,?,?,?,?)'
+      ).bind(phone, amount, `go rasidi — ${p.name}`, p.id, ts)
+    ]);
+  } catch (e) {
+    await env.DB.prepare('UPDATE go_partners SET quota_dzd = quota_dzd + ? WHERE id=?').bind(amount, p.id).run();
+    throw e;
+  }
+  return json({ ok: true, phone, added_dzd: amount, quota_left_dzd: p.quota_dzd - amount });
+}
+
+async function listVipCatalog(env) {
+  const rows = (await env.DB.prepare('SELECT id, kind, provider, title, months, price_dzd FROM vip_catalog WHERE active=1 ORDER BY kind, price_dzd').all()).results || [];
+  return json({ ok: true, items: rows });
+}
+
+async function createVipOrder(req, env) {
+  if (!(await limit(env, 'vip:' + ipOf(req), 12, 300))) throw bad('محاولات كثيرة، انتظر قليلاً', 429);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم الحساب غير صالح');
+  if (!(await limit(env, 'vip-pin:' + phone, 5, 600))) throw bad('محاولات كود كثيرة، انتظر 10 دقائق', 429);
+  const c = await env.DB.prepare('SELECT pin_hash FROM customers WHERE phone=?').bind(phone).first();
+  if (!c || !c.pin_hash) throw bad('فعّل كود الحساب في محل matene أولاً', 403);
+  const pin = String(b.pin || '').trim();
+  if (!safeEq(c.pin_hash, await hmac(env.DRIVER_PIN_SALT, `cust:${phone}:${pin}`))) throw bad('كود الحساب غير صحيح', 401);
+  const item = await env.DB.prepare('SELECT * FROM vip_catalog WHERE id=? AND active=1').bind(Number(b.catalog_id)).first();
+  if (!item) throw bad('الخدمة غير متوفرة');
+  let target = String(b.target || '').trim().slice(0, 80);
+  if (item.kind === 'topup') { target = normPhone(target) || ''; if (!target) throw bad('اكتب رقم الهاتف المراد تعبئته'); }
+  else if (target.length < 4) throw bad(item.kind === 'internet' ? 'اكتب رقم خط ADSL / 4G' : 'اكتب وسيلة التواصل أو البريد');
+  const hold = await env.DB.prepare(
+    'UPDATE customers SET held_dzd = held_dzd + ? WHERE phone=? AND (balance_dzd - held_dzd) >= ?'
+  ).bind(item.price_dzd, phone, item.price_dzd).run();
+  if (!hold.meta.changes) throw bad('الرصيد المتاح غير كافٍ');
+  const ts = now(), tmp = 'VTMP-' + randHex(5);
+  let code = tmp;
+  try {
+    const ins = await env.DB.prepare(`
+      INSERT INTO vip_orders(order_code, customer_phone, catalog_id, target, price_dzd, status, note, created_at)
+      VALUES(?,?,?,?,?,'pending',?,?)
+    `).bind(tmp, phone, item.id, target, item.price_dzd, String(b.note || '').trim().slice(0, 200), ts).run();
+    code = 'VIP-' + ins.meta.last_row_id;
+    await env.DB.prepare('UPDATE vip_orders SET order_code=? WHERE id=?').bind(code, ins.meta.last_row_id).run();
+  } catch (e) {
+    await env.DB.prepare('UPDATE customers SET held_dzd = MAX(0, held_dzd - ?) WHERE phone=?').bind(item.price_dzd, phone).run();
+    throw e;
+  }
+  if (await tgConfigured(env)) {
+    await tg(env, 'sendMessage', {
+      chat_id: env.TELEGRAM_CHAT_ID, parse_mode: 'HTML',
+      text: `⭐ <b>[VIP] ${esc(code)}</b>\n📦 ${esc(item.provider)} — ${esc(item.title)}\n🎯 ${esc(target)}\n👤 ${intl(phone)}\n💰 محجوز: ${money(item.price_dzd)}`
+    }).catch(() => {});
+  }
+  return json({ ok: true, order_code: code, held_dzd: item.price_dzd }, 201);
+}
+
+async function resolveVipOrder(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const action = b.action;
+  if (action !== 'done' && action !== 'cancelled') throw bad('إجراء غير صالح');
+  const o = await env.DB.prepare('SELECT * FROM vip_orders WHERE id=?').bind(Number(b.id)).first();
+  if (!o) throw bad('الطلب غير موجود', 404);
+  if (o.status !== 'pending') throw bad('الطلب مقفول مسبقاً', 409);
+  const ts = now();
+  const lock = await env.DB.prepare('UPDATE vip_orders SET status=?, done_at=? WHERE id=? AND status=\'pending\'').bind(action, ts, o.id).run();
+  if (!lock.meta.changes) throw bad('الطلب مقفول مسبقاً', 409);
+  if (action === 'done') {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE customers SET balance_dzd = balance_dzd - ?, held_dzd = MAX(0, held_dzd - ?) WHERE phone=?').bind(o.price_dzd, o.price_dzd, o.customer_phone),
+      env.DB.prepare('INSERT INTO customer_ledger(phone, amount_dzd, reason, order_code, created_at) VALUES(?,?,?,?,?)').bind(o.customer_phone, -o.price_dzd, `VIP ${o.order_code}`, o.order_code, ts)
+    ]);
+  } else {
+    await env.DB.prepare('UPDATE customers SET held_dzd = MAX(0, held_dzd - ?) WHERE phone=?').bind(o.price_dzd, o.customer_phone).run();
+  }
+  return json({ ok: true, status: action });
 }
 
 // ---------------------------------------------------------------- router
@@ -1003,8 +1136,18 @@ export default {
         if (path === '/api/driver/shift' && req.method === 'POST') return await driverShift(req, env);
         if (path === '/api/night-pools' && req.method === 'GET') return await nightPoolsPublic(env);
         { const nm = path.match(/^\/api\/night-pools\/(\d+)\/book$/); if (nm && req.method === 'POST') return await bookNightPool(req, env, Number(nm[1])); }
-        throw bad('مسار غير موجود', 404);
+              if (path === '/api/partner/topup' && req.method === 'POST') return await partnerGoRasidiTopup(req, env);
+      if (path === '/api/vip/catalog' && req.method === 'GET') return await listVipCatalog(env);
+      if (path === '/api/vip/order' && req.method === 'POST') return await createVipOrder(req, env);
+      if (path === '/api/admin/go-rasidi' && req.method === 'POST') return await adminTopupGoRasidi(req, env);
+      if (path === '/api/admin/vip/resolve' && req.method === 'POST') return await resolveVipOrder(req, env);
+      throw bad('مسار غير موجود', 404);
       }
+      
+        
+      
+
+    
       // الواجهة الثابتة
       const target = PAGES[path] ? new URL(PAGES[path], url) : url;
       return await env.ASSETS.fetch(new Request(target, req));
