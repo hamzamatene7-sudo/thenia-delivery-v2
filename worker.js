@@ -1218,7 +1218,8 @@ export default {
     try {
       if (path === '/telegram/webhook' && req.method === 'POST') return await webhook(req, env, ctx);
       if (path.startsWith('/api/')) {
-        if (path.startsWith('/api/admin/') && path !== '/api/admin/login') return await adminRoutes(req, env, url, path);
+              if (path.startsWith('/api/admin/') && !['/api/admin/login','/api/admin/go-rasidi','/api/admin/vip/resolve','/api/admin/vip-data','/api/admin/partner','/api/admin/vip-catalog'].includes(path)) return await adminRoutes(req, env, path);
+                
         if (path === '/api/admin/login' && req.method === 'POST') {
           if (!(await limit(env, 'login:' + ipOf(req), 8, 600))) throw bad('محاولات كثيرة، انتظر 10 دقائق', 429);
           const b = await req.json().catch(() => ({}));
@@ -1251,7 +1252,9 @@ export default {
       if (path === '/api/partner/topup' && req.method === 'POST') return await partnerGoRasidiTopup(req, env);
       if (path === '/api/vip/catalog' && req.method === 'GET') return await listVipCatalog(env);
       if (path === '/api/vip/order' && req.method === 'POST') return await createVipOrder(req, env);
-      if (path === '/api/admin/go-rasidi' && req.method === 'POST') return await adminTopupGoRasidi(req, env);
+      if (path.startsWith('/api/admin/') && !safeEq((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), await adminToken(env))) throw bad('انتهت الجلسة', 401);
+             if (path === '/api/admin/go-rasidi' && req.method === 'POST') return await adminTopupGoRasidi(req, env);
+        
       if (path === '/api/admin/vip/resolve' && req.method === 'POST') return await resolveVipOrder(req, env);
       if (path === '/api/vip/me' && req.method === 'POST') return await vipCustomerMe(req, env);
       if (path === '/api/admin/vip-data' && req.method === 'GET') return await adminVipData(env);
