@@ -1203,8 +1203,8 @@ async function vipCustomerMe(req, env) {
     orders: orders.results || []
   });
 }
-);
-}
+
+
 
 
 
