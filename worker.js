@@ -1093,7 +1093,11 @@ async function resolveVipOrder(req, env) {
   } else {
     await env.DB.prepare('UPDATE customers SET held_dzd = MAX(0, held_dzd - ?) WHERE phone=?').bind(o.price_dzd, o.customer_phone).run();
   }
-  return json({ ok: true, status: action }async function adminSavePartner(req, env) {
+    return json({ ok: true, status: action });
+}
+
+async function adminSavePartner(req, env) {
+
   const b = await req.json().catch(() => ({}));
   const id = Number(b.id);
   const ts = now();
