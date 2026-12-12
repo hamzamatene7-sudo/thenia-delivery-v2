@@ -8,138 +8,77 @@
     *{box-sizing:border-box}
     body{margin:0;padding:14px;background:#0b0f17;color:#eef2f8;font-family:system-ui,Tahoma,sans-serif;line-height:1.5}
     .wrap{max-width:980px;margin:0 auto}
-    header{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#141b27;border:1px solid #253044;border-radius:16px;padding:12px 16px;margin-bottom:14px}
-    header h1{margin:0;font-size:18px;color:#e0b84a}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-bottom:14px}
-    .card{background:#141b27;border:1px solid #253044;border-radius:16px;padding:14px}
-    h2{margin:0 0 10px;font-size:16px;color:#e0b84a}
+    header,.card{background:#141b27;border:1px solid #253044;border-radius:16px;padding:14px;margin-bottom:14px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+    h1,h2{margin:0 0 10px;font-size:17px;color:#e0b84a}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
     input,select,button{width:100%;margin-top:6px;padding:10px 12px;border-radius:10px;font:inherit;font-size:14px}
     input,select{background:#0b0f17;color:#fff;border:1px solid #253044}
     .ltr{direction:ltr;text-align:left}
     button{border:0;background:#e0b84a;color:#111;font-weight:800;cursor:pointer}
     button.ghost{background:transparent;color:#eef2f8;border:1px solid #253044;width:auto}
-    button.ok{background:#2e7d32;color:#fff}
-    button.bad{background:#a33;color:#fff}
+    button.ok{background:#2e7d32;color:#fff}button.bad{background:#a33;color:#fff}
     .row{display:flex;gap:8px}.row>*{flex:1}
     table{width:100%;border-collapse:collapse;font-size:13px}
-    th,td{border-bottom:1px solid #253044;padding:8px 6px;text-align:right;vertical-align:middle}
-    th{color:#8d9ab0;font-weight:600}
-    .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:700}
+    th,td{border-bottom:1px solid #253044;padding:8px 6px;text-align:right}
+    th{color:#8d9ab0}
+    .pill{padding:2px 8px;border-radius:20px;font-size:12px;font-weight:700}
     .p-pending{background:#4a3a10;color:#f5d67a}.p-done{background:#10301a;color:#b8f5c4}.p-cancelled{background:#3a1010;color:#ffb4b4}
-    #msg{position:fixed;bottom:14px;left:14px;right:14px;max-width:480px;margin:auto;padding:11px 14px;border-radius:12px;background:#1c2536;border:1px solid #e0b84a;display:none;z-index:99}
-    #loginBox{max-width:380px;margin:60px auto}
+    #msg{position:fixed;bottom:14px;left:14px;right:14px;max-width:480px;margin:auto;padding:11px;border-radius:12px;background:#1c2536;border:1px solid #e0b84a;display:none;z-index:99}
+    #loginBox{max-width:380px;margin:50px auto}
   </style>
 </head>
 <body>
   <div id="loginBox" class="card">
     <h2>دخول الإدارة — VIP &amp; go rasidi</h2>
     <input id="pwd" type="password" placeholder="كلمة سر الإدارة">
-    <button onclick="login()">دخول</button>
+    <button id="btnLogin">دخول</button>
+    <div id="loginErr" style="color:#ffb4b4;font-size:13px;margin-top:8px"></div>
   </div>
 
   <div id="panel" class="wrap" style="display:none">
     <header>
-      <div>
-        <h1>لوحة VIP و go rasidi — matene</h1>
-        <small id="boxInfo" style="color:#8d9ab0">الصندوق: —</small>
-      </div>
-      <div class="row" style="width:auto">
-        <button class="ghost" onclick="loadAll()">تحديث</button>
-        <button class="ghost" onclick="logout()">خروج</button>
-      </div>
+      <div><h1>لوحة VIP و go rasidi</h1><small id="boxInfo" style="color:#8d9ab0">الصندوق: —</small></div>
+      <div class="row" style="width:auto"><button class="ghost" id="btnRef">تحديث</button><button class="ghost" id="btnOut">خروج</button></div>
     </header>
-
     <div class="grid">
       <section class="card">
         <h2>1. شحن go rasidi / كود الزبونة</h2>
         <input id="cPhone" class="ltr" placeholder="هاتف الزبون (05/06/07...)">
         <input id="cName" placeholder="اسم الزبون (اختياري)">
-        <div class="row">
-          <input id="cAmt" type="number" min="0" max="5000" step="50" placeholder="مبلغ الشحن (دج)">
-          <input id="cPin" class="ltr" placeholder="كود جديد (6+ حروف/أرقام)">
-        </div>
+        <div class="row"><input id="cAmt" type="number" placeholder="مبلغ الشحن (دج)"><input id="cPin" class="ltr" placeholder="كود جديد (6+ حروف/أرقام)"></div>
         <input id="cRef" placeholder="مرجع BaridiMob (اختياري)">
-        <button onclick="topupCustomer()">حفظ / شحن</button>
+        <button id="btnTopup">حفظ / شحن</button>
       </section>
-
       <section class="card">
-        <h2>2. إضافة محل شريك (نقطة شحن)</h2>
-        <input id="pName" placeholder="اسم الحانوت">
-        <input id="pArea" placeholder="الحيّ / المكان">
-        <div class="row">
-          <input id="pQuota" type="number" min="0" max="100000" step="100" placeholder="السقف المدفوع (دج)">
-          <input id="pPin" class="ltr" placeholder="كود المحل (6+ حروف/أرقام)">
-        </div>
-        <button onclick="addPartner()">إضافة المحل</button>
+        <h2>2. إضافة محل شريك</h2>
+        <input id="pName" placeholder="اسم الحانوت"><input id="pArea" placeholder="الحيّ / المكان">
+        <div class="row"><input id="pQuota" type="number" placeholder="السقف (دج)"><input id="pPin" class="ltr" placeholder="كود المحل (6+)"></div>
+        <button id="btnPartner">إضافة المحل</button>
       </section>
-
       <section class="card">
         <h2>3. إضافة خدمة / باقة VIP</h2>
-        <select id="kKind">
-          <option value="topup">تعبئة رصيد (فليكسي)</option>
-          <option value="internet">إنترنت ADSL / 4G</option>
-          <option value="bundle">باقة / اشتراك رقمي</option>
-        </select>
-        <div class="row">
-          <input id="kProv" placeholder="المتعامل (Mobilis / Netflix...)">
-          <input id="kMonths" type="number" min="1" placeholder="الأشهر (اختياري)">
-        </div>
-        <input id="kTitle" placeholder="العنوان (مثلاً: فليكسي 100 دج)">
-        <input id="kPrice" type="number" min="50" step="50" placeholder="السعر (دج)">
-        <button onclick="addCatalog()">إضافة للقائمة</button>
+        <select id="kKind"><option value="topup">تعبئة رصيد (فليكسي)</option><option value="internet">إنترنت ADSL / 4G</option><option value="bundle">باقة / اشتراك رقمي</option></select>
+        <div class="row"><input id="kProv" placeholder="المتعامل (Mobilis / Netflix...)"><input id="kMonths" type="number" placeholder="الأشهر"></div>
+        <input id="kTitle" placeholder="العنوان (فليكسي 100 دج)"><input id="kPrice" type="number" placeholder="السعر (دج)">
+        <button id="btnCat">إضافة للقائمة</button>
       </section>
     </div>
-
-    <section class="card" style="margin-bottom:14px">
-      <h2>طلبات VIP الواردة</h2>
-      <div style="overflow-x:auto">
-        <table>
-          <thead><tr><th>الكود</th><th>الزبون</th><th>الخدمة</th><th>الهدف</th><th>السعر</th><th>الحالة</th><th>الإجراء</th></tr></thead>
-          <tbody id="ordersTb"></tbody>
-        </table>
-      </div>
-    </section>
-
+    <section class="card"><h2>طلبات VIP الواردة</h2><div style="overflow-x:auto"><table><thead><tr><th>الكود</th><th>الزبون</th><th>الخدمة</th><th>الهدف</th><th>السعر</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="ordersTb"></tbody></table></div></section>
     <div class="grid">
-      <section class="card">
-        <h2>المحلات الشريكة</h2>
-        <div style="overflow-x:auto">
-          <table>
-            <thead><tr><th>#</th><th>المحل</th><th>السقف</th><th>إجراء</th></tr></thead>
-            <tbody id="partnersTb"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>سومات الباقات والخدمات</h2>
-        <div style="overflow-x:auto">
-          <table>
-            <thead><tr><th>الخدمة</th><th>السعر</th><th>حفظ</th></tr></thead>
-            <tbody id="catTb"></tbody>
-          </table>
-        </div>
-      </section>
+      <section class="card"><h2>المحلات الشريكة</h2><table><thead><tr><th>#</th><th>المحل</th><th>السقف</th><th>إجراء</th></tr></thead><tbody id="partnersTb"></tbody></table></section>
+      <section class="card"><h2>سومات الباقات</h2><table><thead><tr><th>الخدمة</th><th>السعر</th><th>حفظ</th></tr></thead><tbody id="catTb"></tbody></table></section>
     </div>
   </div>
-
   <div id="msg"></div>
 
   <script>
     const $ = id => document.getElementById(id);
     let tok = localStorage.getItem('matene_admin_tok') || '';
-
-    function toast(t) {
-      const m = $('msg'); m.textContent = t; m.style.display = 'block';
-      clearTimeout(m._t); m._t = setTimeout(() => m.style.display = 'none', 3500);
-    }
+    const toast = t => { const m = $('msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(m._t); m._t = setTimeout(() => m.style.display = 'none', 3500); };
 
     async function api(path, body) {
-      const r = await fetch(path, {
-        method: body ? 'POST' : 'GET',
-        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok },
-        body: body ? JSON.stringify(body) : undefined
-      });
+      const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: body ? JSON.stringify(body) : undefined });
       const d = await r.json().catch(() => ({}));
       if (r.status === 401) { logout(); throw new Error('انتهت الجلسة'); }
       if (!r.ok) throw new Error(d.error || 'خطأ ' + r.status);
@@ -147,593 +86,36 @@
     }
 
     async function login() {
+      $('loginErr').textContent = 'جارٍ الدخول...';
       try {
-        const r = await fetch('/api/admin/login', {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ password: $('pwd').value })
-        });
+        const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: $('pwd').value }) });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) return toast(d.error || 'كلمة السر غير صحيحة');
-        tok = d.token; localStorage.setItem('matene_admin_tok', tok);
-        showPanel();
-      } catch (e) { toast(e.message); }
+        if (!r.ok) { $('loginErr').textContent = d.error || 'كلمة السر غير صحيحة'; return; }
+        tok = d.token; localStorage.setItem('matene_admin_tok', tok); $('loginErr').textContent = ''; showPanel();
+      } catch (e) { $('loginErr').textContent = 'خطأ اتصال: ' + e.message; }
     }
 
-    function logout() {
-      tok = ''; localStorage.removeItem('matene_admin_tok');
-      $('panel').style.display = 'none'; $('loginBox').style.display = 'block';
-    }
-
-    function showPanel() {
-      $('loginBox').style.display = 'none'; $('panel').style.display = 'block';
-      loadAll();
-    }
+    function logout() { tok = ''; localStorage.removeItem('matene_admin_tok'); $('panel').style.display = 'none'; $('loginBox').style.display = 'block'; }
+    function showPanel() { $('loginBox').style.display = 'none'; $('panel').style.display = 'block'; loadAll(); }
 
     async function loadAll() {
       try {
         const d = await api('/api/admin/vip-data');
-        $('boxInfo').textContent = `مجموع أرصدة الزبائن: ${d.box.bal} دج | المحجوز: ${d.box.held} دج | المتاح: ${d.box.bal - d.box.held} دج`;
-
-        $('ordersTb').innerHTML = d.orders.map(o => `
-          <tr>
-            <td><b>${o.order_code}</b></td>
-            <td class="ltr">${o.customer_phone}</td>
-            <td>${o.provider || ''} — ${o.title || ''}</td>
-            <td class="ltr">${o.target}</td>
-            <td>${o.price_dzd} دج</td>
-            <td><span class="pill p-${o.status}">${o.status === 'pending' ? 'قيد التنفيذ' : o.status === 'done' ? 'تمّ' : 'ملغى'}</span></td>
-            <td>${o.status === 'pending' ? `
-              <div class="row">
-                <button class="ok" onclick="resolveOrder(${o.id},'done')">تمّ — اخصم</button>
-                <button class="bad" onclick="resolveOrder(${o.id},'cancelled')">إلغاء</button>
-              </div>` : '—'}
-            </td>
-          </tr>`).join('') || '<tr><td colspan="7">لا توجد طلبات بعد</td></tr>';
-
-        $('partnersTb').innerHTML = d.partners.map(p => `
-          <tr>
-            <td><b>${p.id}</b></td>
-            <td>${p.name}<br><small style="color:#8d9ab0">${p.area || ''}</small></td>
-            <td><b>${p.quota_dzd} دج</b></td>
-            <td>
-              <div class="row">
-                <button class="ghost" onclick="addPartnerQuota(${p.id})">+ سقف</button>
-                <button class="ghost" onclick="togglePartner(${p.id},${p.active ? 0 : 1})">${p.active ? 'تجميد' : 'تفعيل'}</button>
-              </div>
-            </td>
-          </tr>`).join('') || '<tr><td colspan="4">لا يوجد محلات شريكة</td></tr>';
-
-        $('catTb').innerHTML = d.catalog.map(c => `
-          <tr>
-            <td><b>${c.provider}</b> — ${c.title}</td>
-            <td><input id="cp_${c.id}" type="number" value="${c.price_dzd}" style="margin:0;width:95px"></td>
-            <td><button class="ghost" onclick="savePrice(${c.id})">حفظ</button></td>
-          </tr>`).join('') || '<tr><td colspan="3">القائمة فارغة</td></tr>';
+        $('boxInfo').textContent = `الأرصدة: ${d.box.bal} دج | المحجوز: ${d.box.held} دج | المتاح: ${d.box.bal - d.box.held} دج`;
+        $('ordersTb').innerHTML = d.orders.map(o => `<tr><td><b>${o.order_code}</b></td><td class="ltr">${o.customer_phone}</td><td>${o.provider||''} — ${o.title||''}</td><td class="ltr">${o.target}</td><td>${o.price_dzd} دج</td><td><span class="pill p-${o.status}">${o.status==='pending'?'قيد التنفيذ':o.status==='done'?'تمّ':'ملغى'}</span></td><td>${o.status==='pending'?`<div class="row"><button class="ok" onclick="resOrd(${o.id},'done')">تمّ</button><button class="bad" onclick="resOrd(${o.id},'cancelled')">إلغاء</button></div>`:'—'}</td></tr>`).join('') || '<tr><td colspan="7">لا توجد طلبات</td></tr>';
+        $('partnersTb').innerHTML = d.partners.map(p => `<tr><td><b>${p.id}</b></td><td>${p.name}<br><small>${p.area||''}</small></td><td><b>${p.quota_dzd} دج</b></td><td><div class="row"><button class="ghost" onclick="addQ(${p.id})">+سقف</button><button class="ghost" onclick="togP(${p.id},${p.active?0:1})">${p.active?'تجميد':'تفعيل'}</button></div></td></tr>`).join('') || '<tr><td colspan="4">لا يوجد محلات</td></tr>';
+        $('catTb').innerHTML = d.catalog.map(c => `<tr><td><b>${c.provider}</b> — ${c.title}</td><td><input id="cp_${c.id}" type="number" value="${c.price_dzd}" style="margin:0;width:85px"></td><td><button class="ghost" onclick="savP(${c.id})">حفظ</button></td></tr>`).join('') || '<tr><td colspan="3">فارغ</td></tr>';
       } catch (e) { toast(e.message); }
     }
 
-    async function topupCustomer() {
-      try {
-        const d = await api('/api/admin/go-rasidi', {
-          phone: $('cPhone').value, name: $('cName').value,
-          amount_dzd: Number($('cAmt').value || 0), pin: $('cPin').value, ref: $('cRef').value
-        });
-        toast(`تم التحديث لـ ${d.phone} (+${d.added_dzd} دج)`);
-        $('cAmt').value = ''; $('cPin').value = ''; $('cRef').value = '';
-        loadAll();
-      } catch (e) { toast(e.message); }
-    }
-
-    async function addPartner() {
-      try {
-        const d = await api('/api/admin/partner', {
-          name: $('pName').value, area: $('pArea').value,
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>إدارة VIP و go rasidi — matene</title>
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;padding:14px;background:#0b0f17;color:#eef2f8;font-family:system-ui,Tahoma,sans-serif;line-height:1.5}
-    .wrap{max-width:980px;margin:0 auto}
-    header{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#141b27;border:1px solid #253044;border-radius:16px;padding:12px 16px;margin-bottom:14px}
-    header h1{margin:0;font-size:18px;color:#e0b84a}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-bottom:14px}
-    .card{background:#141b27;border:1px solid #253044;border-radius:16px;padding:14px}
-    h2{margin:0 0 10px;font-size:16px;color:#e0b84a}
-    input,select,button{width:100%;margin-top:6px;padding:10px 12px;border-radius:10px;font:inherit;font-size:14px}
-    input,select{background:#0b0f17;color:#fff;border:1px solid #253044}
-    .ltr{direction:ltr;text-align:left}
-    button{border:0;background:#e0b84a;color:#111;font-weight:800;cursor:pointer}
-    button.ghost{background:transparent;color:#eef2f8;border:1px solid #253044;width:auto}
-    button.ok{background:#2e7d32;color:#fff}
-    button.bad{background:#a33;color:#fff}
-    .row{display:flex;gap:8px}.row>*{flex:1}
-    table{width:100%;border-collapse:collapse;font-size:13px}
-    th,td{border-bottom:1px solid #253044;padding:8px 6px;text-align:right;vertical-align:middle}
-    th{color:#8d9ab0;font-weight:600}
-    .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:700}
-    .p-pending{background:#4a3a10;color:#f5d67a}.p-done{background:#10301a;color:#b8f5c4}.p-cancelled{background:#3a1010;color:#ffb4b4}
-    #msg{position:fixed;bottom:14px;left:14px;right:14px;max-width:480px;margin:auto;padding:11px 14px;border-radius:12px;background:#1c2536;border:1px solid #e0b84a;display:none;z-index:99}
-    #loginBox{max-width:380px;margin:60px auto}
-  </style>
-</head>
-<body>
-  <div id="loginBox" class="card">
-    <h2>دخول الإدارة — VIP &amp; go rasidi</h2>
-    <input id="pwd" type="password" placeholder="كلمة سر الإدارة">
-    <button onclick="login()">دخول</button>
-  </div>
-
-  <div id="panel" class="wrap" style="display:none">
-    <header>
-      <div>
-        <h1>لوحة VIP و go rasidi — matene</h1>
-        <small id="boxInfo" style="color:#8d9ab0">الصندوق: —</small>
-      </div>
-      <div class="row" style="width:auto">
-        <button class="ghost" onclick="loadAll()">تحديث</button>
-        <button class="ghost" onclick="logout()">خروج</button>
-      </div>
-    </header>
-
-    <div class="grid">
-      <section class="card">
-        <h2>1. شحن go rasidi / كود الزبونة</h2>
-        <input id="cPhone" class="ltr" placeholder="هاتف الزبون (05/06/07...)">
-        <input id="cName" placeholder="اسم الزبون (اختياري)">
-        <div class="row">
-          <input id="cAmt" type="number" min="0" max="5000" step="50" placeholder="مبلغ الشحن (دج)">
-          <input id="cPin" class="ltr" placeholder="كود جديد (6+ حروف/أرقام)">
-        </div>
-        <input id="cRef" placeholder="مرجع BaridiMob (اختياري)">
-        <button onclick="topupCustomer()">حفظ / شحن</button>
-      </section>
-
-      <section class="card">
-        <h2>2. إضافة محل شريك (نقطة شحن)</h2>
-        <input id="pName" placeholder="اسم الحانوت">
-        <input id="pArea" placeholder="الحيّ / المكان">
-        <div class="row">
-          <input id="pQuota" type="number" min="0" max="100000" step="100" placeholder="السقف المدفوع (دج)">
-          <input id="pPin" class="ltr" placeholder="كود المحل (6+ حروف/أرقام)">
-        </div>
-        <button onclick="addPartner()">إضافة المحل</button>
-      </section>
-
-      <section class="card">
-        <h2>3. إضافة خدمة / باقة VIP</h2>
-        <select id="kKind">
-          <option value="topup">تعبئة رصيد (فليكسي)</option>
-          <option value="internet">إنترنت ADSL / 4G</option>
-          <option value="bundle">باقة / اشتراك رقمي</option>
-        </select>
-        <div class="row">
-          <input id="kProv" placeholder="المتعامل (Mobilis / Netflix...)">
-          <input id="kMonths" type="number" min="1" placeholder="الأشهر (اختياري)">
-        </div>
-        <input id="kTitle" placeholder="العنوان (مثلاً: فليكسي 100 دج)">
-        <input id="kPrice" type="number" min="50" step="50" placeholder="السعر (دج)">
-        <button onclick="addCatalog()">إضافة للقائمة</button>
-      </section>
-    </div>
-
-    <section class="card" style="margin-bottom:14px">
-      <h2>طلبات VIP الواردة</h2>
-      <div style="overflow-x:auto">
-        <table>
-          <thead><tr><th>الكود</th><th>الزبون</th><th>الخدمة</th><th>الهدف</th><th>السعر</th><th>الحالة</th><th>الإجراء</th></tr></thead>
-          <tbody id="ordersTb"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <div class="grid">
-      <section class="card">
-        <h2>المحلات الشريكة</h2>
-        <div style="overflow-x:auto">
-          <table>
-            <thead><tr><th>#</th><th>المحل</th><th>السقف</th><th>إجراء</th></tr></thead>
-            <tbody id="partnersTb"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>سومات الباقات والخدمات</h2>
-        <div style="overflow-x:auto">
-          <table>
-            <thead><tr><th>الخدمة</th><th>السعر</th><th>حفظ</th></tr></thead>
-            <tbody id="catTb"></tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <div id="msg"></div>
-
-  <script>
-    const $ = id => document.getElementById(id);
-    let tok = localStorage.getItem('matene_admin_tok') || '';
-
-    function toast(t) {
-      const m = $('msg'); m.textContent = t; m.style.display = 'block';
-      clearTimeout(m._t); m._t = setTimeout(() => m.style.display = 'none', 3500);
-    }
-
-    async function api(path, body) {
-      const r = await fetch(path, {
-        method: body ? 'POST' : 'GET',
-        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok },
-        body: body ? JSON.stringify(body) : undefined
-      });
-      const d = await r.json().catch(() => ({}));
-      if (r.status === 401) { logout(); throw new Error('انتهت الجلسة'); }
-      if (!r.ok) throw new Error(d.error || 'خطأ ' + r.status);
-      return d;
-    }
-
-    async function login() {
-      try {
-        const r = await fetch('/api/admin/login', {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ password: $('pwd').value })
-        });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) return toast(d.error || 'كلمة السر غير صحيحة');
-        tok = d.token; localStorage.setItem('matene_admin_tok', tok);
-        showPanel();
-      } catch (e) { toast(e.message); }
-    }
-
-    function logout() {
-      tok = ''; localStorage.removeItem('matene_admin_tok');
-      $('panel').style.display = 'none'; $('loginBox').style.display = 'block';
-    }
-
-    function showPanel() {
-      $('loginBox').style.display = 'none'; $('panel').style.display = 'block';
-      loadAll();
-    }
-
-    async function loadAll() {
-      try {
-        const d = await api('/api/admin/vip-data');
-        $('boxInfo').textContent = `مجموع أرصدة الزبائن: ${d.box.bal} دج | المحجوز: ${d.box.held} دج | المتاح: ${d.box.bal - d.box.held} دج`;
-
-        $('ordersTb').innerHTML = d.orders.map(o => `
-          <tr>
-            <td><b>${o.order_code}</b></td>
-            <td class="ltr">${o.customer_phone}</td>
-            <td>${o.provider || ''} — ${o.title || ''}</td>
-            <td class="ltr">${o.target}</td>
-            <td>${o.price_dzd} دج</td>
-            <td><span class="pill p-${o.status}">${o.status === 'pending' ? 'قيد التنفيذ' : o.status === 'done' ? 'تمّ' : 'ملغى'}</span></td>
-            <td>${o.status === 'pending' ? `
-              <div class="row">
-                <button class="ok" onclick="resolveOrder(${o.id},'done')">تمّ — اخصم</button>
-                <button class="bad" onclick="resolveOrder(${o.id},'cancelled')">إلغاء</button>
-              </div>` : '—'}
-            </td>
-          </tr>`).join('') || '<tr><td colspan="7">لا توجد طلبات بعد</td></tr>';
-
-        $('partnersTb').innerHTML = d.partners.map(p => `
-          <tr>
-            <td><b>${p.id}</b></td>
-            <td>${p.name}<br><small style="color:#8d9ab0">${p.area || ''}</small></td>
-            <td><b>${p.quota_dzd} دج</b></td>
-            <td>
-              <div class="row">
-                <button class="ghost" onclick="addPartnerQuota(${p.id})">+ سقف</button>
-                <button class="ghost" onclick="togglePartner(${p.id},${p.active ? 0 : 1})">${p.active ? 'تجميد' : 'تفعيل'}</button>
-              </div>
-            </td>
-          </tr>`).join('') || '<tr><td colspan="4">لا يوجد محلات شريكة</td></tr>';
-
-        $('catTb').innerHTML = d.catalog.map(c => `
-          <tr>
-            <td><b>${c.provider}</b> — ${c.title}</td>
-            <td><input id="cp_${c.id}" type="number" value="${c.price_dzd}" style="margin:0;width:95px"></td>
-            <td><button class="ghost" onclick="savePrice(${c.id})">حفظ</button></td>
-          </tr>`).join('') || '<tr><td colspan="3">القائمة فارغة</td></tr>';
-      } catch (e) { toast(e.message); }
-    }
-
-    async function topupCustomer() {
-      try {
-        const d = await api('/api/admin/go-rasidi', {
-          phone: $('cPhone').value, name: $('cName').value,
-          amount_dzd: Number($('cAmt').value || 0), pin: $('cPin').value, ref: $('cRef').value
-        });
-        toast(`تم التحديث لـ ${d.phone} (+${d.added_dzd} دج)`);
-        $('cAmt').value = ''; $('cPin').value = ''; $('cRef').value = '';
-        loadAll();
-      } catch (e) { toast(e.message); }
-    }
-
-    async function addPartner() {
-      try {
-        const d = await api('/api/admin/partner', {
-          name: $('pName').value, area: $('pArea').value,
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>إدارة VIP و go rasidi — matene</title>
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;padding:14px;background:#0b0f17;color:#eef2f8;font-family:system-ui,Tahoma,sans-serif;line-height:1.5}
-    .wrap{max-width:980px;margin:0 auto}
-    header{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#141b27;border:1px solid #253044;border-radius:16px;padding:12px 16px;margin-bottom:14px}
-    header h1{margin:0;font-size:18px;color:#e0b84a}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-bottom:14px}
-    .card{background:#141b27;border:1px solid #253044;border-radius:16px;padding:14px}
-    h2{margin:0 0 10px;font-size:16px;color:#e0b84a}
-    input,select,button{width:100%;margin-top:6px;padding:10px 12px;border-radius:10px;font:inherit;font-size:14px}
-    input,select{background:#0b0f17;color:#fff;border:1px solid #253044}
-    .ltr{direction:ltr;text-align:left}
-    button{border:0;background:#e0b84a;color:#111;font-weight:800;cursor:pointer}
-    button.ghost{background:transparent;color:#eef2f8;border:1px solid #253044;width:auto}
-    button.ok{background:#2e7d32;color:#fff}
-    button.bad{background:#a33;color:#fff}
-    .row{display:flex;gap:8px}.row>*{flex:1}
-    table{width:100%;border-collapse:collapse;font-size:13px}
-    th,td{border-bottom:1px solid #253044;padding:8px 6px;text-align:right;vertical-align:middle}
-    th{color:#8d9ab0;font-weight:600}
-    .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:700}
-    .p-pending{background:#4a3a10;color:#f5d67a}.p-done{background:#10301a;color:#b8f5c4}.p-cancelled{background:#3a1010;color:#ffb4b4}
-    #msg{position:fixed;bottom:14px;left:14px;right:14px;max-width:480px;margin:auto;padding:11px 14px;border-radius:12px;background:#1c2536;border:1px solid #e0b84a;display:none;z-index:99}
-    #loginBox{max-width:380px;margin:60px auto}
-  </style>
-</head>
-<body>
-  <div id="loginBox" class="card">
-    <h2>دخول الإدارة — VIP &amp; go rasidi</h2>
-    <input id="pwd" type="password" placeholder="كلمة سر الإدارة">
-    <button onclick="login()">دخول</button>
-  </div>
-
-  <div id="panel" class="wrap" style="display:none">
-    <header>
-      <div>
-        <h1>لوحة VIP و go rasidi — matene</h1>
-        <small id="boxInfo" style="color:#8d9ab0">الصندوق: —</small>
-      </div>
-      <div class="row" style="width:auto">
-        <button class="ghost" onclick="loadAll()">تحديث</button>
-        <button class="ghost" onclick="logout()">خروج</button>
-      </div>
-    </header>
-
-    <div class="grid">
-      <section class="card">
-        <h2>1. شحن go rasidi / كود الزبونة</h2>
-        <input id="cPhone" class="ltr" placeholder="هاتف الزبون (05/06/07...)">
-        <input id="cName" placeholder="اسم الزبون (اختياري)">
-        <div class="row">
-          <input id="cAmt" type="number" min="0" max="5000" step="50" placeholder="مبلغ الشحن (دج)">
-          <input id="cPin" class="ltr" placeholder="كود جديد (6+ حروف/أرقام)">
-        </div>
-        <input id="cRef" placeholder="مرجع BaridiMob (اختياري)">
-        <button onclick="topupCustomer()">حفظ / شحن</button>
-      </section>
-
-      <section class="card">
-        <h2>2. إضافة محل شريك (نقطة شحن)</h2>
-        <input id="pName" placeholder="اسم الحانوت">
-        <input id="pArea" placeholder="الحيّ / المكان">
-        <div class="row">
-          <input id="pQuota" type="number" min="0" max="100000" step="100" placeholder="السقف المدفوع (دج)">
-          <input id="pPin" class="ltr" placeholder="كود المحل (6+ حروف/أرقام)">
-        </div>
-        <button onclick="addPartner()">إضافة المحل</button>
-      </section>
-
-      <section class="card">
-        <h2>3. إضافة خدمة / باقة VIP</h2>
-        <select id="kKind">
-          <option value="topup">تعبئة رصيد (فليكسي)</option>
-          <option value="internet">إنترنت ADSL / 4G</option>
-          <option value="bundle">باقة / اشتراك رقمي</option>
-        </select>
-        <div class="row">
-          <input id="kProv" placeholder="المتعامل (Mobilis / Netflix...)">
-          <input id="kMonths" type="number" min="1" placeholder="الأشهر (اختياري)">
-        </div>
-        <input id="kTitle" placeholder="العنوان (مثلاً: فليكسي 100 دج)">
-        <input id="kPrice" type="number" min="50" step="50" placeholder="السعر (دج)">
-        <button onclick="addCatalog()">إضافة للقائمة</button>
-      </section>
-    </div>
-
-    <section class="card" style="margin-bottom:14px">
-      <h2>طلبات VIP الواردة</h2>
-      <div style="overflow-x:auto">
-        <table>
-          <thead><tr><th>الكود</th><th>الزبون</th><th>الخدمة</th><th>الهدف</th><th>السعر</th><th>الحالة</th><th>الإجراء</th></tr></thead>
-          <tbody id="ordersTb"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <div class="grid">
-      <section class="card">
-        <h2>المحلات الشريكة</h2>
-        <div style="overflow-x:auto">
-          <table>
-            <thead><tr><th>#</th><th>المحل</th><th>السقف</th><th>إجراء</th></tr></thead>
-            <tbody id="partnersTb"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>سومات الباقات والخدمات</h2>
-        <div style="overflow-x:auto">
-          <table>
-            <thead><tr><th>الخدمة</th><th>السعر</th><th>حفظ</th></tr></thead>
-            <tbody id="catTb"></tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <div id="msg"></div>
-
-  <script>
-    const $ = id => document.getElementById(id);
-    let tok = localStorage.getItem('matene_admin_tok') || '';
-
-    function toast(t) {
-      const m = $('msg'); m.textContent = t; m.style.display = 'block';
-      clearTimeout(m._t); m._t = setTimeout(() => m.style.display = 'none', 3500);
-    }
-
-    async function api(path, body) {
-      const r = await fetch(path, {
-        method: body ? 'POST' : 'GET',
-        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok },
-        body: body ? JSON.stringify(body) : undefined
-      });
-      const d = await r.json().catch(() => ({}));
-      if (r.status === 401) { logout(); throw new Error('انتهت الجلسة'); }
-      if (!r.ok) throw new Error(d.error || 'خطأ ' + r.status);
-      return d;
-    }
-
-    async function login() {
-      try {
-        const r = await fetch('/api/admin/login', {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ password: $('pwd').value })
-        });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) return toast(d.error || 'كلمة السر غير صحيحة');
-        tok = d.token; localStorage.setItem('matene_admin_tok', tok);
-        showPanel();
-      } catch (e) { toast(e.message); }
-    }
-
-    function logout() {
-      tok = ''; localStorage.removeItem('matene_admin_tok');
-      $('panel').style.display = 'none'; $('loginBox').style.display = 'block';
-    }
-
-    function showPanel() {
-      $('loginBox').style.display = 'none'; $('panel').style.display = 'block';
-      loadAll();
-    }
-
-    async function loadAll() {
-      try {
-        const d = await api('/api/admin/vip-data');
-        $('boxInfo').textContent = `مجموع أرصدة الزبائن: ${d.box.bal} دج | المحجوز: ${d.box.held} دج | المتاح: ${d.box.bal - d.box.held} دج`;
-
-        $('ordersTb').innerHTML = d.orders.map(o => `
-          <tr>
-            <td><b>${o.order_code}</b></td>
-            <td class="ltr">${o.customer_phone}</td>
-            <td>${o.provider || ''} — ${o.title || ''}</td>
-            <td class="ltr">${o.target}</td>
-            <td>${o.price_dzd} دج</td>
-            <td><span class="pill p-${o.status}">${o.status === 'pending' ? 'قيد التنفيذ' : o.status === 'done' ? 'تمّ' : 'ملغى'}</span></td>
-            <td>${o.status === 'pending' ? `
-              <div class="row">
-                <button class="ok" onclick="resolveOrder(${o.id},'done')">تمّ — اخصم</button>
-                <button class="bad" onclick="resolveOrder(${o.id},'cancelled')">إلغاء</button>
-              </div>` : '—'}
-            </td>
-          </tr>`).join('') || '<tr><td colspan="7">لا توجد طلبات بعد</td></tr>';
-
-        $('partnersTb').innerHTML = d.partners.map(p => `
-          <tr>
-            <td><b>${p.id}</b></td>
-            <td>${p.name}<br><small style="color:#8d9ab0">${p.area || ''}</small></td>
-            <td><b>${p.quota_dzd} دج</b></td>
-            <td>
-              <div class="row">
-                <button class="ghost" onclick="addPartnerQuota(${p.id})">+ سقف</button>
-                <button class="ghost" onclick="togglePartner(${p.id},${p.active ? 0 : 1})">${p.active ? 'تجميد' : 'تفعيل'}</button>
-              </div>
-            </td>
-          </tr>`).join('') || '<tr><td colspan="4">لا يوجد محلات شريكة</td></tr>';
-
-        $('catTb').innerHTML = d.catalog.map(c => `
-          <tr>
-            <td><b>${c.provider}</b> — ${c.title}</td>
-            <td><input id="cp_${c.id}" type="number" value="${c.price_dzd}" style="margin:0;width:95px"></td>
-            <td><button class="ghost" onclick="savePrice(${c.id})">حفظ</button></td>
-          </tr>`).join('') || '<tr><td colspan="3">القائمة فارغة</td></tr>';
-      } catch (e) { toast(e.message); }
-    }
-
-    async function topupCustomer() {
-      try {
-        const d = await api('/api/admin/go-rasidi', {
-          phone: $('cPhone').value, name: $('cName').value,
-          amount_dzd: Number($('cAmt').value || 0), pin: $('cPin').value, ref: $('cRef').value
-        });
-        toast(`تم التحديث لـ ${d.phone} (+${d.added_dzd} دج)`);
-        $('cAmt').value = ''; $('cPin').value = ''; $('cRef').value = '';
-        loadAll();
-      } catch (e) { toast(e.message); }
-    }
-
-    async function addPartner() {
-      try {
-        const d = await api('/api/admin/partner', {
-          name: $('pName').value, area: $('pArea').value,
-          quota_dzd: Number($('pQuota').value || 0), pin: $('pPin').value
-        });
-        toast(`تمت إضافة المحل برقم: ${d.id}`);
-        $('pName').value = ''; $('pArea').value = ''; $('pQuota').value = ''; $('pPin').value = '';
-        loadAll();
-      } catch (e) { toast(e.message); }
-    }
-
-    async function addPartnerQuota(id) {
-      const v = Number(prompt('المبلغ المضاف للسقف (دج):', '5000'));
-      if (!v || v < 100) return;
-      try { await api('/api/admin/partner', { id, add_quota_dzd: v }); toast('تمت زيادة السقف'); loadAll(); }
-      catch (e) { toast(e.message); }
-    }
-
-    async function togglePartner(id, active) {
-      try { await api('/api/admin/partner', { id, active }); toast('تم تحديث الحالة'); loadAll(); }
-      catch (e) { toast(e.message); }
-    }
-
-    async function addCatalog() {
-      try {
-        await api('/api/admin/vip-catalog', {
-          kind: $('kKind').value, provider: $('kProv').value,
-          months: Number($('kMonths').value || 0) || null,
-          title: $('kTitle').value, price_dzd: Number($('kPrice').value)
-        });
-        toast('تمت إضافة الخدمة');
-        $('kProv').value = ''; $('kMonths').value = ''; $('kTitle').value = ''; $('kPrice').value = '';
-        loadAll();
-      } catch (e) { toast(e.message); }
-    }
-
-    async function savePrice(id) {
-      try {
-        await api('/api/admin/vip-catalog', { id, price_dzd: Number($('cp_' + id).value) });
-        toast('تم حفظ السعر'); loadAll();
-      } catch (e) { toast(e.message); }
-    }
-
-    async function resolveOrder(id, action) {
-      if (!confirm(action === 'done' ? 'تأكيد التنفيذ وخصم الرصيد؟' : 'إلغاء الطلب وإرجاع المحجوز؟')) return;
-      try { await api('/api/admin/vip/resolve', { id, action }); toast('تم التحديث'); loadAll(); }
-      catch (e) { toast(e.message); }
-    }
-
+    $('btnLogin').onclick = login; $('btnRef').onclick = loadAll; $('btnOut').onclick = logout;
+    $('btnTopup').onclick = async () => { try { const d = await api('/api/admin/go-rasidi', { phone: $('cPhone').value, name: $('cName').value, amount_dzd: Number($('cAmt').value||0), pin: $('cPin').value, ref: $('cRef').value }); toast(`تم لـ ${d.phone} (+${d.added_dzd} دج)`); $('cAmt').value=''; $('cPin').value=''; loadAll(); } catch(e){ toast(e.message); } };
+    $('btnPartner').onclick = async () => { try { const d = await api('/api/admin/partner', { name: $('pName').value, area: $('pArea').value, quota_dzd: Number($('pQuota').value||0), pin: $('pPin').value }); toast(`تم إضافة المحل #${d.id}`); $('pName').value=''; $('pQuota').value=''; $('pPin').value=''; loadAll(); } catch(e){ toast(e.message); } };
+    $('btnCat').onclick = async () => { try { await api('/api/admin/vip-catalog', { kind: $('kKind').value, provider: $('kProv').value, months: Number($('kMonths').value||0)||null, title: $('kTitle').value, price_dzd: Number($('kPrice').value) }); toast('تمت الإضافة'); $('kTitle').value=''; $('kPrice').value=''; loadAll(); } catch(e){ toast(e.message); } };
+    window.addQ = async id => { const v = Number(prompt('المبلغ المضاف (دج):','5000')); if(v>=100) try{ await api('/api/admin/partner',{id,add_quota_dzd:v}); toast('تم'); loadAll(); }catch(e){toast(e.message);} };
+    window.togP = async (id,active) => { try{ await api('/api/admin/partner',{id,active}); toast('تم'); loadAll(); }catch(e){toast(e.message);} };
+    window.savP = async id => { try{ await api('/api/admin/vip-catalog',{id,price_dzd:Number($('cp_'+id).value)}); toast('تم الحفظ'); loadAll(); }catch(e){toast(e.message);} };
+    window.resOrd = async (id,action) => { if(confirm('تأكيد الإجراء؟')) try{ await api('/api/admin/vip/resolve',{id,action}); toast('تم'); loadAll(); }catch(e){toast(e.message);} };
     if (tok) showPanel();
   </script>
 </body>
