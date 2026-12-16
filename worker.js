@@ -197,11 +197,14 @@ function orderKeyboard(o, S, base) {
 async function tgConfigured(env) { return !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID); }
 
 async function sendOrderToTelegram(env, o, S, base, photo) {
+  // شارة أولوية ×2 على الطلب أثناء ليلة برمانوس النشطة
+  const bn = await bermanosActiveNight(env);
+  const prio = bn ? '⚡ <b>أولوية برمانوس ×2</b> — يُسنَد هذا الطلب لأحد سائقي البرمانوس أولاً (تُحتسب الطلبية ×2 له)\n\n' : '';
   const kb = orderKeyboard(o, S, base);
   if (photo) {
     const fd = new FormData();
     fd.append('chat_id', env.TELEGRAM_CHAT_ID);
-    fd.append('caption', orderText(o, S, base, 1000));
+    fd.append('caption', prio + orderText(o, S, base, 1000));
     fd.append('parse_mode', 'HTML');
     fd.append('reply_markup', JSON.stringify(kb));
     fd.append('photo', photo, 'order.jpg');
@@ -210,7 +213,7 @@ async function sendOrderToTelegram(env, o, S, base, photo) {
     return { message_id: m.message_id, file_id: best ? best.file_id : null, has_photo: 1 };
   }
   const m = await tg(env, 'sendMessage', {
-    chat_id: env.TELEGRAM_CHAT_ID, text: orderText(o, S, base), parse_mode: 'HTML',
+    chat_id: env.TELEGRAM_CHAT_ID, text: prio + orderText(o, S, base), parse_mode: 'HTML',
     reply_markup: kb, disable_web_page_preview: true
   });
   return { message_id: m.message_id, file_id: null, has_photo: 0 };
@@ -467,6 +470,7 @@ async function handleUpdate(env, u, req) {
     const who = cq.from?.first_name || 'telegram';
     if (kind === 's' && ['accepted', 'on_the_way', 'delivered', 'cancelled'].includes(arg)) {
       const n = await setStatus(env, o, arg, 'telegram:' + who);
+      if (arg === 'accepted') ctx.waitUntil(bermanosCredit(env, 'telegram:' + who, o.code));
       await tg(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: STATUS_AR[arg] });
       await refreshTg(env, n, S, base);
     } else if (kind === 'a') {
@@ -563,11 +567,11 @@ function hoodBody(b) {
   return { name, lat, lng, fee, active: b.active === 0 || b.active === false ? 0 : 1, sort: Math.floor(num(b.sort_order, 0)) };
 }
 
-async function adminRoutes(req, env, url, path) {
+async function adminRoutes(req, env, path) {
   await requireAdmin(req, env);
   const method = req.method;
   let m;
-  if (path === '/api/admin/orders' && method === 'GET') return adminOrders(req, env, url);
+  if (path === '/api/admin/orders' && method === 'GET') return adminOrders(req, env, new URL(req.url));
   if ((m = path.match(/^\/api\/admin\/orders\/([A-Za-z0-9-]+)$/)) && method === 'PATCH') return adminPatchOrder(req, env, m[1]);
   if ((m = path.match(/^\/api\/admin\/orders\/([A-Za-z0-9-]+)\/alt$/)) && method === 'POST') return adminAlt(req, env, m[1]);
 
@@ -621,13 +625,28 @@ async function adminRoutes(req, env, url, path) {
 
   // ---- حضور السائقين
   if (path === '/api/admin/drivers' && method === 'POST') return adminAddDriver(req, env);
-  if ((m = path.match(/^\/api\/admin\/drivers\/(\d+)$/)) && method === 'PATCH') return adminPatchDriver(req, env, Number(m[1]));
+  if ((m = path.match(/^\/api\/admin\/drivers\/(\d+)$/)) && method === 'PATCH') {
+    const before = await env.DB.prepare('SELECT is_active FROM drivers WHERE id=?').bind(Number(m[1])).first();
+    return await adminPatchDriver(req, env, Number(m[1]), { wasActive: !!before && before.is_active === 1 });
+  }
   if (path === '/api/admin/shifts' && method === 'GET') return adminShifts(env);
   // ---- التجميع الليلي
   if (path === '/api/admin/night-pools') {
     if (method === 'GET') return adminNightPools(env);
     if (method === 'POST') return adminCreateNightPool(req, env);
   }
+  // ---- البرمانوس
+  if (path === '/api/admin/bermanos' && method === 'GET') return adminBermanos(env);
+  if (path === '/api/admin/bermanos/announce' && method === 'POST') return json({ ok: true, open: await bermanosAnnounce(env, 'admin', null) });
+  if (path === '/api/admin/bermanos/close' && method === 'POST') {
+    await env.DB.prepare(`UPDATE bermanos_nights SET status='closed', closed_at=? WHERE status='open'`).bind(now()).run();
+    return json({ ok: true });
+  }
+  if ((m = path.match(/^\/api\/admin\/night-pools\/bookings\/(\d+)\/(confirm|cancel)$/)) && method === 'POST')
+    return m[2] === 'confirm' ? adminConfirmBooking(env, Number(m[1])) : adminCancelBooking(env, Number(m[1]));
+  if ((m = path.match(/^\/api\/admin\/night-pools\/(\d+)\/dispatch$/)) && method === 'POST') return adminDispatchPool(req, env, Number(m[1]));
+  throw bad('مسار غير موجود', 404);
+}
   if ((m = path.match(/^\/api\/admin\/night-pools\/bookings\/(\d+)\/(confirm|cancel)$/)) && method === 'POST')
     return m[2] === 'confirm' ? adminConfirmBooking(env, Number(m[1])) : adminCancelBooking(env, Number(m[1]));
   if ((m = path.match(/^\/api\/admin\/night-pools\/(\d+)\/dispatch$/)) && method === 'POST') return adminDispatchPool(req, env, Number(m[1]));
@@ -724,7 +743,7 @@ async function driverShift(req, env) {
   }
   if (st.length) await DB.batch(st);
   const fresh = await DB.prepare('SELECT * FROM drivers WHERE id=?').bind(d.id).first();
-  return json({ ok: true, name: fresh.name, role: fresh.role, ...driverState(fresh, t) });
+  return json({ ok: true, name: fresh.name, role: fresh.role, ...driverState(fresh, t), bermanos: await driverBermanos(env, fresh.id) });
 }
 
 // ---------------------------------------------------------------- التوفّر العام: أعداد فقط
@@ -752,12 +771,12 @@ async function adminAddDriver(req, env) {
   if (await env.DB.prepare('SELECT 1 AS x FROM drivers WHERE pin_hash=?').bind(h).first()) throw dup;
   let r;
  try { r= await env.DB.prepare('INSERT INTO drivers(name,phone,role,pin_hash,created_at) VALUES(?,?,?,?,?)').bind(name, phone, b.role, h, now()).run(); }
-    
+   
   catch (e) { if (/UNIQUE/i.test(e.message)) throw dup; throw e; }
   return json({ ok: true, id: r.meta.last_row_id });
 }
 
-async function adminPatchDriver(req, env, id) {
+async function adminPatchDriver(req, env, id, ctx0 = null) {
   const b = await req.json().catch(() => ({}));
   const d = await env.DB.prepare('SELECT id FROM drivers WHERE id=?').bind(id).first();
   if (!d) throw bad('السائق غير موجود', 404);
@@ -784,6 +803,8 @@ async function adminPatchDriver(req, env, id) {
   if (off) st.push(env.DB.prepare(`UPDATE driver_shifts SET status='left', ended_at=?, note=COALESCE(note,?) WHERE driver_id=? AND status='present' AND ended_at IS NULL`).bind(t, why, id));
   try { await env.DB.batch(st); }
   catch (e) { if (/UNIQUE/i.test(e.message)) throw bad('هذا الكود مستعمل عند سائق آخر، اختر كوداً مختلفاً', 409); throw e; }
+  // تجميد سائق كان نشطاً ⇒ إطلاق إعلان برمانوس تلقائياً (مقعد شغر في القائمة)
+  if (ctx0 && ctx0.wasActive && off && env.DRIVER_PIN_SALT) { try { await bermanosAnnounce(env, 'auto', null); } catch (e) { console.log('bermanosAnnounce', e.message); } }
   return json({ ok: true });
 }
 
@@ -942,6 +963,115 @@ async function adminCancelBooking(env, bookingId) {
   }
   await env.DB.prepare(`UPDATE night_pool_bookings SET status='cancelled' WHERE id=?`).bind(bookingId).run();
   return json({ ok: true });
+}
+
+// ---------------------------------------------------------------- البرمانوس (قائمة سائقين الليل — 4 مقاعد بالسبق)
+const BERMANOS_SEATS = 4;
+
+// آخر ليلة برمانوس مفتوحة (إن وجدت) + عدد المنضمّين إليها
+async function bermanosOpen(env, t) {
+  const n = await env.DB.prepare(`SELECT * FROM bermanos_nights WHERE status='open' ORDER BY id DESC LIMIT 1`).first();
+  if (!n) return null;
+  const c = await env.DB.prepare(`SELECT COUNT(*) AS n FROM bermanos_joins WHERE night_id=?`).bind(n.id).first();
+  return { ...n, joined: c.n, remaining: Math.max(0, BERMANOS_SEATS - c.n) };
+}
+
+// الليلة النشطة (مفتوحة أو مكتملة 4/4) — أولوية ×2 سارية حتى الإغلاق
+const bermanosActiveNight = env =>
+  env.DB.prepare(`SELECT * FROM bermanos_nights WHERE status IN ('open','full') ORDER BY id DESC LIMIT 1`).first();
+
+// حالة البرمانوس للسائق: هل الإعلان ظاهر؟ وهل انضم هو؟
+async function driverBermanos(env, driverId) {
+  const t = now();
+  const n = await bermanosOpen(env, t);
+  if (!n) return { active: false, joined: false, joined_count: 0, remaining: BERMANOS_SEATS, orders_taken: 0 };
+  const mine = await env.DB.prepare('SELECT orders_taken FROM bermanos_joins WHERE night_id=? AND driver_id=?').bind(n.id, driverId).first();
+  return { active: true, joined: !!mine, joined_count: n.joined, remaining: n.remaining, orders_taken: mine ? mine.orders_taken : 0 };
+}
+
+// احتساب طلبيات سائق برمانوس (×2) عند قبوله طلباً أثناء ليلة نشطة — عبر اسمه من تيليغرام
+async function bermanosCredit(env, actor, code) {
+  try {
+    if (!String(actor || '').startsWith('telegram:')) return;
+    const name = String(actor).slice(9).trim();
+    if (!name) return;
+    const bn = await bermanosActiveNight(env);
+    if (!bn) return;
+    const d = await env.DB.prepare('SELECT id FROM drivers WHERE name=?').bind(name).first();
+    if (!d) return;
+    const r = await env.DB.prepare(
+      `UPDATE bermanos_joins SET orders_taken = orders_taken + 2 WHERE night_id=? AND driver_id=?`).bind(bn.id, d.id).run();
+    if (r.meta.changes) {
+      const ord = await env.DB.prepare('SELECT id FROM orders WHERE code=?').bind(code).first();
+      await ev(env, ord ? ord.id : 0, 'bermanos', 'x2_credit', `${code}|${name}`);
+    }
+  } catch (e) { console.log('bermanosCredit', e.message); }
+}
+
+// إغلاق الإعلان تلقائياً عند اكتمال 4 سائقين (يُستدعى بعد كل انضمام ناجح)
+async function bermanosMaybeClose(env, nightId) {
+  const c = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM bermanos_joins WHERE night_id=?`).bind(nightId).first()).n;
+  if (c < BERMANOS_SEATS) return { full: false, joined: c };
+  const u = await env.DB.prepare(`UPDATE bermanos_nights SET status='full', closed_at=? WHERE id=? AND status='open'`).bind(now(), nightId).run();
+  return { full: u.meta.changes === 1, joined: c };
+}
+
+// إطلاق إعلان برمانوس (يدوي من الإدارة أو تلقائي عند تجميد سائق من القائمة)
+async function bermanosAnnounce(env, by, reason) {
+  const t = now();
+  const open = await bermanosOpen(env, t);
+  if (open) return open;                       // يوجد إعلان قائم — لا تُكرّر
+  const r = await env.DB.prepare(`INSERT INTO bermanos_nights(status,announced_by,created_at) VALUES('open',?,?)`).bind(by, t).run();
+  const id = r.meta.last_row_id;
+  if (await tgConfigured(env)) {
+    await tg(env, 'sendMessage', {
+      chat_id: env.TELEGRAM_CHAT_ID, parse_mode: 'HTML', disable_web_page_preview: true,
+      text: `📢 <b>إطلاق إعلان برمانوس الليل!</b> (4 مقاعد)${reason ? '\n' + esc(reason) : ''}\n⚡ <b>الأول 4 سائقين يضغطون «انضم الآن» في صفحة السائق /driver يحصلون على أولوية توزيع مضاعفة (×2) طوال الليل.</b>`
+    }).catch(() => {});
+  }
+  return { id, joined: 0, remaining: BERMANOS_SEATS };
+}
+
+// انضمام السائق (أولوية السبق — ذرّي: لا يتجاوز 4 حتى مع ضغط متزامن)
+async function driverJoinBermanos(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const d = await driverByPin(req, env, b.pin);
+  const t = now();
+  if (!isLive(d, t)) throw bad('سجّل حضورك أونلاين أولاً ثم انضم للبرمانوس', 409);
+  const n = await bermanosOpen(env, t);
+  if (!n) throw bad('لا يوجد إعلان برمانوس حالياً', 404);
+  const mine = await env.DB.prepare('SELECT 1 AS x FROM bermanos_joins WHERE night_id=? AND driver_id=?').bind(n.id, d.id).first();
+  if (mine) return json({ ok: true, already: true, joined_count: n.joined, remaining: n.remaining, priority: 'x2' });
+  const r = await env.DB.prepare(
+    `INSERT INTO bermanos_joins(night_id,driver_id,joined_at)
+     SELECT ?,?,? WHERE (SELECT COUNT(*) FROM bermanos_joins WHERE night_id=?) < ?`)
+    .bind(n.id, d.id, t, n.id, BERMANOS_SEATS).run();
+  if (!r.meta.changes) throw bad('اكتملت المقاعد — حظاً موفقاً في الإعلان القادم 🙏', 409);
+  const res = await bermanosMaybeClose(env, n.id);
+  const pos = res.full ? BERMANOS_SEATS : ((await env.DB.prepare('SELECT COUNT(*) AS n FROM bermanos_joins WHERE night_id=?').bind(n.id).first()).n);
+  const txt = res.full
+    ? `🌙✅ <b>اكتملت قائمة برمانوس!</b> (4/4)\n🎉 حظاً موفقاً للسائقين الأربعة — أولوية توزيع مضاعفة (×2) طوال الليل.`
+    : `⚡ انضم سائق لقائمة برمانوس (${pos}/${BERMANOS_SEATS}) — المتبقي ${BERMANOS_SEATS - pos} مقعد.`;
+  if (await tgConfigured(env)) await tg(env, 'sendMessage', { chat_id: env.TELEGRAM_CHAT_ID, parse_mode: 'HTML', text: txt }).catch(() => {});
+  return json({ ok: true, position: pos, joined_count: pos, remaining: Math.max(0, BERMANOS_SEATS - pos), full: res.full, priority: 'x2' });
+}
+
+// إدارة: قائمة البرمانوس (الحالية + آخر 10 ليالٍ مع أسماء المنضمّين)
+async function adminBermanos(env) {
+  const t = now();
+  const open = await bermanosOpen(env, t);
+  const nights = (await env.DB.prepare('SELECT * FROM bermanos_nights ORDER BY id DESC LIMIT 10').all()).results || [];
+  const ids = nights.map(n => n.id);
+  const joins = ids.length ? ((await env.DB.prepare(
+    `SELECT j.night_id, j.driver_id, j.joined_at, j.orders_taken, d.name FROM bermanos_joins j LEFT JOIN drivers d ON d.id=j.driver_id
+      WHERE j.night_id IN (${ids.map(() => '?').join(',')}) ORDER BY j.joined_at`).bind(...ids).all()).results || []) : [];
+  return json({
+    now: t,
+    open: open ? { id: open.id, announced_by: open.announced_by, joined_count: open.joined, remaining: open.remaining, created_at: open.created_at,
+      drivers: joins.filter(j => j.night_id === open.id).map(j => ({ name: j.name || '—', joined_at: j.joined_at, orders_taken: j.orders_taken || 0 })) } : null,
+    history: nights.map(n => ({ id: n.id, status: n.status, announced_by: n.announced_by, created_at: n.created_at, closed_at: n.closed_at,
+      drivers: joins.filter(j => j.night_id === n.id).map(j => ({ name: j.name || '—', joined_at: j.joined_at, orders_taken: j.orders_taken || 0 })) }))
+  });
 }
 
 async function adminDispatchPool(req, env, poolId) {
@@ -1204,11 +1334,6 @@ async function vipCustomerMe(req, env) {
   });
 }
 
-
-
-
-
-
 const PAGES = { '/': '/index.html', '/track': '/track.html', '/admin': '/admin.html', '/order': '/order.html' };
 
 export default {
@@ -1247,6 +1372,7 @@ export default {
         if (path === '/api/photo' && req.method === 'GET') return await servePhoto(req, env, url);
         if (path === '/api/availability' && req.method === 'GET') return await availability(env);
         if (path === '/api/driver/shift' && req.method === 'POST') return await driverShift(req, env);
+        if (path === '/api/driver/bermanos' && req.method === 'POST') return await driverJoinBermanos(req, env);
         if (path === '/api/night-pools' && req.method === 'GET') return await nightPoolsPublic(env);
         { const nm = path.match(/^\/api\/night-pools\/(\d+)\/book$/); if (nm && req.method === 'POST') return await bookNightPool(req, env, Number(nm[1])); }
       if (path === '/api/partner/topup' && req.method === 'POST') return await partnerGoRasidiTopup(req, env);
@@ -1264,9 +1390,9 @@ export default {
         
       }
       
-        
-      
+          
 
+  
     
       // الواجهة الثابتة
       const target = PAGES[path] ? new URL(PAGES[path], url) : url;
@@ -1277,5 +1403,5 @@ export default {
       return json({ error: 'خطأ داخلي في الخادم' }, 500);
     }
   }
-}; 
+};
 
