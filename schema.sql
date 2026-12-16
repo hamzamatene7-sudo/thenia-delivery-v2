@@ -25,7 +25,22 @@ CREATE TABLE IF NOT EXISTS customers (
   orders_count    INTEGER NOT NULL DEFAULT 0,
   created_at      INTEGER NOT NULL,
   updated_at      INTEGER NOT NULL
+);CREATE TABLE IF NOT EXISTS bermanos_nights (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','full','closed')),
+  announced_by TEXT NOT NULL DEFAULT 'admin',
+  created_at INTEGER NOT NULL, closed_at INTEGER
 );
+CREATE TABLE IF NOT EXISTS bermanos_joins (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  night_id INTEGER NOT NULL REFERENCES bermanos_nights(id) ON DELETE CASCADE,
+  driver_id INTEGER NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
+  orders_taken INTEGER NOT NULL DEFAULT 0,
+  joined_at INTEGER NOT NULL,
+  UNIQUE(night_id, driver_id)
+);
+
+
 
 CREATE TABLE IF NOT EXISTS orders (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
