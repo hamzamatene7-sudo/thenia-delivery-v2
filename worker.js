@@ -647,11 +647,7 @@ async function adminRoutes(req, env, path) {
   if ((m = path.match(/^\/api\/admin\/night-pools\/(\d+)\/dispatch$/)) && method === 'POST') return adminDispatchPool(req, env, Number(m[1]));
   throw bad('مسار غير موجود', 404);
 }
-  if ((m = path.match(/^\/api\/admin\/night-pools\/bookings\/(\d+)\/(confirm|cancel)$/)) && method === 'POST')
-    return m[2] === 'confirm' ? adminConfirmBooking(env, Number(m[1])) : adminCancelBooking(env, Number(m[1]));
-  if ((m = path.match(/^\/api\/admin\/night-pools\/(\d+)\/dispatch$/)) && method === 'POST') return adminDispatchPool(req, env, Number(m[1]));
-  throw bad('مسار غير موجود', 404);
-}
+
 
 // =====================================================================
 //  حضور السائقين + التجميع الليلي  (إضافة — لا تمسّ تيليغرام ولا الـ Webhook)
