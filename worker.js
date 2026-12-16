@@ -1277,5 +1277,5 @@ export default {
       return json({ error: 'خطأ داخلي في الخادم' }, 500);
     }
   }
-};
+}; 
 
