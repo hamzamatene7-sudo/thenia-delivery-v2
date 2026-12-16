@@ -107,3 +107,4 @@ INSERT OR IGNORE INTO settings(key,value) VALUES
  ('seat_base','50'),
  ('seat_per_km','15'),
  ('site_url','');
+    
