@@ -16,6 +16,7 @@
     .stop { background: #b91c1c; color: #fff; }
     .chk { background: #e5e7eb; color: #111; }
     #msg { margin-top: 12px; padding: 10px; border-radius: 8px; background: #f3f4f6; font-size: 14px; white-space: pre-line; }
+    .hide { display: none; }
   </style>
 </head>
 <body>
@@ -46,6 +47,13 @@
     </div>
 
     <div id="msg">أدخل الكود واضغط بدء الخدمة.</div>
+
+    <div id="bermanos" class="hide" style="margin-top:14px;border:2px solid #f59e0b;background:#fffbeb;border-radius:10px;padding:12px">
+      <div style="font-weight:800;font-size:16px">📢 إعلان برمانوس الليل (4 مقاعد)</div>
+      <div id="bermanos-info" style="font-size:14px;margin-top:4px"></div>
+      <button type="button" id="bermanos-join" style="width:100%;margin-top:10px;background:#f59e0b;color:#fff;font-weight:800;border:0;padding:12px;border-radius:8px;font-size:16px;cursor:pointer">⚡ انضم الآن للبرمانوس</button>
+      <div id="bermanos-msg" style="font-size:13px;margin-top:6px"></div>
+    </div>
   </main>
 
   <script>
@@ -75,10 +83,67 @@
         } else {
           $('msg').textContent = 'أوفلاين حالياً.';
         }
+        if (d.bermanos) drawBermanos(d.bermanos, pin);
       } catch {
         $('msg').textContent = 'تعذّر الاتصال بالخادم — جرّب بعد قليل.';
       }
     }
+
+    // ===== البرمانوس: تنبيه فوري + انضمام بالسبق =====
+    function drawBermanos(b, pin) {
+      const box = $('bermanos'), info = $('bermanos-info'), btn = $('bermanos-join'), msg = $('bermanos-msg');
+      if (!b.active) { box.classList.add('hide'); return; }
+      box.classList.remove('hide');
+      if (b.joined) {
+        info.textContent = `✅ أنت ضمن قائمة برمانوس الليلة — أولوية توزيع مضاعفة (×2 طلبيات) طوال الليل.${b.orders_taken ? `\n⚡ نقاطك الآن: ${b.orders_taken} (${b.orders_taken / 2} طلبية ×2)` : ''}`;
+        btn.classList.add('hide'); msg.textContent = '';
+      } else if (b.remaining > 0) {
+        info.textContent = `المقاعد المتبقية: ${b.remaining} من 4 — الأوائل ينضمون ويحصلون على أولوية ×2 طوال الليل.`;
+        btn.classList.remove('hide');
+        btn.onclick = () => joinBermanos(pin);
+      } else {
+        info.textContent = 'اكتملت المقاعد (4/4) — حظاً موفقاً في الإعلان القادم.';
+        btn.classList.add('hide'); msg.textContent = '';
+      }
+    }
+
+    async function joinBermanos(pin) {
+      const btn = $('bermanos-join'), msg = $('bermanos-msg');
+      btn.disabled = true; msg.textContent = '⏳ جارٍ الانضمام...';
+      try {
+        const r = await fetch('/api/driver/bermanos', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ pin })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { msg.textContent = '❌ ' + (d.error || `خطأ (${r.status})`); btn.disabled = false; return; }
+        if (d.already) { msg.textContent = '✅ أنت منضم من قبل — أولوية ×2 مفعّلة.'; btn.classList.add('hide'); return; }
+        msg.textContent = d.full
+          ? `🎉 مبروك! أنت السائق رقم ${d.position} — اكتملت القائمة (4/4) وأولويتك ×2 الليلة.`
+          : `🎉 تم الانضمام! أنت السائق رقم ${d.position} من 4 — المتبقي ${d.remaining} مقعد.`;
+        if (!d.full) { btn.disabled = false; }
+        else btn.classList.add('hide');
+      } catch {
+        msg.textContent = 'تعذّر الاتصال بالخادم — أعد المحاولة.';
+        btn.disabled = false;
+      }
+    }
+
+    // فحص دوري للتنبيه الفوري (كل 20 ثانية) — يتطلب الكود محفوظاً محلياً
+    let savedPin = '';
+    $('pin').addEventListener('input', () => { savedPin = $('pin').value.trim(); });
+    setInterval(async () => {
+      if (!savedPin) return;
+      try {
+        const r = await fetch('/api/driver/shift', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'status', pin: savedPin })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.bermanos) drawBermanos(d.bermanos, savedPin);
+      } catch { }
+    }, 20000);
 
     document.querySelectorAll('button[data-act]').forEach((b) => {
       b.onclick = () => send(b.dataset.act);
@@ -86,4 +151,3 @@
   </script>
 </body>
 </html>
- 
