@@ -107,4 +107,23 @@ INSERT OR IGNORE INTO settings(key,value) VALUES
  ('seat_base','50'),
  ('seat_per_km','15'),
  ('site_url','');
-    
+
+-- البرمانوس: قائمة سائقين الليل (4 مقاعد) — إعلان + انضمام بالسبق
+CREATE TABLE IF NOT EXISTS bermanos_nights (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  status     TEXT    NOT NULL DEFAULT 'open' CHECK (status IN ('open','full','closed')),
+  announced_by TEXT  NOT NULL DEFAULT 'admin',      -- admin | auto (تجميد سائق)
+  created_at INTEGER NOT NULL,
+  closed_at  INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_bermanos_nights ON bermanos_nights(status, created_at);
+
+CREATE TABLE IF NOT EXISTS bermanos_joins (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  night_id     INTEGER NOT NULL REFERENCES bermanos_nights(id) ON DELETE CASCADE,
+  driver_id    INTEGER NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
+  orders_taken INTEGER NOT NULL DEFAULT 0,        -- طلبيات السائق هذه الليلة (أولوية ×2)
+  joined_at    INTEGER NOT NULL,
+  UNIQUE(night_id, driver_id)
+);
+CREATE INDEX IF NOT EXISTS idx_bermanos_joins ON bermanos_joins(night_id, joined_at);
