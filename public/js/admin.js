@@ -14,13 +14,13 @@ $('pw').onkeydown = e => { if (e.key === 'Enter') $('lgo').click(); };
 let timer = null;
 function start() {
   $('login').classList.add('hide'); $('app').classList.remove('hide'); $('logout').classList.remove('hide');
-  clearInterval(timer); loadOrders(true); refreshDrivers(); loadBermanos();
+  clearInterval(timer); loadOrders(true); refreshDrivers();
   timer = setInterval(() => { loadOrders(false); refreshDrivers(); if (!$('t-night').classList.contains('hide') && !$('npools').querySelector('.dispres')) loadNight(); }, 8000);
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('hide', s.id !== 't-' + b.dataset.t));
-  ({ hoods: loadHoods, settings: loadSettings, customers: loadCustomers, orders: () => loadOrders(true), drivers: refreshDrivers, night: () => { loadNight(); loadBermanos(); } })[b.dataset.t]();
+  ({ hoods: loadHoods, settings: loadSettings, customers: loadCustomers, orders: () => loadOrders(true), drivers: refreshDrivers, night: loadNight })[b.dataset.t]();
 });
 Object.keys(STATUS_AR).forEach(k => $('fstatus').append(el('option', { value: k, textContent: STATUS_AR[k] })));
 $('fstatus').onchange = $('reload').onclick = () => loadOrders(true);
@@ -196,40 +196,6 @@ $('dadd').onclick = async () => {
   $('derr').textContent = '';
   try { await A('drivers', jbody('POST', { name: $('dn').value, phone: $('dp').value, role: $('dr').value, pin: $('dk').value })); ['dn', 'dp', 'dk'].forEach(i => $(i).value = ''); refreshDrivers(); }
   catch (e) { $('derr').textContent = '❌ ' + e.message; }
-};
-
-// ---------- البرمانوس ----------
-function bermanosCard(n, openNow) {
-  const c = el('div', { className: 'card' });
-  const st = openNow ? '🟢 الإعلان مفتوح الآن' : { full: '✅ اكتملت (4/4)', closed: '⛔ مغلقة' }[n.status] || n.status;
-  c.append(el('div', { className: 'kv2' }, el('b', { textContent: `ليلة #${n.id}` }), ' ', el('span', { className: 'tag ' + (openNow ? 'g' : 'r'), textContent: st }),
-    el('span', { textContent: n.announced_by === 'auto' ? ' — تلقائي (تجميد سائق)' : ' — يدوي' })));
-  c.append(el('div', { className: 'kv2', textContent: `👥 المنضمون: ${n.drivers.length}/4 — ⏰ ${hhmm(n.created_at)}` }));
-  n.drivers.forEach((d, i) => c.append(el('div', { className: 'kv2', textContent: `${i + 1}. ${d.name} — ${hhmm(d.joined_at)}${d.orders_taken ? ` — ⚡ ${d.orders_taken} نقطة (×${d.orders_taken / 2} طلبية)` : ''}` })));
-  return c;
-}
-async function loadBermanos() {
-  const box = $('bermanos-box');
-  try {
-    const d = await A('bermanos');
-    box.textContent = '';
-    if (d.open) {
-      box.append(el('div', { className: 'msg', textContent: `📢 إعلان قائم الآن — المتبقي ${d.open.remaining} من 4 مقاعد` }));
-      box.append(bermanosCard(d.open, true));
-    } else box.append(el('div', { className: 'msg', textContent: 'لا يوجد إعلان برمانوس قائماً حالياً' }));
-    if (d.history.length) box.append(el('h3', { textContent: '📜 آخر الإعلانات' }), ...d.history.map(n => bermanosCard(n, false)));
-  } catch (e) { box.textContent = '❌ ' + e.message; }
-}
-$('bannounce').onclick = async () => {
-  $('berr').textContent = '';
-  try { await A('bermanos/announce', jbody('POST', {})); loadBermanos(); }
-  catch (e) { $('berr').textContent = '❌ ' + e.message; }
-};
-$('bclose').onclick = async () => {
-  $('berr').textContent = '';
-  if (!confirm('إغلاق إعلان البرمانوس الحالي؟')) return;
-  try { await A('bermanos/close', jbody('POST', {})); loadBermanos(); }
-  catch (e) { $('berr').textContent = '❌ ' + e.message; }
 };
 
 // ---------- التجميع الليلي ----------
