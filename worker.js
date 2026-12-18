@@ -274,6 +274,8 @@ function publicOrder(o, S, withToken) {
     free_delivery: !!t.free_delivery && o.fee_override == null, total: t.total,
     has_photo: !!o.photo_file_id,
     alt: { state: o.alt_state, name: o.alt_name, price: o.alt_price, note: o.alt_note, has_photo: !!o.alt_file_id, new_total: altT ? altT.total : null, new_fee: altT ? altT.fee : null },
+    driver_loc: (o.assigned_driver_id && o.status === 'on_the_way' && o.driver_lat != null)
+      ? { lat: o.driver_lat, lng: o.driver_lng, at: o.driver_loc_at } : null,
     can_edit: o.status === 'pending', created_at: o.created_at, updated_at: o.updated_at
   };
 }
@@ -504,7 +506,18 @@ async function adminOrders(req, env, url) {
     ? await env.DB.prepare('SELECT * FROM orders WHERE status=? ORDER BY id DESC LIMIT 150').bind(st).all()
     : await env.DB.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 150').all()).results || [];
   const S = await getSettings(env);
-  return json({ orders: rows.map(o => ({ ...publicOrder(o, S, true), tg_ok: !!o.tg_ok })), base: siteBase(env, S, req) });
+  const ratings = rows.length ? ((await env.DB.prepare(
+    `SELECT r.*, d.name AS driver_name FROM driver_ratings r LEFT JOIN drivers d ON d.id=r.driver_id
+      WHERE r.order_id IN (${rows.map(() => '?').join(',')})`).bind(...rows.map(r => r.id)).all()).results || []) : [];
+  const rateByOrder = new Map(ratings.map(r => [r.order_id, r]));
+  return json({
+    orders: rows.map(o => {
+      const r = rateByOrder.get(o.id);
+      return { ...publicOrder(o, S, true), tg_ok: !!o.tg_ok, assigned_driver_id: o.assigned_driver_id || null,
+        rating: r ? { manners: r.manners, speed: r.speed, item_match: r.item_match, comment: r.comment, driver_name: r.driver_name } : null };
+    }),
+    base: siteBase(env, S, req)
+  });
 }
 
 async function adminPatchOrder(req, env, code) {
@@ -558,6 +571,130 @@ async function adminAlt(req, env, code) {
   return json({ ok: true, order: publicOrder(o, S, true) });
 }
 
+// ---------------------------------------------------------------- إسناد الطلبية للسائق (من الإدارة)
+async function adminAssignOrder(req, env, code) {
+  const b = await req.json().catch(() => ({}));
+  const driverId = Number(b.driver_id);
+  if (!Number.isInteger(driverId)) throw bad('اختر السائق');
+  const o = await getOrder(env, code);
+  if (!o) throw bad('الطلب غير موجود', 404);
+  if (['delivered', 'cancelled'].includes(o.status)) throw bad('الطلب منتهٍ، لا يمكن إسناده');
+  const t = now();
+  const drv = await env.DB.prepare(
+    'SELECT id,name,phone FROM drivers WHERE id=? AND is_active=1 AND is_online=1 AND online_until > ?').bind(driverId, t).first();
+  if (!drv) throw bad('هذا السائق غير متصل الآن — حدّث القائمة', 409);
+  const u = await env.DB.prepare(
+    `UPDATE orders SET assigned_driver_id=?, assigned_at=?, status='on_the_way', updated_at=?
+      WHERE id=? AND status NOT IN ('delivered','cancelled')`).bind(drv.id, t, t, o.id).run();
+  if (!u.meta.changes) throw bad('تعذر الإسناد — حالة الطلب تغيّرت', 409);
+  await ev(env, o.id, 'admin', 'assigned', `driver=${drv.name} (#${drv.id})`);
+  const S = await getSettings(env), base = siteBase(env, S, req);
+  const fresh = await getOrder(env, o.code);
+  await refreshTg(env, fresh, S, base);
+  if (await tgConfigured(env)) {
+    await tg(env, 'sendMessage', {
+      chat_id: env.TELEGRAM_CHAT_ID, parse_mode: 'HTML', disable_web_page_preview: true,
+      text: `📤 <b>تم إسناد الطلب ${esc(fresh.code)} للسائق ${esc(drv.name)}</b>\n🛵 الحالة: في الطريق مع السائق\n🔗 ${trackUrl(base, fresh)}`
+    }).catch(() => {});
+  }
+  return json({ ok: true, order: publicOrder(fresh, S, true) });
+}
+
+// ---------------------------------------------------------------- حساب السائق + طلبياته + التتبع الحيّ + التسليم
+const DRIVER_SHARE = 0.8;   // نصيب السائق 80% — مستحقات الإدارة 20%
+const orderFee = (o, S) => {
+  const t = totals(o, S);
+  return t.fee;
+};
+
+async function driverDashboard(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const d = await driverByPin(req, env, b.pin);
+  const t = now(), today = algiers(t).date;
+  const S = await getSettings(env);
+  const feeOf = o => orderFee(o, S);
+  const cols = `id, code, service, status, items_total, fee_base, fee_override, free_delivery, seats,
+            pickup_lat, pickup_lng, pickup_label, drop_lat, drop_lng, drop_label, note, driver_lat, driver_lng, created_at`;
+  const done = (await env.DB.prepare(
+    `SELECT ${cols} FROM orders WHERE assigned_driver_id=? AND status='delivered'
+       AND updated_at >= COALESCE((SELECT MIN(started_at) FROM driver_shifts WHERE driver_id=? AND shift_date=?), ?)
+       ORDER BY id DESC LIMIT 100`).bind(d.id, d.id, today, t - 86400).all()).results || [];
+  const active = (await env.DB.prepare(
+    `SELECT ${cols} FROM orders WHERE assigned_driver_id=? AND status IN ('accepted','on_the_way')
+       ORDER BY id DESC LIMIT 20`).bind(d.id).all()).results || [];
+  const pub = o => ({ code: o.code, service: o.service, status: o.status, seats: o.seats,
+    pickup: o.pickup_lat != null ? { lat: o.pickup_lat, lng: o.pickup_lng, label: o.pickup_label } : null,
+    drop: o.drop_lat != null ? { lat: o.drop_lat, lng: o.drop_lng, label: o.drop_label } : null,
+    note: o.note, fee: feeOf(o), share: Math.round(feeOf(o) * DRIVER_SHARE), driver_loc: o.driver_lat != null ? { lat: o.driver_lat, lng: o.driver_lng } : null });
+  const earned = done.reduce((s, o) => s + feeOf(o) * DRIVER_SHARE, 0);
+  const dues = done.reduce((s, o) => s + feeOf(o) * (1 - DRIVER_SHARE), 0);
+  const rate = (await env.DB.prepare(
+    'SELECT AVG((manners + speed) / 2.0) AS avg FROM driver_ratings WHERE driver_id=?').bind(d.id).first()).avg;
+  return json({
+    ok: true, name: d.name, today,
+    summary: { done_count: done.length, earned_dzd: Math.round(earned), dues_dzd: Math.round(dues), rating: rate ? Math.round(rate * 10) / 10 : null },
+    active_orders: active.map(pub),
+    done_orders: done.slice(0, 20).map(pub)
+  });
+}
+
+// تحديث موقع السائق الحيّ (كل 10 ثوانٍ من هاتفه) — للطلبية الجارية فقط
+async function driverLocate(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const d = await driverByPin(req, env, b.pin);
+  const lat = Number(b.lat), lng = Number(b.lng);
+  if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) throw bad('إحداثيات غير صالحة');
+  const t = now();
+  await env.DB.prepare(
+    `UPDATE orders SET driver_lat=?, driver_lng=?, driver_loc_at=? WHERE assigned_driver_id=? AND status='on_the_way'`)
+    .bind(lat, lng, t, d.id).run();
+  return json({ ok: true });
+}
+
+// تسليم السائق واستلام المبلغ (زر ✅ من صفحة السائق)
+async function driverDeliver(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const d = await driverByPin(req, env, b.pin);
+  const o = await getOrder(env, b.code);
+  if (!o || o.assigned_driver_id !== d.id) throw bad('هذه الطلبية غير مسندة إليك', 404);
+  if (o.status === 'delivered') return json({ ok: true, already: true });
+  if (o.status !== 'on_the_way' && o.status !== 'accepted') throw bad('لا يمكن تسليم طلب بحالته الحالية', 409);
+  const S = await getSettings(env), base = siteBase(env, S, req);
+  const n = await setStatus(env, o, 'delivered', 'driver:' + d.name);
+  await refreshTg(env, n, S, base);
+  if (await tgConfigured(env)) {
+    await tg(env, 'sendMessage', {
+      chat_id: env.TELEGRAM_CHAT_ID, parse_mode: 'HTML',
+      text: `🏁 <b>السائق ${esc(d.name)} سلّم الطلب ${esc(n.code)} واستلم المبلغ</b>\\n💰 الإجمالي: ${money(totals(n, S).total)}`
+    }).catch(() => {});
+  }
+  return json({ ok: true, order: publicOrder(n, S, true) });
+}
+
+async function customerRate(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const o = await customerOrder(env, req, b.id, b.k, b.phone);
+  if (o.status !== 'delivered') throw bad('يمكن التقييم بعد التسليم فقط');
+  const clamp = v => Math.min(5, Math.max(1, Math.round(Number(v))));
+  const manners = clamp(b.manners), speed = clamp(b.speed);
+  if (!Number.isFinite(Number(b.manners)) || !Number.isFinite(Number(b.speed))) throw bad('قيّم بالنجوم من 1 إلى 5');
+  const item_match = b.item_match === 'note' ? 'note' : 'yes';
+  const comment = String(b.comment || '').trim().slice(0, 500) || null;
+  const dup = await env.DB.prepare('SELECT 1 AS x FROM driver_ratings WHERE order_id=?').bind(o.id).first();
+  if (dup) throw bad('قيّمت هذا الطلب من قبل، شكراً لك');
+  await env.DB.prepare(
+    `INSERT INTO driver_ratings(order_id, driver_id, manners, speed, item_match, comment, created_at) VALUES(?,?,?,?,?,?,?)`)
+    .bind(o.id, o.assigned_driver_id || null, manners, speed, item_match, comment, now()).run();
+  await ev(env, o.id, 'customer', 'rated', `${manners}/${speed}/${item_match}`);
+  if (await tgConfigured(env)) {
+    await tg(env, 'sendMessage', {
+      chat_id: env.TELEGRAM_CHAT_ID, parse_mode: 'HTML',
+      text: `⭐ <b>تقييم جديد للطلب ${esc(o.code)}</b>${o.assigned_driver_id ? ' (سائق #' + o.assigned_driver_id + ')' : ''}\\n🤝 التعامل: ${'⭐'.repeat(manners)}\\n⚡ السرعة: ${'⭐'.repeat(speed)}\\n📦 المطابقة: ${item_match === 'yes' ? '✅ مطابقة 100%' : '⚠️ ملاحظة'}${comment ? '\\n💬 ' + esc(comment) : ''}`
+    }).catch(() => {});
+  }
+  return json({ ok: true });
+}
+
 function hoodBody(b) {
   const name = String(b.name || '').trim().slice(0, 60);
   const lat = Number(b.lat), lng = Number(b.lng), fee = Math.floor(num(b.fee, -1));
@@ -567,11 +704,11 @@ function hoodBody(b) {
   return { name, lat, lng, fee, active: b.active === 0 || b.active === false ? 0 : 1, sort: Math.floor(num(b.sort_order, 0)) };
 }
 
-async function adminRoutes(req, env, path) {
+async function adminRoutes(req, env, url, path) {
   await requireAdmin(req, env);
   const method = req.method;
   let m;
-  if (path === '/api/admin/orders' && method === 'GET') return adminOrders(req, env, new URL(req.url));
+  if (path === '/api/admin/orders' && method === 'GET') return adminOrders(req, env, url);
   if ((m = path.match(/^\/api\/admin\/orders\/([A-Za-z0-9-]+)$/)) && method === 'PATCH') return adminPatchOrder(req, env, m[1]);
   if ((m = path.match(/^\/api\/admin\/orders\/([A-Za-z0-9-]+)\/alt$/)) && method === 'POST') return adminAlt(req, env, m[1]);
 
@@ -637,6 +774,7 @@ async function adminRoutes(req, env, path) {
   }
   // ---- البرمانوس
   if (path === '/api/admin/bermanos' && method === 'GET') return adminBermanos(env);
+  if ((m = path.match(/^\/api\/admin\/orders\/([A-Za-z0-9-]+)\/assign$/)) && method === 'POST') return adminAssignOrder(req, env, m[1]);
   if (path === '/api/admin/bermanos/announce' && method === 'POST') return json({ ok: true, open: await bermanosAnnounce(env, 'admin', null) });
   if (path === '/api/admin/bermanos/close' && method === 'POST') {
     await env.DB.prepare(`UPDATE bermanos_nights SET status='closed', closed_at=? WHERE status='open'`).bind(now()).run();
@@ -647,7 +785,6 @@ async function adminRoutes(req, env, path) {
   if ((m = path.match(/^\/api\/admin\/night-pools\/(\d+)\/dispatch$/)) && method === 'POST') return adminDispatchPool(req, env, Number(m[1]));
   throw bad('مسار غير موجود', 404);
 }
-
 
 // =====================================================================
 //  حضور السائقين + التجميع الليلي  (إضافة — لا تمسّ تيليغرام ولا الـ Webhook)
@@ -767,7 +904,7 @@ async function adminAddDriver(req, env) {
   if (await env.DB.prepare('SELECT 1 AS x FROM drivers WHERE pin_hash=?').bind(h).first()) throw dup;
   let r;
  try { r= await env.DB.prepare('INSERT INTO drivers(name,phone,role,pin_hash,created_at) VALUES(?,?,?,?,?)').bind(name, phone, b.role, h, now()).run(); }
-   
+    
   catch (e) { if (/UNIQUE/i.test(e.message)) throw dup; throw e; }
   return json({ ok: true, id: r.meta.last_row_id });
 }
@@ -1330,6 +1467,11 @@ async function vipCustomerMe(req, env) {
   });
 }
 
+
+
+
+
+
 const PAGES = { '/': '/index.html', '/track': '/track.html', '/admin': '/admin.html', '/order': '/order.html' };
 
 export default {
@@ -1362,13 +1504,20 @@ export default {
         if (path === '/api/order' && req.method === 'POST') return await createOrder(req, env, url);
         if (path === '/api/track' && req.method === 'GET') {
           const o = await customerOrder(env, req, url.searchParams.get('id'), url.searchParams.get('k'), url.searchParams.get('phone'));
-          return json({ order: publicOrder(o, await getSettings(env), true) });
+          const S2 = await getSettings(env);
+          const pub = publicOrder(o, S2, true);
+          if (o.status === 'delivered') pub.rated = !!(await env.DB.prepare('SELECT 1 AS x FROM driver_ratings WHERE order_id=?').bind(o.id).first());
+          return json({ order: pub });
         }
         if (path === '/api/track/update' && req.method === 'POST') return await customerUpdate(req, env);
         if (path === '/api/photo' && req.method === 'GET') return await servePhoto(req, env, url);
         if (path === '/api/availability' && req.method === 'GET') return await availability(env);
         if (path === '/api/driver/shift' && req.method === 'POST') return await driverShift(req, env);
         if (path === '/api/driver/bermanos' && req.method === 'POST') return await driverJoinBermanos(req, env);
+        if (path === '/api/driver/dashboard' && req.method === 'POST') return await driverDashboard(req, env);
+        if (path === '/api/driver/locate' && req.method === 'POST') return await driverLocate(req, env);
+        if (path === '/api/driver/deliver' && req.method === 'POST') return await driverDeliver(req, env);
+        if (path === '/api/rate' && req.method === 'POST') return await customerRate(req, env);
         if (path === '/api/night-pools' && req.method === 'GET') return await nightPoolsPublic(env);
         { const nm = path.match(/^\/api\/night-pools\/(\d+)\/book$/); if (nm && req.method === 'POST') return await bookNightPool(req, env, Number(nm[1])); }
       if (path === '/api/partner/topup' && req.method === 'POST') return await partnerGoRasidiTopup(req, env);
@@ -1386,9 +1535,9 @@ export default {
         
       }
       
-          
+        
+      
 
-  
     
       // الواجهة الثابتة
       const target = PAGES[path] ? new URL(PAGES[path], url) : url;
@@ -1397,11 +1546,7 @@ export default {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
       console.log('unhandled', e.stack || e.message);
       return json({ error: 'خطأ داخلي في الخادم' }, 500);
-
-
-
     }
   }
 };
 
- 
