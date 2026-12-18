@@ -146,3 +146,145 @@ CREATE TABLE IF NOT EXISTS driver_ratings (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_ratings_driver ON driver_ratings(driver_id);
+
+-- 🎮 بلاي ستيشن: أجهزة + حجوزات + أسئلة الزبائن
+CREATE TABLE IF NOT EXISTS ps_consoles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  label TEXT NOT NULL,
+  games TEXT NOT NULL DEFAULT '',
+  price_hour INTEGER NOT NULL DEFAULT 200,
+  status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available','busy','maintenance')),
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ps_bookings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref TEXT NOT NULL UNIQUE,
+  console_id INTEGER REFERENCES ps_consoles(id) ON DELETE SET NULL,
+  customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL,
+  game TEXT, hours INTEGER NOT NULL DEFAULT 1, total INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','done','cancelled')),
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ps_questions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_name TEXT NOT NULL, phone TEXT NOT NULL, question TEXT NOT NULL,
+  answered INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+);
+
+-- 🏠 عقارات وكراء سيارات (MTN-XXXX)
+CREATE TABLE IF NOT EXISTS properties (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL CHECK (kind IN ('sale_home','rent_home','rent_shop','car_rent')),
+  title TEXT NOT NULL, details TEXT, price INTEGER NOT NULL DEFAULT 0,
+  contact_phone TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS property_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  property_id INTEGER REFERENCES properties(id) ON DELETE SET NULL,
+  customer_name TEXT NOT NULL, phone TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL
+);
+
+-- 💳 محفظة رصيد Go (GO-XXXXXX) + طلبات الشحن
+CREATE TABLE IF NOT EXISTS go_cards (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  phone TEXT, balance_dzd INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS go_topup_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  card_code TEXT NOT NULL, phone TEXT NOT NULL, amount_dzd INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  created_at INTEGER NOT NULL
+);
+
+-- 💰 تجميد مستحقات الإدارة 20% (تلقائي منتصف الليل)
+CREATE TABLE IF NOT EXISTS driver_payouts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  driver_id INTEGER NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
+  payout_date TEXT NOT NULL, dues_dzd INTEGER NOT NULL DEFAULT 0,
+  orders_count INTEGER NOT NULL DEFAULT 0, frozen INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
+  UNIQUE(driver_id, payout_date)
+);
+
+-- 👥 المشرفون (24/24)
+CREATE TABLE IF NOT EXISTS supervisors (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL, phone TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL
+);
+
+-- 🛣️ النقل بين الولايات وسيارات الأجرة (Inter-Wilaya Taxi)
+CREATE TABLE IF NOT EXISTS iw_routes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  wilaya TEXT NOT NULL,
+  price_oneway INTEGER NOT NULL DEFAULT 0,
+  price_round_quick INTEGER NOT NULL DEFAULT 0,
+  price_round_wait INTEGER NOT NULL DEFAULT 0,
+  meeting_point TEXT,
+  depart_time TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS iw_taxies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  car TEXT NOT NULL DEFAULT '',
+  telegram_chat_id TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS iw_bookings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref TEXT NOT NULL UNIQUE,
+  route_id INTEGER REFERENCES iw_routes(id) ON DELETE SET NULL,
+  trip_type TEXT NOT NULL CHECK (trip_type IN ('oneway','round_quick','round_wait')),
+  smoking TEXT NOT NULL DEFAULT 'no' CHECK (smoking IN ('no','yes')),
+  music TEXT NOT NULL DEFAULT 'none' CHECK (music IN ('none','calm')),
+  stopover TEXT,
+  seats INTEGER NOT NULL DEFAULT 1,
+  ac INTEGER NOT NULL DEFAULT 0,
+  luggage INTEGER NOT NULL DEFAULT 0,
+  customer_name TEXT NOT NULL,
+  customer_phone TEXT NOT NULL,
+  price_dzd INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','assigned','done','cancelled')),
+  assigned_taxi_id INTEGER REFERENCES iw_taxies(id),
+  created_at INTEGER NOT NULL
+);
+
+-- 🚖 طاكسي خاص / VTC — أصحاب السيارات المعتمدون + حجوزات مع السائق
+CREATE TABLE IF NOT EXISTS vtc_cars (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  car_model TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'comfort' CHECK (category IN ('eco','comfort','family')),
+  ac INTEGER NOT NULL DEFAULT 1,
+  music INTEGER NOT NULL DEFAULT 1,
+  telegram_chat_id TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS vtc_bookings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref TEXT NOT NULL UNIQUE,
+  booking_type TEXT NOT NULL CHECK (booking_type IN ('oneway','round','full_day')),
+  wait_hours INTEGER NOT NULL DEFAULT 0,
+  dest_wilaya TEXT NOT NULL,
+  depart_date TEXT NOT NULL,
+  depart_time TEXT NOT NULL,
+  origin_lat REAL, origin_lng REAL, origin_label TEXT,
+  category TEXT NOT NULL DEFAULT 'comfort' CHECK (category IN ('eco','comfort','family')),
+  ac INTEGER NOT NULL DEFAULT 1,
+  music TEXT NOT NULL DEFAULT 'quiet' CHECK (music IN ('quiet','allowed')),
+  customer_name TEXT NOT NULL,
+  customer_phone TEXT NOT NULL,
+  price_dzd INTEGER,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','confirmed','cancelled')),
+  car_id INTEGER REFERENCES vtc_cars(id),
+  confirmed_at INTEGER,
+  created_at INTEGER NOT NULL
+);
