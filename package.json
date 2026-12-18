@@ -1,12 +1,5 @@
 {
   "name": "thenia-delivery-v2",
   "version": "1.0.0",
-  "lockfileVersion": 2,
-  "requires": true,
-  "packages": {
-    "": {
-      "name": "thenia-delivery-v2",
-      "version": "1.0.0"
-    }
-  }
+  "private": true
 }
