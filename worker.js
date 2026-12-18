@@ -196,6 +196,34 @@ function orderKeyboard(o, S, base) {
 
 async function tgConfigured(env) { return !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID); }
 
+// ---------------------------------------------------------------- 🤖 توجيه تلقرام الذكي — 5 بوتات مستقلة حسب القسم
+// السروس: TG_ADMIN (المدير العام — رقابة مالية كاملة) · TG_STAFF (فريق الإدارة — تقرير ليلي بلا حصة المدير)
+// TG_DRIVERS (طلبيات التوصيل + VIP مخفي) · TG_PS (بلايستيشن) · TG_PARTNERS (محلات thenya go)
+const maskDz = p => /^0\d{8,9}$/.test(p) ? p.slice(0, 2) + '••••••' + p.slice(-2) : p;
+const BOT_DEFS = {
+  admin:   { token: 'TG_ADMIN_TOKEN',    chat: 'TG_ADMIN_CHAT_ID' },
+  staff:   { token: 'TG_STAFF_TOKEN',    chat: 'TG_STAFF_CHAT_ID' },
+  drivers: { token: 'TG_DRIVERS_TOKEN',  chat: 'TG_DRIVERS_CHAT_ID' },
+  ps:      { token: 'TG_PS_TOKEN',       chat: 'TG_PS_CHAT_ID' },
+  partners:{ token: 'TG_PARTNERS_TOKEN', chat: 'TG_PARTNERS_CHAT_ID' }
+};
+// الإرسال غير مُعطِّل دائماً: fallback للبوت الرئيسي عند غياب السر المخصص
+async function bot(env, name) {
+  const d = BOT_DEFS[name];
+  if (d && env[d.token] && env[d.chat]) return { token: env[d.token], chat: env[d.chat] };
+  return (await tgConfigured(env)) ? { token: env.TELEGRAM_BOT_TOKEN, chat: env.TELEGRAM_CHAT_ID } : null;
+}
+async function botSend(env, name, text, opts = {}) {
+  try {
+    const b = await bot(env, name);
+    if (!b) return false;
+    await tg(env, 'sendMessage', { chat_id: b.chat, parse_mode: 'HTML', disable_web_page_preview: true, ...opts, text });
+    return true;
+  } catch (e) { console.log('botSend[' + name + ']', e.message); return false; }
+}
+// الطلبات التجارية للسائقين: أرقام الزبائن مقنّعة 06••••••90
+const driversText = t => String(t || '').replace(/0\d{8,9}/g, m => maskDz(m));
+
 async function sendOrderToTelegram(env, o, S, base, photo) {
   // شارة أولوية ×2 على الطلب أثناء ليلة برمانوس النشطة
   const bn = await bermanosActiveNight(env);
@@ -367,6 +395,10 @@ async function createOrder(req, env, url) {
       const r = await sendOrderToTelegram(env, o, S, base, photo);
       await env.DB.prepare('UPDATE orders SET tg_message_id=?, photo_file_id=?, tg_has_photo=?, tg_ok=1 WHERE id=?').bind(r.message_id, r.file_id, r.has_photo, id).run();
       tgOk = true;
+      // بوت المدير العام: نسخة رقابية بأرقام كاملة لكل طلب جديد
+      await botSend(env, 'admin', `🆕 <b>طلب جديد ${esc(code)}</b> — ${SERVICES[service]}\n👤 ${esc(name)} — ${intl(phone)}\n💰 الإجمالي: ${money(t.total)}\n🔗 ${trackUrl(base, o)}`);
+      // بوت السائقين: نسخة العمل بأرقام مقنّعة (06••••••90)
+      await botSend(env, 'drivers', driversText(`🛵 <b>طلبية جاهزة ${esc(code)}</b> — ${SERVICES[service]}\n📍 ${esc(drop.label || 'ثنية الحد')}\n💰 الأجرة: ${money(t.fee)}\n📞 الزبون: ${maskDz(phone)}\n🔗 ${trackUrl(base, o)}`));
     } catch (e) {
       console.log('sendOrderToTelegram failed', e.message);
       await ev(env, id, 'system', 'telegram_failed', e.message.slice(0, 200));
@@ -671,6 +703,432 @@ async function driverDeliver(req, env) {
   return json({ ok: true, order: publicOrder(n, S, true) });
 }
 
+// =====================================================================
+//  الخدمات الموحّدة: 🎮 بلاي ستيشن · 🏠 عقارات وسيارات · 💳 محفظة Go
+// =====================================================================
+const REF = {
+  ps: () => 'PS-' + randHex(4).toUpperCase(),
+  mtn: () => 'MTN-' + (1000 + Math.floor(Math.random() * 9000)),
+  go: () => 'GO-' + String(Math.floor(100000 + Math.random() * 900000))
+};
+
+// ---------- 🎮 بلاي ستيشن ----------
+async function psPublic(env) {
+  const consoles = (await env.DB.prepare('SELECT * FROM ps_consoles ORDER BY id').all()).results || [];
+  const t = now();
+  const busyCount = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ps_bookings WHERE status='confirmed' AND created_at + hours * 3600 > ?`).bind(t).first()).n;
+  return json({
+    consoles: consoles.map(c => ({ id: c.id, label: c.label, games: c.games ? c.games.split('|') : [], price_hour: c.price_hour, status: c.status })),
+    available_count: consoles.filter(c => c.status === 'available').length,
+    busy_count: busyCount
+  });
+}
+
+async function psBook(req, env) {
+  if (!(await limit(env, 'psb:' + ipOf(req), 6, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const name = String(b.name || '').trim().slice(0, 60);
+  if (name.length < 2) throw bad('اكتب اسمك');
+  const phone = normPhone(b.phone); if (!phone) throw bad('رقم الهاتف غير صالح');
+  const hours = Math.min(6, Math.max(1, Math.floor(num(b.hours, 1))));
+  const game = String(b.game || '').trim().slice(0, 60) || null;
+  const c = await env.DB.prepare('SELECT * FROM ps_consoles WHERE id=? AND status=\'available\'').bind(Number(b.console_id)).first();
+  if (!c) throw bad('اختر جهازاً متوفراً', 409);
+  const total = c.price_hour * hours;
+  const ref = REF.ps();
+  const r = await env.DB.prepare(
+    `INSERT INTO ps_bookings(ref,console_id,customer_name,customer_phone,game,hours,total,created_at) VALUES(?,?,?,?,?,?,?,?)`)
+    .bind(ref, c.id, name, phone, game, hours, total, now()).run();
+  await env.DB.prepare(`UPDATE ps_consoles SET status='busy' WHERE id=?`).bind(c.id).run();
+  if (await tgConfigured(env)) {
+    await botSend(env, 'ps', `🎮 <b>حجز بلاي ستيشن ${esc(ref)}</b>\n🕹 الجهاز: ${esc(c.label)}\n👤 ${esc(name)} — ${intl(phone)}\n⏱ ${hours} سا — 💰 ${money(total)}${game ? '\n🎮 اللعبة: ' + esc(game) : ''}`);
+  }
+  return json({
+    ok: true, ref, total, hours, console: c.label, game,
+    receipt: { ref, name, phone, device: c.label, hours, total, game, serial: 'MTN-PS-' + r.meta.last_row_id, created_at: now() }
+  }, 201);
+}
+
+async function psAsk(req, env) {
+  if (!(await limit(env, 'psq:' + ipOf(req), 5, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const name = String(b.name || '').trim().slice(0, 60), q = String(b.question || '').trim().slice(0, 300);
+  const phone = normPhone(b.phone);
+  if (name.length < 2 || !phone || q.length < 3) throw bad('اكتب اسمك وسؤالك ورقم هاتفك');
+  await env.DB.prepare('INSERT INTO ps_questions(customer_name,phone,question,created_at) VALUES(?,?,?,?)').bind(name, phone, q, now()).run();
+  await botSend(env, 'ps', `❓ <b>سؤال بلاي ستيشن</b>\n👤 ${esc(name)} — ${intl(phone)}\n💬 ${esc(q)}`);
+  return json({ ok: true });
+}
+
+// ---------- 🏠 عقارات وسيارات ----------
+const PROP_KIND = { sale_home: '🏠 بيع سكن', rent_home: '🔑 كراء سكن', rent_shop: '🏪 كراء محل', car_rent: '🚗 كراء سيارة' };
+
+async function propPublic(env) {
+  const rows = (await env.DB.prepare('SELECT id,ref,kind,title,details,price,contact_phone,created_at FROM properties WHERE active=1 ORDER BY id DESC LIMIT 100').all()).results || [];
+  return json({ properties: rows.map(p => ({ ...p, kind_ar: PROP_KIND[p.kind] || p.kind })) });
+}
+
+async function propRequest(req, env) {
+  if (!(await limit(env, 'prq:' + ipOf(req), 6, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const name = String(b.name || '').trim().slice(0, 60), phone = normPhone(b.phone), note = String(b.note || '').trim().slice(0, 300) || null;
+  if (name.length < 2 || !phone) throw bad('اكتب اسمك ورقم هاتفك');
+  const pid = b.property_id ? Number(b.property_id) : null;
+  if (pid && !(await env.DB.prepare('SELECT 1 AS x FROM properties WHERE id=? AND active=1').bind(pid).first())) throw bad('الإعلان غير متوفر', 404);
+  await env.DB.prepare('INSERT INTO property_requests(property_id,customer_name,phone,note,created_at) VALUES(?,?,?,?,?)').bind(pid, name, phone, note, now()).run();
+  if (await tgConfigured(env)) {
+    await tg(env, 'sendMessage', {
+      chat_id: env.TELEGRAM_CHAT_ID, parse_mode: 'HTML',
+      text: `🏠 <b>طلب معاينة عقار/سيارة</b>${pid ? '\n🏷 الإعلان: MTN-' + pid : ''}\n👤 ${esc(name)} — ${intl(phone)}${note ? '\n💬 ' + esc(note) : ''}`
+    }).catch(() => {});
+  }
+  return json({ ok: true });
+}
+
+// ---------- 💳 محفظة رصيد Go ----------
+async function goBalance(req, env) {
+  if (!(await limit(env, 'gob:' + ipOf(req), 15, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const code = String(b.code || '').trim().toUpperCase();
+  if (!/^GO-\d{6}$/.test(code)) throw bad('اكتب رمز البطاقة بالشكل GO-XXXXXX');
+  const c = await env.DB.prepare('SELECT code, phone, balance_dzd, active FROM go_cards WHERE code=?').bind(code).first();
+  if (!c || !c.active) throw bad('البطاقة غير موجودة أو موقوفة', 404);
+  const shops = (await env.DB.prepare('SELECT ref, name, area, discount_pct FROM go_partners WHERE active=1 ORDER BY name').all()).results || [];
+  return json({ code: c.code, phone: c.phone ? c.phone.slice(0, 4) + '****' + c.phone.slice(-2) : null, balance_dzd: c.balance_dzd, shops });
+}
+
+async function goTopupRequest(req, env) {
+  if (!(await limit(env, 'got:' + ipOf(req), 5, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const code = String(b.code || '').trim().toUpperCase(), phone = normPhone(b.phone);
+  const amount = Math.floor(num(b.amount_dzd));
+  if (!/^GO-\d{6}$/.test(code)) throw bad('اكتب رمز البطاقة بالشكل GO-XXXXXX');
+  if (!phone) throw bad('رقم الهاتف غير صالح');
+  if (amount < 100 || amount > 10000) throw bad('مبلغ الشحن بين 100 و 10000 دج');
+  if (!(await env.DB.prepare('SELECT 1 AS x FROM go_cards WHERE code=? AND active=1').bind(code).first())) throw bad('البطاقة غير موجودة أو موقوفة', 404);
+  await env.DB.prepare('INSERT INTO go_topup_requests(card_code,phone,amount_dzd,created_at) VALUES(?,?,?,?)').bind(code, phone, amount, now()).run();
+  await botSend(env, 'admin', `💳 <b>طلب شحن رصيد Go</b>\n🎫 ${esc(code)}\n👤 ${intl(phone)}\n💰 المبلغ: ${money(amount)}`);
+  await botSend(env, 'partners', `💳 <b>طلب شحن رصيد Go</b>\n🎫 ${esc(code)}\n👤 ${intl(phone)}\n💰 المبلغ: ${money(amount)}`);
+  return json({ ok: true, message: 'تم تسجيل طلب شحنك — سيتصل بك المدير لتأكيده.' });
+}
+
+// ---------- 🛣️ النقل بين الولايات وسيارات الأجرة ----------
+const IW_TRIP_AR = { oneway: 'ذهاب فقط', round_quick: 'ذهاب وإياب (ثام ثام — عودة فورية)', round_wait: 'ذهاب وإياب (تطوّل — مع انتظار السائق)' };
+const iwPrice = (r, t) => t === 'oneway' ? r.price_oneway : t === 'round_quick' ? r.price_round_quick : r.price_round_wait;
+
+async function iwRoutesPublic(env) {
+  const rows = (await env.DB.prepare('SELECT id, wilaya, price_oneway, price_round_quick, price_round_wait, meeting_point, depart_time FROM iw_routes WHERE active=1 ORDER BY wilaya').all()).results || [];
+  return json({ routes: rows });
+}
+
+async function iwSettings(env) {
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key='iw_commission_pct'`).first();
+  return Math.min(90, Math.max(0, Math.floor(num(row && row.value, 20))));
+}
+
+async function iwBook(req, env) {
+  if (!(await limit(env, 'iwb:' + ipOf(req), 5, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const name = String(b.name || '').trim().slice(0, 60), phone = normPhone(b.phone);
+  if (name.length < 2 || !phone) throw bad('اكتب اسمك ولقبك ورقم هاتفك');
+  const trip = IW_TRIP_AR[b.trip_type] ? b.trip_type : null;
+  if (!trip) throw bad('اختر نوع الرحلة');
+  const r = await env.DB.prepare('SELECT * FROM iw_routes WHERE id=? AND active=1').bind(Number(b.route_id)).first();
+  if (!r) throw bad('اختر الولاية المقصودة', 404);
+  const seats = Math.min(6, Math.max(1, Math.floor(num(b.seats, 1))));
+  const ac = b.ac ? 1 : 0, luggage = Math.min(10, Math.max(0, Math.floor(num(b.luggage, 0))));
+  const smoking = b.smoking === 'yes' ? 'yes' : 'no';
+  const music = b.music === 'calm' ? 'calm' : 'none';
+  const stopover = String(b.stopover || '').trim().slice(0, 200) || null;
+  const price = iwPrice(r, trip) * seats;
+  const ref = 'IW-' + randHex(4).toUpperCase();
+  const ins = await env.DB.prepare(
+    `INSERT INTO iw_bookings(ref,route_id,trip_type,smoking,music,stopover,seats,ac,luggage,customer_name,customer_phone,price_dzd,created_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .bind(ref, r.id, trip, smoking, music, stopover, seats, ac, luggage, name, phone, price, now()).run();
+  if (await tgConfigured(env)) {
+    await tg(env, 'sendMessage', {
+      chat_id: env.TELEGRAM_CHAT_ID, parse_mode: 'HTML',
+      text: `🛣️ <b>حجز رحلة بين الولايات ${esc(ref)}</b>\n🗺 الولاية: ${esc(r.wilaya)}\n🚕 ${IW_TRIP_AR[trip]}\n📍 التلاقي: ${esc(r.meeting_point || '—')}\n⏰ الانطلاق: ${esc(r.depart_time || '—')}\n👤 ${esc(name)} — ${intl(phone)}\n💺 ${seats} — ❄️ ${ac ? 'مع مكيف' : 'بدون'} — 🧳 ${luggage}\n🚬 ${smoking === 'yes' ? 'مسموح التدخين' : 'ممنوع التدخين'}\n🎵 ${music === 'calm' ? 'موسيقى هادئة' : 'بدون موسيقى'}${stopover ? '\n🛑 توقف: ' + esc(stopover) : '\n🛑 رحلة مباشرة'}\n💰 <b>${money(price)}</b>`
+    }).catch(() => {});
+  }
+  return json({
+    ok: true, ref, price_dzd: price,
+    agreement: {
+      ref, wilaya: r.wilaya, trip: IW_TRIP_AR[trip], meeting_point: r.meeting_point, depart_time: r.depart_time,
+      smoking, music, stopover, seats, ac, luggage, name, phone, price_dzd: price
+    }
+  }, 201);
+}
+
+// بوابة السائق: كل الرحلات المسندة إليه (يتعرف بالهاتف)
+async function iwPartner(env, phone) {
+  const p = normPhone(phone);
+  if (!p) throw bad('رقم هاتف غير صالح');
+  const tx = await env.DB.prepare('SELECT * FROM iw_taxies WHERE phone=? AND active=1').bind(p).first();
+  if (!tx) throw bad('لست مسجلاً كسائق سيارة أجرة — تواصل مع الإدارة', 404);
+  const pct = await iwSettings(env);
+  const rows = (await env.DB.prepare(
+    `SELECT b.*, r.wilaya, r.meeting_point, r.depart_time FROM iw_bookings b LEFT JOIN iw_routes r ON r.id=b.route_id
+      WHERE b.assigned_taxi_id=? AND b.status IN ('assigned','done') ORDER BY b.id DESC LIMIT 30`).bind(tx.id).all()).results || [];
+  return json({
+    taxi: { name: tx.name, car: tx.car, phone: tx.phone },
+    commission_pct: pct,
+    trips: rows.map(b => ({
+      ref: b.ref, wilaya: b.wilaya, trip: IW_TRIP_AR[b.trip_type], meeting_point: b.meeting_point, depart_time: b.depart_time,
+      smoking: b.smoking, music: b.music, stopover: b.stopover, seats: b.seats, ac: b.ac, luggage: b.luggage,
+      customer_name: b.customer_name, customer_phone: b.customer_phone, status: b.status,
+      price_dzd: b.price_dzd, net_dzd: Math.max(0, b.price_dzd - Math.round(b.price_dzd * pct / 100))
+    }))
+  });
+}
+
+async function adminIwData(env) {
+  const routes = (await env.DB.prepare('SELECT * FROM iw_routes ORDER BY wilaya').all()).results || [];
+  const taxies = (await env.DB.prepare('SELECT * FROM iw_taxies ORDER BY id DESC').all()).results || [];
+  const bookings = (await env.DB.prepare(
+    `SELECT b.*, r.wilaya, t.name AS taxi_name FROM iw_bookings b
+      LEFT JOIN iw_routes r ON r.id=b.route_id LEFT JOIN iw_taxies t ON t.id=b.assigned_taxi_id
+      ORDER BY b.id DESC LIMIT 80`).all()).results || [];
+  return json({ routes, taxies, bookings, commission_pct: await iwSettings(env) });
+}
+
+function iwRouteBody(b) {
+  const wilaya = String(b.wilaya || '').trim().slice(0, 60);
+  if (!wilaya) throw bad('اكتب اسم الولاية');
+  const chk = v => Math.max(0, Math.floor(num(v, 0)));
+  return {
+    wilaya, price_oneway: chk(b.price_oneway), price_round_quick: chk(b.price_round_quick), price_round_wait: chk(b.price_round_wait),
+    meeting_point: String(b.meeting_point || '').trim().slice(0, 120) || null,
+    depart_time: String(b.depart_time || '').trim().slice(0, 40) || null,
+    active: b.active === 0 || b.active === false ? 0 : 1
+  };
+}
+
+async function adminIwAssign(req, env, id) {
+  const b = await req.json().catch(() => ({}));
+  const t = await env.DB.prepare('SELECT * FROM iw_taxies WHERE id=? AND active=1').bind(Number(b.taxi_id)).first();
+  if (!t) throw bad('اختر سائق سيارة أجرة', 404);
+  const bk = await env.DB.prepare(
+    `SELECT b.*, r.wilaya, r.meeting_point, r.depart_time FROM iw_bookings b LEFT JOIN iw_routes r ON r.id=b.route_id WHERE b.id=?`).bind(Number(id)).first();
+  if (!bk) throw bad('الحجز غير موجود', 404);
+  if (bk.status !== 'pending') throw bad('هذا الحجز مُسند مسبقاً', 409);
+  const pct = await iwSettings(env);
+  const net = Math.max(0, bk.price_dzd - Math.round(bk.price_dzd * pct / 100));
+  const u = await env.DB.prepare(`UPDATE iw_bookings SET status='assigned', assigned_taxi_id=? WHERE id=? AND status='pending'`).bind(t.id, bk.id).run();
+  if (!u.meta.changes) throw bad('هذا الحجز مُسند مسبقاً', 409);
+  if (t.telegram_chat_id && (await tgConfigured(env))) {
+    await tg(env, 'sendMessage', {
+      chat_id: t.telegram_chat_id, parse_mode: 'HTML',
+      text: `🛣️ <b>رحلة جديدة مُسندة إليك ${esc(bk.ref)}</b>\n🗺 الولاية: ${esc(bk.wilaya)}\n🚕 ${IW_TRIP_AR[bk.trip_type]}\n📍 التلاقي: ${esc(bk.meeting_point || '—')}\n⏰ الانطلاق: ${esc(bk.depart_time || '—')}\n👤 ${esc(bk.customer_name)} — ${intl(bk.customer_phone)}\n💺 ${bk.seats}\n🚬 ${bk.smoking === 'yes' ? 'مسموح التدخين' : 'ممنوع التدخين'}\n🎵 ${bk.music === 'calm' ? 'موسيقى هادئة' : 'بدون موسيقى'}${bk.stopover ? '\n🛑 توقف مطلوب: ' + esc(bk.stopover) : '\n🛑 رحلة مباشرة بدون توقف'}\n💰 أجرة الرحلة: ${money(bk.price_dzd)}\n💵 <b>صافي أجرك: ${money(net)}</b> (بعد عمولة الإدارة ${pct}%)`
+    }).catch(() => {});
+  }
+  if (await tgConfigured(env)) {
+    await tg(env, 'sendMessage', {
+      chat_id: env.TELEGRAM_CHAT_ID, parse_mode: 'HTML',
+      text: `📤 أُسندت الرحلة ${esc(bk.ref)} إلى السائق ${esc(t.name)} (${esc(t.car)}) — ${intl(t.phone)}`
+    }).catch(() => {});
+  }
+  return json({ ok: true, net_dzd: net, whatsapp_url: waLink(t.phone, `رحلة ${bk.ref} — ${bk.wilaya} — ${IW_TRIP_AR[bk.trip_type]} — التلاقي: ${bk.meeting_point || '—'} — صافي أجرك ${net} دج`) });
+}
+
+async function adminIwSaveCommission(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const pct = Math.floor(num(b.commission_pct, -1));
+  if (pct < 0 || pct > 90) throw bad('النسبة بين 0 و 90');
+  await env.DB.prepare(`INSERT INTO settings(key,value) VALUES('iw_commission_pct',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`).bind(String(pct)).run();
+  return json({ ok: true, commission_pct: pct });
+}
+
+async function adminIwAddTaxi(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const name = String(b.name || '').trim().slice(0, 60), phone = normPhone(b.phone);
+  if (name.length < 2 || !phone) throw bad('اكتب اسم السائق ورقم هاتفه');
+  const r = await env.DB.prepare('INSERT INTO iw_taxies(name,phone,car,telegram_chat_id,created_at) VALUES(?,?,?,?,?)')
+    .bind(name, phone, String(b.car || '').trim().slice(0, 60), String(b.telegram_chat_id || '').trim().slice(0, 40) || null, now()).run();
+  return json({ ok: true, id: r.meta.last_row_id }, 201);
+}
+
+// ---------- 🚖 طاكسي خاص / VTC — نقل بين الولايات مع السائق (حجز نهار كامل) ----------
+const VTC_TYPE_AR = {
+  oneway: '🚖 ذهاب فقط (Aller)',
+  round: '🔁 ذهاب وإياب (Aller-Retour)',
+  full_day: '📅 حجز سيارة بسائق نهار كامل'
+};
+const VTC_CAT_AR = { eco: '🏷 اقتصادية', comfort: '🛋 مريحة', family: '👨‍👩‍👧‍👦 عائلية (7 مقاعد)' };
+const vtcHours = b => b.booking_type === 'full_day' ? Math.min(12, Math.max(1, Math.floor(num(b.wait_hours, 1)))) : 0;
+
+function vtcStage(bk, t) {
+  if (bk.status === 'confirmed') return { stage: 3, ar: '✅ تم تأكيد حجزك — بيانات صاحب السيارة ورقم هاتفه ظاهران الآن' };
+  if (bk.status === 'cancelled') return { stage: 0, ar: '❌ تم إلغاء هذا الحجز' };
+  const left = bk.created_at + 7200 - t;
+  if (left <= 0) return { stage: 2, seconds_left: 0, ar: '⏳ جارِ تعيين سيارتك — سيتصل بك صاحب السيارة في أقرب وقت' };
+  return { stage: 2, seconds_left: left, ar: '⏳ بعد ساعتين كحد أقصى سيصلك رقم هاتف صاحب السيارة المخصّص لرحلتك' };
+}
+
+async function vtcTrack(env, ref) {
+  const bk = await env.DB.prepare('SELECT * FROM vtc_bookings WHERE ref=?').bind(String(ref || '').trim().toUpperCase()).first();
+  if (!bk) return json({ found: false });
+  const car = bk.car_id ? await env.DB.prepare('SELECT name, phone, car_model, category FROM vtc_cars WHERE id=?').bind(bk.car_id).first() : null;
+  return json({
+    found: true, ref: bk.ref, status: bk.status, booking_type: bk.booking_type, wait_hours: bk.wait_hours,
+    dest_wilaya: bk.dest_wilaya, depart_date: bk.depart_date, depart_time: bk.depart_time,
+    category: bk.category, ac: bk.ac, music: bk.music, price_dzd: bk.price_dzd, created_at: bk.created_at,
+    stage: vtcStage(bk, now()),
+    driver: bk.status === 'confirmed' && car
+      ? { name: car.name, phone: car.phone, car_model: car.car_model, category: car.category } : null
+  });
+}
+
+async function vtcBook(req, env) {
+  if (!(await limit(env, 'vtcb:' + ipOf(req), 5, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const name = String(b.name || '').trim().slice(0, 60), phone = normPhone(b.phone);
+  if (name.length < 2 || !phone) throw bad('اكتب اسمك ولقبك ورقم هاتفك');
+  if (!VTC_TYPE_AR[b.booking_type]) throw bad('اختر نوع الحجز');
+  const dest = String(b.dest_wilaya || '').trim().slice(0, 60);
+  if (!dest) throw bad('اكتب الولاية أو الوجهة المقصودة');
+  const depart_date = String(b.depart_date || '').trim(), depart_time = String(b.depart_time || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(depart_date)) throw bad('حدّد تاريخ الانطلاق');
+  if (!/^\d{2}:\d{2}$/.test(depart_time)) throw bad('حدّد ساعة الانطلاق');
+  let lat = null, lng = null;
+  if (b.origin_lat != null && b.origin_lat !== '') {
+    lat = Number(b.origin_lat); lng = Number(b.origin_lng);
+    if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) throw bad('موقع الانطلاق غير صالح');
+  }
+  const cat = VTC_CAT_AR[b.category] ? b.category : 'comfort';
+  const wait = vtcHours(b);
+  const ref = 'VTC-' + randHex(4).toUpperCase();
+  const ts = now();
+  await env.DB.prepare(
+    `INSERT INTO vtc_bookings(ref,booking_type,wait_hours,dest_wilaya,depart_date,depart_time,origin_lat,origin_lng,origin_label,
+       category,ac,music,customer_name,customer_phone,created_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .bind(ref, b.booking_type, wait, dest, depart_date, depart_time, lat, lng,
+      String(b.origin_label || '').trim().slice(0, 120) || null, cat, b.ac ? 1 : 0,
+      b.music === 'allowed' ? 'allowed' : 'quiet', name, phone, ts).run();
+
+  // 🚨 أولوية المدير العام: الطلب يصله فوراً — بمحادثة المدير الخاصة إن وُجد السر GM_TELEGRAM_CHAT_ID
+  const lines = [
+    '🚖 <b>حجز طاكسي خاص / VTC ' + esc(ref) + '</b>',
+    '🆕 <i>يصل للمدير العام أولاً — أولوية التصرّف المباشر وإرسال السعر وتعيين السيارة</i>',
+    '🚕 ' + VTC_TYPE_AR[b.booking_type] + (wait ? ` — ⏳ ${wait} سا انتظار` : ''),
+    '🗺 الوجهة: ' + esc(dest),
+    '📅 الانطلاق: ' + esc(depart_date) + ' — ' + esc(depart_time),
+    '🚙 الفئة: ' + VTC_CAT_AR[cat] + ' — ❄️ ' + (b.ac ? 'سيارة مكيّفة' : 'بدون مكيف') +
+      ' — 🎵 ' + (b.music === 'allowed' ? 'الموسيقى مسموحة' : 'رحلة هادئة بدون موسيقى') + ' — 🚬 ممنوع التدخين',
+    '👤 ' + esc(name) + ' — ' + intl(phone)
+  ];
+  if (lat != null) lines.push('📍 موقع الانطلاق في ثنية الحد (GPS): ' + gmaps(lat, lng));
+  if (await tgConfigured(env)) {
+    const gm = String(env.GM_TELEGRAM_CHAT_ID || '').trim();
+    await tg(env, 'sendMessage', { chat_id: gm || env.TELEGRAM_CHAT_ID, parse_mode: 'HTML', text: lines.join('\n'), disable_web_page_preview: true }).catch(() => {});
+  }
+  return json({
+    ok: true, ref, created_at: ts,
+    stage: { stage: 1, ar: '🎯 تم استلام طلبك بنجاح! بعد قليل سيصلك السعر النهائي وتفاصيل الرحلة.' }
+  }, 201);
+}
+
+async function adminVtcData(env) {
+  const cars = (await env.DB.prepare('SELECT * FROM vtc_cars ORDER BY id DESC').all()).results || [];
+  const bookings = (await env.DB.prepare(
+    `SELECT b.*, c.name AS car_owner, c.phone AS car_phone, c.car_model, c.category AS car_cat
+       FROM vtc_bookings b LEFT JOIN vtc_cars c ON c.id=b.car_id ORDER BY b.id DESC LIMIT 80`).all()).results || [];
+  return json({ cars, bookings, available_cars: cars.filter(c => c.active === 1) });
+}
+
+async function adminVtcAddCar(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const name = String(b.name || '').trim().slice(0, 60), phone = normPhone(b.phone);
+  if (name.length < 2 || !phone) throw bad('اكتب اسم صاحب السيارة ورقم هاتفه');
+  if (!VTC_CAT_AR[b.category]) throw bad('اختر فئة السيارة');
+  const r = await env.DB.prepare('INSERT INTO vtc_cars(name,phone,car_model,category,ac,music,telegram_chat_id,active,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+    .bind(name, phone, String(b.car_model || '').trim().slice(0, 80), b.category, b.ac ? 1 : 0, b.music === false ? 0 : 1,
+      String(b.telegram_chat_id || '').trim().slice(0, 40) || null, 1, now()).run();
+  return json({ ok: true, id: r.meta.last_row_id }, 201);
+}
+
+async function adminVtcDeleteCar(env, id) {
+  await env.DB.prepare('UPDATE vtc_cars SET active=0 WHERE id=?').bind(Number(id)).run();
+  return json({ ok: true });
+}
+
+async function adminVtcConfirm(req, env, id) {
+  const b = await req.json().catch(() => ({}));
+  const car = await env.DB.prepare('SELECT * FROM vtc_cars WHERE id=? AND active=1').bind(Number(b.car_id)).first();
+  if (!car) throw bad('اختر صاحب السيارة المعتمد', 404);
+  const price = b.price_dzd === '' || b.price_dzd == null ? null : Math.floor(num(b.price_dzd, -1));
+  if (price !== null && (price < 0 || price > 1e7)) throw bad('السعر غير صالح');
+  const bk = await env.DB.prepare('SELECT * FROM vtc_bookings WHERE id=?').bind(Number(id)).first();
+  if (!bk) throw bad('الحجز غير موجود', 404);
+  const t = now();
+  const u = price !== null
+    ? await env.DB.prepare(`UPDATE vtc_bookings SET status='confirmed', car_id=?, confirmed_at=?, price_dzd=? WHERE id=? AND status='new'`).bind(car.id, t, price, bk.id).run()
+    : await env.DB.prepare(`UPDATE vtc_bookings SET status='confirmed', car_id=?, confirmed_at=? WHERE id=? AND status='new'`).bind(car.id, t, bk.id).run();
+  if (!u.meta.changes) throw bad('تم تأكيد هذا الحجز مسبقاً', 409);
+
+  // إشعار فوري لصاحب السيارة: الزبون + الموعد + GPS للوصول لباب منزله
+  if (car.telegram_chat_id && (await tgConfigured(env))) {
+    const L = [
+      '🚖 <b>رحلة جديدة مخصّصة إليك ' + esc(bk.ref) + '</b>',
+      '👤 ' + esc(bk.customer_name) + ' — ' + intl(bk.customer_phone),
+      '📅 الانطلاق: ' + esc(bk.depart_date) + ' — ' + esc(bk.depart_time),
+      '🗺 الوجهة: ' + esc(bk.dest_wilaya),
+      '🚙 ' + VTC_CAT_AR[car.category] + (car.car_model ? ' — ' + esc(car.car_model) : '')
+    ];
+    if (bk.origin_lat != null) L.push('📍 موقع الزبون (GPS — للوصول لباب منزله في ثنية الحد): ' + gmaps(bk.origin_lat, bk.origin_lng));
+    await tg(env, 'sendMessage', { chat_id: car.telegram_chat_id, parse_mode: 'HTML', text: L.join('\n'), disable_web_page_preview: true }).catch(() => {});
+  }
+  const welcome = '✨ تم تأكيد حجزكم بنجاح مع منصة matene! نشكركم جزيل الشكر على حسن تعاملكم وتفاهمكم، ويسعدنا دائماً خدمتكم في ثنية الحد. نتمنى لكم رحلة مريحة وطريق السلامة إن شاء الله 🙏';
+  return json({
+    ok: true,
+    customer_phone: bk.customer_phone,
+    driver: { name: car.name, phone: car.phone, car_model: car.car_model, category: car.category },
+    whatsapp_url: waLink(bk.customer_phone, welcome + '\n\n🚙 صاحب السيارة: ' + car.name + '\n📞 هاتفه: ' + intl(car.phone) + (car.car_model ? '\n🚘 ' + car.car_model : '') + '\n📅 موعد الانطلاق: ' + bk.depart_date + ' — ' + bk.depart_time)
+  });
+}
+
+async function adminVtcCancel(env, id) {
+  await env.DB.prepare(`UPDATE vtc_bookings SET status='cancelled' WHERE id=? AND status='new'`).bind(Number(id)).run();
+  return json({ ok: true });
+}
+
+// ---------- 🧊 تجميد مستحقات الإدارة (يُستدعى منتهية الليل — cron أو يدوياً) ----------
+async function freezeDues(env) {
+  const t = now(), today = algiers(t).date;
+  const rows = (await env.DB.prepare(
+    `SELECT assigned_driver_id AS id, COUNT(*) AS n, COALESCE(SUM(COALESCE(fee_override, fee_base)),0) AS fees
+       FROM orders WHERE status='delivered' AND assigned_driver_id IS NOT NULL AND updated_at >= ?
+       AND NOT EXISTS (SELECT 1 FROM driver_payouts dp WHERE dp.driver_id=orders.assigned_driver_id AND dp.payout_date=?)
+       GROUP BY assigned_driver_id`).bind(t - 86400, today).all()).results || [];
+  for (const r of rows) {
+    await env.DB.prepare(
+      `INSERT INTO driver_payouts(driver_id,payout_date,dues_dzd,orders_count,frozen,created_at) VALUES(?,?,?,?,1,?)
+       ON CONFLICT(driver_id,payout_date) DO UPDATE SET dues_dzd=excluded.dues_dzd, orders_count=excluded.orders_count, frozen=1`)
+      .bind(r.id, today, Math.round(r.fees * 0.2), r.n, t).run();
+  }
+  return json({ ok: true, frozen_drivers: rows.length });
+}
+
+async function supervisorAdd(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const name = String(b.name || '').trim().slice(0, 60), phone = normPhone(b.phone);
+  if (name.length < 2 || !phone) throw bad('اكتب اسم المشرف ورقم هاتفه');
+  const r = await env.DB.prepare('INSERT INTO supervisors(name,phone,created_at) VALUES(?,?,?)').bind(name, phone, now()).run();
+  return json({ ok: true, id: r.meta.last_row_id }, 201);
+}
+
+async function supervisorDelete(env, id) {
+  await env.DB.prepare('DELETE FROM supervisors WHERE id=?').bind(Number(id)).run();
+  return json({ ok: true });
+}
+
+async function supervisorList(env) {
+  const rows = (await env.DB.prepare('SELECT id,name,phone,active,created_at FROM supervisors ORDER BY id DESC').all()).results || [];
+  return json({ supervisors: rows });
+}
+
 async function customerRate(req, env) {
   const b = await req.json().catch(() => ({}));
   const o = await customerOrder(env, req, b.id, b.k, b.phone);
@@ -754,10 +1212,19 @@ async function adminRoutes(req, env, url, path) {
   }
   if (path === '/api/admin/telegram/setup' && method === 'POST') {
     if (!env.TELEGRAM_WEBHOOK_SECRET) throw bad('أضف السر TELEGRAM_WEBHOOK_SECRET أولاً');
-    const r = await tg(env, 'setWebhook', { url: new URL(req.url).origin + '/telegram/webhook', secret_token: env.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ['message', 'callback_query'] });
+    const hook = new URL(req.url).origin + '/telegram/webhook';
+    const r = await tg(env, 'setWebhook', { url: hook, secret_token: env.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ['message', 'callback_query'] });
+    // ربط بوتات الأقسام الخمسة على نفس الـ Webhook (تحديثاتها تُتجاهل بأمان إن لم تكن للقناة الرئيسية)
+    const extra = [];
+    for (const [name, d] of Object.entries(BOT_DEFS)) {
+      if (env[d.token] && env[d.chat]) {
+        try { await tg(env, 'setWebhook', { url: hook, secret_token: env.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ['message', 'callback_query'] }); extra.push(name + ':✅'); }
+        catch (e) { extra.push(name + ':❌'); }
+      }
+    }
     let test = null;
     try { await tg(env, 'sendMessage', { chat_id: env.TELEGRAM_CHAT_ID, text: '✅ تم ربط بوت توصيل ثنية الحد بنجاح' }); test = true; } catch (e) { test = e.message; }
-    return json({ ok: !!r, webhook: new URL(req.url).origin + '/telegram/webhook', test_message: test });
+    return json({ ok: !!r, webhook: hook, test_message: test, bots: extra });
   }
 
   // ---- حضور السائقين
@@ -775,6 +1242,132 @@ async function adminRoutes(req, env, url, path) {
   // ---- البرمانوس
   if (path === '/api/admin/bermanos' && method === 'GET') return adminBermanos(env);
   if ((m = path.match(/^\/api\/admin\/orders\/([A-Za-z0-9-]+)\/assign$/)) && method === 'POST') return adminAssignOrder(req, env, m[1]);
+  // ---- الخدمات الموحّدة: بلاي ستيشن · عقارات · محفظة Go · مشرفون · تجميد
+  if (path === '/api/admin/ps/consoles' && method === 'GET') {
+    const consoles = (await env.DB.prepare('SELECT * FROM ps_consoles ORDER BY id').all()).results || [];
+    const bks = (await env.DB.prepare(`SELECT * FROM ps_bookings ORDER BY id DESC LIMIT 60`).all()).results || [];
+    const qs2 = (await env.DB.prepare('SELECT * FROM ps_questions ORDER BY id DESC LIMIT 40').all()).results || [];
+    return json({ consoles, bookings: bks, questions: qs2 });
+  }
+  if (path === '/api/admin/ps/consoles' && method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const label = String(b.label || '').trim().slice(0, 60), games = String(b.games || '').trim().slice(0, 400), price = Math.floor(num(b.price_hour, 200));
+    if (!label) throw bad('اكتب اسم الجهاز');
+    if (price < 0 || price > 1e6) throw bad('السعر غير صالح');
+    const r = await env.DB.prepare('INSERT INTO ps_consoles(label,games,price_hour,created_at) VALUES(?,?,?,?)').bind(label, games.split(/[،,]/).map(s => s.trim()).filter(Boolean).join('|'), price, now()).run();
+    return json({ ok: true, id: r.meta.last_row_id }, 201);
+  }
+  if ((m = path.match(/^\/api\/admin\/ps\/consoles\/(\d+)$/)) && method === 'PATCH') {
+    const b = await req.json().catch(() => ({}));
+    const st = b.status;
+    if (!['available', 'busy', 'maintenance'].includes(st)) throw bad('حالة غير صالحة');
+    await env.DB.prepare('UPDATE ps_consoles SET status=? WHERE id=?').bind(st, Number(m[1])).run();
+    return json({ ok: true });
+  }
+  if ((m = path.match(/^\/api\/admin\/ps\/bookings\/(\d+)$/)) && method === 'PATCH') {
+    const b = await req.json().catch(() => ({}));
+    const st = b.status;
+    if (!['pending', 'confirmed', 'done', 'cancelled'].includes(st)) throw bad('حالة غير صالحة');
+    await env.DB.prepare('UPDATE ps_bookings SET status=? WHERE id=?').bind(st, Number(m[1])).run();
+    if (st === 'done' || st === 'cancelled') {
+      const bk = (await env.DB.prepare('SELECT console_id FROM ps_bookings WHERE id=?').bind(Number(m[1])).first());
+      if (bk && bk.console_id) await env.DB.prepare(`UPDATE ps_consoles SET status='available' WHERE id=?`).bind(bk.console_id).run();
+    }
+    return json({ ok: true });
+  }
+  if ((m = path.match(/^\/api\/admin\/ps\/bookings\/(\d+)\/late-alert$/)) && method === 'POST') return adminPsLateAlert(req, env, m[1]);
+  if ((m = path.match(/^\/api\/admin\/ps\/questions\/(\d+)\/answer$/)) && method === 'POST') {
+    await env.DB.prepare('UPDATE ps_questions SET answered=1 WHERE id=?').bind(Number(m[1])).run();
+    return json({ ok: true });
+  }
+  if (path === '/api/admin/properties' && method === 'GET') {
+    const props = (await env.DB.prepare('SELECT * FROM properties ORDER BY id DESC LIMIT 100').all()).results || [];
+    const reqs = (await env.DB.prepare('SELECT * FROM property_requests ORDER BY id DESC LIMIT 60').all()).results || [];
+    return json({ properties: props, requests: reqs });
+  }
+  if (path === '/api/admin/properties' && method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const kind = b.kind, title = String(b.title || '').trim().slice(0, 100);
+    if (!PROP_KIND[kind]) throw bad('نوع الإعلان غير صالح');
+    if (!title) throw bad('اكتب عنوان الإعلان');
+    const phone = normPhone(b.contact_phone); if (!phone) throw bad('هاتف التواصل غير صالح');
+    const price = Math.floor(num(b.price, 0));
+    const r = await env.DB.prepare('INSERT INTO properties(ref,kind,title,details,price,contact_phone,created_at) VALUES(?,?,?,?,?,?,?)')
+      .bind('MTN-TMP-' + randHex(4), kind, title, String(b.details || '').trim().slice(0, 600) || null, price, phone, now()).run();
+    const id = r.meta.last_row_id, ref = 'MTN-' + (1000 + id);
+    await env.DB.prepare('UPDATE properties SET ref=? WHERE id=?').bind(ref, id).run();
+    return json({ ok: true, id, ref }, 201);
+  }
+  if ((m = path.match(/^\/api\/admin\/properties\/(\d+)$/)) && method === 'DELETE') {
+    await env.DB.prepare('UPDATE properties SET active=0 WHERE id=?').bind(Number(m[1])).run();
+    return json({ ok: true });
+  }
+  if (path === '/api/admin/go' && method === 'GET') {
+    const cards = (await env.DB.prepare('SELECT id, code, phone, balance_dzd, active, created_at FROM go_cards ORDER BY id DESC LIMIT 100').all()).results || [];
+    const reqs = (await env.DB.prepare('SELECT * FROM go_topup_requests ORDER BY id DESC LIMIT 60').all()).results || [];
+    const shops = (await env.DB.prepare('SELECT id, ref, name, area, quota_dzd, discount_pct, active FROM go_partners ORDER BY id DESC').all()).results || [];
+    return json({ cards, requests: reqs, shops });
+  }
+  if (path === '/api/admin/go/cards' && method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const balance = Math.max(0, Math.floor(num(b.balance_dzd, 0)));
+    const code = REF.go();
+    const r = await env.DB.prepare('INSERT INTO go_cards(code,phone,balance_dzd,created_at) VALUES(?,?,?,?)').bind(code, normPhone(b.phone), balance, now()).run();
+    return json({ ok: true, code, id: r.meta.last_row_id }, 201);
+  }
+  if ((m = path.match(/^\/api\/admin\/go\/topup\/(\d+)\/(approve|reject)$/)) && method === 'POST') {
+    const id = Number(m[1]);
+    const rq = await env.DB.prepare('SELECT * FROM go_topup_requests WHERE id=?').bind(id).first();
+    if (!rq) throw bad('الطلب غير موجود', 404);
+    if (rq.status !== 'pending') throw bad('الطلب مقفول مسبقاً', 409);
+    if (m[2] === 'reject') {
+      await env.DB.prepare(`UPDATE go_topup_requests SET status='rejected' WHERE id=?`).bind(id).run();
+      return json({ ok: true });
+    }
+    const u = await env.DB.prepare('UPDATE go_cards SET balance_dzd = balance_dzd + ? WHERE code=? AND active=1').bind(rq.amount_dzd, rq.card_code).run();
+    if (!u.meta.changes) throw bad('البطاقة غير موجودة أو موقوفة', 409);
+    await env.DB.prepare(`UPDATE go_topup_requests SET status='approved' WHERE id=?`).bind(id).run();
+    return json({ ok: true });
+  }
+  if (path === '/api/admin/supervisors' && method === 'GET') return supervisorList(env);
+  if (path === '/api/admin/supervisors' && method === 'POST') return supervisorAdd(req, env);
+  if ((m = path.match(/^\/api\/admin\/supervisors\/(\d+)$/)) && method === 'DELETE') return supervisorDelete(env, m[1]);
+  if (path === '/api/admin/freeze-dues' && method === 'POST') return freezeDues(env);
+  // ---- 🛣️ النقل بين الولايات
+  if (path === '/api/admin/iw' && method === 'GET') return adminIwData(env);
+  if (path === '/api/admin/iw/routes' && method === 'POST') {
+    const r0 = iwRouteBody(await req.json().catch(() => ({})));
+    const r = await env.DB.prepare('INSERT INTO iw_routes(wilaya,price_oneway,price_round_quick,price_round_wait,meeting_point,depart_time,active,created_at) VALUES(?,?,?,?,?,?,?,?)')
+      .bind(r0.wilaya, r0.price_oneway, r0.price_round_quick, r0.price_round_wait, r0.meeting_point, r0.depart_time, r0.active, now()).run();
+    return json({ ok: true, id: r.meta.last_row_id }, 201);
+  }
+  if ((m = path.match(/^\/api\/admin\/iw\/routes\/(\d+)$/))) {
+    const id = Number(m[1]);
+    if (method === 'PUT') {
+      const r0 = iwRouteBody(await req.json().catch(() => ({})));
+      await env.DB.prepare('UPDATE iw_routes SET wilaya=?,price_oneway=?,price_round_quick=?,price_round_wait=?,meeting_point=?,depart_time=?,active=? WHERE id=?')
+        .bind(r0.wilaya, r0.price_oneway, r0.price_round_quick, r0.price_round_wait, r0.meeting_point, r0.depart_time, r0.active, id).run();
+      return json({ ok: true });
+    }
+    if (method === 'DELETE') { await env.DB.prepare('UPDATE iw_routes SET active=0 WHERE id=?').bind(id).run(); return json({ ok: true }); }
+  }
+  if (path === '/api/admin/iw/commission' && method === 'POST') return adminIwSaveCommission(req, env);
+  if (path === '/api/admin/iw/taxies' && method === 'POST') return adminIwAddTaxi(req, env);
+  if ((m = path.match(/^\/api\/admin\/iw\/taxies\/(\d+)$/)) && method === 'DELETE') {
+    await env.DB.prepare('UPDATE iw_taxies SET active=0 WHERE id=?').bind(Number(m[1])).run();
+    return json({ ok: true });
+  }
+  if ((m = path.match(/^\/api\/admin\/iw\/bookings\/(\d+)\/assign$/)) && method === 'POST') return adminIwAssign(req, env, m[1]);
+  if ((m = path.match(/^\/api\/admin\/iw\/bookings\/(\d+)\/(done|cancel)$/)) && method === 'POST') {
+    await env.DB.prepare('UPDATE iw_bookings SET status=? WHERE id=?').bind(m[2] === 'done' ? 'done' : 'cancelled', Number(m[1])).run();
+    return json({ ok: true });
+  }
+  // ---- 🚖 طاكسي خاص / VTC
+  if (path === '/api/admin/vtc' && method === 'GET') return adminVtcData(env);
+  if (path === '/api/admin/vtc/cars' && method === 'POST') return adminVtcAddCar(req, env);
+  if ((m = path.match(/^\/api\/admin\/vtc\/cars\/(\d+)$/)) && method === 'DELETE') return adminVtcDeleteCar(env, m[1]);
+  if ((m = path.match(/^\/api\/admin\/vtc\/bookings\/(\d+)\/confirm$/)) && method === 'POST') return adminVtcConfirm(req, env, m[1]);
+  if ((m = path.match(/^\/api\/admin\/vtc\/bookings\/(\d+)\/cancel$/)) && method === 'POST') return adminVtcCancel(env, m[1]);
   if (path === '/api/admin/bermanos/announce' && method === 'POST') return json({ ok: true, open: await bermanosAnnounce(env, 'admin', null) });
   if (path === '/api/admin/bermanos/close' && method === 'POST') {
     await env.DB.prepare(`UPDATE bermanos_nights SET status='closed', closed_at=? WHERE status='open'`).bind(now()).run();
@@ -1254,6 +1847,7 @@ async function adminDispatchPool(req, env, poolId) {
     ).bind(phone, amount, ref ? `go rasidi (${ref})` : 'go rasidi — محل matene', ref, ts));
   }
   await env.DB.batch(stmts);
+  await botSend(env, 'admin', `💰 <b>شحن Go Rasidi (من الإدارة)</b>\n👤 ${esc(String(b.name || 'زبون').trim().slice(0, 60))} — ${intl(phone)}\n💵 المبلغ: ${money(amount)}${pin ? '\n🔑 تم تحديث كود الحساب' : ''}${ref ? '\n📄 المرجع: ' + esc(ref) : ''}`);
   return json({ ok: true, phone, added_dzd: amount, pin_updated: !!pinHash });
 }
 
@@ -1289,7 +1883,10 @@ async function partnerGoRasidiTopup(req, env) {
     await env.DB.prepare('UPDATE go_partners SET quota_dzd = quota_dzd + ? WHERE id=?').bind(amount, p.id).run();
     throw e;
   }
-  return json({ ok: true, phone, added_dzd: amount, quota_left_dzd: p.quota_dzd - amount });
+  await botSend(env, 'admin', `🏪 <b>تزويد بالرصيد من محل شريك</b>\n🏷 ${esc(p.name)}\n👤 ${intl(phone)}\n💵 المبلغ: ${money(amount)}\n📉 سقف المحل المتبقي: ${money(p.quota_dzd - amount)}`);
+  const lowQuota = p.quota_dzd - amount;
+  if (lowQuota < 500) await botSend(env, 'partners', `⚠️ <b>سقف منخفض — محل ${esc(p.name)}</b>\nالسقف المتبقي: ${money(lowQuota)} فقط (أقل من 500 دج)\nيرجى طلب تزويد جديد من الإدارة.`);
+  return json({ ok: true, phone, added_dzd: amount, quota_left_dzd: lowQuota });
 }
 
 async function listVipCatalog(env) {
@@ -1330,10 +1927,8 @@ async function createVipOrder(req, env) {
     throw e;
   }
   if (await tgConfigured(env)) {
-    await tg(env, 'sendMessage', {
-      chat_id: env.TELEGRAM_CHAT_ID, parse_mode: 'HTML',
-      text: `⭐ <b>[VIP] ${esc(code)}</b>\n📦 ${esc(item.provider)} — ${esc(item.title)}\n🎯 ${esc(target)}\n👤 ${intl(phone)}\n💰 محجوز: ${money(item.price_dzd)}`
-    }).catch(() => {});
+    await botSend(env, 'admin', `⭐ <b>[VIP] ${esc(code)}</b>\n📦 ${esc(item.provider)} — ${esc(item.title)}\n🎯 ${esc(target)}\n👤 ${intl(phone)}\n💰 محجوز: ${money(item.price_dzd)}`);
+    await botSend(env, 'drivers', `⭐ <b>[VIP] ${esc(code)}</b>\n📦 ${esc(item.provider)} — ${esc(item.title)}\n🎯 ${esc(item.kind === 'topup' ? maskDz(target) : esc(target))}\n👤 ${maskDz(phone)}\n💰 محجوز: ${money(item.price_dzd)}`);
   }
   return json({ ok: true, order_code: code, held_dzd: item.price_dzd }, 201);
 }
@@ -1393,6 +1988,7 @@ async function adminSavePartner(req, env) {
   const newId = ins.meta.last_row_id;
   const pinHash = await hmac(env.DRIVER_PIN_SALT, `partner:${newId}:${pin}`);
   await env.DB.prepare('UPDATE go_partners SET pin_hash=?, quota_dzd=? WHERE id=?').bind(pinHash, quota, newId).run();
+  await botSend(env, 'admin', `🏪 <b>محل شريك جديد</b>\n🏷 ${esc(name)} — ${esc(String(b.area || '').trim().slice(0, 60))}\n💳 السقف الابتدائي: ${money(quota)}`);
   return json({ ok: true, id: newId }, 201);
 }
 
@@ -1417,6 +2013,77 @@ async function adminSaveCatalog(req, env) {
     'INSERT INTO vip_catalog(kind, provider, title, months, price_dzd, active) VALUES(?,?,?,?,?,1)'
   ).bind(kind, provider, title, months, price).run();
   return json({ ok: true, id: ins.meta.last_row_id }, 201);
+}
+
+// =====================================================================
+//  🤖 التوجيه الذكي: التقرير الليلي لفريق الإدارة + تذكيرات البلايستيشن
+// =====================================================================
+// 🌙 تقرير المداخيل الليلي لفريق الإدارة — بلا أي إشارة لحصة المدير العام (سرية تامة)
+async function staffNightlyReport(env) {
+  const t = now(), today = algiers(t).date;
+  const day0 = (t + TZ_OFFSET) - ((t + TZ_OFFSET) % 86400) - TZ_OFFSET;
+  const done = (await env.DB.prepare(
+    `SELECT COUNT(*) AS n, COALESCE(SUM(COALESCE(fee_override, fee_base)),0) AS fees
+       FROM orders WHERE status='delivered' AND updated_at >= ?`).bind(day0).first()) || { n: 0, fees: 0 };
+  const svc = (await env.DB.prepare(
+    `SELECT service, COUNT(*) AS n, COALESCE(SUM(COALESCE(fee_override, fee_base)),0) AS fees
+       FROM orders WHERE status='delivered' AND updated_at >= ? GROUP BY service`).bind(day0).all()).results || [];
+  const vip = (await env.DB.prepare(
+    `SELECT COUNT(*) AS n, COALESCE(SUM(price_dzd),0) AS v FROM vip_orders WHERE status='done' AND done_at >= ?`).bind(day0).first()) || { n: 0, v: 0 };
+  const present = (await env.DB.prepare(
+    `SELECT DISTINCT d.name FROM driver_shifts s JOIN drivers d ON d.id=s.driver_id
+       WHERE s.shift_date=? AND s.status='present' ORDER BY d.name`).bind(today).all()).results || [];
+  const teamPool = Math.round(Number(done.fees) * 0.8);   // نصيب فريق الإدارة 80% من الأجور — حصة المدير لا تُذكر أبداً
+  const share = present.length ? Math.floor(teamPool / present.length) : 0;
+  const L = ['🌙 <b>التقرير الليلي — مداخيل فريق الإدارة</b>', `📅 ${today}`, '',
+    `📦 الطلبيات المسلَّمة اليوم: ${done.n}`, `💵 أجور التوصيل: ${money(Number(done.fees))}`,
+    ...svc.map(s => `　· ${SERVICES[s.service] || s.service}: ${s.n} طلبية — ${money(Number(s.fees))}`),
+    vip.n ? `⭐ خدمات VIP المنجزة: ${vip.n} — ${money(Number(vip.v))}` : '', '',
+    `👥 المسؤولون الحاضرون: ${present.length ? present.map(x => esc(x.name)).join('، ') : '—'}`,
+    present.length ? `💰 <b>حصة كل مسؤول بالتساوي: ${money(share)}</b> (من مجمّع الفريق ${money(teamPool)})` : 'لا حضور مسجّل اليوم'];
+  await botSend(env, 'staff', L.filter(Boolean).join('\n'));
+}
+
+// ⏰ تذكير استرجاع أجهزة البلايستيشن قبل 30 دقيقة من انتهاء الكراء + تنبيه الغياب
+async function psReturnReminders(env) {
+  const t = now();
+  const rows = (await env.DB.prepare(
+    `SELECT b.id, b.ref, b.customer_name, b.customer_phone, b.hours, b.created_at, c.label
+       FROM ps_bookings b JOIN ps_consoles c ON c.id=b.console_id
+      WHERE b.status='confirmed' AND b.created_at + b.hours * 3600 BETWEEN ? AND ?`).bind(t + 25 * 60, t + 30 * 60).all()).results || [];
+  for (const b of rows) {
+    await botSend(env, 'ps', `⏰ <b>تذكير استرجاع — ${esc(b.ref)}</b>\n🕹 ${esc(b.label)}\n👤 ${esc(b.customer_name)} — ${maskDz(b.customer_phone)}\n⌛ ينتهي الكراء خلال 30 دقيقة — يرجى التحضير للاسترجاع أو التمديد.`);
+  }
+  const overdue = (await env.DB.prepare(
+    `SELECT b.id, b.ref, b.customer_name, b.customer_phone, c.label
+       FROM ps_bookings b JOIN ps_consoles c ON c.id=b.console_id
+      WHERE b.status='confirmed' AND b.created_at + b.hours * 3600 < ?`).bind(t).all()).results || [];
+  for (const b of overdue) {
+    await botSend(env, 'ps', `🚨 <b>تأخر استرجاع — ${esc(b.ref)}</b>\n🕹 ${esc(b.label)}\n👤 ${esc(b.customer_name)} — ${maskDz(b.customer_phone)}\n⌛ انتهى وقت الكراء والجهاز لم يُرجَع بعد — اتصل بالزبون فوراً.`);
+  }
+  return json({ ok: true, reminded: rows.length, overdue: overdue.length });
+}
+
+// 🚨 زر تبليغ تأخر إرجاع الجهاز — بطاقة كاملة للإدارة + بوت البلايستيشن مع GPS مباشر
+async function adminPsLateAlert(req, env, id) {
+  const b = await env.DB.prepare(
+    `SELECT b.ref, b.customer_name, b.customer_phone, b.hours, b.created_at, c.label
+       FROM ps_bookings b JOIN ps_consoles c ON c.id=b.console_id WHERE b.id=?`).bind(Number(id)).first();
+  if (!b) throw bad('الحجز غير موجود', 404);
+  const cust = await env.DB.prepare('SELECT name, last_lat, last_lng FROM customers WHERE phone=?').bind(b.customer_phone).first();
+  const addr = cust && cust.last_lat != null ? `https://maps.google.com/?q=${cust.last_lat},${cust.last_lng}` : null;
+  const L = ['🚨 <b>تبليغ تأخر إرجاع جهاز بلايستيشن</b>', `🎫 ${esc(b.ref)} — 🕹 ${esc(b.label)}`,
+    '👤 الاسم واللقب: <b>' + esc(b.customer_name) + '</b>', `📞 الهاتف الكامل: ${intl(b.customer_phone)}`,
+    `⏱ مدة الكراء: ${b.hours} سا — بدأت: ${hhmmTs(b.created_at)}`, addr ? `🏠 عنوان السكن / الموقع المباشر للتحرك الميداني:\n${addr}` : '🏠 لا يوجد عنوان GPS مسجّل للزبون'];
+  await botSend(env, 'staff', L.join('\n'));
+  await botSend(env, 'ps', L.join('\n'));
+  return json({ ok: true, gps_url: addr });
+}
+const hhmmTs = t => new Date(t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Algiers' });
+
+// 📣 إشعار انخفاض سقف محل شريك (يُستدعى بعد كل تزويد إداري)
+async function partnerLowQuotaCheck(env, partnerId, name, quota) {
+  if (quota < 500) await botSend(env, 'partners', `⚠️ <b>سقف منخفض — ${esc(name)}</b>\nالسقف المتبقي: ${money(quota)} (أقل من 500 دج)\nيرجى التزويد قريباً.`);
 }
 
 async function adminVipData(env) {
@@ -1472,12 +2139,17 @@ async function vipCustomerMe(req, env) {
 
 
 
-const PAGES = { '/': '/index.html', '/track': '/track.html', '/admin': '/admin.html', '/order': '/order.html' };
+const PAGES = { '/': '/index.html', '/track': '/track.html', '/admin': '/admin.html', '/order': '/order.html', '/driver': '/driver.html' };
 
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), path = url.pathname.replace(/(.)\/+$/, '$1');
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (url.searchParams.get('cron') === 'freeze' && req.method === 'GET') {
+      const k = req.headers.get('x-cron-key') || '';
+      if (!env.CRON_KEY || !safeEq(k, env.CRON_KEY)) return json({ error: 'forbidden' }, 403);
+      return freezeDues(env);
+    }
     try {
       if (path === '/telegram/webhook' && req.method === 'POST') return await webhook(req, env, ctx);
       if (path.startsWith('/api/')) {
@@ -1518,6 +2190,18 @@ export default {
         if (path === '/api/driver/locate' && req.method === 'POST') return await driverLocate(req, env);
         if (path === '/api/driver/deliver' && req.method === 'POST') return await driverDeliver(req, env);
         if (path === '/api/rate' && req.method === 'POST') return await customerRate(req, env);
+        if (path === '/api/ps' && req.method === 'GET') return await psPublic(env);
+        if (path === '/api/ps/book' && req.method === 'POST') return await psBook(req, env);
+        if (path === '/api/ps/ask' && req.method === 'POST') return await psAsk(req, env);
+        if (path === '/api/iw/routes' && req.method === 'GET') return await iwRoutesPublic(env);
+        if (path === '/api/iw/book' && req.method === 'POST') return await iwBook(req, env);
+        if (path === '/api/iw/partner' && req.method === 'POST') { const b = await req.json().catch(() => ({})); return await iwPartner(env, b.phone); }
+        if (path === '/api/vtc/book' && req.method === 'POST') return await vtcBook(req, env);
+        { const vm = path.match(/^\/api\/vtc\/track$/); if (vm && req.method === 'GET') return await vtcTrack(env, url.searchParams.get('ref')); }
+        if (path === '/api/properties' && req.method === 'GET') return await propPublic(env);
+        if (path === '/api/properties/request' && req.method === 'POST') return await propRequest(req, env);
+        if (path === '/api/go/balance' && req.method === 'POST') return await goBalance(req, env);
+        if (path === '/api/go/topup' && req.method === 'POST') return await goTopupRequest(req, env);
         if (path === '/api/night-pools' && req.method === 'GET') return await nightPoolsPublic(env);
         { const nm = path.match(/^\/api\/night-pools\/(\d+)\/book$/); if (nm && req.method === 'POST') return await bookNightPool(req, env, Number(nm[1])); }
       if (path === '/api/partner/topup' && req.method === 'POST') return await partnerGoRasidiTopup(req, env);
@@ -1547,6 +2231,17 @@ export default {
       console.log('unhandled', e.stack || e.message);
       return json({ error: 'خطأ داخلي في الخادم' }, 500);
     }
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => {
+      const t = now(), { hour: h } = algiers(t), m = new Date(t * 1000).getUTCMinutes();
+      // كل 15 دقيقة: تذكيرات استرجاع البلايستيشن (قبل 30 دقيقة + متأخرات)
+      try { await psReturnReminders(env); } catch (e) { console.log('cron psReminders', e.message); }
+      // 23:00–23:15 بتوقيت الجزائر: تجميد مستحقات الإدارة
+      if (h === 23 && m < 15) { try { await freezeDues(env); } catch (e) { console.log('cron freezeDues', e.message); } }
+      // 23:30–23:45 بتوقيت الجزائر: تقرير فريق الإدارة (بلا حصة المدير)
+      if (h === 23 && m >= 30 && m < 45) { try { await staffNightlyReport(env); } catch (e) { console.log('cron staffReport', e.message); } }
+    })());
   }
 };
 
