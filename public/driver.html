@@ -10,6 +10,9 @@
     label { display: block; margin-top: 10px; font-size: 14px; }
     input, select, button { width: 100%; padding: 11px; margin-top: 5px; box-sizing: border-box; font-size: 16px; border-radius: 8px; border: 1px solid #ccc; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; text-align: center; }
+    .row3 b { display: block; font-size: 18px; }
+    .row3 span { font-size: 12px; color: #555; }
     button { border: 0; font-weight: 700; cursor: pointer; }
     .go { background: #136c37; color: #fff; }
     .renew { background: #1d4ed8; color: #fff; }
@@ -17,6 +20,12 @@
     .chk { background: #e5e7eb; color: #111; }
     #msg { margin-top: 12px; padding: 10px; border-radius: 8px; background: #f3f4f6; font-size: 14px; white-space: pre-line; }
     .hide { display: none; }
+    .ocard { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px; margin-top: 10px; font-size: 14px; }
+    .ocard b { font-size: 15px; }
+    .ocard .acts { display: grid; gap: 6px; margin-top: 8px; }
+    .ocard .acts button, .ocard .acts a { text-align: center; text-decoration: none; }
+    .live { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #16a34a; margin-inline-start: 5px; animation: pl 1.2s infinite; }
+    @keyframes pl { 50% { opacity: .3; } }
   </style>
 </head>
 <body>
@@ -48,6 +57,18 @@
 
     <div id="msg">أدخل الكود واضغط بدء الخدمة.</div>
 
+    <div id="dash" class="hide" style="margin-top:16px">
+      <h2 style="margin:0 0 4px;font-size:17px">📊 حسابي اليوم</h2>
+      <div class="row3" style="background:#f0fdf4;border-radius:10px;padding:10px 6px">
+        <div><b id="d-done">0</b><span>طلبية منجزة</span></div>
+        <div><b id="d-earn">0 دج</b><span>مداخيلي (80%)</span></div>
+        <div><b id="d-dues">0 دج</b><span>مستحقات الإدارة 20%</span></div>
+      </div>
+      <div id="d-rate" style="font-size:14px;margin-top:6px"></div>
+      <h2 style="margin:14px 0 0;font-size:17px">🛵 طلبياتي الحالية</h2>
+      <div id="d-orders"></div>
+    </div>
+
     <div id="bermanos" class="hide" style="margin-top:14px;border:2px solid #f59e0b;background:#fffbeb;border-radius:10px;padding:12px">
       <div style="font-weight:800;font-size:16px">📢 إعلان برمانوس الليل (4 مقاعد)</div>
       <div id="bermanos-info" style="font-size:14px;margin-top:4px"></div>
@@ -58,6 +79,8 @@
 
   <script>
     const $ = (id) => document.getElementById(id);
+    const gmaps = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;
+    let gpsWatch = null;
 
     async function send(action) {
       const pin = $('pin').value.trim();
@@ -67,12 +90,7 @@
         const r = await fetch('/api/driver/shift', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            action,
-            pin,
-            service: $('service').value,
-            note: $('note').value.trim()
-          })
+          body: JSON.stringify({ action, pin, service: $('service').value, note: $('note').value.trim() })
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) { $('msg').textContent = d.error || `خطأ (${r.status})`; return; }
@@ -82,12 +100,88 @@
           $('msg').textContent = `أونلاين (${st.active_service || $('service').value})\nالوقت المتبقي: ~${min} دقيقة`;
         } else {
           $('msg').textContent = 'أوفلاين حالياً.';
+          stopGps();
         }
         if (d.bermanos) drawBermanos(d.bermanos, pin);
+        loadDash(pin);
       } catch {
         $('msg').textContent = 'تعذّر الاتصال بالخادم — جرّب بعد قليل.';
       }
     }
+
+    // ===== حسابي اليوم + طلبياتي =====
+    async function loadDash(pin) {
+      if (!pin) return;
+      try {
+        const r = await fetch('/api/driver/dashboard', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ pin })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { $('dash').classList.add('hide'); return; }
+        $('dash').classList.remove('hide');
+        $('d-done').textContent = d.summary.done_count;
+        $('d-earn').textContent = d.summary.earned_dzd + ' دج';
+        $('d-dues').textContent = d.summary.dues_dzd + ' دج';
+        $('d-rate').textContent = d.summary.rating ? `⭐ متوسط تقييمك: ${d.summary.rating} من 5` : '⭐ لا تقييمات بعد — أول تقييم يظهر هنا';
+        const box = $('d-orders'); box.textContent = '';
+        if (!d.active_orders.length) box.append(elO('div', 'ocard', 'لا طلبيات مسندة إليك حالياً — ستظهر هنا فور تحويل الإدارة طلبية لك.'));
+        d.active_orders.forEach((o) => {
+          const c = elO('div', 'ocard');
+          c.append(elO('b', '', `${o.code} — ${o.service === 'taxi' ? '🚕 تاكسي' : '🛵 توصيل'}`));
+          if (o.drop) c.append(elO('div', '', `🏁 ${o.drop.label || 'وجهة على الخريطة'}`));
+          if (o.pickup && o.service !== 'delivery') c.append(elO('div', '', `📍 الاستلام: ${o.pickup.label || 'على الخريطة'}`));
+          if (o.note) c.append(elO('div', { style: 'color:#555' }, '📝 ' + o.note));
+          c.append(elO('div', { style: 'margin-top:4px;color:#136c37;font-weight:700' }, `💰 نصيبك: ${o.share} دج (من ${o.fee} دج)`));
+          const acts = elO('div', 'acts');
+          if (o.drop) acts.append(elA('🗺️ فتح المسار في خرائط Google', gmaps(o.drop)));
+          acts.append(elB('📡 تفعيل التتبع الحيّ للزبون', () => startGps(pin), '#1d4ed8'));
+          acts.append(elB('✅ تم التسليم واستلام المبلغ', () => deliver(pin, o.code), '#136c37'));
+          c.append(acts); box.append(c);
+        });
+      } catch { }
+    }
+
+    async function deliver(pin, code) {
+      if (!confirm('تأكيد تسليم الطلب ' + code + ' واستلام المبلغ؟')) return;
+      try {
+        const r = await fetch('/api/driver/deliver', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ pin, code })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { alert('❌ ' + (d.error || 'خطأ')); return; }
+        alert('✅ تم تسجيل التسليم — شكراً لك!');
+        loadDash(pin);
+      } catch { alert('تعذّر الاتصال بالخادم'); }
+    }
+
+    // ===== التتبع الحيّ: إرسال إحداثيات GPS كل 10 ثوانٍ =====
+    function startGps(pin) {
+      if (!navigator.geolocation) { alert('هاتفك لا يدعم تحديد الموقع'); return; }
+      if (gpsWatch) { alert('التتبع الحيّ مفعّل بالفعل — موقعك يُرسل كل 10 ثوانٍ.'); return; }
+      gpsWatch = navigator.geolocation.watchPosition(
+        () => { },
+        () => { },
+        { enableHighAccuracy: true, maximumAge: 5000 }
+      );
+      const push = () => navigator.geolocation.getCurrentPosition(async (pos) => {
+        try {
+          await fetch('/api/driver/locate', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ pin, lat: pos.coords.latitude, lng: pos.coords.longitude })
+          });
+        } catch { }
+      }, () => { }, { enableHighAccuracy: true });
+      push();
+      gpsPush = setInterval(push, 10000);
+      alert('📡 تم تفعيل التتبع الحيّ — موقعك سيُحدَّث للزبون كل 10 ثوانٍ طوال التوصيل.');
+    }
+    function stopGps() {
+      if (gpsWatch) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; }
+      if (gpsPush) { clearInterval(gpsPush); gpsPush = null; }
+    }
+    let gpsPush = null;
 
     // ===== البرمانوس: تنبيه فوري + انضمام بالسبق =====
     function drawBermanos(b, pin) {
@@ -112,8 +206,7 @@
       btn.disabled = true; msg.textContent = '⏳ جارٍ الانضمام...';
       try {
         const r = await fetch('/api/driver/bermanos', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ pin })
         });
         const d = await r.json().catch(() => ({}));
@@ -130,7 +223,7 @@
       }
     }
 
-    // فحص دوري للتنبيه الفوري (كل 20 ثانية) — يتطلب الكود محفوظاً محلياً
+    // فحص دوري: حالة + برمانوس + حسابي (كل 20 ثانية) — يتطلب الكود محفوظاً محلياً
     let savedPin = '';
     $('pin').addEventListener('input', () => { savedPin = $('pin').value.trim(); });
     setInterval(async () => {
@@ -142,8 +235,29 @@
         });
         const d = await r.json().catch(() => ({}));
         if (r.ok && d.bermanos) drawBermanos(d.bermanos, savedPin);
+        loadDash(savedPin);
       } catch { }
     }, 20000);
+
+    // مساعدات بناء العناصر
+    function elO(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (typeof text === 'string') e.textContent = text;
+      else if (text) Object.assign(e, text);
+      return e;
+    }
+    function elB(text, onclick, color) {
+      const b = elO('button', '', text);
+      b.type = 'button'; b.style.background = color || '#1d4ed8'; b.style.color = '#fff'; b.onclick = onclick;
+      return b;
+    }
+    function elA(text, href) {
+      const a = elO('a', '', text);
+      a.href = href; a.target = '_blank'; a.rel = 'noopener';
+      a.style.background = '#0f766e'; a.style.color = '#fff';
+      return a;
+    }
 
     document.querySelectorAll('button[data-act]').forEach((b) => {
       b.onclick = () => send(b.dataset.act);
