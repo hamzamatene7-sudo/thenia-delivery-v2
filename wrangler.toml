@@ -21,4 +21,3 @@ SITE_URL = ""   # اختياري: https://your-domain.com  (يُستعمل في 
 #   TELEGRAM_CHAT_ID     معرّف محادثة/مجموعة الإدارة (يبدأ بـ -100 للمجموعات)
 #   TELEGRAM_WEBHOOK_SECRET  أي نص عشوائي (A-Z a-z 0-9 _ -)
 #   ADMIN_PASSWORD       كلمة سر لوحة الإدارة
- 
