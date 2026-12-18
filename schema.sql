@@ -25,22 +25,7 @@ CREATE TABLE IF NOT EXISTS customers (
   orders_count    INTEGER NOT NULL DEFAULT 0,
   created_at      INTEGER NOT NULL,
   updated_at      INTEGER NOT NULL
-);CREATE TABLE IF NOT EXISTS bermanos_nights (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','full','closed')),
-  announced_by TEXT NOT NULL DEFAULT 'admin',
-  created_at INTEGER NOT NULL, closed_at INTEGER
 );
-CREATE TABLE IF NOT EXISTS bermanos_joins (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  night_id INTEGER NOT NULL REFERENCES bermanos_nights(id) ON DELETE CASCADE,
-  driver_id INTEGER NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
-  orders_taken INTEGER NOT NULL DEFAULT 0,
-  joined_at INTEGER NOT NULL,
-  UNIQUE(night_id, driver_id)
-);
-
-
 
 CREATE TABLE IF NOT EXISTS orders (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -80,6 +65,11 @@ CREATE TABLE IF NOT EXISTS orders (
   alt_note    TEXT,
   alt_file_id TEXT,
 
+  -- الإسناد للسائق + التتبع الحيّ لموقع السائق
+  assigned_driver_id INTEGER REFERENCES drivers(id),
+  assigned_at INTEGER,
+  driver_lat REAL, driver_lng REAL, driver_loc_at INTEGER,
+
   -- تيليغرام
   tg_message_id INTEGER,
   tg_has_photo  INTEGER NOT NULL DEFAULT 0,
@@ -89,6 +79,7 @@ CREATE TABLE IF NOT EXISTS orders (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_orders_status  ON orders(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_driver  ON orders(assigned_driver_id, status);
 CREATE INDEX IF NOT EXISTS idx_orders_phone   ON orders(customer_phone);
 CREATE INDEX IF NOT EXISTS idx_orders_tgmsg   ON orders(tg_message_id);
 
@@ -142,3 +133,16 @@ CREATE TABLE IF NOT EXISTS bermanos_joins (
   UNIQUE(night_id, driver_id)
 );
 CREATE INDEX IF NOT EXISTS idx_bermanos_joins ON bermanos_joins(night_id, joined_at);
+
+-- تقييمات الزبائن بعد التسليم (التعامل، السرعة، المطابقة)
+CREATE TABLE IF NOT EXISTS driver_ratings (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id   INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+  driver_id  INTEGER REFERENCES drivers(id) ON DELETE SET NULL,
+  manners    INTEGER NOT NULL CHECK (manners BETWEEN 1 AND 5),
+  speed      INTEGER NOT NULL CHECK (speed BETWEEN 1 AND 5),
+  item_match TEXT NOT NULL DEFAULT 'yes' CHECK (item_match IN ('yes','note')),
+  comment    TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ratings_driver ON driver_ratings(driver_id);
