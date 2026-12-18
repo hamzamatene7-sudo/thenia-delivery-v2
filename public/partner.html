@@ -54,6 +54,21 @@
     <div id="msg">اقبض المبلغ كاش أولاً ثم اضغط شحن الرصيد.</div>
   </main>
 
+  <!-- 🛣️ بوابة سائق سيارات الأجرة -->
+  <main class="card" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="matene" onerror="this.style.display='none'">
+      <h1>🚕 بوابة سائق الأجرة</h1>
+      <small>الرحلات الولائية المسندة إليك — ببنود التفاهم وصافي أجرك</small>
+    </div>
+    <label>هاتفك المسجّل لدى الإدارة
+      <input id="txp" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
+    </label>
+    <button id="txgo" type="button">🔍 عرض رحلاتي</button>
+    <div id="txmsg">ادخل رقم هاتفك المسجّل كسائق سيارة أجرة.</div>
+    <div id="txout"></div>
+  </main>
+
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -99,6 +114,27 @@
       } finally {
         $('go').disabled = false;
       }
+    };
+
+    // ===== 🛣️ بوابة سائق الأجرة =====
+    const TRIP_AR = { oneway: 'ذهاب فقط', round_quick: 'ذهاب وإياب (ثام ثام — عودة فورية)', round_wait: 'ذهاب وإياب (تطوّل — مع انتظار السائق)' };
+    $('txgo').onclick = async () => {
+      const m = $('txmsg'); m.className = ''; m.textContent = '⏳ جارٍ البحث…';
+      $('txout').textContent = '';
+      try {
+        const r = await fetch('/api/iw/partner', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: $('txp').value.trim() }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { m.className = 'err'; m.textContent = d.error || 'خطأ'; return; }
+        m.className = 'ok'; m.textContent = `🚕 أهلاً ${d.taxi.name}${d.taxi.car ? ' — ' + d.taxi.car : ''} — عمولة الإدارة: ${d.commission_pct}%`;
+        const out = $('txout');
+        if (!d.trips.length) { out.innerHTML = '<div id="txmsg" style="margin-top:10px">لا رحلات مسندة إليك حالياً.</div>'; return; }
+        d.trips.forEach(t => {
+          const c = document.createElement('div');
+          c.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #253044;border-radius:12px;background:#0b0f17;font-size:14px;white-space:pre-line';
+          c.innerHTML = `<b style="color:#e0b84a">🛣️ ${t.ref} — ${t.wilaya || ''}</b>\n🚕 ${TRIP_AR[t.trip] || t.trip}\n📍 التلاقي: ${t.meeting_point || '—'}\n⏰ الانطلاق: ${t.depart_time || '—'}\n👤 ${t.customer_name} — ${t.customer_phone}\n💺 ${t.seats} مقعد\n🚬 ${t.smoking === 'yes' ? 'مسموح التدخين' : 'ممنوع التدخين'}\n🎵 ${t.music === 'calm' ? 'موسيقى هادئة' : 'بدون موسيقى'}\n🛑 ${t.stopover ? 'توقف: ' + t.stopover : 'رحلة مباشرة بدون توقف'}\n💰 أجرة الرحلة: ${t.price_dzd} دج\n💵 <b style="color:#b8f5c4">صافي أجرك: ${t.net_dzd} دج</b>${t.status === 'done' ? '\n🏁 منتهية' : ''}`;
+          out.append(c);
+        });
+      } catch { m.className = 'err'; m.textContent = 'تعذّر الاتصال بالخادم.'; }
     };
   </script>
 </body>
