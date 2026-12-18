@@ -16,6 +16,10 @@ database_id = "e09dd756-ef64-48ca-91ac-bf7fb6f39b7d"
 [vars]
 SITE_URL = ""   # اختياري: https://your-domain.com  (يُستعمل في روابط التتبع)
 
+# تجميد مستحقات الإدارة (20%) يومياً عند منتصف الليل بتوقيت الجزائر = 23:00 UTC
+[triggers]
+crontab = ["*/15 * * * *"]
+
 # الأسرار (لا تُكتب هنا) — تُضاف بـ: wrangler secret put NAME
 #   TELEGRAM_BOT_TOKEN   توكن البوت من @BotFather
 #   TELEGRAM_CHAT_ID     معرّف محادثة/مجموعة الإدارة (يبدأ بـ -100 للمجموعات)
