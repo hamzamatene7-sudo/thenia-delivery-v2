@@ -1396,7 +1396,9 @@ export default {
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
       console.log('unhandled', e.stack || e.message);
-      return json({ error: String(e && e.message ? e.message : e) }, 500);
+      return json({ error: 'خطأ داخلي في الخادم' }, 500);
+
+
 
     }
   }
