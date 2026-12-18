@@ -25,6 +25,7 @@
   <div class="tabs" id="tabs">
    <button data-t="orders" class="on">📋 الطلبات</button><button data-t="hoods">🏘 الأحياء</button>
    <button data-t="drivers">🚗 السائقون</button><button data-t="night">🌙 التجميع الليلي</button>
+   <button data-t="ps">🎮 بلاي ستيشن</button><button data-t="props">🏠 عقارات وسيارات</button><button data-t="iw">🛣️ النقل بين الولايات</button><button data-t="vtc">🚖 طاكسي خاص VTC</button><button data-t="go">💳 محفظة Go</button>
    <button data-t="settings">⚙️ الإعدادات</button><button data-t="customers">👥 الزبائن</button>
   </div>
   <section id="t-orders">
@@ -57,6 +58,20 @@
    </div>
    <div class="card"><h3>📅 حضور اليوم</h3><table id="dtoday"></table></div>
    <div class="card"><h3>👥 كل السائقين</h3><table id="dtable"></table></div>
+   <div class="card">
+    <h3>🧾 تجميد مستحقات الإدارة (20%)</h3>
+    <div class="msg">يجمع تلقائياً عند منتصف الليل (12:00 ليلاً) — أو اضغط يدوياً لتجميد مستحقات أمس: 80% للسائق و20% للإدارة من رسوم الطلبات المسلَّمة.</div>
+    <button class="btn blue" id="freeze" type="button">🧾 تجميد المستحقات الآن</button>
+    <div class="msg err" id="fzerr"></div>
+   </div>
+   <div class="card">
+    <h3>🕵️ المشرفون (24/24)</h3>
+    <div class="msg">المشرف يتابع الطلبات ليلًا — رقم الزبون مخفي عنه (يجيب عبر الإدارة).</div>
+    <div class="row"><input id="svn" placeholder="اسم المشرف" style="flex:1"><input id="svp" type="tel" inputmode="numeric" placeholder="هاتف 05XXXXXXXX" style="flex:1"></div>
+    <div class="msg err" id="sverr"></div>
+    <button class="btn green" id="svadd" type="button">💾 إضافة مشرف</button>
+    <table id="svtable"></table>
+   </div>
   </section>
   <section id="t-night" class="hide">
    <div class="card">
@@ -76,6 +91,93 @@
     <div class="row"><button class="btn green" id="nadd" type="button">🌙 فتح التجميع</button><button class="btn grey" id="nreload" type="button">🔄 تحديث</button></div>
    </div>
    <div id="npools"></div>
+  </section>
+  <section id="t-ps" class="hide">
+   <div class="card">
+    <h3>➕ إضافة جهاز بلاي ستيشن</h3>
+    <input id="psn" placeholder="اسم الجهاز (مثال: PS5 — شاشة 1)">
+    <input id="psg" placeholder="الألعاب مفصولة بفاصلة: FIFA 25، GTA 5">
+    <input id="pspr" type="number" min="0" placeholder="سعر الساعة (دج)">
+    <div class="msg err" id="pserr"></div>
+    <button class="btn green" id="psadd" type="button">💾 إضافة الجهاز</button>
+   </div>
+   <div class="card"><h3>🕹 الأجهزة</h3><table id="pstable"></table></div>
+   <div class="card"><h3>🎫 آخر الحجوزات</h3><table id="psbookings"></table></div>
+   <div class="card"><h3>❓ أسئلة الزوّار</h3><table id="psquestions"></table></div>
+  </section>
+  <section id="t-props" class="hide">
+   <div class="card">
+    <h3>➕ إضافة إعلان (عقار / سيارة)</h3>
+    <select id="prk"><option value="sale_home">🏠 بيع منزل</option><option value="rent_home">🔑 كراء منزل</option><option value="rent_shop">🏪 كراء محل</option><option value="car_rent">🚗 كراء سيارة</option></select>
+    <input id="prt" placeholder="العنوان (مثال: شقة F3 حي 500 مسكن)">
+    <input id="prdet" placeholder="التفاصيل (اختياري)">
+    <div class="row"><input id="prprice" type="number" min="0" placeholder="السعر (دج)"><input id="prph" type="tel" inputmode="numeric" placeholder="هاتف التواصل 05XXXXXXXX"></div>
+    <div class="msg err" id="prerr"></div>
+    <button class="btn green" id="pradd" type="button">💾 نشر الإعلان (MTN-XXXX)</button>
+   </div>
+   <div class="card"><h3>📢 الإعلانات</h3><table id="prtable"></table></div>
+   <div class="card"><h3>👁️ طلبات المعاينة</h3><table id="prreqs"></table></div>
+  </section>
+  <section id="t-iw" class="hide">
+   <div class="card">
+    <h3>💰 نسبة عمولة الإدارة على رحلات الولايات</h3>
+    <div class="row"><input id="iwc" type="number" min="0" max="90" placeholder="النسبة % (مثال: 20)" style="flex:1"><button class="btn green" id="iwcsave" type="button">💾 حفظ النسبة</button></div>
+    <div class="msg err" id="iwcerr"></div>
+   </div>
+   <div class="card">
+    <h3>➕ إضافة ولاية (تسعيرة + تلاقي + انطلاق)</h3>
+    <input id="iwn" placeholder="اسم الولاية (مثال: الجزائر)">
+    <div class="row"><input id="iwp1" type="number" min="0" placeholder="ذهاب فقط (دج)"><input id="iwp2" type="number" min="0" placeholder="ثام ثام (دج)"><input id="iwp3" type="number" min="0" placeholder="تطوّل (دج)"></div>
+    <input id="iwm" placeholder="مكان التلاقي والانطلاق (مثال: أمام محطة الطابات)">
+    <input id="iwtime" placeholder="وقت الانطلاق (مثال: يوميا 05:00 و 14:00)">
+    <div class="msg err" id="iwerr"></div>
+    <button class="btn green" id="iwadd" type="button">💾 إضافة الولاية</button>
+   </div>
+   <div class="card"><h3>🗺 الولايات والتسعيرات</h3><table id="iwtable"></table></div>
+   <div class="card">
+    <h3>🚕 سائقو سيارات الأجرة</h3>
+    <div class="msg">عند إسناد رحلة لسائق له معرّف تيليغرام، يصله تنبيه فوري على هاتفه بكل بنود التفاهم وصافي أجره.</div>
+    <input id="itn" placeholder="اسم السائق">
+    <div class="row"><input id="itp" type="tel" inputmode="numeric" placeholder="هاتف 05XXXXXXXX" style="flex:1"><input id="itc" placeholder="نوع السيارة (مثال: كليو 4)" style="flex:1"></div>
+    <input id="itt" placeholder="معرّف تيليغرام (telegram_chat_id، يبدأ بـ -100 للمجموعات)" style="direction:ltr">
+    <div class="msg err" id="iterr"></div>
+    <button class="btn green" id="itadd" type="button">💾 إضافة سائق الأجرة</button>
+    <table id="ittable"></table>
+   </div>
+   <div class="card"><h3>🎫 حجوزات الرحلات</h3><table id="iwbookings"></table></div>
+  </section>
+  <section id="t-vtc" class="hide">
+   <div class="card">
+    <h3>🚙 أصحاب السيارات المعتمدون (matene VTC)</h3>
+    <div class="msg">أرقامهم كاملة ظاهرة لك وللمسؤولين — مع اتصال مباشر بنقرة واحدة. عند تأكيد الدفع يصل لصاحب السيارة إشعار فوري باسم الزبون ورقمه وموعد الانطلاق وموقع GPS لبيته.</div>
+    <input id="vtn" placeholder="اسم صاحب السيارة">
+    <div class="row"><input id="vtp" type="tel" inputmode="numeric" placeholder="هاتف 05XXXXXXXX" style="flex:1"><input id="vtm" placeholder="نوع السيارة (مثال: كليو 4)" style="flex:1"></div>
+    <div class="row">
+     <select id="vtcat" style="flex:1"><option value="eco">🏷 اقتصادية</option><option value="comfort" selected>🛋 مريحة</option><option value="family">👨‍👩‍👧‍👦 عائلية (7 مقاعد)</option></select>
+     <label class="l" style="flex:0"><input id="vtac" type="checkbox" checked style="width:auto"> ❄️ مكيف</label>
+     <label class="l" style="flex:0"><input id="vtmu" type="checkbox" checked style="width:auto"> 🎵 موسيقى</label>
+    </div>
+    <input id="vttg" placeholder="معرّف تيليغرام لصاحب السيارة (اختياري — للإشعار الفوري)" style="direction:ltr">
+    <div class="msg err" id="vterr"></div>
+    <button class="btn green" id="vtadd" type="button">💾 إضافة صاحب السيارة</button>
+    <table id="vtcartable"></table>
+   </div>
+   <div class="card"><h3>🚖 طلبات حجز الطاكسي الخاص / VTC</h3>
+    <div class="msg">🚨 الطلب يصلك أولاً على بوت المدير العام (سر GM_TELEGRAM_CHAT_ID) — عاين قائمة السيارات، اتصل بصاحبها، حدّد السعر مع الزبون، وعند الدفع اضغط «✅ موافق» لتبادل الأرقام تلقائياً.</div>
+    <table id="vtbookings"></table>
+   </div>
+  </section>
+  <section id="t-go" class="hide">
+   <div class="card">
+    <h3>➕ إصدار بطاقة Go جديدة</h3>
+    <input id="goph" type="tel" inputmode="numeric" placeholder="هاتف الزبون 05XXXXXXXX">
+    <input id="gobal" type="number" min="0" placeholder="الرصيد الابتدائي (دج)">
+    <div class="msg err" id="goerr"></div>
+    <button class="btn green" id="goadd" type="button">💳 إصدار البطاقة (GO-XXXXXX)</button>
+   </div>
+   <div class="card"><h3>💳 البطاقات</h3><table id="gotable"></table></div>
+   <div class="card"><h3>⚡ طلبات شحن الرصيد</h3><table id="goreqs"></table></div>
+   <div class="card"><h3>🏪 المحلات المتعاقدة (SHP-XXXX)</h3><table id="goshops"></table></div>
   </section>
   <section id="t-settings" class="hide"><div class="card" id="sbox"></div></section>
   <section id="t-customers" class="hide"><div class="card"><table id="ctable"></table></div></section>
