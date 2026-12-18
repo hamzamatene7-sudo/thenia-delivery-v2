@@ -1,122 +1,570 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>إدارة VIP و go rasidi — matene</title>
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;padding:14px;background:#0b0f17;color:#eef2f8;font-family:system-ui,Tahoma,sans-serif;line-height:1.5}
-    .wrap{max-width:980px;margin:0 auto}
-    header,.card{background:#141b27;border:1px solid #253044;border-radius:16px;padding:14px;margin-bottom:14px}
-    header{display:flex;justify-content:space-between;align-items:center;gap:10px}
-    h1,h2{margin:0 0 10px;font-size:17px;color:#e0b84a}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
-    input,select,button{width:100%;margin-top:6px;padding:10px 12px;border-radius:10px;font:inherit;font-size:14px}
-    input,select{background:#0b0f17;color:#fff;border:1px solid #253044}
-    .ltr{direction:ltr;text-align:left}
-    button{border:0;background:#e0b84a;color:#111;font-weight:800;cursor:pointer}
-    button.ghost{background:transparent;color:#eef2f8;border:1px solid #253044;width:auto}
-    button.ok{background:#2e7d32;color:#fff}button.bad{background:#a33;color:#fff}
-    .row{display:flex;gap:8px}.row>*{flex:1}
-    table{width:100%;border-collapse:collapse;font-size:13px}
-    th,td{border-bottom:1px solid #253044;padding:8px 6px;text-align:right}
-    th{color:#8d9ab0}
-    .pill{padding:2px 8px;border-radius:20px;font-size:12px;font-weight:700}
-    .p-pending{background:#4a3a10;color:#f5d67a}.p-done{background:#10301a;color:#b8f5c4}.p-cancelled{background:#3a1010;color:#ffb4b4}
-    #msg{position:fixed;bottom:14px;left:14px;right:14px;max-width:480px;margin:auto;padding:11px;border-radius:12px;background:#1c2536;border:1px solid #e0b84a;display:none;z-index:99}
-    #loginBox{max-width:380px;margin:50px auto}
-  </style>
-</head>
-<body>
-  <div id="loginBox" class="card">
-    <h2>دخول الإدارة — VIP &amp; go rasidi</h2>
-    <input id="pwd" type="password" placeholder="كلمة سر الإدارة">
-    <button id="btnLogin">دخول</button>
-    <div id="loginErr" style="color:#ffb4b4;font-size:13px;margin-top:8px"></div>
-  </div>
+// ===== لوحة الإدارة =====
+let TOKEN = ''; try { TOKEN = sessionStorage.getItem('th_admin') || ''; } catch { }
+let BASE = location.origin, knownMax = 0, hmap = null, hmark = null, editingHood = null, SETS = null;
+const A = (p, o = {}) => api('admin/' + p, { token: TOKEN, ...o }).catch(e => { if (e.status === 401) logout(); throw e; });
+const jbody = (m, j) => ({ method: m, json: j });
 
-  <div id="panel" class="wrap" style="display:none">
-    <header>
-      <div><h1>لوحة VIP و go rasidi</h1><small id="boxInfo" style="color:#8d9ab0">الصندوق: —</small></div>
-      <div class="row" style="width:auto"><button class="ghost" id="btnRef">تحديث</button><button class="ghost" id="btnOut">خروج</button></div>
-    </header>
-    <div class="grid">
-      <section class="card">
-        <h2>1. شحن go rasidi / كود الزبونة</h2>
-        <input id="cPhone" class="ltr" placeholder="هاتف الزبون (05/06/07...)">
-        <input id="cName" placeholder="اسم الزبون (اختياري)">
-        <div class="row"><input id="cAmt" type="number" placeholder="مبلغ الشحن (دج)"><input id="cPin" class="ltr" placeholder="كود جديد (6+ حروف/أرقام)"></div>
-        <input id="cRef" placeholder="مرجع BaridiMob (اختياري)">
-        <button id="btnTopup">حفظ / شحن</button>
-      </section>
-      <section class="card">
-        <h2>2. إضافة محل شريك</h2>
-        <input id="pName" placeholder="اسم الحانوت"><input id="pArea" placeholder="الحيّ / المكان">
-        <div class="row"><input id="pQuota" type="number" placeholder="السقف (دج)"><input id="pPin" class="ltr" placeholder="كود المحل (6+)"></div>
-        <button id="btnPartner">إضافة المحل</button>
-      </section>
-      <section class="card">
-        <h2>3. إضافة خدمة / باقة VIP</h2>
-        <select id="kKind"><option value="topup">تعبئة رصيد (فليكسي)</option><option value="internet">إنترنت ADSL / 4G</option><option value="bundle">باقة / اشتراك رقمي</option></select>
-        <div class="row"><input id="kProv" placeholder="المتعامل (Mobilis / Netflix...)"><input id="kMonths" type="number" placeholder="الأشهر"></div>
-        <input id="kTitle" placeholder="العنوان (فليكسي 100 دج)"><input id="kPrice" type="number" placeholder="السعر (دج)">
-        <button id="btnCat">إضافة للقائمة</button>
-      </section>
-    </div>
-    <section class="card"><h2>طلبات VIP الواردة</h2><div style="overflow-x:auto"><table><thead><tr><th>الكود</th><th>الزبون</th><th>الخدمة</th><th>الهدف</th><th>السعر</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="ordersTb"></tbody></table></div></section>
-    <div class="grid">
-      <section class="card"><h2>المحلات الشريكة</h2><table><thead><tr><th>#</th><th>المحل</th><th>السقف</th><th>إجراء</th></tr></thead><tbody id="partnersTb"></tbody></table></section>
-      <section class="card"><h2>سومات الباقات</h2><table><thead><tr><th>الخدمة</th><th>السعر</th><th>حفظ</th></tr></thead><tbody id="catTb"></tbody></table></section>
-    </div>
-  </div>
-  <div id="msg"></div>
+function logout() { TOKEN = ''; try { sessionStorage.removeItem('th_admin'); } catch { } $('app').classList.add('hide'); $('logout').classList.add('hide'); $('login').classList.remove('hide'); clearInterval(timer); }
+$('logout').onclick = e => { e.preventDefault(); logout(); };
+$('lgo').onclick = async () => {
+  try { const d = await api('admin/login', { json: { password: $('pw').value } }); TOKEN = d.token; try { sessionStorage.setItem('th_admin', TOKEN); } catch { } start(); }
+  catch (e) { $('lerr').textContent = e.message; }
+};
+$('pw').onkeydown = e => { if (e.key === 'Enter') $('lgo').click(); };
+let timer = null;
+function start() {
+  $('login').classList.add('hide'); $('app').classList.remove('hide'); $('logout').classList.remove('hide');
+  clearInterval(timer); loadOrders(true); refreshDrivers(); loadBermanos();
+  timer = setInterval(() => { loadOrders(false); refreshDrivers(); if (!$('t-night').classList.contains('hide') && !$('npools').querySelector('.dispres')) loadNight(); }, 8000);
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('hide', s.id !== 't-' + b.dataset.t));
+  ({ hoods: loadHoods, settings: loadSettings, customers: loadCustomers, orders: () => loadOrders(true), drivers: () => { refreshDrivers(); loadSupervisors(); }, night: () => { loadNight(); loadBermanos(); }, ps: loadPS, props: loadProps, iw: loadIW, vtc: loadVTC, go: loadGo })[b.dataset.t]();
+});
+Object.keys(STATUS_AR).forEach(k => $('fstatus').append(el('option', { value: k, textContent: STATUS_AR[k] })));
+$('fstatus').onchange = $('reload').onclick = () => loadOrders(true);
 
-  <script>
-    const $ = id => document.getElementById(id);
-    let tok = localStorage.getItem('matene_admin_tok') || '';
-    const toast = t => { const m = $('msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(m._t); m._t = setTimeout(() => m.style.display = 'none', 3500); };
+// ---------- الطلبات ----------
+function beep() { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(); o.connect(c.destination); o.frequency.value = 880; o.start(); o.stop(c.currentTime + .4); } catch { } }
+const kv = (t, cls = '') => el('div', { className: 'kv ' + cls, textContent: t });
+function waText(o) {
+  return `مرحباً ${o.name} 👋\nطلبك رقم ${o.code} (${SERVICES[o.service].replace(/^\S+\s/, '')})\nالحالة: ${STATUS_AR[o.status]}\nالإجمالي: ${money(o.total)}\nتتبع طلبك مباشرة من هنا:\n${BASE}/track?id=${o.code}&k=${o.k}`;
+}
+const gm = p => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;
+async function patch(code, body) { try { await A('orders/' + code, jbody('PATCH', body)); loadOrders(true); } catch (e) { alert('❌ ' + e.message); } }
 
-    async function api(path, body) {
-      const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: body ? JSON.stringify(body) : undefined });
-      const d = await r.json().catch(() => ({}));
-      if (r.status === 401) { logout(); throw new Error('انتهت الجلسة'); }
-      if (!r.ok) throw new Error(d.error || 'خطأ ' + r.status);
-      return d;
+function orderCard(o, fresh, onlineDrivers) {
+  const card = el('div', { className: 'card ord' + (fresh ? ' new' : '') });
+  const sel = el('select', { style: 'width:auto;margin:0' }, ...Object.keys(STATUS_AR).map(k => el('option', { value: k, textContent: STATUS_AR[k], selected: k === o.status })));
+  sel.onchange = () => patch(o.code, { status: sel.value });
+  card.append(el('div', { className: 'head' }, el('b', { textContent: `${o.code} — ${SERVICES[o.service]}` }), sel));
+  if (!o.tg_ok) card.append(el('div', { className: 'warn-box', textContent: '⚠️ لم يصل هذا الطلب إلى تيليغرام — تحقق من إعدادات البوت' }));
+  if (o.rating) card.append(el('div', { className: 'msg', style: 'background:#ecfdf5', textContent: `⭐ تقييم الزبون — 🤝 ${o.rating.manners}/5 · ⚡ ${o.rating.speed}/5 · ${o.rating.item_match === 'yes' ? '✅ مطابقة 100%' : '⚠️ ملاحظة'}${o.rating.comment ? ' — «' + o.rating.comment + '»' : ''}` }));
+  // إسناد للسائق
+  const doneSt = ['delivered', 'cancelled'].includes(o.status);
+  if (!doneSt && onlineDrivers) {
+    const dsel = el('select', { style: 'width:auto;margin:0' },
+      el('option', { value: '', textContent: '— اختر سائقاً متصلاً —' }),
+      ...onlineDrivers.map(x => el('option', { value: x.id, textContent: `${x.name} (${x.minutes_left}د)`, selected: o.assigned_driver_id === x.id })));
+    card.append(el('div', { className: 'row', style: 'margin-top:6px' }, dsel,
+      el('button', { type: 'button', className: 'btn sm blue', textContent: '📤 تحويل للسائق', onclick: async () => {
+        if (!dsel.value) { alert('اختر سائقاً أولاً'); return; }
+        try { await A(`orders/${o.code}/assign`, jbody('POST', { driver_id: Number(dsel.value) })); loadOrders(true); } catch (e) { alert('❌ ' + e.message); }
+      } }),
+      o.assigned_driver_id ? el('span', { className: 'tag g', textContent: '🛵 مُسندة لسائق #' + o.assigned_driver_id }) : ''));
+  } else if (o.assigned_driver_id) card.append(kv('🛵 السائق المُسند: #' + o.assigned_driver_id));
+  card.append(el('div', { className: 'kv' }, '👤 ' + o.name + ' — ', el('a', { href: 'tel:' + o.phone, textContent: o.phone })));
+  if (o.pickup) card.append(kv('📍 من: ' + (o.pickup.label || 'إحداثيات GPS')));
+  if (o.drop) card.append(kv('🏁 إلى: ' + (o.drop.label || 'إحداثيات GPS')));
+  if (o.service === 'seat') card.append(kv('💺 المقاعد: ' + o.seats));
+  if (o.note) card.append(kv('📝 ' + o.note, 'pre'));
+  if (o.has_photo) card.append(el('a', { href: `${API_ROOT}photo?id=${o.code}&k=${o.k}&w=orig`, target: '_blank' }, el('img', { className: 'photo-prev', style: 'max-height:140px', src: `${API_ROOT}photo?id=${o.code}&k=${o.k}&w=orig` })));
+  if (o.alt.state !== 'none') card.append(kv(`🔄 البديل: ${o.alt.name || ''}${o.alt.price != null ? ' — ' + money(o.alt.price) : ''} (${{ proposed: 'بانتظار الزبون', approved: 'وافق', rejected: 'رفض', withdrawn: 'سُحب' }[o.alt.state]})`, 'b'));
+  card.append(kv(`💰 الإجمالي: ${money(o.total)}${o.free_delivery ? ' (توصيل مجاني 🎉)' : ''}${o.fee_overridden ? ' (توصيل معدّل يدوياً)' : ''}`, 'b'));
+  // تعديل السعر
+  const items = el('input', { type: 'number', min: 0, value: o.items_total, placeholder: 'المنتجات', style: 'margin:0' });
+  const fee = el('input', { type: 'number', min: 0, value: o.fee_overridden ? o.fee : '', placeholder: 'توصيل يدوي (تلقائي: ' + o.fee_base + ')', style: 'margin:0' });
+  card.append(el('div', { className: 'row', style: 'margin-top:6px' }, ...(o.service === 'delivery' ? [items] : []), fee,
+    el('button', { type: 'button', className: 'btn sm green', textContent: '💾 حفظ السعر', onclick: () => patch(o.code, { ...(o.service === 'delivery' ? { items_total: items.value } : {}), fee_override: fee.value === '' ? null : fee.value }) }),
+    el('button', { type: 'button', className: 'btn sm grey', textContent: 'توصيل تلقائي', onclick: () => patch(o.code, { fee_override: null }) }),
+    el('button', { type: 'button', className: 'btn sm red', textContent: 'توصيل 0', onclick: () => patch(o.code, { fee_override: 0 }) })));
+  // أزرار
+  const acts = el('div', { className: 'acts' });
+  if (o.pickup && o.service !== 'delivery') acts.append(el('a', { className: 'btn sm blue', target: '_blank', href: gm(o.pickup), textContent: '📍 1. الاستلام' }));
+  if (o.drop) acts.append(el('a', { className: 'btn sm blue', target: '_blank', href: gm(o.drop), textContent: o.service === 'delivery' ? '🚀 توجيه نحو الزبون' : '🏁 2. التسليم' }));
+  acts.append(el('a', { className: 'btn sm green', target: '_blank', href: `https://wa.me/213${o.phone.slice(1)}?text=${encodeURIComponent(waText(o))}`, textContent: '📲 رابط التتبع (واتساب)' }),
+    el('a', { className: 'btn sm grey', target: '_blank', href: `/track?id=${o.code}&k=${o.k}`, textContent: '🔗 صفحة التتبع' }));
+  if (['delivery', 'parcel'].includes(o.service) && !['delivered', 'cancelled'].includes(o.status))
+    acts.append(el('button', { type: 'button', className: 'btn sm', textContent: '⚠️ غير متوفر - اقتراح بديل', onclick: () => altForm.classList.toggle('hide') }));
+  card.append(acts);
+  // نموذج البديل
+  const altForm = el('div', { className: 'hide altform', style: 'margin-top:8px;border-top:1px dashed #cbd5e1;padding-top:8px' });
+  const pic = el('input', { type: 'file', accept: 'image/*' }), an = el('input', { placeholder: 'اسم البديل (مثال: حليب 500غ)' }),
+    ap = el('input', { type: 'number', min: 0, placeholder: 'السعر الجديد لمنتجات الطلب (يستبدل قيمة المنتجات الحالية)' }), anote = el('input', { placeholder: 'وصف / ملاحظة للزبون (اختياري)' });
+  const go = el('button', { type: 'button', className: 'btn green', textContent: '📤 إرسال البديل للزبون' }), em = el('div', { className: 'msg err' });
+  go.onclick = async () => {
+    em.textContent = ''; if (!an.value.trim()) { em.textContent = 'اكتب اسم البديل'; return; }
+    go.disabled = true;
+    try {
+      const fd = new FormData(); fd.append('name', an.value); fd.append('price', ap.value); fd.append('note', anote.value);
+      if (pic.files[0]) fd.append('photo', await compressImage(pic.files[0]), 'alt.jpg');
+      await A(`orders/${o.code}/alt`, { body: fd }); loadOrders(true);
+    } catch (e) { em.textContent = '❌ ' + e.message; } go.disabled = false;
+  };
+  altForm.append(el('label', { className: 'l', textContent: '📷 صورة المنتج البديل المتوفر في المحل' }), pic, an, ap, anote, go, em);
+  card.append(altForm);
+  return card;
+}
+async function loadOrders(force) {
+  const box = $('orders');
+  if (!force && (box.contains(document.activeElement) || box.querySelector('.altform:not(.hide)'))) return;
+  try {
+    const st = $('fstatus').value, d = await A('orders' + (st ? '?status=' + st : '')); BASE = d.base;
+    const max = d.orders.reduce((m, o) => { const n = Number(o.code.slice(3)); return n > m ? n : m; }, 0);
+    const fresh = knownMax && max > knownMax; if (fresh) beep();
+    const ids = new Set(d.orders.map(o => Number(o.code.slice(3))));
+    let onl = null;
+    try { onl = (await A('shifts')).drivers.filter(x => x.is_online); } catch { onl = []; }
+    box.textContent = '';
+    if (!d.orders.length) box.append(el('div', { className: 'card msg', textContent: 'لا توجد طلبات' }));
+    d.orders.forEach(o => box.append(orderCard(o, knownMax && Number(o.code.slice(3)) > knownMax, onl)));
+    knownMax = Math.max(knownMax, max);
+  } catch (e) { if (force) box.textContent = '❌ ' + e.message; }
+}
+
+// ---------- الأحياء ----------
+function hoodReset() { editingHood = null; ['hn', 'hlat', 'hlng', 'hfee', 'hsort'].forEach(i => $(i).value = ''); $('hact').checked = true; $('hform-t').textContent = '➕ إضافة حي / حومة'; $('hcancel').classList.add('hide'); $('herr').textContent = ''; if (hmark) { hmap.removeLayer(hmark); hmark = null; } }
+$('hcancel').onclick = hoodReset;
+function ensureHmap() {
+  if (hmap) return;
+  hmap = L.map('hmap').setView([35.8667, 2.0167], 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(hmap);
+  hmap.on('click', e => setHpt(e.latlng.lat, e.latlng.lng));
+}
+function setHpt(lat, lng) { $('hlat').value = lat.toFixed(6); $('hlng').value = lng.toFixed(6); if (hmark) hmark.setLatLng([lat, lng]); else hmark = L.marker([lat, lng]).addTo(hmap); }
+$('hsave').onclick = async () => {
+  const body = { name: $('hn').value, lat: $('hlat').value, lng: $('hlng').value, fee: $('hfee').value, sort_order: $('hsort').value || 0, active: $('hact').checked ? 1 : 0 };
+  try { await A(editingHood ? 'neighborhoods/' + editingHood : 'neighborhoods', jbody(editingHood ? 'PUT' : 'POST', body)); hoodReset(); loadHoods(); }
+  catch (e) { $('herr').textContent = '❌ ' + e.message; }
+};
+async function loadHoods() {
+  ensureHmap(); setTimeout(() => hmap.invalidateSize(), 80);
+  try { const s = await A('settings'); hmap.setView([s.settings.center_lat, s.settings.center_lng], 14); } catch { }
+  const d = await A('neighborhoods'), t = $('htable'); t.textContent = '';
+  t.append(el('tr', {}, ...['الحي', 'السعر', 'الظهور', ''].map(x => el('th', { textContent: x }))));
+  d.neighborhoods.forEach(h => t.append(el('tr', {}, el('td', { textContent: h.name }), el('td', { textContent: money(h.fee) }), el('td', { textContent: h.active ? '✅' : '🚫' }),
+    el('td', {}, el('button', { className: 'btn sm blue', type: 'button', textContent: '✏️', onclick: () => { editingHood = h.id; $('hn').value = h.name; $('hfee').value = h.fee; $('hsort').value = h.sort_order; $('hact').checked = !!h.active; setHpt(h.lat, h.lng); hmap.setView([h.lat, h.lng], 16); $('hform-t').textContent = '✏️ تعديل: ' + h.name; $('hcancel').classList.remove('hide'); scrollTo(0, 0); } }), ' ',
+      el('button', { className: 'btn sm red', type: 'button', textContent: '🗑', onclick: async () => { if (confirm('حذف الحي "' + h.name + '"؟')) { await A('neighborhoods/' + h.id, { method: 'DELETE' }); loadHoods(); } } })))));
+  if (!d.neighborhoods.length) t.append(el('tr', {}, el('td', { colSpan: 4, textContent: 'لا توجد أحياء بعد' })));
+}
+
+// ---------- الإعدادات ----------
+const SFIELDS = [
+  ['free_delivery_threshold', '🎁 حد التوصيل المجاني (دج) — 0 = معطّل'], ['base_fee', 'سعر التوصيل الأساسي (دج) للمواقع خارج الأحياء'], ['per_km', 'سعر الكيلومتر للتوصيل (دج)'],
+  ['road_factor', 'معامل الطريق (مسافة الطريق ≈ المسافة المستقيمة × هذا الرقم)'], ['taxi_base', 'تاكسي: سعر الانطلاق (دج)'], ['taxi_per_km', 'تاكسي: سعر الكيلومتر (دج)'],
+  ['seat_base', 'مقعد: سعر الانطلاق للمقعد (دج)'], ['seat_per_km', 'مقعد: سعر الكيلومتر للمقعد (دج)'], ['center_lat', 'مركز الخريطة lat'], ['center_lng', 'مركز الخريطة lng']
+];
+async function loadSettings() {
+  const d = await A('settings'), b = $('sbox'); b.textContent = ''; const inp = {};
+  b.append(el('h3', { textContent: '⚙️ التسعير والإعدادات' }));
+  SFIELDS.forEach(([k, l]) => { inp[k] = el('input', { type: 'number', step: 'any', min: 0, value: d.settings[k] }); b.append(el('label', { className: 'l', textContent: l }), inp[k]); });
+  const site = el('input', { type: 'url', value: d.settings.site_url, placeholder: 'https://your-domain.com', style: 'direction:ltr' });
+  b.append(el('label', { className: 'l', textContent: '🌐 رابط الموقع (يُستعمل في روابط التتبع المرسلة) — اتركه فارغاً للتلقائي' }), site);
+  const m = el('div', { className: 'msg' });
+  b.append(el('button', { className: 'btn green big', type: 'button', style: 'margin-top:10px', textContent: '💾 حفظ الإعدادات', onclick: async () => {
+    const body = { site_url: site.value }; SFIELDS.forEach(([k]) => body[k] = inp[k].value);
+    try { await A('settings', jbody('PUT', body)); m.className = 'msg'; m.textContent = '✔ تم الحفظ'; } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+  } }), m, el('hr'), el('h3', { textContent: '🤖 ربط تيليغرام' }), el('p', { textContent: 'اضغط مرة واحدة بعد إضافة الأسرار، لتفعيل أزرار تحديث الحالة والرد بصورة البديل.' }),
+    el('button', { className: 'btn blue big', type: 'button', textContent: '🔗 ربط Webhook وإرسال رسالة اختبار', onclick: async e => {
+      e.target.disabled = true; try { const r = await A('telegram/setup', { method: 'POST' }); m.className = 'msg'; m.textContent = r.test_message === true ? '✔ تم الربط، وصلت رسالة الاختبار إلى تيليغرام' : '⚠️ تم الربط لكن رسالة الاختبار فشلت: ' + r.test_message; } catch (er) { m.className = 'msg err'; m.textContent = '❌ ' + er.message; } e.target.disabled = false; } }));
+}
+
+// ---------- الزبائن ----------
+async function loadCustomers() {
+  const d = await A('customers'), t = $('ctable'); t.textContent = '';
+  t.append(el('tr', {}, ...['الاسم', 'الهاتف', 'الحي', 'طلبات'].map(x => el('th', { textContent: x }))));
+  d.customers.forEach(c => t.append(el('tr', {}, el('td', { textContent: c.name }), el('td', {}, el('a', { href: 'tel:' + c.phone, textContent: c.phone })), el('td', { textContent: c.hood || '—' }), el('td', { textContent: c.orders_count }))));
+}
+
+// ---------- السائقون (حضور + أونلاين الآن) ----------
+const SVC = { taxi: '🚕 تاكسي', delivery: '🛵 توصيل', both: '🚕🛵 الاثنان' };
+const hhmm = sec => sec ? new Date(sec * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Algiers' }) : '—';
+const wa213 = phone => 'https://wa.me/213' + phone.slice(1);
+async function drvPatch(id, body, msg) { try { await A('drivers/' + id, jbody('PATCH', body)); refreshDrivers(); } catch (e) { alert('❌ ' + e.message); } }
+function drawOnline(d) {
+  const box = $('onlineBox'); box.textContent = '';
+  box.append(el('h3', { textContent: '🟢 السائقون أونلاين الآن' }));
+  const on = d.drivers.filter(x => x.is_online);
+  if (!on.length) { box.append(el('div', { className: 'msg', textContent: 'لا يوجد سائق أونلاين الآن' })); return; }
+  on.forEach(x => box.append(el('div', { className: 'onl' },
+    el('b', { textContent: x.name }), el('span', { className: 'tag g', textContent: SVC[x.active_service] || x.active_service }),
+    el('span', { className: 'tag y', textContent: `⏱ باقي ${x.minutes_left} د` }),
+    el('a', { className: 'btn sm blue', href: 'tel:' + x.phone, textContent: '📞 اتصال' }),
+    el('a', { className: 'btn sm green', target: '_blank', rel: 'noopener', href: wa213(x.phone), textContent: '💬 واتساب' }),
+    el('button', { type: 'button', className: 'btn sm red', textContent: '⏻ إطفاء فوري', onclick: () => { if (confirm('إطفاء ' + x.name + ' فوراً؟')) drvPatch(x.id, { force_offline: true }); } }))));
+}
+function drawDriversTab(d) {
+  const T = $('dtoday'), L = $('dtable'); T.textContent = ''; L.textContent = '';
+  T.append(el('tr', {}, ...['السائق', 'الحالة', 'الخدمة', 'من', 'إلى', 'ملاحظة'].map(x => el('th', { textContent: x }))));
+  const stLbl = (s, drv) => s.status === 'present' ? (drv.is_online ? '✅ حاضر' : '⏰ انتهت صلاحيته') : s.status === 'left' ? '🚪 غادر' : '🚫 غائب';
+  let rows = 0;
+  d.drivers.forEach(x => {
+    if (!x.today.length && x.is_active) { rows++; T.append(el('tr', {}, el('td', { textContent: x.name }), el('td', { colSpan: 5, textContent: '— لم يسجّل حضوره اليوم' }))); }
+    x.today.forEach(s => { rows++; T.append(el('tr', {}, el('td', { textContent: x.name }), el('td', { textContent: stLbl(s, x) }), el('td', { textContent: s.service ? SVC[s.service] : '—' }),
+      el('td', { textContent: s.status === 'absent' ? '—' : hhmm(s.started_at) }), el('td', { textContent: s.status === 'absent' ? '—' : hhmm(s.ended_at) }), el('td', { textContent: s.note || '' }))); });
+  });
+  if (!rows) T.append(el('tr', {}, el('td', { colSpan: 6, textContent: 'لا يوجد سائقون بعد' })));
+  L.append(el('tr', {}, ...['الاسم', 'الهاتف', 'الدور', 'الحالة', ''].map(x => el('th', { textContent: x }))));
+  d.drivers.forEach(x => L.append(el('tr', {}, el('td', { textContent: x.name }), el('td', {}, el('a', { href: 'tel:' + x.phone, textContent: x.phone })), el('td', { textContent: SVC[x.role] }),
+    el('td', { textContent: !x.is_active ? '🚫 موقوف' : x.is_online ? `🟢 ${SVC[x.active_service]} (${x.minutes_left}د)` : '⚪ أوفلاين' }),
+    el('td', {},
+      el('button', { type: 'button', className: 'btn sm blue', textContent: '📞', title: 'تعديل الهاتف', onclick: () => { const v = prompt('الهاتف الجديد لـ ' + x.name, x.phone); if (v) drvPatch(x.id, { phone: v }); } }), ' ',
+      el('button', { type: 'button', className: 'btn sm blue', textContent: '🔑', title: 'تغيير الكود', onclick: () => { const v = prompt('الكود الجديد لـ ' + x.name + ' (6–32 حرفاً/رقماً)'); if (v) drvPatch(x.id, { pin: v }); } }), ' ',
+      el('button', { type: 'button', className: 'btn sm ' + (x.is_active ? 'grey' : 'green'), textContent: x.is_active ? 'إيقاف' : 'تفعيل', onclick: () => drvPatch(x.id, { is_active: !x.is_active }) }), ' ',
+      x.is_online ? el('button', { type: 'button', className: 'btn sm red', textContent: '⏻', title: 'إطفاء فوري', onclick: () => drvPatch(x.id, { force_offline: true }) }) : ''))));
+}
+async function refreshDrivers() {
+  try { const d = await A('shifts'); drawOnline(d); if (!$('t-drivers').classList.contains('hide')) drawDriversTab(d); }
+  catch (e) { $('onlineBox').textContent = '❌ ' + e.message; }
+}
+$('dadd').onclick = async () => {
+  $('derr').textContent = '';
+  try { await A('drivers', jbody('POST', { name: $('dn').value, phone: $('dp').value, role: $('dr').value, pin: $('dk').value })); ['dn', 'dp', 'dk'].forEach(i => $(i).value = ''); refreshDrivers(); }
+  catch (e) { $('derr').textContent = '❌ ' + e.message; }
+};
+
+// ---------- البرمانوس ----------
+function bermanosCard(n, openNow) {
+  const c = el('div', { className: 'card' });
+  const st = openNow ? '🟢 الإعلان مفتوح الآن' : { full: '✅ اكتملت (4/4)', closed: '⛔ مغلقة' }[n.status] || n.status;
+  c.append(el('div', { className: 'kv2' }, el('b', { textContent: `ليلة #${n.id}` }), ' ', el('span', { className: 'tag ' + (openNow ? 'g' : 'r'), textContent: st }),
+    el('span', { textContent: n.announced_by === 'auto' ? ' — تلقائي (تجميد سائق)' : ' — يدوي' })));
+  c.append(el('div', { className: 'kv2', textContent: `👥 المنضمون: ${n.drivers.length}/4 — ⏰ ${hhmm(n.created_at)}` }));
+  n.drivers.forEach((d, i) => c.append(el('div', { className: 'kv2', textContent: `${i + 1}. ${d.name} — ${hhmm(d.joined_at)}${d.orders_taken ? ` — ⚡ ${d.orders_taken} نقطة (×${d.orders_taken / 2} طلبية)` : ''}` })));
+  return c;
+}
+async function loadBermanos() {
+  const box = $('bermanos-box');
+  try {
+    const d = await A('bermanos');
+    box.textContent = '';
+    if (d.open) {
+      box.append(el('div', { className: 'msg', textContent: `📢 إعلان قائم الآن — المتبقي ${d.open.remaining} من 4 مقاعد` }));
+      box.append(bermanosCard(d.open, true));
+    } else box.append(el('div', { className: 'msg', textContent: 'لا يوجد إعلان برمانوس قائماً حالياً' }));
+    if (d.history.length) box.append(el('h3', { textContent: '📜 آخر الإعلانات' }), ...d.history.map(n => bermanosCard(n, false)));
+  } catch (e) { box.textContent = '❌ ' + e.message; }
+}
+$('bannounce').onclick = async () => {
+  $('berr').textContent = '';
+  try { await A('bermanos/announce', jbody('POST', {})); loadBermanos(); }
+  catch (e) { $('berr').textContent = '❌ ' + e.message; }
+};
+$('bclose').onclick = async () => {
+  $('berr').textContent = '';
+  if (!confirm('إغلاق إعلان البرمانوس الحالي؟')) return;
+  try { await A('bermanos/close', jbody('POST', {})); loadBermanos(); }
+  catch (e) { $('berr').textContent = '❌ ' + e.message; }
+};
+
+// ---------- التجميع الليلي ----------
+let HOODS_N = null;
+const POOL_ST = { open: ['مفتوحة', 'y'], ready: ['جاهزة', 'g'], dispatched: ['أُرسل طاكسي', ''], expired: ['منتهية', 'r'] };
+const BK_ST = { pending: ['بانتظار التأكيد', 'y'], confirmed: ['مؤكَّد', 'g'], cancelled: ['ملغى', 'r'] };
+async function nightAct(path, body) { try { return await A('night-pools/' + path, jbody('POST', body || {})); } catch (e) { alert('❌ ' + e.message); return null; } }
+function poolCard(p, taxis) {
+  const st = POOL_ST[p.status] || [p.status, ''];
+  const card = el('div', { className: 'pool ' + p.status },
+    el('div', { className: 'route', textContent: `من ${p.from_name} ← إلى ${p.to_name}  ` }),
+    el('div', { className: 'kv2' }, el('span', { className: 'tag ' + st[1], textContent: st[0] }), ` 💺 ${p.confirmed_seats}/${p.target_seats} مؤكَّد — المتبقي ${p.remaining_seats}`),
+    el('div', { className: 'kv2', textContent: `📍 ${p.pickup_label} — 💰 ${money(p.seat_price)} للمقعد — ⏳ حتى ${hhmm(p.expires_at)}` }));
+  p.bookings.forEach(b => {
+    const bs = BK_ST[b.status] || [b.status, ''], row = el('div', { className: 'bk' },
+      el('b', { textContent: b.customer_name }), el('a', { href: 'tel:' + b.customer_phone, textContent: b.customer_phone }), el('span', { textContent: `💺 ${b.seats_requested}` }), el('span', { className: 'tag ' + bs[1], textContent: bs[0] }));
+    if (b.status === 'pending' && p.status === 'open') row.append(el('button', { type: 'button', className: 'btn sm green', textContent: '✔ تأكيد', onclick: async () => { if (await nightAct(`bookings/${b.id}/confirm`)) loadNight(); } }));
+    if (b.status === 'pending' || (b.status === 'confirmed' && p.status === 'open')) row.append(el('button', { type: 'button', className: 'btn sm red', textContent: '✖ إلغاء', onclick: async () => { if (confirm('إلغاء حجز ' + b.customer_name + '؟') && await nightAct(`bookings/${b.id}/cancel`)) loadNight(); } }));
+    card.append(row);
+  });
+  if (p.status === 'dispatched') card.append(el('div', { className: 'msg', textContent: '🚕 السائق: ' + (p.driver_name || '—') }));
+  if (p.status === 'ready') {
+    const box = el('div', { style: 'margin-top:8px;border-top:2px solid #d1fae5;padding-top:6px' }, el('b', { textContent: '🚕 الطاكسيات الأونلاين الآن (اتصل أولاً ثم أكّد):' }));
+    if (!taxis.length) box.append(el('div', { className: 'msg', textContent: 'لا يوجد طاكسي أونلاين الآن' }));
+    taxis.forEach(x => box.append(el('div', { className: 'onl' },
+      el('b', { textContent: x.name }), el('span', { className: 'tag y', textContent: `⏱ ${x.minutes_left} د` }),
+      el('a', { className: 'btn sm blue', href: 'tel:' + x.phone, textContent: '📞 اتصال' }),
+      el('a', { className: 'btn sm green', target: '_blank', rel: 'noopener', href: wa213(x.phone), textContent: '💬 واتساب' }),
+      el('button', { type: 'button', className: 'btn sm', textContent: '✅ تأكيد إرسال هذا الطاكسي', onclick: async () => {
+        if (!confirm('تأكيد إرسال ' + x.name + ' لهذه المجموعة؟')) return;
+        const r = await nightAct(p.id + '/dispatch', { driver_id: x.id }); if (!r) return loadNight();
+        box.textContent = ''; box.classList.add('dispres');
+        box.append(el('div', { className: 'msg', textContent: `✔ تم تأكيد إرسال ${r.driver.name} — ${r.passengers} راكب — ${money(r.total)}` }),
+          el('a', { className: 'btn green big', target: '_blank', rel: 'noopener', href: r.whatsapp_url, textContent: '📲 أرسل التفاصيل للسائق (واتساب)' }),
+          el('a', { className: 'btn blue big', style: 'margin-top:6px', href: r.tel, textContent: '📞 اتصال' }));
+      } }))));
+    card.append(box);
+  }
+  return card;
+}
+async function loadNight() {
+  try {
+    if (!HOODS_N) {
+      HOODS_N = (await api('config')).neighborhoods;
+      ['nfrom', 'nto'].forEach(id => { const s = $(id); s.textContent = ''; s.append(el('option', { value: '', textContent: '— اختر الحي —' }), ...HOODS_N.map(h => el('option', { value: h.id, textContent: h.name }))); });
     }
+    const d = await A('night-pools'), box = $('npools'); box.textContent = '';
+    box.append(el('div', { className: 'card msg', textContent: d.is_night_window ? '🌙 نافذة الليل مفتوحة الآن' : '☀️ خارج نافذة الليل (20:00–07:00): لا يمكن فتح تجميع أو قبول حجوزات جديدة' }));
+    if (!d.pools.length) box.append(el('div', { className: 'card msg', textContent: 'لا توجد مجموعات' }));
+    d.pools.forEach(p => box.append(el('div', { className: 'card' }, poolCard(p, d.online_taxis))));
+  } catch (e) { $('npools').textContent = '❌ ' + e.message; }
+}
+$('nreload').onclick = loadNight;
+$('nadd').onclick = async () => {
+  $('nerr').textContent = '';
+  try {
+    await A('night-pools', jbody('POST', { from_neighborhood_id: $('nfrom').value, to_neighborhood_id: $('nto').value, pickup_label: $('npick').value, target_seats: $('nseats').value, seat_price: $('nprice').value, duration_minutes: $('ndur').value }));
+    $('npick').value = ''; loadNight();
+  } catch (e) { $('nerr').textContent = '❌ ' + e.message; }
+};
 
-    async function login() {
-      $('loginErr').textContent = 'جارٍ الدخول...';
-      try {
-        const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: $('pwd').value }) });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) { $('loginErr').textContent = d.error || 'كلمة السر غير صحيحة'; return; }
-        tok = d.token; localStorage.setItem('matene_admin_tok', tok); $('loginErr').textContent = ''; showPanel();
-      } catch (e) { $('loginErr').textContent = 'خطأ اتصال: ' + e.message; }
-    }
+if (TOKEN) start();
 
-    function logout() { tok = ''; localStorage.removeItem('matene_admin_tok'); $('panel').style.display = 'none'; $('loginBox').style.display = 'block'; }
-    function showPanel() { $('loginBox').style.display = 'none'; $('panel').style.display = 'block'; loadAll(); }
+// ---------- 🎮 بلاي ستيشن ----------
+const PS_ST = { available: ['متاح', 'g'], busy: ['مشغول', 'r'], maintenance: ['صيانة', 'y'] };
+const BK_ST2 = { pending: ['⏳ جديد', 'y'], confirmed: ['🟢 مؤكد', 'g'], done: ['🏁 منتهي', ''], cancelled: ['❌ ملغى', 'r'] };
+async function loadPS() {
+  try {
+    const d = await A('ps/consoles');
+    const t = $('pstable'); t.textContent = '';
+    t.append(el('tr', {}, ...['الجهاز', 'الألعاب', 'سعر الساعة', 'الحالة', ''].map(x => el('th', { textContent: x }))));
+    d.consoles.forEach(c => {
+      const st = PS_ST[c.status] || [c.status, ''];
+      t.append(el('tr', {}, el('td', { textContent: c.label }), el('td', { textContent: (c.games || '').split('|').filter(Boolean).join('، ') || '—' }),
+        el('td', { textContent: money(c.price_hour) + '/سا' }), el('td', {}, el('span', { className: 'tag ' + st[1], textContent: st[0] })),
+        el('td', {}, ...['available', 'busy', 'maintenance'].map(s => el('button', { type: 'button', className: 'btn sm ' + (c.status === s ? 'green' : 'grey'), textContent: { available: '🟢', busy: '🔴', maintenance: '🛠' }[s], onclick: async () => { try { await A('ps/consoles/' + c.id, jbody('PATCH', { status: s })); loadPS(); } catch (e) { alert('❌ ' + e.message); } } })))));
+    });
+    if (!d.consoles.length) t.append(el('tr', {}, el('td', { colSpan: 5, textContent: 'لا توجد أجهزة بعد' })));
+    const b = $('psbookings'); b.textContent = '';
+    b.append(el('tr', {}, ...['الوصل', 'الزبون', 'الجهاز', 'المدة', 'الإجمالي', 'الحالة', ''].map(x => el('th', { textContent: x }))));
+    d.bookings.forEach(k => {
+      const st = BK_ST2[k.status] || [k.status, ''];
+      b.append(el('tr', {}, el('td', { textContent: k.ref }), el('td', {}, el('a', { href: 'tel:' + k.customer_phone, textContent: k.customer_name })),
+        el('td', { textContent: k.console_id ? '#' + k.console_id : '—' }), el('td', { textContent: k.hours + ' سا' }), el('td', { textContent: money(k.total) }),
+        el('td', {}, el('span', { className: 'tag ' + st[1], textContent: st[0] }),
+          k.status === 'confirmed' ? el('button', { type: 'button', className: 'btn sm red', textContent: '🚨 تنبيه تأخر الإرجاع', onclick: async () => { if (!confirm('إرسال تبليغ تأخر الإرجاع مع GPS للإدارة وبوت البلايستيشن؟')) return; try { const r = await A('ps/bookings/' + k.id + '/late-alert', { method: 'POST' }); alert('🚨 أُرسل التبليغ فوراً — ' + (r.gps_url ? 'GPS: ' + r.gps_url : 'لا عنوان GPS مسجّل للزبون')); } catch (e) { alert('❌ ' + e.message); } } }) : '',
+          ...['confirmed', 'done', 'cancelled'].filter(s => s !== k.status && k.status !== 'done' && k.status !== 'cancelled').map(s => el('button', { type: 'button', className: 'btn sm ' + (s === 'cancelled' ? 'red' : 'green'), textContent: { confirmed: '✔ تأكيد', done: '🏁 إنهاء', cancelled: '✖' }[s], onclick: async () => { try { await A('ps/bookings/' + k.id, jbody('PATCH', { status: s })); loadPS(); } catch (e) { alert('❌ ' + e.message); } } })))));
+    });
+    if (!d.bookings.length) b.append(el('tr', {}, el('td', { colSpan: 7, textContent: 'لا حجوزات بعد' })));
+    const q = $('psquestions'); q.textContent = '';
+    q.append(el('tr', {}, ...['السائل', 'السؤال', 'الحالة', ''].map(x => el('th', { textContent: x }))));
+    d.questions.forEach(x => q.append(el('tr', {}, el('td', { textContent: x.customer_name + ' — ' + x.phone }), el('td', { textContent: x.question }),
+      el('td', { textContent: x.answered ? '✅ أُجيب' : '⏳ معلّق' }),
+      el('td', {}, x.answered ? '' : el('button', { type: 'button', className: 'btn sm green', textContent: '✔ علّم كأُجيب', onclick: async () => { try { await A('ps/questions/' + x.id + '/answer', jbody('POST', {})); loadPS(); } catch (e) { alert('❌ ' + e.message); } } })))));
+    if (!d.questions.length) q.append(el('tr', {}, el('td', { colSpan: 4, textContent: 'لا أسئلة بعد' })));
+  } catch (e) { $('pserr').textContent = '❌ ' + e.message; }
+}
+$('psadd').onclick = async () => {
+  $('pserr').textContent = '';
+  try { await A('ps/consoles', jbody('POST', { label: $('psn').value, games: $('psg').value, price_hour: $('pspr').value })); ['psn', 'psg', 'pspr'].forEach(i => $(i).value = ''); loadPS(); }
+  catch (e) { $('pserr').textContent = '❌ ' + e.message; }
+};
 
-    async function loadAll() {
-      try {
-        const d = await api('/api/admin/vip-data');
-        $('boxInfo').textContent = `الأرصدة: ${d.box.bal} دج | المحجوز: ${d.box.held} دج | المتاح: ${d.box.bal - d.box.held} دج`;
-        $('ordersTb').innerHTML = d.orders.map(o => `<tr><td><b>${o.order_code}</b></td><td class="ltr">${o.customer_phone}</td><td>${o.provider||''} — ${o.title||''}</td><td class="ltr">${o.target}</td><td>${o.price_dzd} دج</td><td><span class="pill p-${o.status}">${o.status==='pending'?'قيد التنفيذ':o.status==='done'?'تمّ':'ملغى'}</span></td><td>${o.status==='pending'?`<div class="row"><button class="ok" onclick="resOrd(${o.id},'done')">تمّ</button><button class="bad" onclick="resOrd(${o.id},'cancelled')">إلغاء</button></div>`:'—'}</td></tr>`).join('') || '<tr><td colspan="7">لا توجد طلبات</td></tr>';
-        $('partnersTb').innerHTML = d.partners.map(p => `<tr><td><b>${p.id}</b></td><td>${p.name}<br><small>${p.area||''}</small></td><td><b>${p.quota_dzd} دج</b></td><td><div class="row"><button class="ghost" onclick="addQ(${p.id})">+سقف</button><button class="ghost" onclick="togP(${p.id},${p.active?0:1})">${p.active?'تجميد':'تفعيل'}</button></div></td></tr>`).join('') || '<tr><td colspan="4">لا يوجد محلات</td></tr>';
-        $('catTb').innerHTML = d.catalog.map(c => `<tr><td><b>${c.provider}</b> — ${c.title}</td><td><input id="cp_${c.id}" type="number" value="${c.price_dzd}" style="margin:0;width:85px"></td><td><button class="ghost" onclick="savP(${c.id})">حفظ</button></td></tr>`).join('') || '<tr><td colspan="3">فارغ</td></tr>';
-      } catch (e) { toast(e.message); }
-    }
+// ---------- 🏠 عقارات وسيارات ----------
+const PROP_KIND_AR = { sale_home: '🏠 بيع منزل', rent_home: '🔑 كراء منزل', rent_shop: '🏪 كراء محل', car_rent: '🚗 كراء سيارة' };
+async function loadProps() {
+  try {
+    const d = await A('properties');
+    const t = $('prtable'); t.textContent = '';
+    t.append(el('tr', {}, ...['المرجع', 'النوع', 'العنوان', 'السعر', 'الهاتف', 'الحالة', ''].map(x => el('th', { textContent: x }))));
+    d.properties.forEach(p => t.append(el('tr', {}, el('td', { textContent: p.ref }), el('td', { textContent: PROP_KIND_AR[p.kind] || p.kind }),
+      el('td', { textContent: p.title }), el('td', { textContent: p.price ? money(p.price) : '—' }), el('td', { textContent: p.contact_phone }),
+      el('td', { textContent: p.active ? '🟢 نشط' : '🚫 معطّل' }),
+      el('td', {}, p.active ? el('button', { type: 'button', className: 'btn sm red', textContent: '🗑 تعطيل', onclick: async () => { if (confirm('تعطيل الإعلان ' + p.ref + '؟')) { try { await A('properties/' + p.id, { method: 'DELETE' }); loadProps(); } catch (e) { alert('❌ ' + e.message); } } } }) : ''))));
+    if (!d.properties.length) t.append(el('tr', {}, el('td', { colSpan: 7, textContent: 'لا إعلانات بعد' })));
+    const r = $('prreqs'); r.textContent = '';
+    r.append(el('tr', {}, ...['الطالب', 'الهاتف', 'الإعلان', 'الملاحظة', 'الوقت'].map(x => el('th', { textContent: x }))));
+    d.requests.forEach(x => r.append(el('tr', {}, el('td', { textContent: x.customer_name }), el('td', {}, el('a', { href: 'tel:' + x.phone, textContent: x.phone })),
+      el('td', { textContent: x.property_id ? '#' + x.property_id : 'عام' }), el('td', { textContent: x.note || '—' }), el('td', { textContent: hhmm(x.created_at) }))));
+    if (!d.requests.length) r.append(el('tr', {}, el('td', { colSpan: 5, textContent: 'لا طلبات بعد' })));
+  } catch (e) { $('prerr').textContent = '❌ ' + e.message; }
+}
+$('pradd').onclick = async () => {
+  $('prerr').textContent = '';
+  try { await A('properties', jbody('POST', { kind: $('prk').value, title: $('prt').value, details: $('prdet').value, price: $('prprice').value, contact_phone: $('prph').value })); ['prt', 'prdet', 'prprice', 'prph'].forEach(i => $(i).value = ''); loadProps(); }
+  catch (e) { $('prerr').textContent = '❌ ' + e.message; }
+};
 
-    $('btnLogin').onclick = login; $('btnRef').onclick = loadAll; $('btnOut').onclick = logout;
-    $('btnTopup').onclick = async () => { try { const d = await api('/api/admin/go-rasidi', { phone: $('cPhone').value, name: $('cName').value, amount_dzd: Number($('cAmt').value||0), pin: $('cPin').value, ref: $('cRef').value }); toast(`تم لـ ${d.phone} (+${d.added_dzd} دج)`); $('cAmt').value=''; $('cPin').value=''; loadAll(); } catch(e){ toast(e.message); } };
-    $('btnPartner').onclick = async () => { try { const d = await api('/api/admin/partner', { name: $('pName').value, area: $('pArea').value, quota_dzd: Number($('pQuota').value||0), pin: $('pPin').value }); toast(`تم إضافة المحل #${d.id}`); $('pName').value=''; $('pQuota').value=''; $('pPin').value=''; loadAll(); } catch(e){ toast(e.message); } };
-    $('btnCat').onclick = async () => { try { await api('/api/admin/vip-catalog', { kind: $('kKind').value, provider: $('kProv').value, months: Number($('kMonths').value||0)||null, title: $('kTitle').value, price_dzd: Number($('kPrice').value) }); toast('تمت الإضافة'); $('kTitle').value=''; $('kPrice').value=''; loadAll(); } catch(e){ toast(e.message); } };
-    window.addQ = async id => { const v = Number(prompt('المبلغ المضاف (دج):','5000')); if(v>=100) try{ await api('/api/admin/partner',{id,add_quota_dzd:v}); toast('تم'); loadAll(); }catch(e){toast(e.message);} };
-    window.togP = async (id,active) => { try{ await api('/api/admin/partner',{id,active}); toast('تم'); loadAll(); }catch(e){toast(e.message);} };
-    window.savP = async id => { try{ await api('/api/admin/vip-catalog',{id,price_dzd:Number($('cp_'+id).value)}); toast('تم الحفظ'); loadAll(); }catch(e){toast(e.message);} };
-    window.resOrd = async (id,action) => { if(confirm('تأكيد الإجراء؟')) try{ await api('/api/admin/vip/resolve',{id,action}); toast('تم'); loadAll(); }catch(e){toast(e.message);} };
-    if (tok) showPanel();
-  </script>
-</body>
-</html>
+// ---------- 💳 محفظة Go ----------
+async function loadGo() {
+  try {
+    const d = await A('go');
+    const t = $('gotable'); t.textContent = '';
+    t.append(el('tr', {}, ...['الرمز', 'الهاتف', 'الرصيد', 'الحالة'].map(x => el('th', { textContent: x }))));
+    d.cards.forEach(c => t.append(el('tr', {}, el('td', { textContent: c.code }), el('td', { textContent: c.phone || '—' }),
+      el('td', { textContent: money(c.balance_dzd) }), el('td', { textContent: c.active ? '🟢' : '🚫' }))));
+    if (!d.cards.length) t.append(el('tr', {}, el('td', { colSpan: 4, textContent: 'لا بطاقات بعد' })));
+    const r = $('goreqs'); r.textContent = '';
+    r.append(el('tr', {}, ...['البطاقة', 'الهاتف', 'المبلغ', 'الحالة', ''].map(x => el('th', { textContent: x }))));
+    const RQ = { pending: ['⏳ معلّق', 'y'], approved: ['✅ مقبول', 'g'], rejected: ['❌ مرفوض', 'r'] };
+    d.requests.forEach(x => {
+      const st = RQ[x.status] || [x.status, ''];
+      r.append(el('tr', {}, el('td', { textContent: x.card_code }), el('td', {}, el('a', { href: 'tel:' + x.phone, textContent: x.phone })),
+        el('td', { textContent: money(x.amount_dzd) }), el('td', {}, el('span', { className: 'tag ' + st[1], textContent: st[0] })),
+        el('td', {}, x.status === 'pending' ? [el('button', { type: 'button', className: 'btn sm green', textContent: '✅ موافقة +شحن', onclick: async () => { try { await A('go/topup/' + x.id + '/approve', { method: 'POST' }); loadGo(); } catch (e) { alert('❌ ' + e.message); } } }),
+          el('button', { type: 'button', className: 'btn sm red', textContent: '✖ رفض', onclick: async () => { try { await A('go/topup/' + x.id + '/reject', { method: 'POST' }); loadGo(); } catch (e) { alert('❌ ' + e.message); } } })] : '')));
+    });
+    if (!d.requests.length) r.append(el('tr', {}, el('td', { colSpan: 5, textContent: 'لا طلبات بعد' })));
+    const s = $('goshops'); s.textContent = '';
+    s.append(el('tr', {}, ...['الرمز', 'المحل', 'المنطقة', 'الخصم', 'الحالة'].map(x => el('th', { textContent: x }))));
+    d.shops.forEach(x => s.append(el('tr', {}, el('td', { textContent: x.ref || '—' }), el('td', { textContent: x.name }), el('td', { textContent: x.area || '—' }),
+      el('td', { textContent: (x.discount_pct || 0) + '%' }), el('td', { textContent: x.active ? '🟢' : '🚫' }))));
+    if (!d.shops.length) s.append(el('tr', {}, el('td', { colSpan: 5, textContent: 'لا محلات بعد — أضِفها في جدول go_partners' })));
+  } catch (e) { $('goerr').textContent = '❌ ' + e.message; }
+}
+$('goadd').onclick = async () => {
+  $('goerr').textContent = '';
+  try {
+    const d = await A('go/cards', jbody('POST', { phone: $('goph').value, balance_dzd: $('gobal').value }));
+    ['goph', 'gobal'].forEach(i => $(i).value = '');
+    alert('✅ تم إصدار البطاقة: ' + d.code + ' — سجّل الرمز عند الزبون');
+    loadGo();
+  } catch (e) { $('goerr').textContent = '❌ ' + e.message; }
+};
+
+// ---------- 🛣️ النقل بين الولايات ----------
+const IW_TRIPS = { oneway: 'ذهاب فقط', round_quick: 'ثام ثام', round_wait: 'تطوّل' };
+let IW_ROUTES_A = [];
+async function loadIW() {
+  try {
+    const d = await A('iw');
+    $('iwc').value = d.commission_pct;
+    IW_ROUTES_A = d.routes;
+    const t = $('iwtable'); t.textContent = '';
+    t.append(el('tr', {}, ...['الولاية', 'ذهاب', 'ثام ثام', 'تطوّل', 'التلاقي', 'الانطلاق', 'الحالة', ''].map(x => el('th', { textContent: x }))));
+    d.routes.forEach(r => t.append(el('tr', {}, el('td', { textContent: r.wilaya }), el('td', { textContent: money(r.price_oneway) }),
+      el('td', { textContent: money(r.price_round_quick) }), el('td', { textContent: money(r.price_round_wait) }),
+      el('td', { textContent: r.meeting_point || '—' }), el('td', { textContent: r.depart_time || '—' }),
+      el('td', { textContent: r.active ? '🟢' : '🚫' }),
+      el('td', {}, el('button', { type: 'button', className: 'btn sm blue', textContent: '✏️', onclick: () => { $('iwn').value = r.wilaya; $('iwp1').value = r.price_oneway; $('iwp2').value = r.price_round_quick; $('iwp3').value = r.price_round_wait; $('iwm').value = r.meeting_point || ''; $('iwtime').value = r.depart_time || ''; $('iwadd').dataset.edit = r.id; $('iwadd').textContent = '💾 حفظ التعديل'; scrollTo(0, 0); } }), ' ',
+        el('button', { type: 'button', className: 'btn sm red', textContent: '🗑', title: 'تعطيل', onclick: async () => { if (confirm('تعطيل ولاية ' + r.wilaya + '؟')) { try { await A('iw/routes/' + r.id, { method: 'DELETE' }); loadIW(); } catch (e) { alert('❌ ' + e.message); } } } })))));
+    if (!d.routes.length) t.append(el('tr', {}, el('td', { colSpan: 8, textContent: 'لا ولايات بعد' })));
+    const tx = $('ittable'); tx.textContent = '';
+    tx.append(el('tr', {}, ...['السائق', 'الهاتف', 'السيارة', 'تيليغرام', 'الحالة', ''].map(x => el('th', { textContent: x }))));
+    d.taxies.forEach(x => tx.append(el('tr', {}, el('td', { textContent: x.name }), el('td', { textContent: x.phone }), el('td', { textContent: x.car || '—' }),
+      el('td', { textContent: x.telegram_chat_id ? '✅ مرتبط' : '—' }), el('td', { textContent: x.active ? '🟢' : '🚫' }),
+      el('td', {}, x.active ? el('button', { type: 'button', className: 'btn sm red', textContent: 'إيقاف', onclick: async () => { try { await A('iw/taxies/' + x.id, { method: 'DELETE' }); loadIW(); } catch (e) { alert('❌ ' + e.message); } } }) : ''))));
+    if (!d.taxies.length) tx.append(el('tr', {}, el('td', { colSpan: 6, textContent: 'لا سائقين بعد' })));
+    const b = $('iwbookings'); b.textContent = '';
+    b.append(el('tr', {}, ...['المرجع', 'الولاية', 'النوع', 'الزبون', 'البنود', 'السعر', 'السائق', ''].map(x => el('th', { textContent: x }))));
+    const ST_IW = { pending: ['⏳ جديد', 'y'], assigned: ['🚕 مُسندة', 'g'], done: ['🏁 منتهية', ''], cancelled: ['❌ ملغى', 'r'] };
+    d.bookings.forEach(k => {
+      const st = ST_IW[k.status] || [k.status, ''];
+      const terms = `🚬 ${k.smoking === 'yes' ? 'مسموح' : 'ممنوع'} · 🎵 ${k.music === 'calm' ? 'هادئة' : 'بلا'} · 🛑 ${k.stopover ? k.stopover : 'مباشرة'}`;
+      const sel = el('select', { style: 'width:auto;margin:0' }, el('option', { value: '', textContent: '— اختر سائق —' }),
+        ...d.taxies.filter(x => x.active).map(x => el('option', { value: x.id, textContent: x.name + (x.car ? ' (' + x.car + ')' : '') })));
+      b.append(el('tr', {}, el('td', { textContent: k.ref }), el('td', { textContent: k.wilaya || '—' }), el('td', { textContent: IW_TRIPS[k.trip_type] || k.trip_type }),
+        el('td', {}, el('a', { href: 'tel:' + k.customer_phone, textContent: k.customer_name })), el('td', { textContent: terms, style: 'font-size:12px' }),
+        el('td', { textContent: money(k.price_dzd) }),
+        el('td', { textContent: k.taxi_name ? '🚕 ' + k.taxi_name : (k.status === 'pending' ? sel : '—') }),
+        el('td', {}, el('span', { className: 'tag ' + st[1], textContent: st[0] }), ' ',
+          k.status === 'pending' ? el('button', { type: 'button', className: 'btn sm green', textContent: '📤 إسناد + تنبيه', onclick: async () => {
+            if (!sel.value) { alert('اختر سائق الأجرة أولاً'); return; }
+            try { const r = await A('iw/bookings/' + k.id + '/assign', jbody('POST', { taxi_id: Number(sel.value) })); alert('✅ أُرسل تنبيه تيليغرام للسائق — صافي أجره ' + money(r.net_dzd)); loadIW(); } catch (e) { alert('❌ ' + e.message); }
+          } }) : '', ' ',
+          k.status === 'assigned' ? el('button', { type: 'button', className: 'btn sm blue', textContent: '🏁 إنهاء', onclick: async () => { try { await A('iw/bookings/' + k.id + '/done', { method: 'POST' }); loadIW(); } catch (e) { alert('❌ ' + e.message); } } }) : '', ' ',
+          k.status === 'pending' ? el('button', { type: 'button', className: 'btn sm red', textContent: '✖', onclick: async () => { if (confirm('إلغاء الحجز ' + k.ref + '؟')) { try { await A('iw/bookings/' + k.id + '/cancel', { method: 'POST' }); loadIW(); } catch (e) { alert('❌ ' + e.message); } } } }) : '',
+          k.status === 'assigned' ? el('a', { className: 'btn sm green', target: '_blank', rel: 'noopener', href: `https://wa.me/213${(d.taxies.find(x => x.id === k.assigned_taxi_id) || { phone: '' }).phone.slice(1)}`, textContent: '📲 واتساب' }) : '')));
+    });
+    if (!d.bookings.length) b.append(el('tr', {}, el('td', { colSpan: 8, textContent: 'لا حجوزات بعد' })));
+  } catch (e) { $('iwerr').textContent = '❌ ' + e.message; }
+}
+$('iwcsave').onclick = async () => {
+  $('iwcerr').textContent = '';
+  try { const d = await A('iw/commission', jbody('POST', { commission_pct: $('iwc').value })); $('iwcerr').className = 'msg'; $('iwcerr').textContent = '✔ تم الحفظ — النسبة ' + d.commission_pct + '%'; }
+  catch (e) { $('iwcerr').className = 'msg err'; $('iwcerr').textContent = '❌ ' + e.message; }
+};
+$('iwadd').onclick = async () => {
+  $('iwerr').textContent = '';
+  const editId = $('iwadd').dataset.edit;
+  const body = { wilaya: $('iwn').value, price_oneway: $('iwp1').value, price_round_quick: $('iwp2').value, price_round_wait: $('iwp3').value, meeting_point: $('iwm').value, depart_time: $('iwtime').value };
+  try {
+    if (editId) { await A('iw/routes/' + editId, jbody('PUT', body)); delete $('iwadd').dataset.edit; $('iwadd').textContent = '💾 إضافة الولاية'; }
+    else await A('iw/routes', jbody('POST', body));
+    ['iwn', 'iwp1', 'iwp2', 'iwp3', 'iwm', 'iwtime'].forEach(i => $(i).value = ''); loadIW();
+  } catch (e) { $('iwerr').textContent = '❌ ' + e.message; }
+};
+$('itadd').onclick = async () => {
+  $('iterr').textContent = '';
+  try { await A('iw/taxies', jbody('POST', { name: $('itn').value, phone: $('itp').value, car: $('itc').value, telegram_chat_id: $('itt').value })); ['itn', 'itp', 'itc', 'itt'].forEach(i => $(i).value = ''); loadIW(); }
+  catch (e) { $('iterr').textContent = '❌ ' + e.message; }
+};
+
+// ---------- 🚖 طاكسي خاص / VTC ----------
+const VTC_TYPES = { oneway: '🚖 ذهاب فقط', round: '🔁 ذهاب وإياب', full_day: '📅 نهار كامل' };
+const VTC_CATS = { eco: '🏷 اقتصادية', comfort: '🛋 مريحة', family: '👨‍👩‍👧‍👦 عائلية 7' };
+async function loadVTC() {
+  try {
+    const d = await A('vtc');
+    const t = $('vtcartable'); t.textContent = '';
+    t.append(el('tr', {}, ...['الاسم', 'الهاتف', 'السيارة', 'الفئة', 'الخيارات', 'تيليغرام', 'الحالة', ''].map(x => el('th', { textContent: x }))));
+    d.cars.forEach(c => t.append(el('tr', {}, el('td', { textContent: c.name }),
+      el('td', {}, el('a', { href: 'tel:' + c.phone, textContent: c.phone })),
+      el('td', { textContent: c.car_model || '—' }), el('td', { textContent: VTC_CATS[c.category] || c.category }),
+      el('td', { textContent: (c.ac ? '❄️ مكيف' : 'بلا مكيف') + ' · ' + (c.music ? '🎵 موسيقى' : '🤫 هادئة') }),
+      el('td', { textContent: c.telegram_chat_id ? '✅ مرتبط' : '—' }), el('td', { textContent: c.active ? '🟢' : '🚫' }),
+      el('td', {}, c.active ? el('button', { type: 'button', className: 'btn sm red', textContent: 'إيقاف', onclick: async () => { try { await A('vtc/cars/' + c.id, { method: 'DELETE' }); loadVTC(); } catch (e) { alert('❌ ' + e.message); } } }) : ''))));
+    if (!d.cars.length) t.append(el('tr', {}, el('td', { colSpan: 8, textContent: 'لا أصحاب سيارات بعد' })));
+
+    const b = $('vtbookings'); b.textContent = '';
+    const ST_V = { new: ['🆕 جديد — ينتظر تصرّفك', 'y'], confirmed: ['✅ مؤكَّد — تم تبادل الأرقام', 'g'], cancelled: ['❌ ملغى', 'r'] };
+    d.bookings.forEach(k => {
+      const st = ST_V[k.status] || [k.status, ''];
+      const card = el('tr', {}, el('td', { colSpan: 2 }));
+      const box = el('td', { colSpan: 2, style: 'display:block' });
+      const head = el('div', { className: 'kv2' }, el('b', { textContent: k.ref + ' — ' + (VTC_TYPES[k.booking_type] || k.booking_type) + (k.wait_hours ? ` (${k.wait_hours} سا انتظار)` : '') }), ' ', el('span', { className: 'tag ' + st[1], textContent: st[0] }));
+      box.append(head, el('div', { className: 'kv2', textContent: `🗺 الوجهة: ${k.dest_wilaya} — 📅 ${k.depart_date} ⏰ ${k.depart_time}` }),
+        el('div', { className: 'kv2', textContent: `🚙 ${VTC_CATS[k.category]} · ❄️ ${k.ac ? 'مكيّفة' : 'بلا مكيف'} · 🎵 ${k.music === 'allowed' ? 'مسموحة' : 'هادئة'} · 🚬 ممنوع التدخين` }),
+        el('div', { className: 'kv2' }, '👤 ', el('a', { href: 'tel:' + k.customer_phone, textContent: k.customer_name + ' — ' + k.customer_phone })));
+      if (k.origin_label || k.origin_lat != null) box.append(el('div', { className: 'kv2', textContent: '📍 انطلاق: ' + (k.origin_label || 'GPS') + (k.origin_lat != null ? ' — ' : '') }));
+      if (k.origin_lat != null) box.append(el('a', { className: 'btn sm blue', target: '_blank', rel: 'noopener', href: `https://www.google.com/maps/dir/?api=1&destination=${k.origin_lat},${k.origin_lng}&travelmode=driving`, textContent: '📍 GPS الزبون' }));
+      if (k.price_dzd) box.append(el('div', { className: 'kv2', textContent: '💰 السعر المتفق عليه: ' + money(k.price_dzd) }));
+
+      if (k.status === 'new') {
+        // قائمة السيارات المتاحة بأرقامها الكاملة — للمدير والمسؤولين معاً + اتصال مباشر
+        box.append(el('div', { className: 'kv2', style: 'font-weight:700', textContent: '🚙 السيارات المعتمدة المتاحة (اتصل لتأكيد التوفّر والسعر):' }));
+        if (!d.available_cars.length) box.append(el('div', { className: 'msg', textContent: 'لا سيارات معتمدة متاحة — أضف أصحاب السيارات أولاً' }));
+        d.available_cars.forEach(c => {
+          const row = el('div', { className: 'onl' },
+            el('b', { textContent: c.name }), el('span', { className: 'tag y', textContent: VTC_CATS[c.category] || c.category }),
+            el('span', { textContent: (c.car_model || '') + (c.ac ? ' ❄️' : '') }),
+            el('a', { className: 'btn sm blue', href: 'tel:' + c.phone, textContent: '📞 ' + c.phone }),
+            el('button', { type: 'button', className: 'btn sm green', textContent: '✅ موافق — تم الدفع', onclick: async () => {
+              const price = prompt('السعر النهائي المتفق عليه مع الزبون (دج) — اتركه فارغاً إن لم تُحدده:', k.price_dzd || '');
+              if (price === null) return;
+              try {
+                const r = await A('vtc/bookings/' + k.id + '/confirm', jbody('POST', { car_id: c.id, price_dzd: price }));
+                alert('✅ تم التأكيد. أُرسل إشعار فوري لصاحب السيارة باسم الزبون وموعده وGPS منزله.\n\n📢 أرسل رسالة «طريق السلامة» للزبون عبر واتساب من الزر التالي.');
+                open(r.whatsapp_url, '_blank');
+                loadVTC();
+              } catch (e) { alert('❌ ' + e.message); }
+            } }));
+          box.append(row);
+        });
+        box.append(el('button', { type: 'button', className: 'btn sm red', textContent: '✖ إلغاء الطلب', onclick: async () => { if (confirm('إلغاء طلب ' + k.ref + '؟')) { try { await A('vtc/bookings/' + k.id + '/cancel', { method: 'POST' }); loadVTC(); } catch (e) { alert('❌ ' + e.message); } } } }));
+      } else if (k.status === 'confirmed' && k.car_owner) {
+        box.append(el('div', { className: 'msg', style: 'background:#ecfdf5' , textContent: `🚙 صاحب السيارة: ${k.car_owner} — ${k.car_phone} ${k.car_model ? '(' + k.car_model + ')' : ''}` }));
+      }
+      card.append(box);
+      b.append(card);
+    });
+    if (!d.bookings.length) b.append(el('tr', {}, el('td', { colSpan: 2, textContent: 'لا طلبات VTC بعد' })));
+  } catch (e) { $('vterr').textContent = '❌ ' + e.message; }
+}
+$('vtadd').onclick = async () => {
+  $('vterr').textContent = '';
+  try { await A('vtc/cars', jbody('POST', { name: $('vtn').value, phone: $('vtp').value, car_model: $('vtm').value, category: $('vtcat').value, ac: $('vtac').checked, music: $('vtmu').checked, telegram_chat_id: $('vttg').value })); ['vtn', 'vtp', 'vtm', 'vttg'].forEach(i => $(i).value = ''); loadVTC(); }
+  catch (e) { $('vterr').textContent = '❌ ' + e.message; }
+};
+
+// ---------- 🕵️ المشرفون + التجميد ----------
+async function loadSupervisors() {
+  try {
+    const d = await A('supervisors'), t = $('svtable'); t.textContent = '';
+    t.append(el('tr', {}, ...['الاسم', 'الهاتف', 'الحالة', ''].map(x => el('th', { textContent: x }))));
+    d.supervisors.forEach(x => t.append(el('tr', {}, el('td', { textContent: x.name }), el('td', {}, el('a', { href: 'tel:' + x.phone, textContent: x.phone })),
+      el('td', { textContent: x.active ? '🟢 نشط' : '🚫 موقوف' }),
+      el('td', {}, x.active ? el('button', { type: 'button', className: 'btn sm red', textContent: 'إيقاف', onclick: async () => { try { await A('supervisors/' + x.id, { method: 'DELETE' }); loadSupervisors(); } catch (e) { alert('❌ ' + e.message); } } }) : ''))));
+    if (!d.supervisors.length) t.append(el('tr', {}, el('td', { colSpan: 4, textContent: 'لا مشرفين بعد' })));
+  } catch (e) { $('sverr').textContent = '❌ ' + e.message; }
+}
+$('svadd').onclick = async () => {
+  $('sverr').textContent = '';
+  try { await A('supervisors', jbody('POST', { name: $('svn').value, phone: $('svp').value })); ['svn', 'svp'].forEach(i => $(i).value = ''); loadSupervisors(); }
+  catch (e) { $('sverr').textContent = '❌ ' + e.message; }
+};
+$('freeze').onclick = async () => {
+  if (!confirm('تجميد مستحقات الإدارة (20%) للطلبات المسلّمة في آخر 24 ساعة؟')) return;
+  $('fzerr').textContent = '';
+  try { const d = await A('freeze-dues', { method: 'POST' }); $('fzerr').className = 'msg'; $('fzerr').textContent = `✅ تم التجميد لـ ${d.frozen_drivers} سائق — 20% من رسوم الطلبات المسلَّمة في آخر 24 ساعة`; }
+  catch (e) { $('fzerr').className = 'msg err'; $('fzerr').textContent = '❌ ' + e.message; }
+};
