@@ -1,63 +1,487 @@
 <!DOCTYPE html>
 <html dir="rtl" lang="ar">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>توصيل ثنية الحد</title>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/css/app.css"></head>
-<body><header class="top"><b>🛵 توصيل ثنية الحد</b></header>
-<main><div id="cust"><div class="card" id="avail"></div><div class="svc" style="grid-template-columns:1fr 1fr">
-<a class="btn big" href="/order?s=delivery">🛵 توصيل عادي</a><a class="btn big" href="/order?s=parcel">📦 توصيل طرود</a>
-<a class="btn big" href="/order?s=taxi">🚕 تاكسي</a><a class="btn big" href="/order?s=seat">💺 حجز مقعد</a></div>
-<div class="card"><a class="btn blue big" href="/track">📍 تتبع طلبي</a></div></div>
-<div id="driver" class="hide"></div></main>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منصة ماتن — خدمات ثنية الحد 24/24</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/css/app.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>window.API_BASE = '';</script>
+<style>
+  :root {
+    --bg: #0a0f0d; --bg2: #0f1714; --card: rgba(255,255,255,.045); --line: rgba(212,175,55,.22);
+    --gold: #d4af37; --gold2: #f5d76e; --emerald: #10b981; --txt: #f4f4f0; --mut: #9aa8a0;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; padding-bottom: 76px; }
+  header.top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(10,15,13,.82); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+  header.top b { color: var(--gold2); }
+  header.top a { color: var(--txt); text-decoration: none; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  main { max-width: 520px; margin: 0 auto; padding: 18px 14px 0; }
+  /* الشعار الذهبي الدوّار */
+  .logo-wrap { display: flex; flex-direction: column; align-items: center; margin: 26px 0 18px; text-align: center; }
+  .logo-ring { width: 118px; height: 118px; border-radius: 50%; padding: 5px; background: conic-gradient(from 0deg, transparent 0%, var(--gold) 18%, var(--gold2) 32%, transparent 55%, var(--gold) 78%, transparent 100%); animation: spin 6s linear infinite; }
+  .logo-inner { width: 100%; height: 100%; border-radius: 50%; background: linear-gradient(160deg, #16221c, #0a0f0d); display: flex; align-items: center; justify-content: center; font-size: 44px; border: 1px solid var(--line); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .logo-badge { margin-top: 14px; font-size: 13px; font-weight: 700; color: var(--gold2); border: 1px solid var(--line); background: rgba(212,175,55,.07); border-radius: 999px; padding: 7px 16px; }
+  h1.brand { margin: 10px 0 2px; font-size: 24px; font-weight: 900; color: var(--txt); }
+  .brand-sub { color: var(--mut); font-size: 14px; }
+  /* بطاقات الخدمات */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }
+  .svc-card { position: relative; border: 1px solid var(--line); border-radius: 18px; padding: 18px 14px; background: var(--card); backdrop-filter: blur(10px); text-decoration: none; color: var(--txt); overflow: hidden; transition: transform .18s ease, border-color .18s ease; display: block; }
+  .svc-card:hover { transform: translateY(-3px); border-color: var(--gold); }
+  .svc-card .ico { font-size: 30px; }
+  .svc-card b { display: block; margin-top: 8px; font-size: 15.5px; color: var(--gold2); }
+  .svc-card span { display: block; margin-top: 3px; font-size: 12px; color: var(--mut); line-height: 1.6; }
+  .svc-card .live { position: absolute; top: 12px; left: 12px; font-size: 11px; background: rgba(16,185,129,.15); color: #34d399; border-radius: 999px; padding: 2px 9px; font-weight: 700; }
+  .svc-card .live.zero { background: rgba(239,68,68,.15); color: #f87171; }
+  .wide { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
+  .wide .ico { font-size: 34px; }
+  /* أقسام داخلية */
+  .panel { display: none; }
+  .panel.on { display: block; }
+  .card2 { border: 1px solid var(--line); border-radius: 16px; background: var(--card); backdrop-filter: blur(10px); padding: 16px; margin: 14px 0; }
+  .card2 h3 { margin: 0 0 10px; color: var(--gold2); font-size: 17px; }
+  input, select, textarea, button { font-family: inherit; font-size: 15px; }
+  .card2 input, .card2 select, .card2 textarea { width: 100%; padding: 11px 12px; margin-top: 7px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: var(--txt); }
+  .card2 label { display: block; margin-top: 10px; font-size: 13px; color: var(--mut); }
+  .btn-g { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 12px; font-weight: 800; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .btn-o { width: 100%; margin-top: 8px; padding: 11px; border: 1px solid var(--line); border-radius: 12px; font-weight: 700; cursor: pointer; background: transparent; color: var(--txt); }
+  .msg2 { margin-top: 10px; font-size: 13.5px; color: var(--mut); white-space: pre-line; }
+  .msg2.ok { color: #34d399; } .msg2.err { color: #f87171; }
+  .pill-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .pill { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; color: var(--gold2); }
+  .p-item { border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .p-item b { color: var(--gold2); }
+  .p-item .ref { font-size: 12px; color: var(--mut); direction: ltr; display: inline-block; }
+  .p-item .price { color: #34d399; font-weight: 800; }
+  .p-item a { color: #7dd3fc; font-size: 13px; text-decoration: none; }
+  /* التنقّل السفلي */
+  nav.bottom { position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; display: flex; justify-content: space-around; backdrop-filter: blur(16px); background: rgba(10,15,13,.92); border-top: 1px solid var(--line); padding: 8px 4px 12px; }
+  nav.bottom button { background: none; border: 0; color: var(--mut); font-family: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 10px; border-radius: 12px; }
+  nav.bottom button .i { font-size: 20px; }
+  nav.bottom button.on { color: var(--gold2); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <b>👑 منصة ماتن</b>
+  <a href="/driver" title="دخول السائقين">🔐 السائقون</a>
+  <a href="/admin">🔒 الإدارة</a>
+</header>
+<main>
+  <!-- الرئيسية -->
+  <section id="v-home" class="panel on">
+    <div class="logo-wrap">
+      <div class="logo-ring"><div class="logo-inner">👑</div></div>
+      <h1 class="brand">منصة ماتن الموحّدة</h1>
+      <div class="brand-sub">خدمات ثنية الحد في مكان واحد</div>
+      <div class="logo-badge">✓ المنصة الرسمية الموحّدة لخدمات ثنية الحد — خدمة 24/24</div>
+    </div>
+    <div class="grid">
+      <a class="svc-card" href="#ps" data-go="ps"><span class="live" id="live-ps">…</span><div class="ico">🎮</div><b>كراء البلاي ستيشن</b><span>PS4 / PS5 — عدّاد حيّ وحجز سريع</span></a>
+      <a class="svc-card" href="#dlv" data-go="dlv"><div class="ico">🛵</div><b>التوصيل والتاكسي</b><span>24/24 — طلب بخطوتين وتتبع حيّ</span></a>
+      <a class="svc-card" href="#prop" data-go="prop"><div class="ico">🏠</div><b>العقارات والسيارات</b><span>بيع وكراء السكنات والمحلات والسيارات</span></a>
+      <a class="svc-card" href="#iw" data-go="iw"><div class="ico">🛣️</div><b>رحلات بين الولايات</b><span>سيارات أجرة — ذهاب وثام ثام وتطوّل ببنود تفاهم</span></a>
+      <a class="svc-card" href="#go" data-go="go"><div class="ico">💳</div><b>محفظة رصيد Go</b><span>استعلام ورصيد ومحلات متعاقدة بخصومات</span></a>
+      <a class="svc-card wide" href="/order"><div class="ico">🚀</div><div><b>اطلب توصيلك الآن</b><span>توصيل عادي · طرود · تاكسي · حجز مقعد — مع وصل قابل للطباعة ورابط تتبع</span></div></a>
+      <a class="svc-card wide" href="/track"><div class="ico">📍</div><div><b>تتبع طلبيّة</b><span>شاهد السائق على الخريطة حيّاً وقيّم الخدمة بعد التسليم</span></div></a>
+    </div>
+  </section>
+
+  <!-- 🎮 البلاي ستيشن -->
+  <section id="v-ps" class="panel">
+    <div class="card2">
+      <h3>🎮 الأجهزة المتوفرة الآن</h3>
+      <div id="ps-list" class="msg2">⏳ جاري التحميل…</div>
+      <div class="pill-row" id="ps-games"></div>
+    </div>
+    <div class="card2">
+      <h3>⚡ حجز سريع</h3>
+      <label>الجهاز</label><select id="ps-sel"></select>
+      <label>عدد الساعات</label><input id="ps-h" type="number" min="1" max="6" value="1">
+      <label>اللعبة المرغوبة (اختياري)</label><input id="ps-g" maxlength="60" placeholder="مثال: FIFA 25">
+      <label>الاسم</label><input id="ps-n" maxlength="60" placeholder="اسمك">
+      <label>الهاتف</label><input id="ps-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+      <div class="msg2" id="ps-price"></div>
+      <button class="btn-g" id="ps-go" type="button">🎫 احجز الآن — وصل برقم تسلسلي</button>
+      <div class="msg2" id="ps-msg"></div>
+      <div id="ps-receipt"></div>
+    </div>
+    <div class="card2">
+      <h3>❓ تسأل عن لعبة قبل الحجز</h3>
+      <label>الاسم</label><input id="psq-n" maxlength="60">
+      <label>الهاتف</label><input id="psq-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+      <label>سؤالك</label><textarea id="psq-q" rows="2" maxlength="300" placeholder="هل تتوفر على لعبة…؟"></textarea>
+      <button class="btn-o" id="psq-go" type="button">📩 أرسل السؤال</button>
+      <div class="msg2" id="psq-msg"></div>
+    </div>
+  </section>
+
+  <!-- 🛵 التوصيل -->
+  <section id="v-dlv" class="panel">
+    <div class="card2">
+      <h3>🛵 التوصيل السريع والتاكسي — 24/24</h3>
+      <div id="avail"></div>
+      <div class="pill-row">
+        <a class="pill" href="/order?s=delivery">🛵 توصيل عادي</a>
+        <a class="pill" href="/order?s=parcel">📦 طرود</a>
+        <a class="pill" href="/order?s=taxi">🚕 تاكسي</a>
+        <a class="pill" href="/order?s=seat">💺 حجز مقعد</a>
+      </div>
+    </div>
+    <div class="card2">
+      <h3>📍 تتبع وتقييم</h3>
+      <div class="msg2">راقب سائقك على الخريطة حيّاً (يُحدَّث كل 10 ثوانٍ)، وبعد التسليم تقيّم أخلاقه وسرعته ومطابقة البضاعة.</div>
+      <a class="btn-g" style="display:block;text-align:center;text-decoration:none" href="/track">📍 تتبع طلبيتي</a>
+    </div>
+  </section>
+
+  <!-- 🏠 العقارات -->
+  <section id="v-prop" class="panel">
+    <div class="card2">
+      <h3>🏠 العقارات وكراء السيارات</h3>
+      <div id="prop-list" class="msg2">⏳ جاري التحميل…</div>
+    </div>
+    <div class="card2">
+      <h3>👁️ طلب معاينة</h3>
+      <label>الاسم</label><input id="pr-n" maxlength="60">
+      <label>الهاتف</label><input id="pr-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+      <label>الإعلان (اختياري)</label><select id="pr-sel"><option value="">— معاينة عامة / استشارة —</option></select>
+      <label>ملاحظة</label><input id="pr-note" maxlength="300" placeholder="الوقت المناسب للمعاينة…">
+      <button class="btn-g" id="pr-go" type="button">📩 أرسل طلب المعاينة</button>
+      <div class="msg2" id="pr-msg"></div>
+    </div>
+    <div class="card2">
+      <h3>➕ عندك عقار أو سيارة للكراء/البيع؟</h3>
+      <div class="msg2">أرسل لنا طلب معاينة واكتب في الملاحظة «إضافة إعلان» مع تفاصيل — سنتصل بك وننشر إعلانك برقم MTN-XXXX.</div>
+    </div>
+  </section>
+
+  <!-- 🛣️ رحلات بين الولايات -->
+  <section id="v-iw" class="panel">
+    <div class="card2">
+      <h3>🛣️ حجز رحلة بين الولايات — سيارات الأجرة</h3>
+      <label>الولاية المقصودة</label><select id="iw-r"></select>
+      <div class="msg2" id="iw-info"></div>
+      <label>نوع الرحلة</label>
+      <select id="iw-t">
+        <option value="oneway">🛣️ ذهاب فقط</option>
+        <option value="round_quick">🔁 ذهاب وإياب (ثام ثام — عودة فورية)</option>
+        <option value="round_wait">⏳ ذهاب وإياب (تطوّل — مع انتظار السائق)</option>
+      </select>
+      <h3 style="margin-top:14px">📜 بنود التفاهم وشروط الرحلة</h3>
+      <label>🚬 التدخين</label>
+      <select id="iw-sm"><option value="no">ممنوع التدخين</option><option value="yes">مسموح التدخين</option></select>
+      <label>🎵 الموسيقى</label>
+      <select id="iw-mu"><option value="none">بدون موسيقى (هدوء)</option><option value="calm">موسيقى هادئة مسموحة</option></select>
+      <label>🛑 التوقف في ولاية أخرى بالطريق</label>
+      <select id="iw-st"><option value="">رحلة مباشرة بدون توقف</option><option value="1">توقف في ولاية أخرى بالطريق</option></select>
+      <input id="iw-stx" class="hidden" maxlength="200" placeholder="اكتب اسم الولاية وسبب التوقف…">
+      <label>💺 عدد المقاعد</label><input id="iw-s" type="number" min="1" max="6" value="1">
+      <label class="l"><input id="iw-ac" type="checkbox" checked style="width:auto"> ❄️ مكيف</label>
+      <label>🧳 عدد حقائب الأمتعة</label><input id="iw-l" type="number" min="0" max="10" value="0">
+      <h3 style="margin-top:14px">👤 بياناتك</h3>
+      <label>الاسم واللقب</label><input id="iw-n" maxlength="60" placeholder="مثال: محمد بن علي">
+      <label>الهاتف</label><input id="iw-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+      <div class="msg2" id="iw-price"></div>
+      <button class="btn-g" id="iw-go" type="button">🎫 احجز الرحلة — وثيقة تفاهم رسمية</button>
+      <div class="msg2" id="iw-msg"></div>
+      <div id="iw-doc"></div>
+    </div>
+  </section>
+
+  <!-- 🚖 طاكسي خاص / VTC مع السائق -->
+  <section id="v-vtc" class="panel">
+    <div class="card2">
+      <h3>🚖 طاكسي خاص ونقل بين الولايات أو حجز نهار كامل (مع السائق)</h3>
+      <label>نوع الحجز</label>
+      <select id="vt-t">
+        <option value="oneway">🚖 ذهاب فقط (Aller)</option>
+        <option value="round">🔁 ذهاب وإياب (Aller-Retour)</option>
+        <option value="full_day">📅 حجز سيارة بسائق نهار كامل</option>
+      </select>
+      <label id="vt-hl">⏳ عدد ساعات الانتظار (النهار الكامل)</label>
+      <input id="vt-h" type="number" min="1" max="12" value="4">
+      <label>🗺 الولاية أو الوجهة البعيدة</label><input id="vt-d" maxlength="60" placeholder="مثال: وهران">
+      <label>📅 موعد الانطلاق — التاريخ</label><input id="vt-date" type="date">
+      <label>⏰ موعد الانطلاق — الساعة</label><input id="vt-time" type="time">
+      <label>📍 موقع الانطلاق في ثنية الحد</label>
+      <input id="vt-ol" maxlength="120" placeholder="اكتب العنوان (أو حدّد GPS بالأسفل)">
+      <button class="btn-o" id="vt-gps" type="button">📍 حدّد موقعي (GPS)</button>
+      <div class="msg2" id="vt-gps-msg"></div>
+      <h3 style="margin-top:14px">🚙 فئة السيارة وتفضيلات الراحة</h3>
+      <label>فئة السيارة</label>
+      <select id="vt-cat">
+        <option value="eco">🏷 اقتصادية</option>
+        <option value="comfort" selected>🛋 مريحة</option>
+        <option value="family">👨‍👩‍👧‍👦 عائلية (7 مقاعد)</option>
+      </select>
+      <label class="l"><input id="vt-ac" type="checkbox" checked style="width:auto"> ❄️ سيارة مكيّفة (Climatisation)</label>
+      <label>🎵 الموسيقى</label>
+      <select id="vt-mu"><option value="quiet">🤫 رحلة هادئة بدون موسيقى</option><option value="allowed">🎵 الموسيقى مسموحة</option></select>
+      <div class="msg2">🚬 <b>ممنوع التدخين</b> في جميع سيارات matene VTC — لراحة الجميع. الالتزام ببقية شروط الرحلة على مسؤولية الطرفين وفق وثيقة الحجز.</div>
+      <h3 style="margin-top:14px">👤 بياناتك</h3>
+      <label>الاسم واللقب</label><input id="vt-n" maxlength="60" placeholder="مثال: محمد بن علي">
+      <label>الهاتف</label><input id="vt-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+      <button class="btn-g" id="vt-go" type="button">🚖 أرسل الطلب للمدير العام — Pricing من الإدارة</button>
+      <div class="msg2" id="vt-msg"></div>
+      <div id="vt-ref-wrap" class="hidden">
+        <label>🎫 رقم متابعة حجزك (احتفظ به)</label>
+        <input id="vt-ref" readonly style="direction:ltr;text-align:center;pointer-events:none">
+        <div class="msg2" id="vt-stage"></div>
+        <button class="btn-o" id="vt-chk" type="button">🔄 تحديث حالة الحجز</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 💳 محفظة Go -->
+  <section id="v-go" class="panel">
+    <div class="card2">
+      <h3>💳 استعلام رصيد بطاقة Go</h3>
+      <label>رمز البطاقة</label><input id="go-c" placeholder="GO-XXXXXX" style="direction:ltr;text-align:center">
+      <button class="btn-g" id="go-q" type="button">🔍 استعلام الرصيد</button>
+      <div class="msg2" id="go-msg"></div>
+      <div id="go-out"></div>
+    </div>
+    <div class="card2">
+      <h3>⚡ طلب شحن رصيد</h3>
+      <label>رمز البطاقة</label><input id="got-c" placeholder="GO-XXXXXX" style="direction:ltr;text-align:center">
+      <label>هاتفك</label><input id="got-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+      <label>المبلغ (دج)</label><input id="got-a" type="number" min="100" max="10000" placeholder="100 – 10000">
+      <button class="btn-o" id="got-go" type="button">💰 أرسل طلب الشحن</button>
+      <div class="msg2" id="got-msg"></div>
+    </div>
+    <div class="card2">
+      <h3>🏪 المحلات المتعاقدة</h3>
+      <div class="msg2">هذه المحلات تقبل الدفع بمحفظة Go مع خصومات الأعضاء:</div>
+      <div id="go-shops" class="msg2"></div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom">
+  <button data-v="home" class="on"><span class="i">👑</span>الرئيسية</button>
+  <button data-v="ps"><span class="i">🎮</span>بلاي ستيشن</button>
+  <button data-v="dlv"><span class="i">🛵</span>توصيل</button>
+  <button data-v="prop"><span class="i">🏠</span>عقارات</button>
+  <button data-v="iw"><span class="i">🛣️</span>رحلات</button>
+  <button data-v="vtc"><span class="i">🚖</span>طاكسي خاص</button>
+  <button data-v="go"><span class="i">💳</span>رصيد Go</button>
+</nav>
+
 <script src="/js/common.js"></script>
 <script>
-/* /?driver=1 فقط يبني لوحة السائق؛ بدونه لا يوجد أي زر أو خانة كود في الصفحة */
-(function () {
-  if (new URLSearchParams(location.search).get('driver') !== '1') { loadAvailability($('avail')); return; }
-  document.title = 'لوحة السائق'; $('cust').classList.add('hide');
-  const root = $('driver'); root.classList.remove('hide');
-  const LBL = { taxi: '🚕 تاكسي', delivery: '🛵 توصيل', both: '🚕🛵 الاثنان معاً' };
-  let PIN = '', deadline = 0, tick = null, svcNow = null;
-  try { PIN = sessionStorage.getItem('th_drv') || ''; } catch { }
-  const card = el('div', { className: 'card' }), ctl = el('div', { className: 'card hide' });
-  const pin = el('input', { type: 'password', placeholder: 'كودك الخاص', autocomplete: 'off', value: PIN, style: 'direction:ltr;text-align:center' });
-  const enter = el('button', { type: 'button', className: 'btn blue big', textContent: '🔓 دخول' });
-  const err = el('div', { className: 'msg err', role: 'alert' });
-  card.append(el('h3', { textContent: '🚗 لوحة السائق' }), pin, enter, err);
-  const hello = el('div', { className: 'msg' }), state = el('div', { className: 'drv-state' });
-  const sel = el('select', { 'aria-label': 'الخدمة' });
-  const note = el('textarea', { rows: 2, maxLength: 300, placeholder: 'سبب (إلزامي عند «غياب اليوم»، اختياري عند «رايح / أوفلاين»)' });
-  const ok = el('div', { className: 'msg' });
-  const mk = (cls, txt, act) => el('button', { type: 'button', className: 'btn big ' + cls, style: 'margin-top:8px', textContent: txt, onclick: () => call(act) });
-  ctl.append(hello, state, el('label', { className: 'l', textContent: 'ماذا تخدم اليوم؟' }), sel,
-    mk('green', '✅ حاضر وأونلاين', 'start'), mk('blue', '🔄 تجديد ساعتين', 'renew'), mk('grey', '🚪 رايح / أوفلاين', 'leave'),
-    el('label', { className: 'l', textContent: '📝 السبب' }), note, mk('red', '🚫 غياب اليوم', 'absent'), ok,
-    el('button', { type: 'button', className: 'btn grey sm', style: 'margin-top:12px', textContent: 'تغيير الكود / خروج', onclick: () => { PIN = ''; try { sessionStorage.removeItem('th_drv'); } catch { } clearInterval(tick); ctl.classList.add('hide'); card.classList.remove('hide'); pin.value = ''; } }));
-  root.append(card, ctl);
-  function paint() {
-    const left = Math.floor((deadline - Date.now()) / 1000);
-    if (svcNow && left > 0) { const m = Math.floor(left / 60), s = left % 60; state.textContent = `🟢 أونلاين (${LBL[svcNow]}) — تبقّى ${m}:${String(s).padStart(2, '0')}`; state.style.color = '#059669'; }
-    else { state.textContent = svcNow ? '⏰ انتهت الساعتان — أنت أوفلاين، جدّد حضورك' : '⚪ أنت أوفلاين'; state.style.color = svcNow ? '#b45309' : '#64748b'; svcNow = null; }
-  }
-  function apply(r) {
-    card.classList.add('hide'); ctl.classList.remove('hide');
-    hello.textContent = '👋 ' + r.name;
-    const allowed = r.role === 'both' ? ['taxi', 'delivery', 'both'] : [r.role], keep = sel.value;
-    sel.textContent = ''; allowed.forEach(k => sel.append(el('option', { value: k, textContent: LBL[k] })));
-    sel.value = r.active_service || (allowed.includes(keep) ? keep : allowed[0]);
-    deadline = Date.now() + r.seconds_left * 1000; svcNow = r.is_online ? r.active_service : null;
-    clearInterval(tick); tick = setInterval(paint, 1000); paint();
-  }
-  async function call(action) {
-    err.textContent = ok.textContent = ''; ok.className = 'msg';
-    try {
-      const r = await api('driver/shift', { json: { pin: pin.value.trim(), action, service: sel.value || undefined, note: note.value.trim() || undefined } });
-      try { sessionStorage.setItem('th_drv', pin.value.trim()); } catch { }
-      apply(r);
-      if (action !== 'status') { ok.textContent = { start: '✔ تم تسجيل حضورك — أنت أونلاين لساعتين', renew: '✔ تم التجديد لساعتين', leave: '✔ تم تسجيل خروجك — أنت أوفلاين', absent: '✔ تم تسجيل غياب اليوم' }[action]; if (action === 'leave' || action === 'absent') note.value = ''; }
-    } catch (e) { (ctl.classList.contains('hide') ? err : ok).textContent = '❌ ' + e.message; if (!ctl.classList.contains('hide')) ok.className = 'msg err'; }
-  }
-  enter.onclick = () => call('status'); pin.onkeydown = e => { if (e.key === 'Enter') enter.click(); };
-  if (PIN) call('status');
-})();
-</script></body></html>
+const $ = id => document.getElementById(id);
+const show = (v) => {
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'v-' + v));
+  document.querySelectorAll('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  scrollTo(0, 0);
+};
+document.querySelectorAll('nav.bottom button').forEach(b => b.onclick = () => show(b.dataset.v));
+document.querySelectorAll('[data-go]').forEach(a => a.onclick = (e) => { e.preventDefault(); show(a.dataset.go); });
+const rj = async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'خطأ'); return d; };
+const post = (p, j) => fetch('/api/' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(j) }).then(rj);
+
+// ===== البلاي ستيشن =====
+async function loadPS() {
+  try {
+    const d = await api('ps');
+    const live = $('live-ps');
+    live.textContent = d.available_count + ' متوفر';
+    live.classList.toggle('zero', d.available_count === 0);
+    const box = $('ps-list'); box.textContent = '';
+    if (!d.consoles.length) box.textContent = 'لا توجد أجهزة مضافة بعد — قريباً.';
+    const sel = $('ps-sel'); sel.textContent = '';
+    d.consoles.forEach(c => {
+      const it = document.createElement('div');
+      it.className = 'p-item';
+      it.innerHTML = `<b>${c.label}</b> <span class="ref">${c.status === 'available' ? '🟢 متاح' : c.status === 'busy' ? '🔴 مشغول' : '🛠 صيانة'}</span><br>⏱ ${c.price_hour} دج/سا`;
+      box.append(it);
+      sel.append(new Option(`${c.label} — ${c.price_hour} دج/سا${c.status !== 'available' ? ' (مشغول)' : ''}`, c.id));
+    });
+    const games = new Set(); d.consoles.forEach(c => (c.games || []).forEach(g => games.add(g)));
+    $('ps-games').textContent = '';
+    [...games].slice(0, 12).forEach(g => { const p = document.createElement('span'); p.className = 'pill'; p.textContent = '🎮 ' + g; $('ps-games').append(p); });
+    sel.onchange = updPrice; $('ps-h').oninput = updPrice;
+    function updPrice() {
+      const c = d.consoles.find(x => x.id == sel.value);
+      $('ps-price').textContent = c ? `💰 الإجمالي التقريبي: ${c.price_hour * Math.max(1, Number($('ps-h').value) || 1)} دج` : '';
+    }
+    updPrice();
+  } catch (e) { $('ps-list').textContent = '❌ ' + e.message; }
+}
+$('ps-go').onclick = async () => {
+  const m = $('ps-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الحجز…';
+  try {
+    const d = await post('ps/book', { console_id: Number($('ps-sel').value), hours: Number($('ps-h').value) || 1, game: $('ps-g').value, name: $('ps-n').value, phone: $('ps-p').value });
+    m.className = 'msg2 ok'; m.textContent = '✅ تم الحجز! رقم الوصل: ' + d.ref;
+    const r = d.receipt, box = $('ps-receipt'); box.textContent = '';
+    box.className = 'card2'; box.style.borderColor = '#d4af37';
+    box.innerHTML = `<h3>🧾 وصل استلام — ${r.ref}</h3>
+      <div class="p-item"><b>${r.device}</b><br>
+      👤 ${r.name} — ${r.phone}<br>
+      ⏱ ${r.hours} ساعة${r.game ? ' · 🎮 ' + r.game : ''}<br>
+      💰 <span class="price">${r.total} دج</span><br>
+      🔢 الرقم التسلسلي: <span class="ref">${r.serial}</span></div>`;
+    box.style.display = 'block';
+    loadPS();
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+};
+$('psq-go').onclick = async () => {
+  const m = $('psq-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الإرسال…';
+  try {
+    await post('ps/ask', { name: $('psq-n').value, phone: $('psq-p').value, question: $('psq-q').value });
+    m.className = 'msg2 ok'; m.textContent = '✅ وصل سؤالك — سنجيبك قريباً.';
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+};
+
+// ===== العقارات =====
+async function loadProps() {
+  try {
+    const d = await api('properties');
+    const box = $('prop-list'); box.textContent = '';
+    if (!d.properties.length) box.textContent = 'لا توجد إعلانات بعد.';
+    const sel = $('pr-sel'); [...sel.options].slice(1).forEach(o => o.remove());
+    d.properties.forEach(p => {
+      const it = document.createElement('div');
+      it.className = 'p-item';
+      it.innerHTML = `<b>${p.kind_ar}</b> <span class="ref">${p.ref}</span><br>${p.title}<br>` +
+        (p.price ? `💰 <span class="price">${p.price} دج</span><br>` : '') +
+        `<a href="tel:${p.contact_phone}">📞 اتصل بالمعلن</a>`;
+      box.append(it);
+      sel.append(new Option(`${p.ref} — ${p.title}`, p.id));
+    });
+  } catch (e) { $('prop-list').textContent = '❌ ' + e.message; }
+}
+$('pr-go').onclick = async () => {
+  const m = $('pr-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الإرسال…';
+  try {
+    await post('properties/request', { name: $('pr-n').value, phone: $('pr-p').value, property_id: $('pr-sel').value || null, note: $('pr-note').value });
+    m.className = 'msg2 ok'; m.textContent = '✅ تم إرسال طلبك — سنتصل بك للمعاينة.';
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+};
+
+// ===== محفظة Go =====
+$('go-q').onclick = async () => {
+  const m = $('go-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الاستعلام…';
+  $('go-out').textContent = ''; $('go-shops').textContent = '';
+  try {
+    const d = await post('go/balance', { code: $('go-c').value });
+    m.className = 'msg2 ok'; m.textContent = `💰 رصيد البطاقة ${d.code}: ${d.balance_dzd} دج`;
+    const sh = $('go-shops');
+    if (!d.shops.length) sh.textContent = 'لا محلات متعاقدة بعد.';
+    d.shops.forEach(s => { const p = document.createElement('div'); p.className = 'p-item'; p.innerHTML = `<b>${s.name}</b> <span class="ref">${s.ref || ''}</span><br>${s.area || ''} — خصم ${s.discount_pct}%` ; sh.append(p); });
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+};
+$('got-go').onclick = async () => {
+  const m = $('got-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الإرسال…';
+  try {
+    const d = await post('go/topup', { code: $('got-c').value, phone: $('got-p').value, amount_dzd: Number($('got-a').value) });
+    m.className = 'msg2 ok'; m.textContent = '✅ ' + d.message;
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+};
+
+// ===== 🛣️ رحلات بين الولايات =====
+let IW_ROUTES = [];
+function iwUpdPrice() {
+  const r = IW_ROUTES.find(x => x.id == $('iw-r').value), t = $('iw-t').value;
+  if (!r) return;
+  const p = t === 'oneway' ? r.price_oneway : t === 'round_quick' ? r.price_round_quick : r.price_round_wait;
+  $('iw-info').textContent = `📍 مكان التلاقي: ${r.meeting_point || '—'}\n⏰ وقت الانطلاق: ${r.depart_time || '—'}\n💰 التسعيرة المعتمدة: ${p} دج للمقعد`;
+  $('iw-price').textContent = `💰 الإجمالي (${Math.max(1, Number($('iw-s').value) || 1)} مقعد): ${p * Math.max(1, Number($('iw-s').value) || 1)} دج`;
+}
+async function loadIW() {
+  try {
+    const d = await api('iw/routes'); IW_ROUTES = d.routes;
+    const s = $('iw-r'); s.textContent = '';
+    if (!d.routes.length) { s.append(new Option('— لا توجد ولايات مفعّلة بعد —', '')); return; }
+    d.routes.forEach(r => s.append(new Option(r.wilaya + ' — ' + r.price_oneway + ' دج', r.id)));
+    s.onchange = $('iw-t').onchange = $('iw-s').oninput = iwUpdPrice;
+    iwUpdPrice();
+  } catch (e) { $('iw-info').textContent = '❌ ' + e.message; }
+}
+$('iw-st').onchange = () => $('iw-stx').classList.toggle('hidden', !$('iw-st').value);
+$('iw-go').onclick = async () => {
+  const m = $('iw-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الحجز…';
+  try {
+    const d = await post('iw/book', {
+      route_id: Number($('iw-r').value), trip_type: $('iw-t').value,
+      smoking: $('iw-sm').value, music: $('iw-mu').value,
+      stopover: $('iw-st').value ? $('iw-stx').value : '',
+      seats: Number($('iw-s').value) || 1, ac: $('iw-ac').checked,
+      luggage: Number($('iw-l').value) || 0,
+      name: $('iw-n').value, phone: $('iw-p').value
+    });
+    m.className = 'msg2 ok'; m.textContent = '✅ تم الحجز! رقم المرجع: ' + d.ref;
+    const a = d.agreement, box = $('iw-doc'); box.textContent = '';
+    box.className = 'card2'; box.style.borderColor = '#d4af37';
+    box.id = 'iw-doc';
+    box.innerHTML = `<h3>📜 وثيقة تفاهم — رحلة بين الولايات</h3>
+      <div class="p-item">
+      🎫 المرجع: <span class="ref">${a.ref}</span><br>
+      🗣 الولاية: ${a.wilaya}<br>
+      🚕 نوع الرحلة: ${a.trip}<br>
+      📍 مكان التلاقي والانطلاق: ${a.meeting_point || '—'}<br>
+      ⏰ وقت الانطلاق: ${a.depart_time || '—'}<br>
+      🚬 التدخين: ${a.smoking === 'yes' ? 'مسموح' : 'ممنوع'}<br>
+      🎵 الموسيقى: ${a.music === 'calm' ? 'موسيقى هادئة مسموحة' : 'بدون موسيقى (هدوء)'}<br>
+      🛑 التوقف: ${a.stopover ? 'توقف في ولاية أخرى — ' + a.stopover : 'رحلة مباشرة بدون توقف'}<br>
+      💷 المقاعد: ${a.seats} — ❄️ ${a.ac ? 'مع مكيف' : 'بدون مكيف'} — 🧳 ${a.luggage} حقيبة<br>
+      👤 ${a.name} — ${a.phone}<br>
+      💰 <span class="price">السعر الإجمالي: ${a.price_dzd} دج</span>
+      </div>
+      <button class="btn-g" onclick="print()" type="button">🖨 طباعة الوثيقة</button>
+      <a class="btn-o" style="display:block;text-align:center;text-decoration:none" target="_blank" href="https://wa.me/?text=${encodeURIComponent('📜 وثيقة تفاهم رحلة ' + a.ref + '\n🗺 الولاية: ' + a.wilaya + '\n🚕 ' + a.trip + '\n📍 التلاقي: ' + (a.meeting_point || '—') + '\n⏰ الانطلاق: ' + (a.depart_time || '—') + '\n🚬 التدخين: ' + (a.smoking === 'yes' ? 'مسموح' : 'ممنوع') + '\n🎵 ' + (a.music === 'calm' ? 'موسيقى هادئة' : 'بدون موسيقى') + '\n🛑 ' + (a.stopover ? 'توقف — ' + a.stopover : 'رحلة مباشرة') + '\n💰 الإجمالي: ' + a.price_dzd + ' دج')}">📲 مشاركة عبر واتساب</a>`;
+    box.style.display = 'block';
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+};
+
+// ===== 🚖 طاكسي خاص / VTC =====
+let VT_LAT = null, VT_LNG = null, VT_STAGE = 0;
+$('vt-t').onchange = () => $('vt-hl').classList.toggle('hidden', $('vt-t').value !== 'full_day');
+$('vt-gps').onclick = () => {
+  if (!navigator.geolocation) { $('vt-gps-msg').textContent = 'المتصفح لا يدعم تحديد الموقع'; return; }
+  $('vt-gps-msg').textContent = '⏳ جارٍ تحديد موقعك…';
+  navigator.geolocation.getCurrentPosition(p => {
+    VT_LAT = Math.round(p.coords.latitude * 1e6) / 1e6; VT_LNG = Math.round(p.coords.longitude * 1e6) / 1e6;
+    $('vt-gps-msg').textContent = '✅ تم تحديد موقع الانطلاق (GPS) — سيصلك صاحب السيارة لباب منزلك';
+  }, () => { $('vt-gps-msg').textContent = '❌ تعذّر تحديد الموقع — اكتب العنوان نصياً'; });
+};
+$('vt-go').onclick = async () => {
+  const m = $('vt-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ إرسال الطلب للمدير العام…';
+  try {
+    const d = await post('vtc/book', {
+      booking_type: $('vt-t').value, wait_hours: Number($('vt-h').value) || 1,
+      dest_wilaya: $('vt-d').value, depart_date: $('vt-date').value, depart_time: $('vt-time').value,
+      origin_lat: VT_LAT, origin_lng: VT_LNG, origin_label: $('vt-ol').value,
+      category: $('vt-cat').value, ac: $('vt-ac').checked, music: $('vt-mu').value,
+      name: $('vt-n').value, phone: $('vt-p').value
+    });
+    VT_STAGE = 1;
+    m.className = 'msg2 ok'; m.textContent = '✅ ' + d.stage.ar;
+    $('vt-ref-wrap').classList.remove('hidden');
+    $('vt-ref').value = d.ref;
+    $('vt-stage').textContent = d.stage.ar + '\n⏳ المرحلة التالية: عدّاد ساعتين كحد أقصى حتى تعيين السيارة.';
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+};
+$('vt-chk').onclick = async () => {
+  const ref = $('vt-ref').value.trim();
+  if (!ref) return;
+  const m = $('vt-stage');
+  try {
+    const d = await fetch('/api/vtc/track?ref=' + encodeURIComponent(ref)).then(rj);
+    if (!d.found) { m.textContent = '❌ الحجز غير موجود'; return; }
+    m.textContent = d.stage.ar + (d.status === 'confirmed' && d.driver ? '\n👤 صاحب السيارة: ' + d.driver.name + '\n📞 هاتفه: ' + d.driver.phone + (d.driver.car_model ? '\n🚘 ' + d.driver.car_model : '') : '');
+  } catch (e) { m.textContent = '❌ ' + e.message; }
+};
+
+// ===== تفعيل أولي =====
+if (window.loadAvailability) loadAvailability($('avail'));
+loadPS(); loadProps(); loadIW();
+</script>
+</body>
+</html>
