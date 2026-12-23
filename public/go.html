@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>محفظة رصيد Go — Theniet Go</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0a0f0d; --card:rgba(255,255,255,.045); --line:rgba(212,175,55,.22); --gold:#d4af37; --gold2:#f5d76e; --txt:#f4f4f0; --mut:#9aa8a0; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; }
+  header.top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(10,15,13,.82); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+  header.top b { color: var(--gold2); }
+  header.top a { color: var(--txt); text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  main { max-width: 520px; margin: 0 auto; padding: 16px 14px 40px; }
+  .page-head { text-align: center; margin: 18px 0 4px; }
+  .page-head .ico { font-size: 40px; }
+  h1.brand { margin: 6px 0 2px; font-size: 22px; font-weight: 900; }
+  .brand-sub { color: var(--mut); font-size: 13.5px; }
+  .card2 { border: 1px solid var(--line); border-radius: 16px; background: var(--card); backdrop-filter: blur(10px); padding: 16px; margin: 14px 0; }
+  .card2 h3 { margin: 0 0 10px; color: var(--gold2); font-size: 17px; }
+  input, select, textarea, button { font-family: inherit; font-size: 15px; }
+  .card2 input, .card2 select, .card2 textarea { width: 100%; padding: 11px 12px; margin-top: 7px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: var(--txt); }
+  .card2 label { display: block; margin-top: 10px; font-size: 13px; color: var(--mut); }
+  .btn-g { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 12px; font-weight: 800; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .btn-o { width: 100%; margin-top: 8px; padding: 11px; border: 1px solid var(--line); border-radius: 12px; font-weight: 700; cursor: pointer; background: transparent; color: var(--txt); }
+  .msg2 { margin-top: 10px; font-size: 13.5px; color: var(--mut); white-space: pre-line; }
+  .msg2.ok { color: #34d399; } .msg2.err { color: #f87171; }
+  .p-item { border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .p-item b { color: var(--gold2); }
+  .p-item .ref { font-size: 12px; color: var(--mut); direction: ltr; display: inline-block; }
+</style>
+</head>
+<body>
+<header class="top">
+  <b>💳 محفظة Go</b>
+  <a href="/">🏠 الرئيسية</a>
+</header>
+<main>
+  <div class="page-head">
+    <div class="ico">💳</div>
+    <h1 class="brand">محفظة رصيد Go والمحلات</h1>
+    <div class="brand-sub">Theniet Go — خدمات إلكترونية ثنية الحد</div>
+  </div>
+
+  <div class="card2">
+    <h3>💳 استعلام رصيد بطاقة Go</h3>
+    <label>رمز البطاقة</label><input id="go-c" placeholder="GO-XXXXXX" style="direction:ltr;text-align:center">
+    <button class="btn-g" id="go-q" type="button">🔍 استعلام الرصيد</button>
+    <div class="msg2" id="go-msg"></div>
+    <div id="go-out"></div>
+  </div>
+
+  <div class="card2">
+    <h3>⚡ طلب شحن رصيد</h3>
+    <label>رمز البطاقة</label><input id="got-c" placeholder="GO-XXXXXX" style="direction:ltr;text-align:center">
+    <label>هاتفك</label><input id="got-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+    <label>المبلغ (دج)</label><input id="got-a" type="number" min="100" max="10000" placeholder="100 – 10000">
+    <button class="btn-o" id="got-go" type="button">💰 أرسل طلب الشحن</button>
+    <div class="msg2" id="got-msg"></div>
+  </div>
+
+  <div class="card2">
+    <h3>🏪 المحلات المتعاقدة</h3>
+    <div class="msg2">هذه المحلات تقبل الدفع بمحفظة Go مع خصومات الأعضاء:</div>
+    <div id="go-shops" class="msg2"></div>
+  </div>
+</main>
+
+<script src="/js/common.js"></script>
+<script>
+const post = (p, j) => api(p, { json: j });
+
+$('go-q').onclick = async () => {
+  const m = $('go-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الاستعلام…';
+  $('go-out').textContent = ''; $('go-shops').textContent = '';
+  try {
+    const d = await post('go/balance', { code: $('go-c').value });
+    m.className = 'msg2 ok'; m.textContent = `💰 رصيد البطاقة ${d.code}: ${d.balance_dzd} دج`;
+    const sh = $('go-shops');
+    if (!d.shops.length) sh.textContent = 'لا محلات متعاقدة بعد.';
+    d.shops.forEach(s => { const p = document.createElement('div'); p.className = 'p-item'; p.innerHTML = `<b>${s.name}</b> <span class="ref">${s.ref || ''}</span><br>${s.area || ''} — خصم ${s.discount_pct}%`; sh.append(p); });
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+};
+
+$('got-go').onclick = async () => {
+  const m = $('got-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الإرسال…';
+  try {
+    const d = await post('go/topup', { code: $('got-c').value, phone: $('got-p').value, amount_dzd: Number($('got-a').value) });
+    m.className = 'msg2 ok'; m.textContent = '✅ ' + d.message;
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+};
+</script>
+<script src="/js/install-bubble.js" defer></script>
+</body>
+</html>

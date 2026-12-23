@@ -3,7 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>تتبع الطلب — توصيل ثنية الحد</title>
+<title>تتبع الطلب — Theniet Go</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/app.css">
@@ -11,7 +18,7 @@
 <script>window.API_BASE = '';</script>
 </head>
 <body>
-<header class="top"><b>📍 تتبع طلبك</b><a href="/order">طلب جديد</a></header>
+<header class="top"><b>📍 تتبع طلبك — Theniet Go</b><a href="/order">طلب جديد</a></header>
 <main>
  <div class="card hide" id="verify">
   <h3>🔐 تحقّق من هويتك</h3>
@@ -22,6 +29,10 @@
  </div>
  <div class="msg err card hide" id="err"></div>
  <div id="view" class="hide">
+  <div class="card" id="locCard" style="border:2px solid #d4af37">
+    <button class="btn big" id="locBtn" type="button" style="width:100%;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206;box-shadow:0 6px 16px rgba(212,175,55,.35)">📍 شارك موقعك الدقيق للسائق (GPS) ليصلك بسرعة</button>
+    <div class="msg" id="locMsg">شارك موقعك الدقيق مرة واحدة، فيظهر فوراً لسائق التوصيل ليصلك لباب الدار بسرعة.</div>
+  </div>
   <div class="card" id="head"></div>
   <div class="card alt hide" id="altBox"></div>
   <div class="card" id="detail"></div>
@@ -32,5 +43,6 @@
 </main>
 <script src="/js/common.js"></script>
 <script src="/js/track.js"></script>
+<script src="/js/install-bubble.js" defer></script>
 </body>
 </html>

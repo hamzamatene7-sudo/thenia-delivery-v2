@@ -3,34 +3,42 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Theniet Go
- — خدمات ثنية الحد 24/24</title>
+<title>Theniet Go — خدمات إلكترونية ثنية الحد</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="/css/app.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>window.API_BASE = '';</script>
 <style>
   :root {
     --bg: #0a0f0d; --bg2: #0f1714; --card: rgba(255,255,255,.045); --line: rgba(212,175,55,.22);
     --gold: #d4af37; --gold2: #f5d76e; --emerald: #10b981; --txt: #f4f4f0; --mut: #9aa8a0;
   }
   * { box-sizing: border-box; }
-  body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; padding-bottom: 76px; }
+  html { overflow-x: hidden; }
+  body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; overflow-x: hidden; max-width: 100%; }
   header.top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(10,15,13,.82); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
   header.top b { color: var(--gold2); }
-  header.top a { color: var(--txt); text-decoration: none; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
-  main { max-width: 520px; margin: 0 auto; padding: 18px 14px 0; }
+  header.top .links { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  header.top a { color: var(--txt); text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  header.top a.site-shop { color: #1a1200; font-weight: 800; border: 0; background: linear-gradient(135deg, var(--gold2), #b8912a); box-shadow: 0 2px 10px rgba(212,175,55,.35); }
+  main { max-width: 520px; margin: 0 auto; padding: 18px 14px 8px; }
   /* الشعار الذهبي الدوّار */
-  .logo-wrap { display: flex; flex-direction: column; align-items: center; margin: 26px 0 18px; text-align: center; }
+  .logo-wrap { display: flex; flex-direction: column; align-items: center; margin: 24px 0 10px; text-align: center; }
   .logo-ring { width: 118px; height: 118px; border-radius: 50%; padding: 5px; background: conic-gradient(from 0deg, transparent 0%, var(--gold) 18%, var(--gold2) 32%, transparent 55%, var(--gold) 78%, transparent 100%); animation: spin 6s linear infinite; }
   .logo-inner { width: 100%; height: 100%; border-radius: 50%; background: linear-gradient(160deg, #16221c, #0a0f0d); display: flex; align-items: center; justify-content: center; font-size: 44px; border: 1px solid var(--line); }
   @keyframes spin { to { transform: rotate(360deg); } }
   .logo-badge { margin-top: 14px; font-size: 13px; font-weight: 700; color: var(--gold2); border: 1px solid var(--line); background: rgba(212,175,55,.07); border-radius: 999px; padding: 7px 16px; }
   h1.brand { margin: 10px 0 2px; font-size: 24px; font-weight: 900; color: var(--txt); }
   .brand-sub { color: var(--mut); font-size: 14px; }
+  /* عناوين الأقسام */
+  .sec-title { margin: 24px 2px 4px; font-size: 15px; font-weight: 800; color: var(--gold2); display: flex; align-items: center; gap: 8px; }
+  .sec-title::after { content: ''; flex: 1; height: 1px; background: var(--line); }
   /* بطاقات الخدمات */
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
   .svc-card { position: relative; border: 1px solid var(--line); border-radius: 18px; padding: 18px 14px; background: var(--card); backdrop-filter: blur(10px); text-decoration: none; color: var(--txt); overflow: hidden; transition: transform .18s ease, border-color .18s ease; display: block; }
   .svc-card:hover { transform: translateY(-3px); border-color: var(--gold); }
   .svc-card .ico { font-size: 30px; }
@@ -40,452 +48,1285 @@
   .svc-card .live.zero { background: rgba(239,68,68,.15); color: #f87171; }
   .wide { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
   .wide .ico { font-size: 34px; }
-  /* أقسام داخلية */
-  .panel { display: none; }
-  .panel.on { display: block; }
-  .card2 { border: 1px solid var(--line); border-radius: 16px; background: var(--card); backdrop-filter: blur(10px); padding: 16px; margin: 14px 0; }
-  .card2 h3 { margin: 0 0 10px; color: var(--gold2); font-size: 17px; }
-  input, select, textarea, button { font-family: inherit; font-size: 15px; }
-  .card2 input, .card2 select, .card2 textarea { width: 100%; padding: 11px 12px; margin-top: 7px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: var(--txt); }
-  .card2 label { display: block; margin-top: 10px; font-size: 13px; color: var(--mut); }
-  .btn-g { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 12px; font-weight: 800; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
-  .btn-o { width: 100%; margin-top: 8px; padding: 11px; border: 1px solid var(--line); border-radius: 12px; font-weight: 700; cursor: pointer; background: transparent; color: var(--txt); }
-  .msg2 { margin-top: 10px; font-size: 13.5px; color: var(--mut); white-space: pre-line; }
-  .msg2.ok { color: #34d399; } .msg2.err { color: #f87171; }
-  .pill-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-  .pill { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; color: var(--gold2); }
-  .p-item { border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 12px; margin-top: 10px; }
-  .p-item b { color: var(--gold2); }
-  .p-item .ref { font-size: 12px; color: var(--mut); direction: ltr; display: inline-block; }
-  .p-item .price { color: #34d399; font-weight: 800; }
-  .p-item a { color: #7dd3fc; font-size: 13px; text-decoration: none; }
-  /* التنقّل السفلي */
-  nav.bottom { position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; display: flex; justify-content: space-around; backdrop-filter: blur(16px); background: rgba(10,15,13,.92); border-top: 1px solid var(--line); padding: 8px 4px 12px; }
-  nav.bottom button { background: none; border: 0; color: var(--mut); font-family: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 10px; border-radius: 12px; }
-  nav.bottom button .i { font-size: 20px; }
-  nav.bottom button.on { color: var(--gold2); }
-  .hidden { display: none !important; }
+  .wide.gold { border-color: var(--gold); background: linear-gradient(135deg, rgba(212,175,55,.16), rgba(212,175,55,.04)); }
+  /* شريط البوابات الأربع */
+  .gates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 4px; }
+  .gate { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; text-decoration: none; color: var(--txt); border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 11px 6px; font-size: 11.5px; font-weight: 700; transition: transform .16s ease, border-color .16s ease; }
+  .gate:hover { transform: translateY(-2px); border-color: var(--gold); }
+  .gate .gi { font-size: 21px; }
+  @media (max-width: 460px) { .gates { grid-template-columns: repeat(2, 1fr); } }
+  /* شريط أحدث المنشورات */
+  .strip { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 8px; margin: 4px 0; }
+  .mini { flex: 0 0 148px; text-decoration: none; color: var(--txt); border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; }
+  .mini:hover { border-color: var(--gold); }
+  .mini-img { height: 96px; background: linear-gradient(160deg,#16221c,#0a0f0d); display: flex; align-items: center; justify-content: center; font-size: 34px; opacity: .95; }
+  .mini-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mini-b { padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
+  .mini-b b { font-size: 12.5px; color: var(--gold2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-b span { font-size: 12px; color: #34d399; font-weight: 700; }
+  .mini-b em { font-size: 10.5px; color: var(--mut); font-style: normal; }
+  .loading-mini { color: var(--mut); font-size: 12.5px; padding: 14px 4px; }
+  /* 👑 قسم عروض وتخفيضات محلات VIP — إطار ذهبي ملكي */
+  .vip-sec { position: relative; margin: 26px 0 12px; border: 2px solid var(--gold); border-radius: 20px; padding: 16px 12px 14px;
+    background: linear-gradient(160deg, rgba(212,175,55,.16) 0%, rgba(212,175,55,.03) 55%, rgba(239,68,68,.06) 100%);
+    box-shadow: inset 0 0 0 1px rgba(245,215,110,.22), 0 10px 34px rgba(212,175,55,.12); }
+  .vip-sec::before { content: '👑'; position: absolute; top: -15px; right: 18px; font-size: 26px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.55)); }
+  .vip-head { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 16px; color: var(--gold2); text-shadow: 0 1px 0 rgba(0,0,0,.4); }
+  .vip-head::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--gold), transparent); }
+  .vip-sub { color: var(--mut); font-size: 12px; margin: 5px 0 12px; }
+  .vip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
+  .vip-card { position: relative; border: 1px solid var(--gold); border-radius: 16px; overflow: hidden; background: rgba(0,0,0,.3); display: flex; flex-direction: column; }
+  .vip-badge { position: absolute; top: 8px; left: 8px; z-index: 2; background: linear-gradient(135deg, #ef4444, #d4af37); color: #fff; font-weight: 900; font-size: 11.5px; border-radius: 999px; padding: 3px 10px; border: 1px solid rgba(255,255,255,.4); box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+  .vip-badge b { color: #fff7d6; }
+  .vip-gal { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; background: #0a0f0d; }
+  .vip-gal img { width: 100%; height: 76px; object-fit: cover; display: block; }
+  .vip-gal.single { display: block; }
+  .vip-gal.single img { height: 154px; }
+  .vip-gal .ph { height: 154px; display: flex; align-items: center; justify-content: center; font-size: 34px; background: linear-gradient(160deg,#1a241d,#0a0f0d); }
+  .vip-body { padding: 9px 10px 11px; display: flex; flex-direction: column; gap: 5px; flex: 1; }
+  .vip-title { font-size: 13.5px; font-weight: 800; color: var(--txt); line-height: 1.4; }
+  .vip-shop { font-size: 11.5px; color: var(--gold2); }
+  .vip-prices { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .vip-old { color: var(--mut); text-decoration: line-through; font-size: 12.5px; }
+  .vip-new { color: #ff5a5a; font-weight: 900; font-size: 17px; text-shadow: 0 0 12px rgba(239,68,68,.35); }
+  .vip-save { font-size: 11px; color: #34d399; font-weight: 700; }
+  .vip-btn { margin-top: auto; display: block; width: 100%; text-align: center; text-decoration: none; background: linear-gradient(135deg, var(--gold2), #b8912a); color: #1a1200; font-weight: 900; border: 0; border-radius: 12px; padding: 9px; font-size: 13px; font-family: inherit; cursor: pointer; }
+  .vip-btn:hover { filter: brightness(1.08); }
+  .vip-empty { color: var(--mut); font-size: 12.5px; padding: 10px 2px; }
+  /* نافذة طلب عرض VIP */
+  .vp-modal { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.72); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .vp-modal.hide { display: none; }
+  .vp-box { width: 100%; max-width: 420px; background: #0f1714; border: 1.5px solid var(--gold); border-radius: 16px; padding: 16px; box-shadow: 0 14px 44px rgba(0,0,0,.6); }
+  .vp-box h3 { margin: 0 0 10px; color: var(--gold2); font-size: 16px; }
+  .vp-box input { width: 100%; margin-top: 8px; padding: 11px; border-radius: 12px; border: 1px solid var(--line); background: #0a0f0d; color: var(--txt); font: inherit; }
+  .vp-box .msg { margin-top: 8px; font-size: 13px; color: var(--mut); }
+  .vp-box .msg.err { color: #f87171; }
+  .vp-box .msg.ok { color: #34d399; }
+  .row-btns { display: flex; gap: 8px; margin-top: 12px; }
+  .row-btns .vip-btn { margin: 0; flex: 1; }
+  .btn-cancel { flex: 0 0 auto; background: transparent; color: var(--mut); border: 1px solid var(--line); border-radius: 12px; padding: 9px 14px; font: inherit; cursor: pointer; }
+  /* 🎞️ عارض الشرائح التلقائي لعروض PROMO (تبديل كل 10 ثوانٍ + أسهم + توقّف عند اللمس) */
+  .vip-carousel { position: relative; }
+  .vip-viewport { overflow: hidden; border-radius: 16px; touch-action: pan-y; }
+  .vip-track { display: flex; direction: rtl; transition: transform .55s cubic-bezier(.4,0,.2,1); will-change: transform; }
+  .vip-slide { flex: 0 0 100%; min-width: 100%; padding: 2px; }
+  .vip-slide .vip-card { height: 100%; }
+  .vip-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 5; width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid var(--gold); background: rgba(10,15,13,.82); color: var(--gold2); font-size: 23px; font-weight: 900; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; line-height: 1; padding: 0; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+  .vip-arrow:hover { background: rgba(212,175,55,.28); color: #fff7d6; }
+  .vip-arrow[disabled] { opacity: .35; cursor: default; }
+  .vip-prev { right: -8px; }
+  .vip-next { left: -8px; }
+  .vip-dots { display: flex; gap: 7px; justify-content: center; margin-top: 11px; flex-wrap: wrap; }
+  .vip-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--gold); background: transparent; cursor: pointer; padding: 0; transition: .25s; }
+  .vip-dot.on { background: var(--gold2); transform: scale(1.2); box-shadow: 0 0 8px rgba(212,175,55,.7); }
+  /* 🧠 نافذة الطلب الذكية (استلام/توصيل + الدفع برصيد Go أو نقداً بمهلة) */
+  .vp-price { font-size: 13px; color: #34d399; font-weight: 800; margin: 2px 0 8px; }
+  .vp-label { font-size: 13px; font-weight: 800; color: var(--gold2); margin: 12px 0 6px; }
+  .vp-opts { display: flex; flex-direction: column; gap: 8px; }
+  .vp-opt { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--txt); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; background: #0a0f0d; cursor: pointer; }
+  .vp-opt input { width: auto; margin: 0; accent-color: var(--gold2); flex: 0 0 auto; }
+  .vp-opt.on { border-color: var(--gold); background: rgba(212,175,55,.12); }
+  .vp-opt b { color: #ff5a5a; }
+  .vp-warn { margin-top: 8px; font-size: 12.5px; color: #fbbf24; line-height: 1.6; }
+  .vp-cd { margin-top: 10px; text-align: center; font-size: 22px; font-weight: 900; color: var(--gold2); direction: ltr; letter-spacing: 1px; }
+  /* 🌙 شريط العامل المناوب الليلة */
+  .duty-bar { display: none; margin: 14px 0 4px; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-size: 13px; color: var(--gold2);
+    background: linear-gradient(135deg, rgba(16,185,129,.12), rgba(212,175,55,.06)); }
+  .duty-bar.on { display: block; }
+  .duty-bar a { color: var(--gold2); font-weight: 800; text-decoration: none; }
+  /* 🏪 المحلات المتعاقدة + الشارع + المسافة + التوجيه */
+  .shops-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+  .shop-card { border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .shop-card.vip { border-color: var(--gold); background: linear-gradient(135deg, rgba(212,175,55,.10), rgba(255,255,255,.02)); }
+  .shop-name { font-weight: 800; color: var(--gold2); font-size: 14px; }
+  .shop-street { font-size: 12px; color: var(--mut); line-height: 1.6; }
+  .shop-dist { font-size: 12px; color: #34d399; font-weight: 700; }
+  .shop-btns { display: flex; gap: 6px; margin-top: auto; }
+  .shop-btn { flex: 1; text-align: center; text-decoration: none; font-size: 12px; font-weight: 800; border-radius: 10px; padding: 8px; border: 1px solid var(--line); color: var(--txt); background: transparent; cursor: pointer; font-family: inherit; }
+  .shop-btn.go { background: linear-gradient(135deg, var(--gold2), #b8912a); color: #1a1200; border: 0; }
+  .shop-empty { color: var(--mut); font-size: 12.5px; padding: 8px 2px; grid-column: 1 / -1; }
+  .vip-shopmap { font-size: 11.5px; color: var(--mut); }
+  .vip-map { display: inline-block; margin-top: 2px; text-decoration: none; color: #34d399; font-weight: 700; font-size: 11.5px; }
+  @media (max-width: 460px) { .shops-grid { grid-template-columns: 1fr; } }
+  /* 🌤️🌲 البطاقة المزدوجة الفاخرة: الأحوال الجوية + الحظيرة الوطنية المداد */
+  .sky-duo { position: relative; margin: 16px 0 6px; display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 10px;
+    border: 2px solid var(--gold); border-radius: 20px; padding: 12px;
+    background: linear-gradient(160deg, rgba(212,175,55,.14) 0%, rgba(16,185,129,.07) 55%, rgba(212,175,55,.03) 100%);
+    box-shadow: inset 0 0 0 1px rgba(245,215,110,.2), 0 10px 34px rgba(212,175,55,.1); }
+  .sky-duo::before { content: '🌤️'; position: absolute; top: -14px; right: 16px; font-size: 24px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.55)); }
+  /* شريط الأحوال الجوية الحية */
+  .weather-panel { border: 1px solid var(--line); border-radius: 15px; padding: 11px 12px; display: flex; flex-direction: column; gap: 6px;
+    background: linear-gradient(135deg, rgba(16,185,129,.12), rgba(212,175,55,.05)); }
+  .wx-top { display: flex; align-items: center; gap: 9px; }
+  .wx-ico { font-size: 30px; line-height: 1; }
+  .wx-temp { font-size: 26px; font-weight: 900; color: #fff; text-shadow: 0 0 14px rgba(212,175,55,.35); }
+  .wx-loc { font-size: 13px; font-weight: 800; color: var(--gold2); }
+  .wx-cond { font-size: 12.5px; color: var(--txt); font-weight: 700; }
+  .wx-tip { font-size: 11.5px; color: var(--mut); line-height: 1.55; }
+  .wx-load { font-size: 12.5px; color: var(--mut); }
+  /* بطاقة الحظيرة الوطنية المداد — عدسة الزوار */
+  .medad-panel { border: 1px solid var(--line); border-radius: 15px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;
+    background: linear-gradient(135deg, rgba(16,185,129,.16), rgba(10,15,13,.25)); }
+  .medad-head { display: flex; align-items: center; gap: 7px; font-weight: 900; font-size: 13px; color: var(--gold2); line-height: 1.4; }
+  .medad-add { margin-inline-start: auto; flex: 0 0 auto; font: inherit; font-size: 11.5px; font-weight: 800; border: 0; border-radius: 999px;
+    padding: 5px 10px; background: linear-gradient(135deg, var(--gold2), #b8912a); color: #1a1200; cursor: pointer; white-space: nowrap; }
+  .medad-add:hover { filter: brightness(1.08); }
+  .medad-sub { font-size: 11px; color: var(--mut); margin-top: -3px; }
+  .medad-strip { display: flex; gap: 8px; overflow-x: auto; padding: 3px 1px 6px; }
+  .medad-item { flex: 0 0 136px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: rgba(0,0,0,.3); display: flex; flex-direction: column; }
+  .medad-item img { width: 100%; height: 92px; object-fit: cover; display: block; }
+  .medad-ph { height: 92px; display: flex; align-items: center; justify-content: center; font-size: 32px; background: linear-gradient(160deg,#16221c,#0a0f0d); }
+  .medad-cap { padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 3px; }
+  .medad-cap b { font-size: 11.5px; color: var(--gold2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .medad-cap span { font-size: 11px; color: var(--mut); line-height: 1.5; }
+  .medad-share { border: 0; background: transparent; color: #34d399; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; text-align: start; padding: 0; }
+  .medad-empty { color: var(--mut); font-size: 12.5px; padding: 10px 2px; }
+  /* 🚐 بطاقة حالة رحلات الحظيرة الوطنية المداد بالدور */
+  .mdad-trip { border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; background: rgba(212,175,55,.07); font-size: 12px; }
+  .mdad-trip.open { border-color: rgba(52,211,153,.5); background: rgba(16,185,129,.1); }
+  .mdad-trip.off { border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.07); }
+  .mdad-l1 { font-weight: 900; color: var(--gold2); display: flex; align-items: center; gap: 6px; }
+  .mdad-l2 { color: var(--txt); font-weight: 700; margin-top: 4px; line-height: 1.6; }
+  .mdad-l2 .p { color: #34d399; font-weight: 900; }
+  .mdad-book { margin-top: 7px; width: 100%; border: 0; border-radius: 10px; padding: 9px; font: inherit; font-weight: 800; cursor: pointer; background: linear-gradient(135deg, var(--gold2), #b8912a); color: #1a1200; }
+  .mdad-form input, .mdad-form select { width: 100%; margin-top: 6px; padding: 9px; border-radius: 10px; border: 1px solid var(--line); background: #0a0f0d; color: var(--txt); font: inherit; }
+  .mdad-form .msg { font-size: 11.5px; color: var(--mut); margin-top: 6px; white-space: pre-line; }
+  .mdad-form .msg.ok { color: #34d399; } .mdad-form .msg.err { color: #f87171; }
+  /* ✈️ رواق الوكالات السياحية */
+  .agy-sec { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 4px 0 10px; }
+  .agy-empty { grid-column: 1/-1; color: var(--mut); font-size: 13px; padding: 12px; border: 1px dashed var(--line); border-radius: 14px; text-align: center; }
+  .agy-card { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--card); display: flex; flex-direction: column; }
+  .agy-gal { display: flex; gap: 3px; height: 130px; background: #0a0f0d; }
+  .agy-gal img { flex: 1; width: 0; height: 130px; object-fit: cover; }
+  .agy-gal .ph { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 30px; background: linear-gradient(160deg,#16221c,#0a0f0d); }
+  .agy-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .agy-body h4 { margin: 0; color: var(--gold2); font-size: 14.5px; }
+  .agy-meta { font-size: 12px; color: var(--mut); }
+  .agy-prices { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12.5px; font-weight: 800; }
+  .agy-prices .a { color: #34d399; } .agy-prices .c { color: var(--gold2); }
+  .agy-meals { display: flex; gap: 5px; flex-wrap: wrap; }
+  .agy-meals span { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: 11px; color: var(--txt); }
+  .agy-book { margin-top: 4px; width: 100%; border: 0; border-radius: 10px; padding: 10px; font: inherit; font-weight: 800; cursor: pointer; background: linear-gradient(135deg, var(--gold2), #b8912a); color: #1a1200; }
+  .agy-form input { width: 100%; margin-top: 6px; padding: 9px; border-radius: 10px; border: 1px solid var(--line); background: #0a0f0d; color: var(--txt); font: inherit; }
+  .agy-form .msg { font-size: 11.5px; color: var(--mut); margin-top: 6px; white-space: pre-line; }
+  .agy-form .msg.ok { color: #34d399; } .agy-form .msg.err { color: #f87171; }
+  .wx-main { display: flex; flex-direction: column; gap: 6px; }
+  .wx-mobile { display: none; }
+  /* 📱 تحسين صفحة الهاتف (<768px): شريط طقس رشيق في سطر واحد + بطاقة المداد بالعرض الكامل */
+  @media (max-width: 768px) {
+    .sky-duo { grid-template-columns: 1fr; gap: 8px; padding: 10px; }
+    .weather-panel { flex-direction: row; align-items: center; gap: 8px; padding: 8px 11px; }
+    .wx-main { display: none; }
+    .wx-mobile { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow-x: auto;
+      font-size: 12.5px; font-weight: 800; color: var(--txt); }
+    .wx-pipe { color: var(--mut); opacity: .55; }
+    .medad-panel { width: 100%; }
+    .medad-head { flex-wrap: nowrap; font-size: 12px; gap: 6px; }
+    .medad-head > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .medad-add { font-size: 10.5px; padding: 5px 9px; }
+  }
+  /* نافذة رفع صورة المداد */
+  .md-modal { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.72); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .md-modal.hide { display: none; }
+  .md-box { width: 100%; max-width: 420px; background: #0f1714; border: 1.5px solid var(--gold); border-radius: 16px; padding: 16px; box-shadow: 0 14px 44px rgba(0,0,0,.6); }
+  .md-box h3 { margin: 0 0 10px; color: var(--gold2); font-size: 16px; }
+  .md-box input { width: 100%; margin-top: 8px; padding: 11px; border-radius: 12px; border: 1px solid var(--line); background: #0a0f0d; color: var(--txt); font: inherit; }
+  .md-upload { display: block; margin-top: 8px; border: 1.5px dashed var(--line); border-radius: 12px; background: rgba(212,175,55,.06); color: var(--gold2); font-weight: 800; font-size: 13.5px; text-align: center; padding: 12px; cursor: pointer; }
+  .md-upload:hover { background: rgba(212,175,55,.13); }
+  .md-prev { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .md-prev .prev-item { position: relative; width: 74px; height: 74px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+  .md-prev .prev-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .md-prev .prev-item button { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border: 0; border-radius: 50%; background: rgba(225,29,72,.9); color: #fff; font-size: 11px; line-height: 1; padding: 0; cursor: pointer; }
+  .md-box .msg { margin-top: 8px; font-size: 13px; color: var(--mut); }
+  .md-box .msg.err { color: #f87171; }
+  .md-box .msg.ok { color: #34d399; }
+  .hide { display: none !important; }
+  /* 🔗 أزرار المشاركة الاجتماعية الفورية */
+  .share-row { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
+  .share-btn { flex: 1 1 0; min-width: 46px; text-align: center; text-decoration: none; font-size: 11.5px; font-weight: 800; border-radius: 10px; padding: 7px 4px; border: 1px solid var(--line); color: var(--txt); background: rgba(255,255,255,.04); cursor: pointer; font-family: inherit; white-space: nowrap; }
+  .share-btn:active { filter: brightness(1.2); }
+  .share-btn.ms { border-color: #0084ff66; color: #7cc4ff; }
+  .share-btn.fb { border-color: #1877f266; color: #8ab6ff; }
+  .share-btn.wa { border-color: #25d36666; color: #6ee7b7; }
+  .share-btn.cp { border-color: var(--line); color: var(--gold2); }
+  /* 💊 بطاقة الصيدلية المناوبة الليلة في ثنية الحد */
+  .phm-card { margin: 16px 0 4px; border: 2px solid var(--emerald); border-radius: 20px; padding: 14px;
+    background: linear-gradient(160deg, rgba(16,185,129,.16), rgba(10,15,13,.22));
+    box-shadow: inset 0 0 0 1px rgba(52,211,153,.25), 0 10px 30px rgba(16,185,129,.12); }
+  .phm-head { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 15px; color: #6ee7b7; }
+  .phm-name { font-size: 19px; font-weight: 900; color: #fff; margin-top: 8px; }
+  .phm-street { font-size: 12.5px; color: var(--mut); margin-top: 3px; }
+  .phm-time { font-size: 12.5px; color: #34d399; font-weight: 800; margin-top: 5px; }
+  .phm-btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .phm-btn { flex: 1 1 auto; text-align: center; text-decoration: none; font-size: 12.5px; font-weight: 800; border-radius: 11px; padding: 9px 12px; border: 1px solid var(--line); color: var(--txt); background: transparent; cursor: pointer; font-family: inherit; }
+  .phm-btn.go { background: linear-gradient(135deg, var(--emerald), #059669); color: #04231a; border: 0; }
+  /* 🚌 لوحة مواقيت انطلاق الحافلات وسيارات الأجرة (مباشر) */
+  .bus-board { margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--card); }
+  .bus-row { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-bottom: 1px solid rgba(212,175,55,.12); }
+  .bus-row:last-child { border-bottom: 0; }
+  .bus-ic { font-size: 20px; }
+  .bus-dest { font-weight: 800; color: var(--gold2); font-size: 14px; }
+  .bus-veh { font-size: 11.5px; color: var(--mut); }
+  .bus-live { margin-inline-start: auto; font-size: 11.5px; font-weight: 800; color: #34d399; background: rgba(16,185,129,.14); border: 1px solid rgba(16,185,129,.3); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+  .bus-empty { color: var(--mut); font-size: 12.5px; padding: 14px 12px; }
+  footer.foot { text-align: center; color: var(--mut); font-size: 12px; padding: 22px 14px 44px; }
+  /* 🤝 «ادخل معنا» — الزر البارز + النافذة الذكية */
+  .join-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--gold); background: linear-gradient(135deg, rgba(212,175,55,.18), rgba(20,35,28,.35)); }
+  .join-banner .jb-text { flex: 1; min-width: 200px; display: flex; flex-direction: column; }
+  .join-banner .jb-text b { color: var(--gold2); font-size: 16px; }
+  .join-banner .jb-text span { color: var(--mut); font-size: 12.5px; margin-top: 3px; }
+  .jb-btn { cursor: pointer; font-family: inherit; font-weight: 900; font-size: 15px; color: #161206; border: 0; border-radius: 12px; padding: 12px 20px; background: linear-gradient(135deg, var(--gold), #b8912a); box-shadow: 0 6px 18px rgba(212,175,55,.28); }
+  .join-modal { position: fixed; inset: 0; z-index: 90; background: rgba(4,8,6,.78); backdrop-filter: blur(6px); display: flex; align-items: flex-start; justify-content: center; padding: 24px 14px; overflow-y: auto; }
+  .join-box { width: 100%; max-width: 460px; background: #101a15; border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .join-box h3 { margin: 0 0 4px; color: var(--gold2); font-size: 18px; }
+  .join-box .sub { color: var(--mut); font-size: 12.5px; margin-bottom: 10px; }
+  .join-box label { display: block; margin-top: 10px; font-size: 13.5px; color: var(--txt); }
+  .join-box input, .join-box select, .join-box textarea { width: 100%; margin-top: 5px; padding: 11px 12px; border-radius: 11px; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--txt); font-family: inherit; font-size: 15px; }
+  .join-box .ltr { direction: ltr; text-align: left; }
+  .join-box .req { color: #f5d76e; }
+  .join-box .gbtn { width: 100%; margin-top: 8px; padding: 11px; border-radius: 11px; border: 1px dashed var(--gold); background: rgba(212,175,55,.1); color: var(--gold2); font-family: inherit; font-weight: 800; cursor: pointer; }
+  .join-box .send { width: 100%; margin-top: 14px; padding: 13px; border: 0; border-radius: 12px; font-family: inherit; font-weight: 900; font-size: 16px; color: #161206; background: linear-gradient(135deg, var(--emerald), #059669); cursor: pointer; }
+  .join-box .send:disabled { opacity: .6; }
+  .join-box .msg { margin-top: 10px; font-size: 13px; color: var(--mut); white-space: pre-line; }
+  .join-box .msg.err { color: #f87171; }
+  .join-box .msg.ok { color: #34d399; }
+  .join-res { margin-top: 14px; padding: 14px; border: 1px solid var(--gold); border-radius: 14px; background: rgba(212,175,55,.1); text-align: center; }
+  .join-res .code { display: inline-block; margin: 8px 0; padding: 8px 16px; border-radius: 10px; border: 1px dashed var(--gold); font-size: 22px; font-weight: 900; letter-spacing: 2px; color: var(--gold2); direction: ltr; }
+  .join-res a.go-now { display: block; margin-top: 10px; padding: 12px; border-radius: 12px; text-decoration: none; font-weight: 900; color: #04231a; background: linear-gradient(135deg, var(--gold), #b8912a); }
+  /* 🔍 «مالقيتش حاجتك؟ كوموندي ونجيبوهالك!» — طلب الزبون بالتخصص */
+  .find-sec { margin: 16px 0; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(212,175,55,.08), rgba(10,20,15,.4)); }
+  .find-head b { display: block; color: var(--gold2); font-size: 16px; }
+  .find-head span { display: block; color: var(--mut); font-size: 12.5px; margin-top: 3px; }
+  .find-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+  .find-card { cursor: pointer; text-align: right; font-family: inherit; border: 1px solid var(--line); border-radius: 13px; background: rgba(0,0,0,.28); color: var(--txt); padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+  .find-card:hover { border-color: var(--gold); }
+  .find-card b { font-size: 13.5px; }
+  .find-card .fc-count { font-size: 11.5px; color: var(--mut); }
+  .find-card .fc-count.has { color: #34d399; font-weight: 800; }
+  .find-empty { color: var(--mut); font-size: 12.5px; }
+  /* 🔍 «مالقيتش حاجتك؟» — نموذج الطلب الموسّع (حقول ذكية + صور + ضمان) */
+  .join-box select { appearance: none; }
+  .srq-group { margin-top: 6px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; background: rgba(0,0,0,.22); }
+  .srq-group .gt { color: var(--gold2); font-size: 12.5px; font-weight: 800; margin-bottom: 4px; }
+  .srq-imgs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .srq-imgs .im { position: relative; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+  .srq-imgs .im img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .srq-imgs .im button { position: absolute; top: 2px; left: 2px; width: 19px; height: 19px; border: 0; border-radius: 50%; background: rgba(225,29,72,.92); color: #fff; font-size: 11px; line-height: 1; cursor: pointer; padding: 0; }
+  .srq-pay { margin-top: 10px; font-size: 12.5px; line-height: 1.7; border-radius: 10px; padding: 9px 11px; border: 1px solid var(--line); background: rgba(212,175,55,.07); color: var(--mut); }
+  .srq-pay b { color: var(--gold2); }
 </style>
 </head>
 <body>
 <header class="top">
-  <b>👑 منصة ماتن</b>
-  <a href="/driver" title="دخول السائقين">🔐 السائقون</a>
-  <a href="/admin">🔒 الإدارة</a>
+  <b>👑 Theniet Go</b>
+  <div class="links">
+    <a href="#" id="joinLink" title="سجّل حسابك واحصل على كودك فوراً">🤝 ادخل معنا</a>
+    <a href="/track" title="تتبع طلبية">📍 التتبع</a>
+    <a href="/driver" title="دخول السائقين">🔐 السائقون</a>
+    <a href="/partner#shop" class="site-shop" title="دخول أصحاب المحلات بالكود">🏪 بوابة أصحاب المحلات</a>
+    <a href="/admin">🔒 الإدارة</a>
+  </div>
 </header>
 <main>
-  <!-- الرئيسية -->
-  <section id="v-home" class="panel on">
-    <div class="logo-wrap">
-      <div class="logo-ring"><div class="logo-inner">👑</div></div>
-      <h1 class="brand">Theniet Go
-</h1>
-      <div class="brand-sub">خدمات إلكترونية ثنية الحد
-</div>
-      <div class="logo-badge">✓  خدمات إلكترونية ثنية الحد
-— خدمة 24/24</div>
+  <!-- 🤝 الزر البارز: ادخل معنا — أنشئ حسابك واحصل على كودك فوراً -->
+  <section class="join-banner">
+    <div class="jb-text">
+      <b>🤝 ادخل معنا — أنشئ حسابك واحصل على كودك فوراً</b>
+      <span>بائع الرواق · محل/بيتزيريا · توصيل · طاكسي ولايات · عقار · صيدلية · حافلة · وكالة سياحية · مصوّر — كود دخول فوري حسب نشاطك</span>
     </div>
-    <div class="grid">
-      <a class="svc-card" href="#ps" data-go="ps"><span class="live" id="live-ps">…</span><div class="ico">🎮</div><b>كراء البلاي ستيشن</b><span>PS4 / PS5 — عدّاد حيّ وحجز سريع</span></a>
-      <a class="svc-card" href="#dlv" data-go="dlv"><div class="ico">🛵</div><b>التوصيل والتاكسي</b><span>24/24 — طلب بخطوتين وتتبع حيّ</span></a>
-      <a class="svc-card" href="#prop" data-go="prop"><div class="ico">🏠</div><b>العقارات والسيارات</b><span>بيع وكراء السكنات والمحلات والسيارات</span></a>
-      <a class="svc-card" href="#iw" data-go="iw"><div class="ico">🛣️</div><b>رحلات بين الولايات</b><span>سيارات أجرة — ذهاب وثام ثام وتطوّل ببنود تفاهم</span></a>
-      <a class="svc-card" href="#go" data-go="go"><div class="ico">💳</div><b>محفظة رصيد Go</b><span>استعلام ورصيد ومحلات متعاقدة بخصومات</span></a>
-      <a class="svc-card wide" href="/order"><div class="ico">🚀</div><div><b>اطلب توصيلك الآن</b><span>توصيل عادي · طرود · تاكسي · حجز مقعد — مع وصل قابل للطباعة ورابط تتبع</span></div></a>
-      <a class="svc-card wide" href="/track"><div class="ico">📍</div><div><b>تتبع طلبيّة</b><span>شاهد السائق على الخريطة حيّاً وقيّم الخدمة بعد التسليم</span></div></a>
-    </div>
+    <button type="button" class="jb-btn" id="joinCta">🤝 ادخل معنا</button>
   </section>
-
-  <!-- 🎮 البلاي ستيشن -->
-  <section id="v-ps" class="panel">
-    <div class="card2">
-      <h3>🎮 الأجهزة المتوفرة الآن</h3>
-      <div id="ps-list" class="msg2">⏳ جاري التحميل…</div>
-      <div class="pill-row" id="ps-games"></div>
+  <!-- 🔍 محرك البحث الذكي الشامل عبر جميع الرواقات والأقسام -->
+  <div id="gsearch" data-scope="all"></div>
+  <!-- 🌤️🌲 البطاقة المزدوجة الفاخرة: شريط الأحوال الجوية الحية في ثنية الحد + بطاقة الحظيرة الوطنية المداد (عدسة الزوار) -->
+  <section class="sky-duo">
+    <div class="weather-panel" id="wxBar">
+      <div class="wx-load">⏳ جاري جلب الأحوال الجوية في ثنية الحد…</div>
     </div>
-    <div class="card2">
-      <h3>⚡ حجز سريع</h3>
-      <label>الجهاز</label><select id="ps-sel"></select>
-      <label>عدد الساعات</label><input id="ps-h" type="number" min="1" max="6" value="1">
-      <label>اللعبة المرغوبة (اختياري)</label><input id="ps-g" maxlength="60" placeholder="مثال: FIFA 25">
-      <label>الاسم</label><input id="ps-n" maxlength="60" placeholder="اسمك">
-      <label>الهاتف</label><input id="ps-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
-      <div class="msg2" id="ps-price"></div>
-      <button class="btn-g" id="ps-go" type="button">🎫 احجز الآن — وصل برقم تسلسلي</button>
-      <div class="msg2" id="ps-msg"></div>
-      <div id="ps-receipt"></div>
-    </div>
-    <div class="card2">
-      <h3>❓ تسأل عن لعبة قبل الحجز</h3>
-      <label>الاسم</label><input id="psq-n" maxlength="60">
-      <label>الهاتف</label><input id="psq-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
-      <label>سؤالك</label><textarea id="psq-q" rows="2" maxlength="300" placeholder="هل تتوفر على لعبة…؟"></textarea>
-      <button class="btn-o" id="psq-go" type="button">📩 أرسل السؤال</button>
-      <div class="msg2" id="psq-msg"></div>
-    </div>
-  </section>
-
-  <!-- 🛵 التوصيل -->
-  <section id="v-dlv" class="panel">
-    <div class="card2">
-      <h3>🛵 التوصيل السريع والتاكسي — 24/24</h3>
-      <div id="avail"></div>
-      <div class="pill-row">
-        <a class="pill" href="/order?s=delivery">🛵 توصيل عادي</a>
-        <a class="pill" href="/order?s=parcel">📦 طرود</a>
-        <a class="pill" href="/order?s=taxi">🚕 تاكسي</a>
-        <a class="pill" href="/order?s=seat">💺 حجز مقعد</a>
+    <div class="medad-panel">
+      <div class="medad-head"><span>🌲 الحظيرة الوطنية المداد — أجمل صور الزوار</span>
+        <button class="medad-add" type="button" id="medadAdd">📸 أضف صورتك للمداد</button>
       </div>
+      <div class="medad-sub">عدسة الزوار — صور معتمدة من الحظيرة الوطنية المداد 🏞️</div>
+      <div class="mdad-trip" id="mdadTripCard"><div class="medad-empty">⏳ جاري تحميل حالة رحلات المداد…</div></div>
+      <div class="medad-strip" id="medadStrip"><div class="medad-empty">⏳ جاري تحميل صور المداد…</div></div>
     </div>
-    <div class="card2">
-      <h3>📍 تتبع وتقييم</h3>
-      <div class="msg2">راقب سائقك على الخريطة حيّاً (يُحدَّث كل 10 ثوانٍ)، وبعد التسليم تقيّم أخلاقه وسرعته ومطابقة البضاعة.</div>
-      <a class="btn-g" style="display:block;text-align:center;text-decoration:none" href="/track">📍 تتبع طلبيتي</a>
+  </section>
+  <!-- 💊 الصيدلية المناوبة الليلة في ثنية الحد (تظهر تلقائياً عند تفعيل الصيدلي مناوبته) -->
+  <section class="phm-card hide" id="phmCard"></section>
+
+  <!-- 🚌 مواقيت انطلاق الحافلات وسيارات الأجرة بين الولايات (مباشر) -->
+  <div class="sec-title">🚌 مواقيت انطلاق الحافلات وسيارات الأجرة بين الولايات (مباشر)</div>
+  <section class="bus-board" id="busBoard"><div class="bus-empty">⏳ جاري تحميل رحلات الانطلاق…</div></section>
+
+  <!-- ✈️ رواق عروض الوكالات السياحية المعتمدة -->
+  <div class="sec-title">✈️ عروض الوكالات السياحية</div>
+  <section class="agy-sec" id="agySec"><div class="agy-empty">⏳ جاري تحميل عروض الوكالات السياحية…</div></section>
+
+  <nav class="gates">
+    <a class="gate" href="/track"><span class="gi">👤</span><span>بوابة العملاء</span></a>
+    <a class="gate" href="/driver"><span class="gi">🛵</span><span>بوابة التوصيل والطاكسي</span></a>
+    <a class="gate" href="/partner"><span class="gi">🔑</span><span>بوابة أصحاب الكراء والعقارات</span></a>
+    <a class="gate" href="/admin"><span class="gi">🛡️</span><span>بوابة الإدارة</span></a>
+  </nav>
+  <div class="logo-wrap">
+    <div class="logo-ring"><div class="logo-inner">👑</div></div>
+    <h1 class="brand">Theniet Go</h1>
+    <div class="brand-sub">خدمات إلكترونية ثنية الحد</div>
+    <div class="logo-badge">✓ خدمات إلكترونية ثنية الحد — خدمة 24/24</div>
+    <div class="duty-bar" id="dutyBar"></div>
+  </div>
+
+  <div class="sec-title">🗂 خدماتنا</div>
+  <div class="grid" id="grid"></div>
+
+  <!-- 🔥 العروض الخاصة والتخفيضات (PROMO) — عارض شرائح تلقائي يتبدّل كل 10 ثوانٍ + تقليب يدوي بالأسهم + توقّف عند اللمس -->
+  <section class="vip-sec">
+    <div class="vip-head">🔥 العروض الخاصة والتخفيضات (PROMO)</div>
+    <div class="vip-sub">عروض حصرية من المحلات المتعاقدة — تتبدّل تلقائياً كل 10 ثوانٍ 🎞️ (قلّب بالأسهم، ويتوقّف التبديل مؤقتاً عند لمسك للعرض)</div>
+    <div class="vip-carousel" id="vipCarousel">
+      <button class="vip-arrow vip-prev" id="vipPrev" type="button" aria-label="العرض السابق">›</button>
+      <div class="vip-viewport"><div class="vip-track" id="vipGrid"><div class="vip-empty">⏳ جاري تحميل العروض…</div></div></div>
+      <button class="vip-arrow vip-next" id="vipNext" type="button" aria-label="العرض التالي">‹</button>
+      <div class="vip-dots" id="vipDots"></div>
     </div>
   </section>
 
-  <!-- 🏠 العقارات -->
-  <section id="v-prop" class="panel">
-    <div class="card2">
-      <h3>🏠 العقارات وكراء السيارات</h3>
-      <div id="prop-list" class="msg2">⏳ جاري التحميل…</div>
+  <div class="sec-title">🛍️ أحدث المنشورات في السوق</div>
+  <div class="strip" id="marketStrip"><div class="loading-mini">⏳ جاري تحميل أحدث المنشورات…</div></div>
+
+  <!-- 🏪 المحلات المتعاقدة: اسم الشارع + المسافة من موقع الزبون (الأقرب أولاً) + 🧭 خذني إلى المحل -->
+  <div class="sec-title">🏪 محلات ثنية الحد المتعاقدة</div>
+  <div class="shops-grid" id="shopsGrid"><div class="shop-empty">⏳ جاري تحميل المحلات…</div></div>
+
+  <!-- 🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك! — يختار الزبون تخصص المحل فيصل طلبه للمحلات المسجّلة في نفس التخصص -->
+  <section class="find-sec">
+    <div class="find-head">
+      <b>🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك!</b>
+      <span>اختر تخصص المحل، اكتب ما تبحث عنه، ويصل طلبك فوراً للمحلات المسجّلة في نفس التخصص — ويظهر لك عدد المحلات في كل تخصص.</span>
     </div>
-    <div class="card2">
-      <h3>👁️ طلب معاينة</h3>
-      <label>الاسم</label><input id="pr-n" maxlength="60">
-      <label>الهاتف</label><input id="pr-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
-      <label>الإعلان (اختياري)</label><select id="pr-sel"><option value="">— معاينة عامة / استشارة —</option></select>
-      <label>ملاحظة</label><input id="pr-note" maxlength="300" placeholder="الوقت المناسب للمعاينة…">
-      <button class="btn-g" id="pr-go" type="button">📩 أرسل طلب المعاينة</button>
-      <div class="msg2" id="pr-msg"></div>
-    </div>
-    <div class="card2">
-      <h3>➕ عندك عقار أو سيارة للكراء/البيع؟</h3>
-      <div class="msg2">أرسل لنا طلب معاينة واكتب في الملاحظة «إضافة إعلان» مع تفاصيل — سنتصل بك وننشر إعلانك برقم MTN-XXXX.</div>
-    </div>
+    <div class="find-grid" id="findGrid"><div class="find-empty">⏳ جاري تحميل التخصصات…</div></div>
   </section>
 
-  <!-- 🛣️ رحلات بين الولايات -->
-  <section id="v-iw" class="panel">
-    <div class="card2">
-      <h3>🛣️ حجز رحلة بين الولايات — سيارات الأجرة</h3>
-      <label>الولاية المقصودة</label><select id="iw-r"></select>
-      <div class="msg2" id="iw-info"></div>
-      <label>نوع الرحلة</label>
-      <select id="iw-t">
-        <option value="oneway">🛣️ ذهاب فقط</option>
-        <option value="round_quick">🔁 ذهاب وإياب (ثام ثام — عودة فورية)</option>
-        <option value="round_wait">⏳ ذهاب وإياب (تطوّل — مع انتظار السائق)</option>
-      </select>
-      <h3 style="margin-top:14px">📜 بنود التفاهم وشروط الرحلة</h3>
-      <label>🚬 التدخين</label>
-      <select id="iw-sm"><option value="no">ممنوع التدخين</option><option value="yes">مسموح التدخين</option></select>
-      <label>🎵 الموسيقى</label>
-      <select id="iw-mu"><option value="none">بدون موسيقى (هدوء)</option><option value="calm">موسيقى هادئة مسموحة</option></select>
-      <label>🛑 التوقف في ولاية أخرى بالطريق</label>
-      <select id="iw-st"><option value="">رحلة مباشرة بدون توقف</option><option value="1">توقف في ولاية أخرى بالطريق</option></select>
-      <input id="iw-stx" class="hidden" maxlength="200" placeholder="اكتب اسم الولاية وسبب التوقف…">
-      <label>💺 عدد المقاعد</label><input id="iw-s" type="number" min="1" max="6" value="1">
-      <label class="l"><input id="iw-ac" type="checkbox" checked style="width:auto"> ❄️ مكيف</label>
-      <label>🧳 عدد حقائب الأمتعة</label><input id="iw-l" type="number" min="0" max="10" value="0">
-      <h3 style="margin-top:14px">👤 بياناتك</h3>
-      <label>الاسم واللقب</label><input id="iw-n" maxlength="60" placeholder="مثال: محمد بن علي">
-      <label>الهاتف</label><input id="iw-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
-      <div class="msg2" id="iw-price"></div>
-      <button class="btn-g" id="iw-go" type="button">🎫 احجز الرحلة — وثيقة تفاهم رسمية</button>
-      <div class="msg2" id="iw-msg"></div>
-      <div id="iw-doc"></div>
-    </div>
-  </section>
-
-  <!-- 🚖 طاكسي خاص / VTC مع السائق -->
-  <section id="v-vtc" class="panel">
-    <div class="card2">
-      <h3>🚖 طاكسي خاص ونقل بين الولايات أو حجز نهار كامل (مع السائق)</h3>
-      <label>نوع الحجز</label>
-      <select id="vt-t">
-        <option value="oneway">🚖 ذهاب فقط (Aller)</option>
-        <option value="round">🔁 ذهاب وإياب (Aller-Retour)</option>
-        <option value="full_day">📅 حجز سيارة بسائق نهار كامل</option>
-      </select>
-      <label id="vt-hl">⏳ عدد ساعات الانتظار (النهار الكامل)</label>
-      <input id="vt-h" type="number" min="1" max="12" value="4">
-      <label>🗺 الولاية أو الوجهة البعيدة</label><input id="vt-d" maxlength="60" placeholder="مثال: وهران">
-      <label>📅 موعد الانطلاق — التاريخ</label><input id="vt-date" type="date">
-      <label>⏰ موعد الانطلاق — الساعة</label><input id="vt-time" type="time">
-      <label>📍 موقع الانطلاق في ثنية الحد</label>
-      <input id="vt-ol" maxlength="120" placeholder="اكتب العنوان (أو حدّد GPS بالأسفل)">
-      <button class="btn-o" id="vt-gps" type="button">📍 حدّد موقعي (GPS)</button>
-      <div class="msg2" id="vt-gps-msg"></div>
-      <h3 style="margin-top:14px">🚙 فئة السيارة وتفضيلات الراحة</h3>
-      <label>فئة السيارة</label>
-      <select id="vt-cat">
-        <option value="eco">🏷 اقتصادية</option>
-        <option value="comfort" selected>🛋 مريحة</option>
-        <option value="family">👨‍👩‍👧‍👦 عائلية (7 مقاعد)</option>
-      </select>
-      <label class="l"><input id="vt-ac" type="checkbox" checked style="width:auto"> ❄️ سيارة مكيّفة (Climatisation)</label>
-      <label>🎵 الموسيقى</label>
-      <select id="vt-mu"><option value="quiet">🤫 رحلة هادئة بدون موسيقى</option><option value="allowed">🎵 الموسيقى مسموحة</option></select>
-      <div class="msg2">🚬 <b>ممنوع التدخين</b> في جميع سيارات matene VTC — لراحة الجميع. الالتزام ببقية شروط الرحلة على مسؤولية الطرفين وفق وثيقة الحجز.</div>
-      <h3 style="margin-top:14px">👤 بياناتك</h3>
-      <label>الاسم واللقب</label><input id="vt-n" maxlength="60" placeholder="مثال: محمد بن علي">
-      <label>الهاتف</label><input id="vt-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
-      <button class="btn-g" id="vt-go" type="button">🚖 أرسل الطلب للمدير العام — Pricing من الإدارة</button>
-      <div class="msg2" id="vt-msg"></div>
-      <div id="vt-ref-wrap" class="hidden">
-        <label>🎫 رقم متابعة حجزك (احتفظ به)</label>
-        <input id="vt-ref" readonly style="direction:ltr;text-align:center;pointer-events:none">
-        <div class="msg2" id="vt-stage"></div>
-        <button class="btn-o" id="vt-chk" type="button">🔄 تحديث حالة الحجز</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- 💳 محفظة Go -->
-  <section id="v-go" class="panel">
-    <div class="card2">
-      <h3>💳 استعلام رصيد بطاقة Go</h3>
-      <label>رمز البطاقة</label><input id="go-c" placeholder="GO-XXXXXX" style="direction:ltr;text-align:center">
-      <button class="btn-g" id="go-q" type="button">🔍 استعلام الرصيد</button>
-      <div class="msg2" id="go-msg"></div>
-      <div id="go-out"></div>
-    </div>
-    <div class="card2">
-      <h3>⚡ طلب شحن رصيد</h3>
-      <label>رمز البطاقة</label><input id="got-c" placeholder="GO-XXXXXX" style="direction:ltr;text-align:center">
-      <label>هاتفك</label><input id="got-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
-      <label>المبلغ (دج)</label><input id="got-a" type="number" min="100" max="10000" placeholder="100 – 10000">
-      <button class="btn-o" id="got-go" type="button">💰 أرسل طلب الشحن</button>
-      <div class="msg2" id="got-msg"></div>
-    </div>
-    <div class="card2">
-      <h3>🏪 المحلات المتعاقدة</h3>
-      <div class="msg2">هذه المحلات تقبل الدفع بمحفظة Go مع خصومات الأعضاء:</div>
-      <div id="go-shops" class="msg2"></div>
-    </div>
-  </section>
+  <div class="sec-title">⚡ إجراءات سريعة</div>
+  <div class="grid">
+    <a class="svc-card wide gold" href="/order"><div class="ico">🚀</div><div><b>اطلب توصيلك الآن</b><span>توصيل عادي · طرود · تاكسي · حجز مقعد — مع وصل قابل للطباعة ورابط تتبع</span></div></a>
+    <a class="svc-card wide" href="/track"><div class="ico">📍</div><div><b>تتبع طلبية</b><span>شاهد السائق على الخريطة حيّاً وقيّم الخدمة بعد التسليم</span></div></a>
+  </div>
 </main>
+<footer class="foot">© <span id="yr"></span> Theniet Go — خدمات إلكترونية ثنية الحد</footer>
 
-<nav class="bottom">
-  <button data-v="home" class="on"><span class="i">👑</span>الرئيسية</button>
-  <button data-v="ps"><span class="i">🎮</span>بلاي ستيشن</button>
-  <button data-v="dlv"><span class="i">🛵</span>توصيل</button>
-  <button data-v="prop"><span class="i">🏠</span>عقارات</button>
-  <button data-v="iw"><span class="i">🛣️</span>رحلات</button>
-  <button data-v="vtc"><span class="i">🚖</span>طاكسي خاص</button>
-  <button data-v="go"><span class="i">💳</span>رصيد Go</button>
-</nav>
+<!-- 🧠 نافذة الطلب الذكية: طريقة الاستلام + طريقة الدفع (رصيد Go أو نقداً بمهلة) -->
+<div id="vpModal" class="vp-modal hide">
+  <div class="vp-box">
+    <h3 id="vpTitle">🛒 طلب عرض</h3>
+    <div class="vp-price" id="vpPrice"></div>
+    <div class="vp-label">1️⃣ طريقة الاستلام</div>
+    <div class="vp-opts" id="vpFulfill">
+      <label class="vp-opt on"><input type="radio" name="vpFulfill" value="delivery" checked> 🛵 توصيل لباب المنزل <b>+100 دج</b></label>
+      <label class="vp-opt"><input type="radio" name="vpFulfill" value="pickup"> 🏪 استلام من المحل مباشرة <b>0 دج</b></label>
+    </div>
+    <div class="vp-label">2️⃣ طريقة الدفع والحجز</div>
+    <div class="vp-opts" id="vpPay">
+      <label class="vp-opt on"><input type="radio" name="vpPay" value="go" checked> 💳 الدفع المضمون عبر رصيد Go</label>
+      <label class="vp-opt"><input type="radio" name="vpPay" value="cash"> 💵 طلب عادي (دفع نقدي عند الاستلام)</label>
+    </div>
+    <div class="vp-warn" id="vpWarn"></div>
+    <input id="vpName" placeholder="اسمك الكامل">
+    <input id="vpPhone" class="ltr" type="tel" inputmode="tel" placeholder="رقم هاتفك 05XXXXXXXX">
+    <input id="vpAddr" placeholder="عنوان التوصيل (الحي / الشارع)">
+    <input id="vpNote" placeholder="ملاحظة (اختياري)">
+    <div class="msg" id="vpMsg"></div>
+    <div class="vp-cd hide" id="vpCd"></div>
+    <div class="row-btns">
+      <button class="vip-btn" type="button" id="vpSend">📤 تأكيد الطلب</button>
+      <button class="btn-cancel" type="button" id="vpClose">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة رفع صورة الحظيرة الوطنية المداد -->
+<div id="mdModal" class="md-modal hide">
+  <div class="md-box">
+    <h3>📸 أضف صورتك للمداد</h3>
+    <div class="wx-tip">شارك أجمل صورة من الحظيرة الوطنية المداد — يراجعها فريق الإدارة وتُنشر بعد الاعتماد 🌲</div>
+    <input id="mdName" maxlength="60" placeholder="اسمك">
+    <label class="md-upload" for="mdFile">📷 اختر صورة من هاتفك — ضغط ومعاينة تلقائية</label>
+    <input id="mdFile" type="file" accept="image/*" capture="environment" class="hide">
+    <div class="md-prev" id="mdPrev"></div>
+    <input id="mdCaption" maxlength="140" placeholder="عنوان قصير للصورة (اختياري)">
+    <div class="msg" id="mdMsg"></div>
+    <div class="row-btns">
+      <button class="vip-btn" type="button" id="mdSend">📤 إرسال الصورة للمراجعة</button>
+      <button class="btn-cancel" type="button" id="mdClose">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- 🤝 نافذة «ادخل معنا» — التسجيل الذاتي والحصول على الكود فوراً -->
+<div id="joinModal" class="join-modal hide">
+  <div class="join-box">
+    <h3>🤝 ادخل معنا — أنشئ حسابك واحصل على كودك فوراً</h3>
+    <div class="sub">اختر نوع نشاطك، واملأ البيانات، ويصدر لك كودك فوراً حسب تخصصك.</div>
+    <form id="jForm">
+      <label>نوع النشاط <span class="req">*</span></label>
+      <select id="jKind"><option value="">— اختر نوع نشاطك —</option></select>
+
+      <label>الاسم واللقب <span class="req">*</span></label>
+      <input id="jName" maxlength="80" placeholder="مثال: محمد بن علي">
+
+      <label>رقم الهاتف <span class="req">*</span></label>
+      <input id="jPhone" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
+
+      <label>الحي / المدينة <span class="req">*</span></label>
+      <input id="jArea" maxlength="80" placeholder="مثال: حي 20 أوت — ثنية الحد">
+
+      <label>اسم الشارع (اختياري)</label>
+      <input id="jStreet" maxlength="160" placeholder="اسم الشارع">
+
+      <div id="jSpecWrap" class="hide">
+        <label>تخصص المحل <span class="req">*</span></label>
+        <select id="jSpec"></select>
+      </div>
+
+      <div id="jGpsWrap" class="hide">
+        <button type="button" class="gbtn" id="jGpsBtn">📍 تثبيت موقعي على الخريطة (GPS)</button>
+        <div class="sub" id="jGpsState" style="margin-top:6px">لم يُلتقط الموقع بعد.</div>
+      </div>
+
+      <label>ملاحظة (اختياري)</label>
+      <input id="jNote" maxlength="200" placeholder="أي تفاصيل إضافية">
+
+      <button type="button" class="send" id="jSend">📤 أنشئ حسابي وأصدر كودي فوراً</button>
+      <div class="msg" id="jMsg"></div>
+    </form>
+    <div class="join-res hide" id="jResult">
+      <div>✅ تم إنشاء حسابك — كودك الفوري:</div>
+      <div class="code" id="jCode">—</div>
+      <div class="sub" id="jResInfo"></div>
+      <a class="go-now" id="jEnter" href="/partner">🚀 الدخول لحسابي الآن</a>
+    </div>
+    <div class="row-btns" style="margin-top:12px">
+      <button class="btn-cancel" type="button" id="jClose">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<!-- 🔍 نافذة «مالقيتش حاجتك؟ كوموندي ونجيبوهالك!» — طلب الزبون بالتفصيل حسب التخصص
+     يصل الطلب أولاً لإدارة Theniet Go للموافقة، ثم يُوجَّه تلقائياً للمحلات المسجّلة في نفس التخصص فقط -->
+<div id="findModal" class="join-modal hide">
+  <div class="join-box">
+    <h3>🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك!</h3>
+    <div class="sub" id="fSpecInfo">اختر تخصص المحل، اكتب ما تبحث عنه، وأرفق صوراً — يراجع المدير طلبك ثم يُوجّهه للمحلات المسجّلة في تخصصك.</div>
+    <form id="fForm">
+      <input type="hidden" id="fSpec">
+      <label>تخصص المحل المطلوب <span class="req">*</span></label>
+      <select id="fSpecSel"></select>
+      <div class="srq-pay" id="fSpecHint">🛡️ يراجع المدير العام طلبك أولاً، ولا يظهر لأي محل إلا بعد موافقته — ثم ينتقل تلقائياً للمحلات المسجّلة في نفس التخصص.</div>
+
+      <label>اسم المنتج / القطعة المطلوبة <span class="req">*</span></label>
+      <input id="fItem" maxlength="300" placeholder="مثال: حذاء رياضي مقاس 42 — أو قطعة غيار رينو سيمبول">
+
+      <label>صور المنتج / القطعة (حتى 4 صور — صوّرها بهاتفك أو نزّل صورة شبيهة لها)</label>
+      <input id="fImgs" type="file" accept="image/*" multiple>
+      <div class="srq-imgs" id="fImgsPrev"></div>
+
+      <!-- 🧩 حقول ذكية تتغيّر حسب التخصص المختار -->
+      <div id="fSmartSize" class="srq-group hide">
+        <div class="gt">📐 المقاس واللون المطلوب</div>
+        <label>المقاس المطلوب</label>
+        <select id="fSize"></select>
+        <label>اللون المطلوب</label>
+        <input id="fColor" maxlength="40" placeholder="مثال: أسود / أزرق">
+      </div>
+      <div id="fSmartParts" class="srq-group hide">
+        <div class="gt">🚗 بيانات قطعة الغيار</div>
+        <label>نوع السيارة / الدراجة</label>
+        <input id="fCarType" maxlength="80" placeholder="مثال: رينو سيمبول 2015 / دراجة هوندا">
+        <label>سنة الصنع</label>
+        <input id="fCarYear" maxlength="20" inputmode="numeric" placeholder="مثال: 2015">
+      </div>
+      <div id="fSmartBrand" class="srq-group hide">
+        <div class="gt">🏷 الماركة والمواصفات</div>
+        <label>الماركة</label>
+        <input id="fBrand" maxlength="80" placeholder="مثال: سامسونغ / سيمنس / كونكايري ...">
+        <label>المواصفات الفنية / المقاس</label>
+        <input id="fSpecs" maxlength="200" placeholder="مثال: 128 غيغا / 2000 واط / قطر 40سم">
+      </div>
+
+      <label>الكمية (اختياري)</label>
+      <input id="fQty" maxlength="40" placeholder="مثال: قطعة واحدة">
+      <label>السعر الأقصى (شحال لازم سعر ما تفوتش بالدج — اختياري)</label>
+      <input id="fBudget" class="ltr" type="number" min="0" inputmode="numeric" placeholder="مثال: 5000">
+      <label>الحي / المدينة (اختياري)</label>
+      <input id="fArea" maxlength="80" placeholder="مثال: حي 20 أوت — ثنية الحد">
+      <label>الاسم واللقب <span class="req">*</span></label>
+      <input id="fName" maxlength="80" placeholder="مثال: محمد بن علي">
+      <label>رقم الهاتف <span class="req">*</span></label>
+      <input id="fPhone" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
+      <label>ملاحظة (اختياري)</label>
+      <input id="fNote" maxlength="300" placeholder="أي تفاصيل إضافية">
+
+      <button type="button" class="send" id="fSend">📤 أرسل طلبي للمراجعة والتوجيه</button>
+      <div class="msg" id="fMsg"></div>
+    </form>
+    <div class="row-btns" style="margin-top:12px">
+      <button class="btn-cancel" type="button" id="fClose">إغلاق</button>
+    </div>
+  </div>
+</div>
 
 <script src="/js/common.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const show = (v) => {
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'v-' + v));
-  document.querySelectorAll('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  scrollTo(0, 0);
-};
-document.querySelectorAll('nav.bottom button').forEach(b => b.onclick = () => show(b.dataset.v));
-document.querySelectorAll('[data-go]').forEach(a => a.onclick = (e) => { e.preventDefault(); show(a.dataset.go); });
-const rj = async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'خطأ'); return d; };
-const post = (p, j) => fetch('/api/' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(j) }).then(rj);
+// ============================================================
+//  قائمة الخدمات — أضف خدمة جديدة بسطر واحد فقط هنا
+//  id: معرّف فريد · icon: الأيقونة · title: الاسم · desc: الوصف
+//  href: رابط الصفحة · live: (اختياري) إظهار عدّاد حيّ
+// ============================================================
+const SERVICES_LIST = [
+  { id: 'market', icon: '🛍️', title: 'رواق المنشورات والسوق',        desc: 'بيع وشراء بين السكان — اعرض غرضك للبيع مجاناً',   href: '/market', wide: true, gold: true },
+  { id: 'shops',  icon: '🏪',  title: 'رواق المحلات والتجار',          desc: 'تسوّق من محلات ثنية الحد واطلب لباب الدار',        href: '/shops',  wide: true, gold: true },
+  { id: 'ps',     icon: '🎮',  title: 'كراء البلاي ستيشن',            desc: 'PS4 / PS5 — عدّاد حيّ وحجز سريع',                href: '/ps',     live: true },
+  { id: 'agy',    icon: '✈️',  title: 'الوكالات السياحية والرحلات',    desc: 'رحلات منظّمة بأسعار الوكالات المعتمدة — احجز مقعدك', href: '#agySec' },
+  { id: 'dlv',    icon: '🛵',  title: 'التوصيل السريع 24/24',         desc: 'توصيل عادي · طرود — طلب بخطوتين وتتبع حيّ',        href: '/order' },
+  { id: 'vtc',    icon: '🚖',  title: 'سيارات الأجرة عبر الولايات',    desc: 'الولايات الـ58 + الدوائر — اختر سيارتك واحجز مقعدك', href: '/vtc' },
+  { id: 'estate', icon: '🏠',  title: 'العقارات والمحلات وكراء السيارات', desc: 'بيع وكراء السكنات والمحلات والسيارات',          href: '/estate' },
+  { id: 'go',     icon: '💳',  title: 'محفظة «رصيد Go» والمحلات',     desc: 'استعلام ورصيد ومحلات متعاقدة بخصومات',            href: '/go' }
+];
 
-// ===== البلاي ستيشن =====
-async function loadPS() {
+const cardHTML = s => s.wide
+  ? `<a class="svc-card wide${s.gold ? ' gold' : ''}" href="${s.href}">${liveHTML(s)}<div class="ico">${s.icon}</div><div><b>${s.title}</b><span>${s.desc}</span></div></a>`
+  : `<a class="svc-card" href="${s.href}">${liveHTML(s)}<div class="ico">${s.icon}</div><b>${s.title}</b><span>${s.desc}</span></a>`;
+const liveHTML = s => s.live ? `<span class="live" id="live-${s.id}">…</span>` : '';
+
+document.getElementById('grid').innerHTML = SERVICES_LIST.map(cardHTML).join('');
+document.getElementById('yr').textContent = new Date().getFullYear();
+
+// ============================================================
+//  🤝 «ادخل معنا» — التسجيل الذاتي والحصول على الكود فوراً
+// ============================================================
+const JQ = id => document.getElementById(id);
+let JOIN_OPTS = null, JOIN_ACT = null, JOIN_GPS = null;
+function joinEnterUrl(kind, code) {
+  return kind === 'shop' ? '/partner#shop' : '/partner#self';
+}
+async function joinOpen() {
+  JQ('joinModal').classList.remove('hide');
+  if (!JOIN_OPTS) {
+    try {
+      JOIN_OPTS = await api('onboard/options');
+      JQ('jKind').innerHTML = '<option value="">— اختر نوع نشاطك —</option>' +
+        JOIN_OPTS.activities.map(a => `<option value="${a.kind}">${a.icon} ${a.label}</option>`).join('');
+      JQ('jSpec').innerHTML = JOIN_OPTS.specializations.map(s => `<option value="${s.key}">${s.label}</option>`).join('');
+    } catch (e) { JQ('jMsg').className = 'msg err'; JQ('jMsg').textContent = '❌ ' + e.message; return; }
+  }
+  JQ('jMsg').className = 'msg'; JQ('jMsg').textContent = '';
+  JQ('jResult').classList.add('hide'); JQ('jForm').classList.remove('hide');
+}
+function joinKindChanged() {
+  JOIN_ACT = (JOIN_OPTS ? JOIN_OPTS.activities.find(a => a.kind === JQ('jKind').value) : null) || null;
+  JOIN_GPS = null;
+  const gps = !!(JOIN_ACT && JOIN_ACT.gps_required);
+  JQ('jGpsWrap').classList.toggle('hide', !gps);
+  JQ('jSpecWrap').classList.toggle('hide', !(JOIN_ACT && JOIN_ACT.kind === 'shop'));
+  JQ('jGpsState').textContent = 'لم يُلتقط الموقع بعد.';
+}
+function joinGps() {
+  if (!navigator.geolocation) { JQ('jGpsState').textContent = 'المتصفح لا يدعم GPS'; return; }
+  JQ('jGpsState').textContent = '⏳ جارٍ التقاط الموقع…'; JQ('jGpsBtn').disabled = true;
+  navigator.geolocation.getCurrentPosition(p => {
+    JQ('jGpsBtn').disabled = false; JOIN_GPS = { lat: p.coords.latitude, lng: p.coords.longitude };
+    JQ('jGpsState').textContent = `✔ تم التقاط الموقع (${JOIN_GPS.lat.toFixed(5)}, ${JOIN_GPS.lng.toFixed(5)})`;
+  }, () => { JQ('jGpsBtn').disabled = false; JQ('jGpsState').textContent = '⚠️ تعذّر التقاط الموقع — شغّل GPS واسمح بالوصول.'; },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+}
+async function joinSend() {
+  const m = JQ('jMsg');
+  if (!JOIN_ACT) { m.className = 'msg err'; m.textContent = '❌ اختر نوع نشاطك'; return; }
+  const name = JQ('jName').value.trim(), phone = JQ('jPhone').value.trim(), area = JQ('jArea').value.trim();
+  if (name.length < 3) { m.className = 'msg err'; m.textContent = '❌ اكتب الاسم واللقب'; return; }
+  if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, '').replace(/^213/, '0').replace(/^00213/, '0'))) { m.className = 'msg err'; m.textContent = '❌ رقم الهاتف غير صالح'; return; }
+  if (area.length < 2) { m.className = 'msg err'; m.textContent = '❌ اكتب الحي أو المدينة'; return; }
+  if (JOIN_ACT.gps_required && !JOIN_GPS) { m.className = 'msg err'; m.textContent = '❌ هذا النشاط ثابت — ثبّت موقعك على الخريطة (GPS) أولاً'; return; }
+  JQ('jSend').disabled = true; m.className = 'msg'; m.textContent = '⏳ جارٍ إنشاء حسابك وإصدار كودك…';
+  try {
+    const d = await api('onboard', { json: {
+      kind: JOIN_ACT.kind, name, phone, area,
+      street: JQ('jStreet').value.trim(),
+      specialization: JOIN_ACT.kind === 'shop' ? JQ('jSpec').value : '',
+      note: JQ('jNote').value.trim(), source: 'index',
+      lat: JOIN_GPS ? JOIN_GPS.lat : '', lng: JOIN_GPS ? JOIN_GPS.lng : ''
+    } });
+    JQ('jForm').classList.add('hide'); JQ('jResult').classList.remove('hide');
+    JQ('jCode').textContent = d.code;
+    JQ('jResInfo').textContent = `${d.icon} ${d.activity}`;
+    JQ('jEnter').href = joinEnterUrl(d.kind, d.code);
+    JQ('jEnter').dataset.code = d.code;
+  } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+  JQ('jSend').disabled = false;
+}
+if (JQ('joinCta')) JQ('joinCta').onclick = joinOpen;
+if (JQ('joinLink')) JQ('joinLink').onclick = e => { e.preventDefault(); joinOpen(); };
+if (JQ('jClose')) JQ('jClose').onclick = () => JQ('joinModal').classList.add('hide');
+if (JQ('jKind')) JQ('jKind').onchange = joinKindChanged;
+if (JQ('jGpsBtn')) JQ('jGpsBtn').onclick = joinGps;
+if (JQ('jSend')) JQ('jSend').onclick = joinSend;
+
+// ============================================================
+//  🔍 «مالقيتش حاجتك؟ كوموندي ونجيبوهالك!» — طلب الزبون بالتخصص
+//  يصل أولاً لإدارة Theniet Go (موافقة المدير) ثم يُوجَّه للمحلات المختصة فقط
+// ============================================================
+let FIND_SPECS = null, FIND_IMGS = [];
+// الحقول الذكية حسب التخصص: مقاس/لون · سيارة/سنة · ماركة/مواصفات
+const SRQ_SIZE_SPECS = ['clothes', 'shoes'], SRQ_CAR_SPECS = ['parts'], SRQ_BRAND_SPECS = ['phones', 'build', 'furniture'];
+const SRQ_SIZE_OPTS = { clothes: ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'], shoes: ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46'] };
+const specByKey = k => (FIND_SPECS || []).find(x => x.key === k);
+// 🧩 إظهار/إخفاء الحقول الذكية + رسالة عدد المحلات حسب التخصص المختار
+function findApplySpec(specKey) {
+  JQ('fSpec').value = specKey || '';
+  const s = specByKey(specKey);
+  JQ('fSpecInfo').textContent = s ? `${s.label} — 🏪 ${s.count} محل مسجّل في هذا التخصص` : 'اختر تخصص المحل، اكتب ما تبحث عنه، وأرفق صوراً.';
+  // المقاس واللون (ملابس/أحذية)
+  const isSize = SRQ_SIZE_SPECS.includes(specKey);
+  JQ('fSmartSize').classList.toggle('hide', !isSize);
+  if (isSize) {
+    const opts = SRQ_SIZE_OPTS[specKey] || [];
+    JQ('fSize').innerHTML = '<option value="">— اختر ' + (specKey === 'shoes' ? 'مقاس الحذاء' : 'المقاس') + ' —</option>' + opts.map(o => `<option value="${o}">${o}</option>`).join('');
+  }
+  // نوع السيارة/الدراجة + سنة الصنع (قطع غيار)
+  JQ('fSmartParts').classList.toggle('hide', !SRQ_CAR_SPECS.includes(specKey));
+  // الماركة + المواصفات (هواتف/كونكايري/أثاث)
+  JQ('fSmartBrand').classList.toggle('hide', !SRQ_BRAND_SPECS.includes(specKey));
+}
+// 📷 حتى 4 صور من هاتف الزبون أو صورة شبيهة من جوجل (ضغط تلقائي في المتصفح)
+function findImgDraw() {
+  const box = JQ('fImgsPrev'); if (!box) return;
+  box.innerHTML = '';
+  FIND_IMGS.forEach((b, i) => {
+    const d = document.createElement('div'); d.className = 'im';
+    const im = document.createElement('img'); im.src = URL.createObjectURL(b);
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕';
+    x.onclick = () => { FIND_IMGS.splice(i, 1); findImgDraw(); };
+    d.append(im, x); box.append(d);
+  });
+}
+async function findImgAdd(files) {
+  for (const f of [...(files || [])]) {
+    if (FIND_IMGS.length >= 4) break;
+    try { FIND_IMGS.push(await compressImage(f)); } catch { }
+  }
+  findImgDraw();
+}
+async function findLoad() {
+  const g = JQ('findGrid'); if (!g) return;
+  try {
+    const d = await api('shop-requests/specs');
+    FIND_SPECS = d.specializations || [];
+    if (!FIND_SPECS.length) { g.innerHTML = '<div class="find-empty">لا توجد تخصصات بعد.</div>'; return; }
+    g.innerHTML = FIND_SPECS.map(s => {
+      const has = s.count > 0;
+      return `<button type="button" class="find-card" data-spec="${s.key}"><b>${escH(s.label)}</b>` +
+        `<span class="fc-count${has ? ' has' : ''}">${has ? '🏪 ' + s.count + ' محل مسجّل' : '— لا محلات مسجّلة بعد'}</span></button>`;
+    }).join('');
+    g.querySelectorAll('.find-card').forEach(b => b.onclick = () => findOpen(b.dataset.spec));
+    // قائمة اختيار التخصص داخل النموذج (مع عدد المحلات)
+    const sel = JQ('fSpecSel');
+    if (sel) sel.innerHTML = '<option value="">— اختر تخصص المحل —</option>' +
+      FIND_SPECS.map(s => `<option value="${s.key}">${s.label}${s.count > 0 ? ' — 🏪 ' + s.count + ' محل' : ''}</option>`).join('');
+  } catch (e) { g.innerHTML = '<div class="find-empty">⚠️ ' + escH(e.message) + '</div>'; }
+}
+function findOpen(specKey) {
+  if (JQ('fSpecSel')) JQ('fSpecSel').value = specKey || '';
+  findApplySpec(specKey);
+  JQ('fMsg').className = 'msg'; JQ('fMsg').textContent = '';
+  JQ('findModal').classList.remove('hide');
+}
+async function findSend() {
+  const m = JQ('fMsg'); m.className = 'msg'; m.textContent = '';
+  const spec = JQ('fSpec').value || (JQ('fSpecSel') ? JQ('fSpecSel').value : '');
+  const name = JQ('fName').value.trim(), phone = JQ('fPhone').value.trim(), item = JQ('fItem').value.trim();
+  if (!spec) { m.className = 'msg err'; m.textContent = '❌ اختر تخصص المحل المطلوب'; return; }
+  if (item.length < 3) { m.className = 'msg err'; m.textContent = '❌ اكتب اسم المنتج / القطعة المطلوبة'; return; }
+  if (name.length < 3) { m.className = 'msg err'; m.textContent = '❌ اكتب الاسم واللقب'; return; }
+  if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, '').replace(/^213/, '0').replace(/^00213/, '0'))) { m.className = 'msg err'; m.textContent = '❌ رقم الهاتف غير صالح'; return; }
+  JQ('fSend').disabled = true; m.textContent = '⏳ جارٍ إرسال طلبك للمراجعة…';
+  try {
+    const fd = new FormData();
+    fd.append('specialization', spec);
+    fd.append('customer_name', name);
+    fd.append('customer_phone', phone);
+    fd.append('area', JQ('fArea').value.trim());
+    fd.append('item_text', item);
+    fd.append('qty', JQ('fQty').value.trim());
+    fd.append('budget_dzd', String(Number(JQ('fBudget').value) || 0));
+    fd.append('note', JQ('fNote').value.trim());
+    if (SRQ_SIZE_SPECS.includes(spec)) { fd.append('size', JQ('fSize').value); fd.append('color', JQ('fColor').value.trim()); }
+    if (SRQ_CAR_SPECS.includes(spec)) { fd.append('car_type', JQ('fCarType').value.trim()); fd.append('car_year', JQ('fCarYear').value.trim()); }
+    if (SRQ_BRAND_SPECS.includes(spec)) { fd.append('brand', JQ('fBrand').value.trim()); fd.append('specs', JQ('fSpecs').value.trim()); }
+    FIND_IMGS.forEach(b => fd.append('srq', b, 'srq.jpg'));
+    const r = await fetch(API_ROOT + 'shop-requests', { method: 'POST', body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'تعذّر الإرسال');
+    m.className = 'msg ok';
+    let extra = '';
+    if (d.pay_mode === 'deposit' && d.deposit_dzd > 0) extra = ` (تم خصم ضمان ${d.deposit_dzd} دج من رصيد Go — يُرجَع تلقائياً إن لم تتوفّر القطعة.)`;
+    m.textContent = `✅ تم إرسال طلبك (${d.ref}). يراجعه الآن المدير العام، وبعد الموافقة يُوجَّه تلقائياً إلى ${d.shops_count} محل مسجّل في «${d.label}»${extra}`;
+    ['fItem', 'fQty', 'fBudget', 'fArea', 'fName', 'fPhone', 'fNote', 'fColor', 'fCarType', 'fCarYear', 'fBrand', 'fSpecs'].forEach(id => { if (JQ(id)) JQ(id).value = ''; });
+    FIND_IMGS = []; findImgDraw();
+  } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+  JQ('fSend').disabled = false;
+}
+if (JQ('findGrid')) findLoad();
+if (JQ('fClose')) JQ('fClose').onclick = () => JQ('findModal').classList.add('hide');
+if (JQ('fSend')) JQ('fSend').onclick = findSend;
+if (JQ('fSpecSel')) JQ('fSpecSel').onchange = () => findApplySpec(JQ('fSpecSel').value);
+if (JQ('fImgs')) JQ('fImgs').onchange = e => { findImgAdd(e.target.files); e.target.value = ''; };
+
+// عدّاد الأجهزة المتوفرة (بلاي ستيشن) — يظهر فقط إذا وُجدت خدمة بـ live
+(async () => {
+  const live = document.getElementById('live-ps');
+  if (!live) return;
   try {
     const d = await api('ps');
-    const live = $('live-ps');
     live.textContent = d.available_count + ' متوفر';
     live.classList.toggle('zero', d.available_count === 0);
-    const box = $('ps-list'); box.textContent = '';
-    if (!d.consoles.length) box.textContent = 'لا توجد أجهزة مضافة بعد — قريباً.';
-    const sel = $('ps-sel'); sel.textContent = '';
-    d.consoles.forEach(c => {
-      const it = document.createElement('div');
-      it.className = 'p-item';
-      it.innerHTML = `<b>${c.label}</b> <span class="ref">${c.status === 'available' ? '🟢 متاح' : c.status === 'busy' ? '🔴 مشغول' : '🛠 صيانة'}</span><br>⏱ ${c.price_hour} دج/سا`;
-      box.append(it);
-      sel.append(new Option(`${c.label} — ${c.price_hour} دج/سا${c.status !== 'available' ? ' (مشغول)' : ''}`, c.id));
-    });
-    const games = new Set(); d.consoles.forEach(c => (c.games || []).forEach(g => games.add(g)));
-    $('ps-games').textContent = '';
-    [...games].slice(0, 12).forEach(g => { const p = document.createElement('span'); p.className = 'pill'; p.textContent = '🎮 ' + g; $('ps-games').append(p); });
-    sel.onchange = updPrice; $('ps-h').oninput = updPrice;
-    function updPrice() {
-      const c = d.consoles.find(x => x.id == sel.value);
-      $('ps-price').textContent = c ? `💰 الإجمالي التقريبي: ${c.price_hour * Math.max(1, Number($('ps-h').value) || 1)} دج` : '';
+  } catch { live.textContent = '—'; }
+})();
+
+// 🛍️ شريط أحدث المنشورات المعتمدة في السوق (تُفتح صفحة /market)
+const escH = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const gmapLink = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+
+// 🌙 شريط العامل المناوب الليلة (من /api/on-duty — مناوبة ليلية بالتناوب على 6 عمّال)
+(async () => {
+  try {
+    const d = await api('on-duty');
+    if (!d.on_duty) return;
+    const b = document.getElementById('dutyBar');
+    b.className = 'duty-bar on';
+    b.innerHTML = `🌙 <b>العامل المناوب الليلة:</b> ${escH(d.on_duty.name)} — ☎ <a href="tel:${escH(d.on_duty.phone)}">${escH(d.on_duty.phone)}</a>` +
+      (d.is_night ? ' · الخدمة الليلية مفتوحة الآن ✅' : ' · الخدمة الليلية تبدأ 20:00 🕗');
+  } catch { }
+})();
+
+(async () => {
+  const box = document.getElementById('marketStrip');
+  try {
+    const d = await api('market?limit=6');
+    const posts = d.posts || [];
+    if (!posts.length) {
+      box.innerHTML = '<div class="loading-mini">لا توجد منشورات معتمدة بعد — كن أول من ينشر غرضاً للبيع في السوق 🛍️</div>';
+      return;
     }
-    updPrice();
-  } catch (e) { $('ps-list').textContent = '❌ ' + e.message; }
+    box.innerHTML = posts.map(p => {
+      const img = (p.images && p.images[0]) ? `/api/photo-market?fid=${encodeURIComponent(p.images[0])}` : '';
+      const price = (p.price_on_talk || !p.price) ? '💬 عند التحدث' : p.price + ' دج';
+      return `<a class="mini" href="/market">
+        <div class="mini-img">${img ? `<img src="${img}" alt="${escH(p.title)}" loading="lazy">` : '🛍️'}</div>
+        <div class="mini-b"><b>${escH(p.title)}</b><span>${escH(price)}</span><em>${escH(p.category_ar || '')}</em></div>
+      </a>`;
+    }).join('');
+  } catch { box.innerHTML = '<div class="loading-mini">تعذّر تحميل المنشورات</div>'; }
+})();
+
+// 🔥 العروض الخاصة والتخفيضات (PROMO) — من /api/promos · عارض شرائح تلقائي يتبدّل كل 10 ثوانٍ
+const dzd = n => Math.round(n || 0).toLocaleString('en-US') + ' دج';
+let vipIdx = 0, vipCount = 0, vipTimer = null;
+function vipDots() {
+  const d = document.getElementById('vipDots');
+  if (vipCount <= 1) { d.innerHTML = ''; return; }
+  d.innerHTML = Array.from({ length: vipCount }, (_, i) =>
+    `<button class="vip-dot${i === vipIdx ? ' on' : ''}" type="button" data-i="${i}" aria-label="عرض ${i + 1}"></button>`).join('');
+  d.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { vipGo(Number(b.dataset.i)); vipStart(); });
 }
-$('ps-go').onclick = async () => {
-  const m = $('ps-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الحجز…';
-  try {
-    const d = await post('ps/book', { console_id: Number($('ps-sel').value), hours: Number($('ps-h').value) || 1, game: $('ps-g').value, name: $('ps-n').value, phone: $('ps-p').value });
-    m.className = 'msg2 ok'; m.textContent = '✅ تم الحجز! رقم الوصل: ' + d.ref;
-    const r = d.receipt, box = $('ps-receipt'); box.textContent = '';
-    box.className = 'card2'; box.style.borderColor = '#d4af37';
-    box.innerHTML = `<h3>🧾 وصل استلام — ${r.ref}</h3>
-      <div class="p-item"><b>${r.device}</b><br>
-      👤 ${r.name} — ${r.phone}<br>
-      ⏱ ${r.hours} ساعة${r.game ? ' · 🎮 ' + r.game : ''}<br>
-      💰 <span class="price">${r.total} دج</span><br>
-      🔢 الرقم التسلسلي: <span class="ref">${r.serial}</span></div>`;
-    box.style.display = 'block';
-    loadPS();
-  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
-};
-$('psq-go').onclick = async () => {
-  const m = $('psq-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الإرسال…';
-  try {
-    await post('ps/ask', { name: $('psq-n').value, phone: $('psq-p').value, question: $('psq-q').value });
-    m.className = 'msg2 ok'; m.textContent = '✅ وصل سؤالك — سنجيبك قريباً.';
-  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
-};
-
-// ===== العقارات =====
-async function loadProps() {
-  try {
-    const d = await api('properties');
-    const box = $('prop-list'); box.textContent = '';
-    if (!d.properties.length) box.textContent = 'لا توجد إعلانات بعد.';
-    const sel = $('pr-sel'); [...sel.options].slice(1).forEach(o => o.remove());
-    d.properties.forEach(p => {
-      const it = document.createElement('div');
-      it.className = 'p-item';
-      it.innerHTML = `<b>${p.kind_ar}</b> <span class="ref">${p.ref}</span><br>${p.title}<br>` +
-        (p.price ? `💰 <span class="price">${p.price} دج</span><br>` : '') +
-        `<a href="tel:${p.contact_phone}">📞 اتصل بالمعلن</a>`;
-      box.append(it);
-      sel.append(new Option(`${p.ref} — ${p.title}`, p.id));
-    });
-  } catch (e) { $('prop-list').textContent = '❌ ' + e.message; }
+function vipGo(i) {
+  if (vipCount < 1) return;
+  vipIdx = ((i % vipCount) + vipCount) % vipCount;
+  document.getElementById('vipGrid').style.transform = `translateX(${vipIdx * 100}%)`;
+  vipDots();
 }
-$('pr-go').onclick = async () => {
-  const m = $('pr-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الإرسال…';
-  try {
-    await post('properties/request', { name: $('pr-n').value, phone: $('pr-p').value, property_id: $('pr-sel').value || null, note: $('pr-note').value });
-    m.className = 'msg2 ok'; m.textContent = '✅ تم إرسال طلبك — سنتصل بك للمعاينة.';
-  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
-};
-
-// ===== محفظة Go =====
-$('go-q').onclick = async () => {
-  const m = $('go-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الاستعلام…';
-  $('go-out').textContent = ''; $('go-shops').textContent = '';
-  try {
-    const d = await post('go/balance', { code: $('go-c').value });
-    m.className = 'msg2 ok'; m.textContent = `💰 رصيد البطاقة ${d.code}: ${d.balance_dzd} دج`;
-    const sh = $('go-shops');
-    if (!d.shops.length) sh.textContent = 'لا محلات متعاقدة بعد.';
-    d.shops.forEach(s => { const p = document.createElement('div'); p.className = 'p-item'; p.innerHTML = `<b>${s.name}</b> <span class="ref">${s.ref || ''}</span><br>${s.area || ''} — خصم ${s.discount_pct}%` ; sh.append(p); });
-  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
-};
-$('got-go').onclick = async () => {
-  const m = $('got-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الإرسال…';
-  try {
-    const d = await post('go/topup', { code: $('got-c').value, phone: $('got-p').value, amount_dzd: Number($('got-a').value) });
-    m.className = 'msg2 ok'; m.textContent = '✅ ' + d.message;
-  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
-};
-
-// ===== 🛣️ رحلات بين الولايات =====
-let IW_ROUTES = [];
-function iwUpdPrice() {
-  const r = IW_ROUTES.find(x => x.id == $('iw-r').value), t = $('iw-t').value;
-  if (!r) return;
-  const p = t === 'oneway' ? r.price_oneway : t === 'round_quick' ? r.price_round_quick : r.price_round_wait;
-  $('iw-info').textContent = `📍 مكان التلاقي: ${r.meeting_point || '—'}\n⏰ وقت الانطلاق: ${r.depart_time || '—'}\n💰 التسعيرة المعتمدة: ${p} دج للمقعد`;
-  $('iw-price').textContent = `💰 الإجمالي (${Math.max(1, Number($('iw-s').value) || 1)} مقعد): ${p * Math.max(1, Number($('iw-s').value) || 1)} دج`;
+function vipStart() {
+  vipStop();
+  if (vipCount > 1) vipTimer = setInterval(() => vipGo(vipIdx + 1), 10000); // 🎞️ تبديل تلقائي كل 10,000 ms
 }
-async function loadIW() {
+function vipStop() { if (vipTimer) { clearInterval(vipTimer); vipTimer = null; } }
+(async () => {
+  const box = document.getElementById('vipGrid');
   try {
-    const d = await api('iw/routes'); IW_ROUTES = d.routes;
-    const s = $('iw-r'); s.textContent = '';
-    if (!d.routes.length) { s.append(new Option('— لا توجد ولايات مفعّلة بعد —', '')); return; }
-    d.routes.forEach(r => s.append(new Option(r.wilaya + ' — ' + r.price_oneway + ' دج', r.id)));
-    s.onchange = $('iw-t').onchange = $('iw-s').oninput = iwUpdPrice;
-    iwUpdPrice();
-  } catch (e) { $('iw-info').textContent = '❌ ' + e.message; }
+    const d = await api('promos?limit=12');
+    const list = d.promos || [];
+    if (!list.length) {
+      box.innerHTML = '<div class="vip-empty">لا توجد عروض معتمدة حالياً — تابعنا قريباً لعروض وتخفيضات محلات ثنية الحد 🔥</div>';
+      document.querySelectorAll('#vipCarousel .vip-arrow').forEach(a => a.style.display = 'none');
+      return;
+    }
+    box.innerHTML = list.map(p => {
+      const imgs = Array.isArray(p.images) ? p.images.slice(0, 4) : [];
+      const gal = imgs.length
+        ? `<div class="vip-gal${imgs.length === 1 ? ' single' : ''}">${imgs.map(f => `<img src="/api/photo-promo?fid=${encodeURIComponent(f)}" alt="${escH(p.title)}" loading="lazy">`).join('')}</div>`
+        : '<div class="vip-gal single"><div class="ph">🔥</div></div>';
+      const save = Math.max(0, (p.old_price || 0) - (p.promo_price || 0));
+      return `<div class="vip-slide"><div class="vip-card">
+        <span class="vip-badge">PROMO <b>-${p.discount_pct}%</b></span>
+        ${gal}
+        <div class="vip-body">
+          <div class="vip-title">${escH(p.title)}</div>
+          <div class="vip-shop">🏪 ${escH(p.shop_name || 'محل شريك')}${p.shop_area ? ' — ' + escH(p.shop_area) : ''}</div>
+          ${p.shop_street ? `<div class="vip-shopmap">🛣 ${escH(p.shop_street)}</div>` : ''}
+          ${(p.shop_lat != null && p.shop_lng != null) ? `<a class="vip-map" href="${gmapLink(p.shop_lat, p.shop_lng)}" target="_blank" rel="noopener">🧭 خذني إلى المحل</a>` : ''}
+          <div class="vip-prices">
+            <span class="vip-old">${dzd(p.old_price)}</span>
+            <span class="vip-new">${dzd(p.promo_price)}</span>
+            ${save ? `<span class="vip-save">وفّر ${dzd(save)}</span>` : ''}
+          </div>
+          <button class="vip-btn" type="button" data-order="${p.id}" data-title="${escH(p.title)}" data-price="${p.promo_price}">🛒 اطلب هذا العرض</button>
+          ${shareRowHTML('🔥 عرض: ' + p.title + (p.shop_name ? ' — ' + p.shop_name : ''), '/')}
+        </div>
+      </div></div>`;
+    }).join('');
+    bindShareCopy(box);
+    box.querySelectorAll('[data-order]').forEach(b => b.onclick = () => vipOrderForm(b.dataset.order, b.dataset.title, b.dataset.price));
+    vipCount = list.length;
+    vipGo(0); vipStart();
+  } catch { box.innerHTML = '<div class="vip-empty">تعذّر تحميل العروض</div>'; }
+})();
+document.getElementById('vipNext').onclick = () => { vipGo(vipIdx + 1); vipStart(); };
+document.getElementById('vipPrev').onclick = () => { vipGo(vipIdx - 1); vipStart(); };
+// ⏸️ توقّف التبديل التلقائي مؤقتاً عند لمس/تحويم الزبون على الشريحة، ويستأنف عند تركه
+(() => {
+  const c = document.getElementById('vipCarousel');
+  c.addEventListener('pointerdown', vipStop);
+  c.addEventListener('pointerup', vipStart);
+  c.addEventListener('pointercancel', vipStart);
+  c.addEventListener('pointerleave', vipStart);
+  c.addEventListener('mouseenter', vipStop);
+  c.addEventListener('mouseleave', vipStart);
+})();
+
+// 🧠 نافذة الطلب الذكية → /api/promos/order (استلام/توصيل + رصيد Go أو نقداً بمهلة)
+let VP_ID = null, VP_PRICE = 0, vpCdTimer = null;
+const vpSel = () => document.querySelector('input[name=vpFulfill]:checked').value;
+const vpPay = () => document.querySelector('input[name=vpPay]:checked').value;
+function vpSyncUI() {
+  document.querySelectorAll('#vpFulfill .vp-opt').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+  document.querySelectorAll('#vpPay .vp-opt').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+  const del = vpSel() === 'delivery', pay = vpPay();
+  document.getElementById('vpAddr').style.display = del ? '' : 'none';
+  document.getElementById('vpPrice').textContent = VP_PRICE
+    ? `💰 سعر العرض: ${dzd(VP_PRICE)}${del ? ' + توصيل 100 دج = ' + dzd(VP_PRICE + 100) : ' (بلا توصيل)'}` : '';
+  document.getElementById('vpSend').textContent = pay === 'go' ? '📤 تأكيد الطلب — الدفع من رصيد Go' : '📤 تأكيد الطلب العادي (نقداً)';
+  document.getElementById('vpWarn').textContent = pay === 'go'
+    ? (del ? '✅ سيُخصم السعر + التوصيل فوراً من رصيد Go، وتُنشأ طلبية توصيل تلقائية لباب منزلك، وتبقى السلعة محجوزة باسمك نهائياً.'
+           : '✅ سيُخصم السعر فوراً من رصيد Go وتُحفظ السلعة باسمك نهائياً، وتستلمها من المحل مباشرة.')
+    : '⏳ سيُحجز لك المنتج بمهلة زمنية يحدّدها صاحب المحل، ويُلغى الحجز تلقائياً إن لم تحضر في الوقت المحدّد.';
 }
-$('iw-st').onchange = () => $('iw-stx').classList.toggle('hidden', !$('iw-st').value);
-$('iw-go').onclick = async () => {
-  const m = $('iw-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الحجز…';
-  try {
-    const d = await post('iw/book', {
-      route_id: Number($('iw-r').value), trip_type: $('iw-t').value,
-      smoking: $('iw-sm').value, music: $('iw-mu').value,
-      stopover: $('iw-st').value ? $('iw-stx').value : '',
-      seats: Number($('iw-s').value) || 1, ac: $('iw-ac').checked,
-      luggage: Number($('iw-l').value) || 0,
-      name: $('iw-n').value, phone: $('iw-p').value
-    });
-    m.className = 'msg2 ok'; m.textContent = '✅ تم الحجز! رقم المرجع: ' + d.ref;
-    const a = d.agreement, box = $('iw-doc'); box.textContent = '';
-    box.className = 'card2'; box.style.borderColor = '#d4af37';
-    box.id = 'iw-doc';
-    box.innerHTML = `<h3>📜 وثيقة تفاهم — رحلة بين الولايات</h3>
-      <div class="p-item">
-      🎫 المرجع: <span class="ref">${a.ref}</span><br>
-      🗣 الولاية: ${a.wilaya}<br>
-      🚕 نوع الرحلة: ${a.trip}<br>
-      📍 مكان التلاقي والانطلاق: ${a.meeting_point || '—'}<br>
-      ⏰ وقت الانطلاق: ${a.depart_time || '—'}<br>
-      🚬 التدخين: ${a.smoking === 'yes' ? 'مسموح' : 'ممنوع'}<br>
-      🎵 الموسيقى: ${a.music === 'calm' ? 'موسيقى هادئة مسموحة' : 'بدون موسيقى (هدوء)'}<br>
-      🛑 التوقف: ${a.stopover ? 'توقف في ولاية أخرى — ' + a.stopover : 'رحلة مباشرة بدون توقف'}<br>
-      💷 المقاعد: ${a.seats} — ❄️ ${a.ac ? 'مع مكيف' : 'بدون مكيف'} — 🧳 ${a.luggage} حقيبة<br>
-      👤 ${a.name} — ${a.phone}<br>
-      💰 <span class="price">السعر الإجمالي: ${a.price_dzd} دج</span>
-      </div>
-      <button class="btn-g" onclick="print()" type="button">🖨 طباعة الوثيقة</button>
-      <a class="btn-o" style="display:block;text-align:center;text-decoration:none" target="_blank" href="https://wa.me/?text=${encodeURIComponent('📜 وثيقة تفاهم رحلة ' + a.ref + '\n🗺 الولاية: ' + a.wilaya + '\n🚕 ' + a.trip + '\n📍 التلاقي: ' + (a.meeting_point || '—') + '\n⏰ الانطلاق: ' + (a.depart_time || '—') + '\n🚬 التدخين: ' + (a.smoking === 'yes' ? 'مسموح' : 'ممنوع') + '\n🎵 ' + (a.music === 'calm' ? 'موسيقى هادئة' : 'بدون موسيقى') + '\n🛑 ' + (a.stopover ? 'توقف — ' + a.stopover : 'رحلة مباشرة') + '\n💰 الإجمالي: ' + a.price_dzd + ' دج')}">📲 مشاركة عبر واتساب</a>`;
-    box.style.display = 'block';
-  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+document.querySelectorAll('input[name=vpFulfill],input[name=vpPay]').forEach(r => r.onchange = vpSyncUI);
+function vipOrderForm(id, title, price) {
+  VP_ID = id; VP_PRICE = Math.max(0, Math.round(Number(price) || 0));
+  document.getElementById('vpTitle').textContent = '🛒 ' + title;
+  const m = document.getElementById('vpMsg'); m.className = 'msg'; m.textContent = '';
+  const cd = document.getElementById('vpCd'); cd.classList.add('hide'); cd.textContent = ''; cd.style.color = '';
+  if (vpCdTimer) { clearInterval(vpCdTimer); vpCdTimer = null; }
+  document.getElementById('vpSend').disabled = false;
+  vpSyncUI();
+  document.getElementById('vpModal').classList.remove('hide');
+}
+document.getElementById('vpClose').onclick = () => {
+  document.getElementById('vpModal').classList.add('hide');
+  if (vpCdTimer) { clearInterval(vpCdTimer); vpCdTimer = null; }
 };
+document.getElementById('vpSend').onclick = async () => {
+  const m = document.getElementById('vpMsg');
+  const name = document.getElementById('vpName').value.trim();
+  const phone = document.getElementById('vpPhone').value.trim();
+  if (!VI_PHONE_OK(phone)) { m.className = 'msg err'; m.textContent = 'اكتب اسمك ورقم هاتفك بشكل صحيح'; return; }
+  const fulfillment = vpSel(), pay_mode = vpPay();
+  const address = document.getElementById('vpAddr').value.trim();
+  if (fulfillment === 'delivery' && address.length < 3) { m.className = 'msg err'; m.textContent = 'اكتب عنوان التوصيل (الحي / الشارع)'; return; }
+  m.className = 'msg'; m.textContent = '⏳ جارٍ إرسال الطلب…';
+  try {
+    const d = await api('promos/order', { json: {
+      promo_id: VP_ID, name, phone, address,
+      note: document.getElementById('vpNote').value.trim(), fulfillment, pay_mode
+    }});
+    if (pay_mode === 'go') {
+      m.className = 'msg ok';
+      m.textContent = '✅ تم الدفع عبر رصيد Go وحفظ السلعة باسمك نهائياً' +
+        (d.delivery_order_code ? ` — طلبية توصيل ${d.delivery_order_code} في الطريق إليك 🛵` : ' — تفضّل باستلامها من المحل 🏪');
+      document.getElementById('vpSend').disabled = true;
+    } else {
+      m.className = 'msg ok';
+      m.textContent = `✅ تم حجز المنتج باسمك لمدة ${d.hold_minutes || 30} دقيقة — تفضّل بالحضور قبل انتهاء المهلة لدفع ${dzd((d.amount || 0) + (d.delivery_fee || 0))} نقداً.`;
+      vpStartCountdown(Number(d.hold_until) || 0);
+    }
+    document.getElementById('vpName').value = document.getElementById('vpPhone').value = document.getElementById('vpAddr').value = document.getElementById('vpNote').value = '';
+  } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+};
+function vpStartCountdown(until) {
+  const box = document.getElementById('vpCd');
+  if (!until) { box.classList.add('hide'); return; }
+  box.classList.remove('hide');
+  const tick = () => {
+    const left = Math.max(0, until - Math.floor(Date.now() / 1000));
+    box.innerHTML = left > 0
+      ? `⏳ مهلة الحجز: ${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`
+      : '⌛ انتهت مهلة الحجز — أُلغي الحجز تلقائياً وتحرّر المنتج لزبون آخر.';
+    box.style.color = left > 0 ? '' : '#f87171';
+    if (left <= 0 && vpCdTimer) { clearInterval(vpCdTimer); vpCdTimer = null; }
+  };
+  if (vpCdTimer) clearInterval(vpCdTimer);
+  tick(); vpCdTimer = setInterval(tick, 1000);
+}
+function VI_PHONE_OK(p) { return /^0\d{8,9}$/.test(String(p).replace(/\D/g, '').replace(/^213/, '0').replace(/^00213/, '0')); }
 
-// ===== 🚖 طاكسي خاص / VTC =====
-let VT_LAT = null, VT_LNG = null, VT_STAGE = 0;
-$('vt-t').onchange = () => $('vt-hl').classList.toggle('hidden', $('vt-t').value !== 'full_day');
-$('vt-gps').onclick = () => {
-  if (!navigator.geolocation) { $('vt-gps-msg').textContent = 'المتصفح لا يدعم تحديد الموقع'; return; }
-  $('vt-gps-msg').textContent = '⏳ جارٍ تحديد موقعك…';
-  navigator.geolocation.getCurrentPosition(p => {
-    VT_LAT = Math.round(p.coords.latitude * 1e6) / 1e6; VT_LNG = Math.round(p.coords.longitude * 1e6) / 1e6;
-    $('vt-gps-msg').textContent = '✅ تم تحديد موقع الانطلاق (GPS) — سيصلك صاحب السيارة لباب منزلك';
-  }, () => { $('vt-gps-msg').textContent = '❌ تعذّر تحديد الموقع — اكتب العنوان نصياً'; });
-};
-$('vt-go').onclick = async () => {
-  const m = $('vt-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ إرسال الطلب للمدير العام…';
-  try {
-    const d = await post('vtc/book', {
-      booking_type: $('vt-t').value, wait_hours: Number($('vt-h').value) || 1,
-      dest_wilaya: $('vt-d').value, depart_date: $('vt-date').value, depart_time: $('vt-time').value,
-      origin_lat: VT_LAT, origin_lng: VT_LNG, origin_label: $('vt-ol').value,
-      category: $('vt-cat').value, ac: $('vt-ac').checked, music: $('vt-mu').value,
-      name: $('vt-n').value, phone: $('vt-p').value
-    });
-    VT_STAGE = 1;
-    m.className = 'msg2 ok'; m.textContent = '✅ ' + d.stage.ar;
-    $('vt-ref-wrap').classList.remove('hidden');
-    $('vt-ref').value = d.ref;
-    $('vt-stage').textContent = d.stage.ar + '\n⏳ المرحلة التالية: عدّاد ساعتين كحد أقصى حتى تعيين السيارة.';
-  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
-};
-$('vt-chk').onclick = async () => {
-  const ref = $('vt-ref').value.trim();
-  if (!ref) return;
-  const m = $('vt-stage');
-  try {
-    const d = await fetch('/api/vtc/track?ref=' + encodeURIComponent(ref)).then(rj);
-    if (!d.found) { m.textContent = '❌ الحجز غير موجود'; return; }
-    m.textContent = d.stage.ar + (d.status === 'confirmed' && d.driver ? '\n👤 صاحب السيارة: ' + d.driver.name + '\n📞 هاتفه: ' + d.driver.phone + (d.driver.car_model ? '\n🚘 ' + d.driver.car_model : '') : '');
-  } catch (e) { m.textContent = '❌ ' + e.message; }
-};
+// 🏪 المحلات المتعاقدة: الشارع + المسافة من موقع الزبون (مرتّبة الأقرب أولاً) + 🧭 خذني إلى المحل (GPS)
+let CUST_POS = null;
+function custPos() {
+  return new Promise(res => {
+    if (CUST_POS) return res(CUST_POS);
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(
+      p => { CUST_POS = { lat: p.coords.latitude, lng: p.coords.longitude }; res(CUST_POS); },
+      () => res(null), { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  });
+}
+(async () => {
+  const box = document.getElementById('shopsGrid');
+  let shops = [];
+  try { shops = (await api('shops')).shops || []; } catch { }
+  if (!shops.length) { box.innerHTML = '<div class="shop-empty">لا توجد محلات متعاقدة بعد — قريباً 🏪</div>'; return; }
+  const me = await custPos();
+  const list = shops.map(s => ({
+    ...s,
+    dist: (me && s.lat != null && s.lng != null) ? kmDist(me, { lat: s.lat, lng: s.lng }, { road_factor: 1 }) : null
+  }));
+  list.sort((a, b) => (a.dist == null ? 1 : 0) - (b.dist == null ? 1 : 0) || (a.dist - b.dist));
+  box.innerHTML = list.map(s => {
+    const dist = s.dist != null ? `<div class="shop-dist">📍 ${s.dist.toFixed(1)} كم من موقعك</div>` : '';
+    const map = (s.lat != null && s.lng != null)
+      ? `<a class="shop-btn go" href="${gmapLink(s.lat, s.lng)}" target="_blank" rel="noopener">🧭 خذني إلى المحل</a>` : '';
+    return `<div class="shop-card${s.is_vip ? ' vip' : ''}">
+      <div class="shop-name">${s.is_vip ? '👑 ' : ''}${escH(s.name)}</div>
+      <div class="shop-street">🛣 ${escH(s.street || 'لم يُثبِّت صاحب المحل الشارع بعد')}</div>
+      ${dist}
+      <div class="shop-btns">${map}</div>
+    </div>`;
+  }).join('');
+})();
 
-// ===== تفعيل أولي =====
-if (window.loadAvailability) loadAvailability($('avail'));
-loadPS(); loadProps(); loadIW();
+// ============================================================
+//  🔗 أزرار المشاركة + 💊 الصيدلية المناوبة + 🚌 لوحة الانطلاق (مباشر)
+// ============================================================
+const absUrl = u => { try { return new URL(u, location.origin).href; } catch { return location.origin + u; } };
+function shareRowHTML(title, url) {
+  const full = absUrl(url), u = encodeURIComponent(full), t = encodeURIComponent(title + '\n' + full);
+  return `<div class="share-row">
+    <a class="share-btn ms" href="https://www.facebook.com/dialog/send?app_id=291494419107518&link=${u}&redirect_uri=${u}" target="_blank" rel="noopener">💬 ماسنجر</a>
+    <a class="share-btn fb" href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener">📘 فيسبوك</a>
+    <a class="share-btn wa" href="https://wa.me/?text=${t}" target="_blank" rel="noopener">📲 واتساب</a>
+    <button class="share-btn cp" type="button" data-copy="${escH(full)}">🔗 نسخ الرابط</button>
+  </div>`;
+}
+function bindShareCopy(root) {
+  root.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+    const u = b.dataset.copy;
+    const done = () => { b.textContent = '✅ تم النسخ'; setTimeout(() => { b.textContent = '🔗 نسخ الرابط'; }, 1500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(u).then(done, () => prompt('انسخ الرابط:', u));
+    else prompt('انسخ الرابط:', u);
+  });
+}
+const clock = s => new Date(s * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Algiers' });
+
+// 💊 الصيدلية المناوبة الليلة في ثنية الحد
+(async () => {
+  const box = document.getElementById('phmCard');
+  if (!box) return;
+  let d;
+  try { d = await api('pharmacy/on-duty'); } catch { return; }
+  if (!d.pharmacy) return;   // لا مناوبة الآن — لا تظهر البطاقة
+  const p = d.pharmacy;
+  box.classList.remove('hide');
+  box.innerHTML =
+    `<div class="phm-head">💊 الصيدلية المناوبة الليلة في ثنية الحد</div>` +
+    `<div class="phm-name">${escH(p.name)}</div>` +
+    (p.street ? `<div class="phm-street">🛣 ${escH(p.street)}</div>` : '') +
+    (p.duty_end ? `<div class="phm-time">⏳ المناوبة حتى: ${clock(p.duty_end)}</div>` : '') +
+    `<div class="phm-btns">` +
+      ((p.lat != null && p.lng != null) ? `<a class="phm-btn go" href="${gmapLink(p.lat, p.lng)}" target="_blank" rel="noopener">🧭 خذني إلى الصيدلية المناوبة</a>` : '') +
+      (p.phone ? `<a class="phm-btn" href="tel:${escH(p.phone)}">📞 اتصال</a>` : '') +
+    `</div>` + shareRowHTML('💊 الصيدلية المناوبة الليلة في ثنية الحد — ' + p.name, '/');
+  bindShareCopy(box);
+})();
+
+// 🚌 لوحة مواقيت انطلاق الحافلات وسيارات الأجرة (مباشر)
+async function loadBusLive() {
+  const box = document.getElementById('busBoard');
+  if (!box) return;
+  try {
+    const d = await api('bus/live');
+    const trips = d.trips || [];
+    if (!trips.length) { box.innerHTML = '<div class="bus-empty">لا رحلات جاهزة للانطلاق الآن — تابع اللوحة 🚌</div>'; return; }
+    box.innerHTML = trips.map(t =>
+      `<div class="bus-row">
+        <span class="bus-ic">${t.vehicle_type === 'taxi' ? '🚕' : '🚌'}</span>
+        <span><div class="bus-dest">نحو ${escH(t.destination)}</div><div class="bus-veh">${escH(t.vehicle_ar || '')}${t.note ? ' · ' + escH(t.note) : ''}</div></span>
+        <span class="bus-live">🟢 متواجد وجاهز${t.depart_at ? ' · ' + clock(t.depart_at) : ''}</span>
+      </div>`).join('');
+  } catch { box.innerHTML = '<div class="bus-empty">تعذّر تحميل مواقيت الانطلاق</div>'; }
+}
+loadBusLive();
+setInterval(loadBusLive, 60000);
+
+// ============================================================
+//  🌤️ شريط الأحوال الجوية الحية في ثنية الحد (Open-Meteo مجاناً)
+//  + 🌲 بطاقة الحظيرة الوطنية المداد — عدسة الزوار
+// ============================================================
+
+// ---------- الأحوال الجوية ----------
+const WX_KEY = 'theniet_wx_v1';
+// خريطة رموز الطقس (WMO) → [الأيقونة، الحالة بالعربية]
+const WMO = {
+  0: ['☀️', 'صافٍ'], 1: ['⛅', 'غائم جزئياً'], 2: ['⛅', 'غائم جزئياً'], 3: ['⛅', 'غائم'],
+  45: ['🌫️', 'ضباب'], 48: ['🌫️', 'ضباب متجمّد'],
+  51: ['🌦️', 'رذاذ خفيف'], 53: ['🌦️', 'رذاذ'], 55: ['🌦️', 'رذاذ كثيف'], 56: ['🌧️', 'رذاذ متجمّد'], 57: ['🌧️', 'رذاذ متجمّد'],
+  61: ['🌧️', 'مطر خفيف'], 63: ['🌧️', 'مطر'], 65: ['🌧️', 'مطر غزير'], 66: ['🌧️', 'مطر متجمّد'], 67: ['🌧️', 'مطر متجمّد'],
+  71: ['❄️', 'ثلج خفيف'], 73: ['❄️', 'ثلج'], 75: ['❄️', 'ثلج غزير'], 77: ['❄️', 'حبيبات ثلجية'],
+  80: ['🌧️', 'زخات مطر'], 81: ['🌧️', 'زخات مطر'], 82: ['🌧️', 'زخات غزيرة'],
+  85: ['❄️', 'زخات ثلج'], 86: ['❄️', 'زخات ثلج'], 95: ['⛈️', 'عاصفة رعدية'], 96: ['⛈️', 'عاصفة رعدية'], 99: ['⛈️', 'عاصفة رعدية']
+};
+const SNOW_CODES = [71, 73, 75, 77, 85, 86];
+const RAIN_CODES = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82];
+const STORM_CODES = [95, 96, 99];
+// عبارة ذكية لطيفة حسب حالة الجو
+function wxTip(code) {
+  if (SNOW_CODES.includes(code)) return '❄️ أجواء شتوية في ثنية الحد — اطلب توصيلك أو طاكسي لباب الدار';
+  if (RAIN_CODES.includes(code)) return '🌧️ أجواء ماطرة في ثنية الحد — اطلب توصيلك أو طاكسي لباب الدار';
+  if (STORM_CODES.includes(code)) return '⛈️ عاصفة رعدية في ثنية الحد — ابقَ في البيت واطلب توصيلك';
+  if ([45, 48].includes(code)) return '🌫️ ضباب في ثنية الحد — خذ احتياطك في الطريق';
+  if (code === 0) return '☀️ أجواء صافية في ثنية الحد — خدمة 24/24 في خدمتك';
+  return '⛅ أجواء لطيفة في ثنية الحد — يوم مناسب لمشاويرك 🛵';
+}
+function renderWeather(box, temp, code) {
+  const m = WMO[code] || ['⛅', 'أجواء متغيّرة'];
+  const t = Math.round(temp);
+  box.innerHTML =
+    `<div class="wx-main">` +
+    `<div class="wx-top"><span class="wx-ico">${m[0]}</span><span class="wx-temp">${t}°C</span>` +
+    `<span><div class="wx-loc">📍 ثنية الحد</div><div class="wx-cond">${m[1]}</div></span></div>` +
+    `<div class="wx-tip">${wxTip(code)}</div></div>` +
+    `<div class="wx-mobile">📍 ثنية الحد <span class="wx-pipe">|</span> ${m[0]} ${t}°C ${m[1]}</div>`;
+}
+(async () => {
+  const box = document.getElementById('wxBar');
+  if (!box) return;
+  // قراءة مخزّن مؤقت (sessionStorage) صالح لمدة 30 دقيقة
+  let cached = null;
+  try { cached = JSON.parse(sessionStorage.getItem(WX_KEY) || 'null'); } catch { }
+  if (cached && cached.t && (Date.now() - cached.t) < 30 * 60 * 1000) { renderWeather(box, cached.temp, cached.code); return; }
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=35.8711&longitude=2.0281&current_weather=true');
+    const d = await r.json();
+    const cw = d && d.current_weather;
+    if (!cw || typeof cw.temperature !== 'number') throw new Error('no data');
+    const payload = { temp: cw.temperature, code: Number(cw.weathercode), t: Date.now() };
+    try { sessionStorage.setItem(WX_KEY, JSON.stringify(payload)); } catch { }
+    renderWeather(box, payload.temp, payload.code);
+  } catch {
+    box.innerHTML = '<div class="wx-loc">📍 ثنية الحد</div><div class="wx-tip">تعذّر جلب الأحوال الجوية الآن — خدمة 24/24 في خدمتك 🌤️</div>';
+  }
+})();
+
+// ---------- 🌲 الحظيرة الوطنية المداد — عدسة الزوار ----------
+const medadImgSrc = fid => `/api/photo-medad?fid=${encodeURIComponent(fid)}`;
+function shareMedad(fid, name) {
+  const url = location.origin + medadImgSrc(fid);
+  const text = `🌲 صورة من الحظيرة الوطنية المداد${name ? ' — ' + name : ''} عبر منصة Theniet Go`;
+  if (navigator.share) { navigator.share({ title: '🌲 الحظيرة الوطنية المداد', text, url }).catch(() => { }); return; }
+  if (navigator.clipboard) { navigator.clipboard.writeText(url).then(() => alert('✅ تم نسخ رابط الصورة لمشاركتها')).catch(() => { }); return; }
+  prompt('انسخ رابط الصورة:', url);
+}
+async function loadMedad() {
+  const box = document.getElementById('medadStrip');
+  if (!box) return;
+  try {
+    const d = await api('medad?limit=12');
+    const list = d.photos || [];
+    if (!list.length) { box.innerHTML = '<div class="medad-empty">🌲 لا توجد صور بعد في عدسة الزوار — شارك أول صورة من الحظيرة الوطنية المداد 📸 وكن نجم الصفحة!</div>'; return; }
+    box.innerHTML = list.map(p => {
+      const fid = (p.images && p.images[0]) || '';
+      const img = fid ? `<img src="${medadImgSrc(fid)}" alt="${escH(p.caption || 'الحظيرة الوطنية المداد')}" loading="lazy">` : '<div class="medad-ph">🌲</div>';
+      return `<div class="medad-item">
+        ${img}
+        <div class="medad-cap">
+          <b>👤 ${escH(p.visitor_name || 'زائر')}</b>
+          ${p.caption ? `<span>${escH(p.caption)}</span>` : ''}
+          ${fid ? `<button class="medad-share" type="button" data-share="${escH(fid)}" data-name="${escH(p.visitor_name || '')}">🔗 شارك</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+    box.querySelectorAll('[data-share]').forEach(b => b.onclick = () => shareMedad(b.dataset.share, b.dataset.name));
+  } catch { box.innerHTML = '<div class="medad-empty">تعذّر تحميل صور المداد</div>'; }
+}
+loadMedad();
+
+// ===== 🌲 حالة رحلات الحظيرة الوطنية المداد بالدور (Queue Lock) =====
+const mdadCard = () => document.getElementById('mdadTripCard');
+const MDAD_ST_AR = { open: '🟢 رحلة حافلة متاحة الآن نحو المداد', full: '🟠 امتلأت مقاعد الرحلة', done: '🏁 انتهت الرحلة', cancelled: '🚫 أُلغيت الرحلة' };
+function mdadTripRender(d) {
+  const box = mdadCard(); if (!box) return;
+  const t = d && d.trip;
+  if (!t) {
+    box.className = 'mdad-trip off';
+    box.innerHTML = `<div class="mdad-l1">🔴 غير متاحة حالياً</div>
+      <div class="mdad-l2">لا توجد رحلة حافلة نحو المداد الآن — عندما يُطلق صاحب حافلة رحلة تظهر هنا فوراً مع السعر وزر الحجز.</div>`;
+    return;
+  }
+  const open = t.status === 'open';
+  box.className = 'mdad-trip ' + (open ? 'open' : 'off');
+  const dt = t.depart_at ? new Date(t.depart_at * 1000).toLocaleString('ar-DZ') : '';
+  box.innerHTML = `<div class="mdad-l1">${MDAD_ST_AR[t.status] || escH(t.status)}</div>
+    <div class="mdad-l2">🚌 صاحب الحافلة: ${escH(t.driver_name || '—')}<br>
+    👨‍👩‍👧‍👦 ${t.family ? 'رحلة عائلية' : 'رحلة عامة'} · 💺 ${open ? (t.seats_left + ' مقعد متبقٍ') : 'مكتملة'}<br>
+    💰 <span class="p">${money(t.price_dzd)} للمقعد</span>${dt ? '<br>⏰ الانطلاق: ' + escH(dt) : ''}${t.note ? '<br>📝 ' + escH(t.note) : ''}</div>
+    ${open ? '<button class="mdad-book" type="button" id="mdadBookBtn">🎫 احجز مقعدك نحو المداد</button>' : '<div class="mdad-l2" style="color:#f87171">🔴 لا يمكن الحجز الآن — انتظر الرحلة القادمة.</div>'}`;
+  if (open) document.getElementById('mdadBookBtn').onclick = () => mdadBookForm(t);
+}
+function mdadBookForm(t) {
+  const box = mdadCard();
+  const opts = Array.from({ length: Math.min(4, t.seats_left) }, (_, i) => `<option value="${i + 1}">${i + 1} مقعد</option>`).join('');
+  box.innerHTML = `<div class="mdad-l1">🎫 حجز مقعد نحو الحظيرة الوطنية المداد</div>
+    <div class="mdad-form">
+      <div class="mdad-l2">💺 ${t.seats_left} مقعد متبقٍ · 💰 ${money(t.price_dzd)} للمقعد</div>
+      <input id="mdadN" maxlength="60" placeholder="الاسم واللقب">
+      <input id="mdadP" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+      <select id="mdadS">${opts}</select>
+      <button class="mdad-book" type="button" id="mdadSend">📩 إرسال الحجز للإدارة</button>
+      <div class="msg" id="mdadMsg">🔒 المنصة وسيط: حجزك يصل الإدارة أولاً — دون كشف أي رقم — ثم تُبلَّغ الحافلة.</div>
+    </div>`;
+  document.getElementById('mdadSend').onclick = async () => {
+    const m = document.getElementById('mdadMsg'); m.className = 'msg'; m.textContent = '⏳ جارٍ الإرسال…';
+    try {
+      const d = await api('medad/trip/book', { json: { name: document.getElementById('mdadN').value, phone: document.getElementById('mdadP').value, seats: Number(document.getElementById('mdadS').value) } });
+      m.className = 'msg ok'; m.textContent = `✅ تم إرسال حجزك — رقم المتابعة: ${d.ref}\n💰 ${money(d.price_dzd)} · ${d.seats} مقعد\n📩 ستتواصل معك الإدارة لتأكيد المقعد.`;
+      if (window.thInstallPrompt) window.thInstallPrompt();
+      setTimeout(loadMedadTrip, 900);
+    } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+  };
+}
+async function loadMedadTrip() {
+  try { mdadTripRender(await api('medad/trip')); }
+  catch { const b = mdadCard(); if (b) { b.className = 'mdad-trip off'; b.innerHTML = '<div class="mdad-l1">🔴 تعذّر تحميل حالة الرحلات</div>'; } }
+}
+loadMedadTrip();
+
+// ===== ✈️ رواق عروض الوكالات السياحية (AGY-XXXX) =====
+const AGY_TRIP_AR = { day: '☀️ رحلة يوم واحد', week: '🗓️ رحلة أسبوع', hotel: '🏨 مبيت في فندق / إقامة' };
+const AGY_MEAL_AR = { breakfast: '☕ فطور الصباح', dinner: '🍽️ عشاء', full: '🥗 إقامة كاملة' };
+function agyTripCard(t) {
+  const imgs = (t.images || []).slice(0, 4);
+  const gal = imgs.length
+    ? `<div class="agy-gal">${imgs.map(f => `<img src="/api/photo-agency?fid=${encodeURIComponent(f)}" loading="lazy">`).join('')}</div>`
+    : `<div class="agy-gal"><div class="ph">✈️</div></div>`;
+  const meals = (t.meals || []).map(m => AGY_MEAL_AR[m] ? `<span>${AGY_MEAL_AR[m]}</span>` : '').join('');
+  return `<div class="agy-card" data-agy="${t.id}">
+    ${gal}
+    <div class="agy-body">
+      <h4>${escH(t.title)}</h4>
+      <div class="agy-meta">${AGY_TRIP_AR[t.trip_type] || ''}${t.duration_label ? ' · ⏳ ' + escH(t.duration_label) : ''}${t.agency_name ? ' · 🏢 ' + escH(t.agency_name) : ''}</div>
+      <div class="agy-prices"><span class="a">🧑 بالغ: ${money(t.adult_price_dzd)}</span><span class="c">🧒 طفل: ${money(t.child_price_dzd)}</span></div>
+      ${meals ? `<div class="agy-meals">${meals}</div>` : ''}
+      ${t.details ? `<div class="agy-meta">${escH(t.details)}</div>` : ''}
+      <button class="agy-book" type="button" data-agy-book="${t.id}">📩 احجز مقعدك عبر منصة Theniet Go</button>
+    </div>
+  </div>`;
+}
+async function loadAgencyTrips() {
+  const box = document.getElementById('agySec'); if (!box) return;
+  try {
+    const d = await api('agencies/trips?limit=24');
+    const list = d.trips || [];
+    if (!list.length) { box.innerHTML = '<div class="agy-empty">✈️ لا توجد عروض للوكالات السياحية حالياً — تابعنا قريباً.</div>'; return; }
+    box.innerHTML = list.map(agyTripCard).join('');
+    box.querySelectorAll('[data-agy-book]').forEach(b => b.onclick = () => agyBookForm(list.find(x => String(x.id) === b.dataset.agyBook)));
+  } catch { box.innerHTML = '<div class="agy-empty">تعذّر تحميل عروض الوكالات السياحية</div>'; }
+}
+function agyBookForm(t) {
+  if (!t) return;
+  const card = document.querySelector(`.agy-card[data-agy="${t.id}"]`); if (!card) return;
+  const body = card.querySelector('.agy-body');
+  body.innerHTML = `<h4>📩 احجز: ${escH(t.title)}</h4>
+    <div class="agy-prices"><span class="a">🧑 بالغ: ${money(t.adult_price_dzd)}</span><span class="c">🧒 طفل: ${money(t.child_price_dzd)}</span></div>
+    <div class="agy-form">
+      <input id="agyN" maxlength="60" placeholder="الاسم واللقب">
+      <input id="agyP" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+      <input id="agyA" type="number" min="1" max="20" value="1" placeholder="عدد البالغين">
+      <input id="agyC" type="number" min="0" max="20" value="0" placeholder="عدد الأطفال">
+      <input id="agyNote" maxlength="200" placeholder="ملاحظة (اختياري)">
+      <button class="agy-book" type="button" id="agySend">📩 إرسال الحجز للإدارة</button>
+      <div class="msg" id="agyMsg">🔒 المنصة وسيط محميّ: حجزك يصل الإدارة أولاً — دون كشف أي رقم — ثم تتواصل معك لتأكيد الرحلة.</div>
+    </div>`;
+  document.getElementById('agySend').onclick = async () => {
+    const m = document.getElementById('agyMsg'); m.className = 'msg'; m.textContent = '⏳ جارٍ الإرسال…';
+    try {
+      const d = await api('agency/book', { json: { trip_id: t.id, name: document.getElementById('agyN').value, phone: document.getElementById('agyP').value, adults: Number(document.getElementById('agyA').value) || 1, children: Number(document.getElementById('agyC').value) || 0, note: document.getElementById('agyNote').value } });
+      m.className = 'msg ok'; m.textContent = `✅ تم إرسال حجزك برقم ${d.ref}\n💰 التقدير: ${money(d.total_dzd)}\n📩 ستتواصل معك إدارة Theniet Go لتأكيد الرحلة.`;
+      if (window.thInstallPrompt) window.thInstallPrompt();
+    } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+  };
+}
+loadAgencyTrips();
+
+// نافذة رفع صورة المداد
+let MD_IMG = null;
+const mdBox = id => document.getElementById(id);
+function mdRenderPrev() {
+  const box = mdBox('mdPrev'); box.innerHTML = '';
+  if (!MD_IMG) return;
+  const item = document.createElement('div'); item.className = 'prev-item';
+  const img = document.createElement('img'); img.src = URL.createObjectURL(MD_IMG);
+  const rm = document.createElement('button'); rm.type = 'button'; rm.textContent = '✕';
+  rm.onclick = () => { MD_IMG = null; mdRenderPrev(); };
+  item.append(img, rm); box.append(item);
+}
+document.getElementById('medadAdd').onclick = () => {
+  MD_IMG = null; mdRenderPrev();
+  mdBox('mdName').value = ''; mdBox('mdCaption').value = '';
+  const m = mdBox('mdMsg'); m.className = 'msg'; m.textContent = '';
+  mdBox('mdFile').value = '';
+  mdBox('mdModal').classList.remove('hide');
+};
+document.getElementById('mdClose').onclick = () => mdBox('mdModal').classList.add('hide');
+document.getElementById('mdModal').addEventListener('click', e => { if (e.target === mdBox('mdModal')) mdBox('mdModal').classList.add('hide'); });
+document.getElementById('mdFile').onchange = async e => {
+  const f = [...e.target.files][0];
+  if (!f) return;
+  try { MD_IMG = await compressImage(f); } catch { const m = mdBox('mdMsg'); m.className = 'msg err'; m.textContent = 'ملف الصورة غير صالح'; return; }
+  e.target.value = ''; mdRenderPrev();
+};
+document.getElementById('mdSend').onclick = async () => {
+  const m = mdBox('mdMsg');
+  const name = mdBox('mdName').value.trim();
+  if (name.length < 2) { m.className = 'msg err'; m.textContent = 'اكتب اسمك'; return; }
+  if (!MD_IMG) { m.className = 'msg err'; m.textContent = 'أضف صورة من هاتفك أولاً'; return; }
+  const btn = document.getElementById('mdSend'); btn.disabled = true;
+  m.className = 'msg'; m.textContent = '⏳ جارٍ إرسال الصورة…';
+  try {
+    const fd = new FormData();
+    fd.append('visitor_name', name);
+    fd.append('caption', mdBox('mdCaption').value.trim());
+    fd.append('medad', MD_IMG, 'medad.jpg');
+    const d = await api('medad/submit', { body: fd });
+    m.className = 'msg ok'; m.textContent = `✅ تم استلام صورتك برقم ${d.ref} — ستراجعها الإدارة وتُنشر بعد الاعتماد 🌲`;
+    if (window.thInstallPrompt) window.thInstallPrompt();
+    MD_IMG = null; mdRenderPrev(); mdBox('mdName').value = ''; mdBox('mdCaption').value = '';
+  } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+  btn.disabled = false;
+};
 </script>
+<script src="/js/global-search.js" defer></script>
+<script src="/js/install-bubble.js" defer></script>
 </body>
 </html>

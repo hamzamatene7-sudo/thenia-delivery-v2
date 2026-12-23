@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>إدارة VIP و go rasidi — matene</title>
+  <title>إدارة VIP و go rasidi — Theniet Go</title>
   <style>
     *{box-sizing:border-box}
     body{margin:0;padding:14px;background:#0b0f17;color:#eef2f8;font-family:system-ui,Tahoma,sans-serif;line-height:1.5}
@@ -74,7 +74,7 @@
 
   <script>
     const $ = id => document.getElementById(id);
-    let tok = localStorage.getItem('matene_admin_tok') || '';
+    let tok = localStorage.getItem('theniet_admin_tok') || '';
     const toast = t => { const m = $('msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(m._t); m._t = setTimeout(() => m.style.display = 'none', 3500); };
 
     async function api(path, body) {
@@ -91,11 +91,11 @@
         const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: $('pwd').value }) });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) { $('loginErr').textContent = d.error || 'كلمة السر غير صحيحة'; return; }
-        tok = d.token; localStorage.setItem('matene_admin_tok', tok); $('loginErr').textContent = ''; showPanel();
+        tok = d.token; localStorage.setItem('theniet_admin_tok', tok); $('loginErr').textContent = ''; showPanel();
       } catch (e) { $('loginErr').textContent = 'خطأ اتصال: ' + e.message; }
     }
 
-    function logout() { tok = ''; localStorage.removeItem('matene_admin_tok'); $('panel').style.display = 'none'; $('loginBox').style.display = 'block'; }
+    function logout() { tok = ''; localStorage.removeItem('theniet_admin_tok'); $('panel').style.display = 'none'; $('loginBox').style.display = 'block'; }
     function showPanel() { $('loginBox').style.display = 'none'; $('panel').style.display = 'block'; loadAll(); }
 
     async function loadAll() {

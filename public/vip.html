@@ -3,7 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>حسابي VIP و go rasidi — matene</title>
+  <title>حسابي VIP و go rasidi — Theniet Go</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0a0f0d">
+  <link rel="apple-touch-icon" href="/icons/icon.svg">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Theniet Go">
   <style>
     *{box-sizing:border-box}
     body{margin:0;padding:14px;background:#0b0f17;color:#eef2f8;font-family:system-ui,Tahoma,sans-serif;line-height:1.5}
@@ -35,12 +42,12 @@
   <main class="wrap">
     <div id="loginCard" class="card">
       <div class="brand">
-        <img src="/logo.png" alt="matene" onerror="this.style.display='none'">
+        <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
         <h1>حسابي VIP — go rasidi</h1>
         <small>تعبئة فليكسي، ADSL، وباقات رقمية برصيدك</small>
       </div>
       <input id="phone" class="ltr" type="tel" inputmode="tel" placeholder="رقم هاتفك (05 / 06 / 07...)">
-      <input id="pin" class="ltr" type="password" placeholder="كود الحساب من محل matene">
+      <input id="pin" class="ltr" type="password" placeholder="كود الحساب من محل Theniet Go">
       <button id="btnIn" onclick="enter()">دخول للحساب</button>
       <div id="msg"></div>
     </div>
@@ -123,7 +130,7 @@
         const d = await r.json().catch(() => ({}));
         if (!r.ok) return showBox($('msg'), d.error || 'تعذّر الدخول', 'err');
         me = { phone, pin };
-        sessionStorage.setItem('matene_vip_me', JSON.stringify(me));
+        sessionStorage.setItem('theniet_vip_me', JSON.stringify(me));
         await loadCatalog();
         renderMe(d);
         $('loginCard').style.display = 'none';
@@ -191,16 +198,17 @@
     }
 
     function exitAcc() {
-      me = null; sessionStorage.removeItem('matene_vip_me');
+      me = null; sessionStorage.removeItem('theniet_vip_me');
       $('app').style.display = 'none'; $('loginCard').style.display = 'block';
     }
 
     try {
-      const saved = JSON.parse(sessionStorage.getItem('matene_vip_me') || 'null');
+      const saved = JSON.parse(sessionStorage.getItem('theniet_vip_me') || 'null');
       if (saved && saved.phone && saved.pin) {
         $('phone').value = saved.phone; $('pin').value = saved.pin; enter();
       }
     } catch {}
   </script>
+  <script src="/js/install-bubble.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كراء البلاي ستيشن — Theniet Go</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0a0f0d; --card:rgba(255,255,255,.045); --line:rgba(212,175,55,.22); --gold:#d4af37; --gold2:#f5d76e; --txt:#f4f4f0; --mut:#9aa8a0; }
+  * { box-sizing: border-box; }
+  html { overflow-x: hidden; }
+  body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; overflow-x: hidden; max-width: 100%; }
+  header.top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(10,15,13,.82); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+  header.top b { color: var(--gold2); }
+  header.top a { color: var(--txt); text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  main { max-width: 520px; margin: 0 auto; padding: 16px 14px 40px; }
+  .page-head { text-align: center; margin: 18px 0 4px; }
+  .page-head .ico { font-size: 40px; }
+  h1.brand { margin: 6px 0 2px; font-size: 22px; font-weight: 900; }
+  .brand-sub { color: var(--mut); font-size: 13.5px; }
+  .card2 { border: 1px solid var(--line); border-radius: 16px; background: var(--card); backdrop-filter: blur(10px); padding: 16px; margin: 14px 0; }
+  .card2 h3 { margin: 0 0 10px; color: var(--gold2); font-size: 17px; }
+  input, select, textarea, button { font-family: inherit; font-size: 15px; }
+  .card2 input, .card2 select, .card2 textarea { width: 100%; padding: 11px 12px; margin-top: 7px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: var(--txt); }
+  .card2 label { display: block; margin-top: 10px; font-size: 13px; color: var(--mut); }
+  .btn-g { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 12px; font-weight: 800; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .btn-o { width: 100%; margin-top: 8px; padding: 11px; border: 1px solid var(--line); border-radius: 12px; font-weight: 700; cursor: pointer; background: transparent; color: var(--txt); }
+  .msg2 { margin-top: 10px; font-size: 13.5px; color: var(--mut); white-space: pre-line; }
+  .msg2.ok { color: #34d399; } .msg2.err { color: #f87171; }
+  .pill-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .pill { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; color: var(--gold2); }
+  .p-item { border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .p-item b { color: var(--gold2); }
+  .p-item .ref { font-size: 12px; color: var(--mut); direction: ltr; display: inline-block; }
+  .p-item .price { color: #34d399; font-weight: 800; }
+</style>
+</head>
+<body>
+<header class="top">
+  <b>🎮 كراء البلاي ستيشن</b>
+  <a href="/">🏠 الرئيسية</a>
+</header>
+<main>
+  <div class="page-head">
+    <div class="ico">🎮</div>
+    <h1 class="brand">كراء البلاي ستيشن PS4 / PS5</h1>
+    <div class="brand-sub">Theniet Go — خدمات إلكترونية ثنية الحد</div>
+  </div>
+
+  <div class="card2">
+    <h3>🎮 الأجهزة المتوفرة الآن</h3>
+    <div id="ps-list" class="msg2">⏳ جاري التحميل…</div>
+    <div class="pill-row" id="ps-games"></div>
+  </div>
+
+  <div class="card2">
+    <h3>⚡ حجز سريع</h3>
+    <label>الجهاز</label><select id="ps-sel"></select>
+    <label>عدد الساعات</label><input id="ps-h" type="number" min="1" max="6" value="1">
+    <label>اللعبة المرغوبة (اختياري)</label><input id="ps-g" maxlength="60" placeholder="مثال: FIFA 25">
+    <label>الاسم</label><input id="ps-n" maxlength="60" placeholder="اسمك">
+    <label>الهاتف</label><input id="ps-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+    <div class="msg2" id="ps-price"></div>
+    <button class="btn-g" id="ps-go" type="button">🎫 احجز الآن — وصل برقم تسلسلي</button>
+    <div class="msg2" id="ps-msg"></div>
+    <div id="ps-receipt"></div>
+  </div>
+
+  <div class="card2">
+    <h3>❓ تسأل عن لعبة قبل الحجز</h3>
+    <label>الاسم</label><input id="psq-n" maxlength="60">
+    <label>الهاتف</label><input id="psq-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+    <label>سؤالك</label><textarea id="psq-q" rows="2" maxlength="300" placeholder="هل تتوفر على لعبة…؟"></textarea>
+    <button class="btn-o" id="psq-go" type="button">📩 أرسل السؤال</button>
+    <div class="msg2" id="psq-msg"></div>
+  </div>
+</main>
+
+<script src="/js/common.js"></script>
+<script>
+const post = (p, j) => api(p, { json: j });
+
+// ===== قائمة الأجهزة + التسعير =====
+async function loadPS() {
+  try {
+    const d = await api('ps');
+    const box = $('ps-list'); box.textContent = '';
+    if (!d.consoles.length) box.textContent = 'لا توجد أجهزة مضافة بعد — قريباً.';
+    const sel = $('ps-sel'); sel.textContent = '';
+    d.consoles.forEach(c => {
+      const it = document.createElement('div');
+      it.className = 'p-item';
+      it.innerHTML = `<b>${c.label}</b> <span class="ref">${c.status === 'available' ? '🟢 متاح' : c.status === 'busy' ? '🔴 مشغول' : '🛠 صيانة'}</span><br>⏱ ${c.price_hour} دج/سا`;
+      box.append(it);
+      sel.append(new Option(`${c.label} — ${c.price_hour} دج/سا${c.status !== 'available' ? ' (مشغول)' : ''}`, c.id));
+    });
+    const games = new Set(); d.consoles.forEach(c => (c.games || []).forEach(g => games.add(g)));
+    $('ps-games').textContent = '';
+    [...games].slice(0, 12).forEach(g => { const p = document.createElement('span'); p.className = 'pill'; p.textContent = '🎮 ' + g; $('ps-games').append(p); });
+    sel.onchange = updPrice; $('ps-h').oninput = updPrice;
+    function updPrice() {
+      const c = d.consoles.find(x => x.id == sel.value);
+      $('ps-price').textContent = c ? `💰 الإجمالي التقريبي: ${c.price_hour * Math.max(1, Number($('ps-h').value) || 1)} دج` : '';
+    }
+    updPrice();
+  } catch (e) { $('ps-list').textContent = '❌ ' + e.message; }
+}
+
+$('ps-go').onclick = async () => {
+  const m = $('ps-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الحجز…';
+  try {
+    const d = await post('ps/book', { console_id: Number($('ps-sel').value), hours: Number($('ps-h').value) || 1, game: $('ps-g').value, name: $('ps-n').value, phone: $('ps-p').value });
+    m.className = 'msg2 ok'; m.textContent = '✅ تم الحجز! رقم الوصل: ' + d.ref;
+    const r = d.receipt, box = $('ps-receipt'); box.textContent = '';
+    box.className = 'card2'; box.style.borderColor = '#d4af37';
+    box.innerHTML = `<h3>🧾 وصل استلام — ${r.ref}</h3>
+      <div class="p-item"><b>${r.device}</b><br>
+      👤 ${r.name} — ${r.phone}<br>
+      ⏱ ${r.hours} ساعة${r.game ? ' · 🎮 ' + r.game : ''}<br>
+      💰 <span class="price">${r.total} دج</span><br>
+      🔢 الرقم التسلسلي: <span class="ref">${r.serial}</span></div>`;
+    box.style.display = 'block';
+    loadPS();
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+};
+
+$('psq-go').onclick = async () => {
+  const m = $('psq-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الإرسال…';
+  try {
+    await post('ps/ask', { name: $('psq-n').value, phone: $('psq-p').value, question: $('psq-q').value });
+    m.className = 'msg2 ok'; m.textContent = '✅ وصل سؤالك — سنجيبك قريباً.';
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+};
+
+loadPS();
+</script>
+<script src="/js/install-bubble.js" defer></script>
+</body>
+</html>

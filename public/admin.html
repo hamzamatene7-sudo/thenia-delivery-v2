@@ -4,15 +4,35 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>لوحة الإدارة — توصيل ثنية الحد</title>
+<title>لوحة الإدارة — Theniet Go</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/app.css">
+<style>
+  html, body { overflow-x: hidden; max-width: 100%; }
+  .upload{display:block;margin-top:6px;border:1.5px dashed var(--blue);border-radius:12px;background:#eef3fd;color:var(--blue);font-weight:800;font-size:14px;text-align:center;padding:12px;cursor:pointer}
+  .upload:hover{background:#e2ebfa}
+  .prev{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .prev-item{position:relative;width:68px;height:68px;border-radius:10px;overflow:hidden;border:1px solid #dbe3f2}
+  .prev-item img{width:100%;height:100%;object-fit:cover;display:block}
+  .prev-item button{position:absolute;top:2px;left:2px;width:20px;height:20px;border:0;border-radius:50%;background:rgba(225,29,72,.9);color:#fff;font-size:11px;cursor:pointer;line-height:1;padding:0}
+  .lic-img{max-width:190px;border-radius:10px;border:1px solid #dbe3f2;margin-top:4px;display:block;cursor:zoom-in}
+  .sec-note{font-weight:700;font-size:13px;color:var(--blue);margin:6px 0}
+  .fin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}
+  .fin-card{background:linear-gradient(135deg,#fff8ef,#fff);border:1px solid #ffe0bf;border-radius:14px;padding:12px;box-shadow:0 6px 18px rgba(255,122,0,.08)}
+  .fin-card .fi{font-size:22px}
+  .fin-card .fl{font-size:13px;font-weight:800;color:#7a4a00;margin:4px 0}
+  .fin-card .fa{font-size:20px;font-weight:800;color:var(--or)}
+  .fin-card .ft{font-size:12px;color:#8a93a8;margin-top:2px}
+  .fin-total{margin-top:8px;padding:12px;border-radius:14px;background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;font-weight:800;text-align:center;font-size:16px}
+  .dis-warn{background:#fff1f2;border:1px solid #fecdd3;border-radius:14px;padding:12px;margin-top:10px}
+  .dis-warn b{color:var(--bad)}
+</style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>window.API_BASE = '';</script>
 </head>
 <body>
-<header class="top"><b>🔒 لوحة الإدارة</b><a href="#" id="logout" class="hide">خروج</a></header>
+<header class="top"><b>🔒 لوحة الإدارة — Theniet Go</b><a href="#" id="logout" class="hide">خروج</a></header>
 <main>
  <div class="card" id="login">
   <h3>تسجيل الدخول</h3>
@@ -22,12 +42,8 @@
  </div>
  <div id="app" class="hide">
   <div class="card" id="onlineBox"></div>
-  <div class="tabs" id="tabs">
-   <button data-t="orders" class="on">📋 الطلبات</button><button data-t="hoods">🏘 الأحياء</button>
-   <button data-t="drivers">🚗 السائقون</button><button data-t="night">🌙 التجميع الليلي</button>
-   <button data-t="ps">🎮 بلاي ستيشن</button><button data-t="props">🏠 عقارات وسيارات</button><button data-t="iw">🛣️ النقل بين الولايات</button><button data-t="vtc">🚖 طاكسي خاص VTC</button><button data-t="go">💳 محفظة Go</button>
-   <button data-t="settings">⚙️ الإعدادات</button><button data-t="customers">👥 الزبائن</button>
-  </div>
+  <div class="card hide" id="recovBox"></div>
+  <div class="tabs" id="tabs"></div>
   <section id="t-orders">
    <div class="card row"><select id="fstatus"><option value="">كل الحالات</option></select><button class="btn grey" id="reload" type="button">🔄 تحديث</button></div>
    <div id="orders"></div>
@@ -66,11 +82,33 @@
    </div>
    <div class="card">
     <h3>🕵️ المشرفون (24/24)</h3>
-    <div class="msg">المشرف يتابع الطلبات ليلًا — رقم الزبون مخفي عنه (يجيب عبر الإدارة).</div>
+    <div class="msg">المشرف يتابع الطلبات ليلًا — رقم الزبون مخفي عنه (يجيب عبر الإدارة). يُسجَّل تلقائياً كل خروج/تأخر عن الرد (offline_strikes) ويُجمَّد الحساب عند تجاوز الحدّ، مع أزرار: ➕ استبدال · 🚫 حظر · 🗑️ حذف · ♻️ تصفير المخالفات.</div>
     <div class="row"><input id="svn" placeholder="اسم المشرف" style="flex:1"><input id="svp" type="tel" inputmode="numeric" placeholder="هاتف 05XXXXXXXX" style="flex:1"></div>
     <div class="msg err" id="sverr"></div>
     <button class="btn green" id="svadd" type="button">💾 إضافة مشرف</button>
     <table id="svtable"></table>
+   </div>
+  </section>
+  <section id="t-workers" class="hide">
+   <div class="card">
+    <h3>🛡️ مناوبة الليل — عمّال الطلبات (حتى 6 عمّال)</h3>
+    <div class="sec-note">يستقبل كل طلب جديد أولاً لوحة المدير العام وبوت المدير لمدة <b>دقيقة واحدة</b> (عدّاد تنازلي 01:00) — إن لم يأخذه المدير يتحوّل تلقائياً إلى العامل المناوب لليلة مع إظهار رقم الزبون الكامل.</div>
+    <div id="wk-duty" class="msg"></div>
+   </div>
+   <div class="card">
+    <h3>➕ إضافة عامل مناوب</h3>
+    <input id="wk-n" placeholder="اسم العامل">
+    <input id="wk-p" type="tel" inputmode="numeric" placeholder="الهاتف 05XXXXXXXX">
+    <input id="wk-k" placeholder="كود الدخول (6–32 حرفاً/رقماً، فريد لكل عامل)" autocomplete="off" style="direction:ltr">
+    <div class="msg err" id="wk-err"></div>
+    <button class="btn green" id="wk-add" type="button">💾 إضافة العامل</button>
+   </div>
+   <div class="card"><h3>👷 العمّال المناوبون</h3><table id="wk-table"></table></div>
+   <div class="card">
+    <h3>📅 جدول المناوبة (7 ليالٍ قادمة)</h3>
+    <div class="sec-note">عامل واحد فقط يستقبل الطلبات كل ليلة. يمكنك تبديل مناوب أي ليلة يدوياً، أو إعادتها للدوران التلقائي.</div>
+    <div class="row"><input id="wk-ov-date" type="date"><select id="wk-ov-worker" style="flex:1"></select><button class="btn blue" id="wk-ov-save" type="button">🔁 تبديل</button><button class="btn grey" id="wk-ov-clear" type="button">↺ تلقائي</button></div>
+    <table id="wk-roster"></table>
    </div>
   </section>
   <section id="t-night" class="hide">
@@ -107,48 +145,125 @@
   </section>
   <section id="t-props" class="hide">
    <div class="card">
-    <h3>➕ إضافة إعلان (عقار / سيارة)</h3>
-    <select id="prk"><option value="sale_home">🏠 بيع منزل</option><option value="rent_home">🔑 كراء منزل</option><option value="rent_shop">🏪 كراء محل</option><option value="car_rent">🚗 كراء سيارة</option></select>
-    <input id="prt" placeholder="العنوان (مثال: شقة F3 حي 500 مسكن)">
-    <input id="prdet" placeholder="التفاصيل (اختياري)">
-    <div class="row"><input id="prprice" type="number" min="0" placeholder="السعر (دج)"><input id="prph" type="tel" inputmode="numeric" placeholder="هاتف التواصل 05XXXXXXXX"></div>
-    <div class="msg err" id="prerr"></div>
-    <button class="btn green" id="pradd" type="button">💾 نشر الإعلان (MTN-XXXX)</button>
+    <h3>📏 سعر الكيلومتر الإضافي المعتمد (دج/كم)</h3>
+    <div class="sec-note">يُعتمد على الزبون عند تجاوز الكيلومتراج المحدود في كراء السيارات — يظهر تلقائياً لأصحاب السيارات والزوّار.</div>
+    <div class="row"><input id="apKmx" type="number" min="0" step="any" placeholder="مثال: 50" style="flex:1"><button class="btn green" id="apKmxSave" type="button">💾 حفظ السعر</button></div>
+    <div class="msg err" id="apKmxErr"></div>
    </div>
-   <div class="card"><h3>📢 الإعلانات</h3><table id="prtable"></table></div>
-   <div class="card"><h3>👁️ طلبات المعاينة</h3><table id="prreqs"></table></div>
+   <div class="card">
+    <h3 id="ap-h">➕ إضافة عقار / سيارة — اعتماد ونشر</h3>
+    <label class="l" for="apKind">الفئة</label>
+    <select id="apKind">
+     <option value="sale_home">🏠 بيع سكن</option>
+     <option value="rent_home">🔑 كراء سكن</option>
+     <option value="rent_shop">🏪 كراء محل</option>
+     <option value="car_rent">🚗 كراء سيارة</option>
+    </select>
+    <input id="apTitle" placeholder="عنوان العرض (مثال: شقة F3 حي 500 مسكن)">
+    <input id="apDetails" placeholder="التفاصيل (اختياري)">
+    <input id="apLoc" placeholder="الموقع الدقيق في ثنية الحد">
+    <!-- سكن (بيع / كراء) -->
+    <div data-g="sale_home rent_home">
+     <div class="row"><input id="apArea" type="number" min="0" placeholder="المساحة (م²)">
+      <select id="apRooms"><option value="">— عدد الغرف —</option><option value="F2">F2</option><option value="F3">F3</option><option value="F4">F4</option><option value="F5">F5</option><option value="فيلا">فيلا</option></select></div>
+     <input id="apFloor" maxlength="20" placeholder="الطابق (مثال: الطابق 2 / أرضي)">
+    </div>
+    <!-- محل تجاري -->
+    <div data-g="rent_shop">
+     <div class="row"><input id="apShopArea" type="number" min="0" placeholder="المساحة (م²)"><input id="apFront" type="number" min="0" step="any" placeholder="طول الواجهة (م)"></div>
+    </div>
+    <!-- المرافق / التجهيزات -->
+    <div data-g="sale_home rent_home rent_shop">
+     <label class="l">المرافق / التجهيزات</label>
+     <div class="row" id="apAmens"></div>
+    </div>
+    <!-- كراء سيارة -->
+    <div data-g="car_rent" class="hide">
+     <div class="row"><input id="apModel" maxlength="80" placeholder="نوع وطراز السيارة (Renault Symbol / Clio 4 / Seat Ibiza)"><input id="apYear" type="number" min="1980" max="2100" placeholder="السنة"></div>
+     <div class="row"><select id="apFuel"><option value="petrol">⛽ بنزين</option><option value="diesel">🛢 مازوت</option></select><select id="apAc"><option value="1">❄️ مكيّف</option><option value="0">بدون مكيّف</option></select></div>
+     <label class="l" for="apMileage">نظام الكيلومتراج المسموح</label>
+     <select id="apMileage"><option value="unlimited">مفتوح (غير محدود)</option><option value="limited">محدود بـ عدد كم/يوم</option></select>
+     <input id="apKmday" type="number" min="0" placeholder="عدد الكيلومترات في اليوم (كم/يوم)" class="hide">
+     <div class="row"><input id="apMinAge" type="number" min="18" max="80" placeholder="السن الأدنى للسائق"><input id="apMinLic" type="number" min="0" max="40" placeholder="أقدمية رخصة السياقة (سنوات)"></div>
+     <input id="apCaution" type="number" min="0" placeholder="قيمة الضمان Caution (دج)">
+     <label class="l" style="font-weight:400"><input id="apAvail" type="checkbox" checked style="width:auto"> 🟢 متاحة للكراء الآن</label>
+    </div>
+    <label class="l">📸 صور من الداخل (من الهاتف)</label>
+    <label class="upload" for="apIn">📷 رفع صور من الهاتف (الداخل) — ضغط ومعاينة تلقائية</label>
+    <input id="apIn" type="file" accept="image/*" multiple class="hide">
+    <div class="prev" id="apInPrev"></div>
+    <label class="l">📸 صور من الخارج (من الهاتف)</label>
+    <label class="upload" for="apOut">📷 رفع صور من الهاتف (الخارج)</label>
+    <input id="apOut" type="file" accept="image/*" multiple class="hide">
+    <div class="prev" id="apOutPrev"></div>
+    <div class="row"><input id="apLat" type="number" step="any" placeholder="خط العرض lat"><input id="apLng" type="number" step="any" placeholder="خط الطول lng"></div>
+    <div class="msg">اضغط على الخريطة لتعبئة إحداثيات الموقع تلقائياً 👇</div>
+    <div id="apMap" class="mapbox"></div>
+    <input id="apMapUrl" style="direction:ltr" placeholder="رابط خريطة إضافي (اختياري) https://maps.google.com/…">
+    <div class="row"><input id="apPrice" type="number" min="0" placeholder="السعر (دج)"><input id="apComm" type="number" min="0" placeholder="عمولة المنصة المتفق عليها (دج)"></div>
+    <label class="l" style="font-weight:400"><input id="apTalk" type="checkbox" style="width:auto"> 💬 السعر عند التحدث (اتركه إن لم تحدّد السعر)</label>
+    <div class="row"><input id="apOwnerName" placeholder="اسم المالك"><input id="apOwnerPhone" type="tel" inputmode="numeric" placeholder="هاتف المالك (سري) 05XXXXXXXX"></div>
+    <div class="msg err" id="apErr"></div>
+    <div class="row"><button class="btn green" id="apSave" type="button">✅ اعتماد ونشر العرض للزوّار</button><button class="btn grey hide" id="apCancel" type="button">إلغاء التعديل</button></div>
+   </div>
+   <div class="card"><h3>📢 العروض (اعتماد · تعديل · إيقاف · كود المالك)</h3><table id="apTable"></table></div>
+   <div class="card">
+    <h3>👁️ طلبات الزبائن — البيانات الكاملة للمدير فقط</h3>
+    <div class="sec-note">المدير وحده يرى اسم الزبون ورقمه الكامل وصورة رخصة السياقة وبيانات المالك — العمولة والأسرار محميّة بوساطة المنصة.</div>
+    <table id="apReqs"></table>
+   </div>
   </section>
-  <section id="t-iw" class="hide">
+  <section id="t-market" class="hide">
    <div class="card">
-    <h3>💰 نسبة عمولة الإدارة على رحلات الولايات</h3>
-    <div class="row"><input id="iwc" type="number" min="0" max="90" placeholder="النسبة % (مثال: 20)" style="flex:1"><button class="btn green" id="iwcsave" type="button">💾 حفظ النسبة</button></div>
-    <div class="msg err" id="iwcerr"></div>
+    <h3>🛍️ رواق المنشورات والسوق — اعتماد · عمولة · حذف</h3>
+    <div class="sec-note">المنشورات الواردة تُحفظ بحالة pending بانتظار اعتمادك. رقم البائع والعمولة سرّيان ولا يظهران للزوّار (يُعرضان باسم المنصة فقط).</div>
+    <table id="mkTable"></table>
    </div>
    <div class="card">
-    <h3>➕ إضافة ولاية (تسعيرة + تلاقي + انطلاق)</h3>
-    <input id="iwn" placeholder="اسم الولاية (مثال: الجزائر)">
-    <div class="row"><input id="iwp1" type="number" min="0" placeholder="ذهاب فقط (دج)"><input id="iwp2" type="number" min="0" placeholder="ثام ثام (دج)"><input id="iwp3" type="number" min="0" placeholder="تطوّل (دج)"></div>
-    <input id="iwm" placeholder="مكان التلاقي والانطلاق (مثال: أمام محطة الطابات)">
-    <input id="iwtime" placeholder="وقت الانطلاق (مثال: يوميا 05:00 و 14:00)">
-    <div class="msg err" id="iwerr"></div>
-    <button class="btn green" id="iwadd" type="button">💾 إضافة الولاية</button>
+    <h3>🛒 طلبات المشترين — البيانات الكاملة للمدير فقط</h3>
+    <div class="sec-note">المدير وحده يرى اسم ورقم المشتري. عند إشعار البائع يُرسَل باسم المنصة دون كشف بيانات المشتري (حماية العمولة).</div>
+    <table id="mkOrders"></table>
    </div>
-   <div class="card"><h3>🗺 الولايات والتسعيرات</h3><table id="iwtable"></table></div>
+  </section>
+  <section id="t-medad" class="hide">
    <div class="card">
-    <h3>🚕 سائقو سيارات الأجرة</h3>
-    <div class="msg">عند إسناد رحلة لسائق له معرّف تيليغرام، يصله تنبيه فوري على هاتفه بكل بنود التفاهم وصافي أجره.</div>
-    <input id="itn" placeholder="اسم السائق">
-    <div class="row"><input id="itp" type="tel" inputmode="numeric" placeholder="هاتف 05XXXXXXXX" style="flex:1"><input id="itc" placeholder="نوع السيارة (مثال: كليو 4)" style="flex:1"></div>
-    <input id="itt" placeholder="معرّف تيليغرام (telegram_chat_id، يبدأ بـ -100 للمجموعات)" style="direction:ltr">
-    <div class="msg err" id="iterr"></div>
-    <button class="btn green" id="itadd" type="button">💾 إضافة سائق الأجرة</button>
-    <table id="ittable"></table>
+    <h3>🌲 الحظيرة الوطنية المداد — صور الزوار (مراجعة واعتماد)</h3>
+    <div class="sec-note">الصور الواردة من الزوار تُحفظ بحالة pending بانتظار اعتمادك. لا تظهر أي صورة في بطاقة «🌲 الحظيرة الوطنية المداد — أجمل صور الزوار» بالصفحة الرئيسية إلا بعد ضغط «✅ اعتماد ونشر» هنا.</div>
+    <table id="mdTable"></table>
    </div>
-   <div class="card"><h3>🎫 حجوزات الرحلات</h3><table id="iwbookings"></table></div>
+  </section>
+  <section id="t-mdad" class="hide">
+   <div class="card">
+    <h3>🚐 رحلات الحظيرة الوطنية المداد بالدور (Queue Lock)</h3>
+    <div class="sec-note">صاحب الحافلة (BUS-XXXX / MED-XXXX) يُطلق رحلة واحدة نحو المداد من بوابة /partner. لا يمكن إطلاق رحلة ثانية حتى تمتلئ مقاعد الرحلة الحالية أو تنتهي/تُلغى — فيُفتح الدور تلقائياً. يمكنك إغلاق أي رحلة هنا.</div>
+    <table id="mdadTrips"></table>
+   </div>
+   <div class="card">
+    <h3>📨 حجوزات رحلات المداد</h3>
+    <table id="mdadBookings"></table>
+   </div>
+  </section>
+  <section id="t-agy" class="hide">
+   <div class="card">
+    <h3>✈️ الوكالات السياحية المعتمدة (AGY-XXXX)</h3>
+    <div class="sec-note">أنشئ وكالة فأحصل على كود دخول AGY-XXXX تعطيه لصاحبها، فينشر رحلاته من بوابة /partner. لا تظهر أي رحلة للزوّار إلا بعد «✅ اعتماد».</div>
+    <div class="row"><input id="agyName" placeholder="اسم الوكالة السياحية"><input id="agyPhone" type="tel" inputmode="numeric" placeholder="هاتف 05XXXXXXXX"></div>
+    <button class="btn green" id="agyAdd" type="button">➕ إنشاء وكالة</button>
+    <div class="msg err" id="agyErr"></div>
+    <table id="agyList"></table>
+   </div>
+   <div class="card">
+    <h3>🧭 رحلات الوكالات (مراجعة واعتماد)</h3>
+    <table id="agyTrips"></table>
+   </div>
+   <div class="card">
+    <h3>📨 حجوزات رحلات الوكالات — وساطة الإدارة</h3>
+    <table id="agyBookings"></table>
+   </div>
   </section>
   <section id="t-vtc" class="hide">
    <div class="card">
-    <h3>🚙 أصحاب السيارات المعتمدون (matene VTC)</h3>
+    <h3>🚙 أصحاب السيارات المعتمدون (Theniet Go VTC)</h3>
     <div class="msg">أرقامهم كاملة ظاهرة لك وللمسؤولين — مع اتصال مباشر بنقرة واحدة. عند تأكيد الدفع يصل لصاحب السيارة إشعار فوري باسم الزبون ورقمه وموعد الانطلاق وموقع GPS لبيته.</div>
     <input id="vtn" placeholder="اسم صاحب السيارة">
     <div class="row"><input id="vtp" type="tel" inputmode="numeric" placeholder="هاتف 05XXXXXXXX" style="flex:1"><input id="vtm" placeholder="نوع السيارة (مثال: كليو 4)" style="flex:1"></div>
@@ -166,6 +281,64 @@
     <div class="msg">🚨 الطلب يصلك أولاً على بوت المدير العام (سر GM_TELEGRAM_CHAT_ID) — عاين قائمة السيارات، اتصل بصاحبها، حدّد السعر مع الزبون، وعند الدفع اضغط «✅ موافق» لتبادل الأرقام تلقائياً.</div>
     <table id="vtbookings"></table>
    </div>
+   <div class="card">
+    <h3>🚖 عروض سيارات الأجرة عبر الولايات (الولايات الـ 58 + الدوائر)</h3>
+    <div class="sec-note">عروض ينشرها أصحاب سيارات الأجرة بأنفسهم من بوابة /partner وتظهر لزوّار /vtc. يمكنك إخفاء أي عرض مخالف، أو حظر رقم صاحبه عند إخلاف الوعد.</div>
+    <table id="tx58Offers"></table>
+   </div>
+   <div class="card">
+    <h3>📨 حجوزات سيارات الأجرة عبر الولايات — وساطة الإدارة</h3>
+    <div class="sec-note">الحجز يصل إلى هذه اللوحة أولاً دون كشف أي رقم للزوّار. اضغط «📤 إرسال إشعار لصاحب السيارة» لإبلاغه بوجود زبون وتأكيد الحجز، ثم «✅ تأكيد» أو «❌ إلغاء».</div>
+    <table id="tx58Bookings"></table>
+   </div>
+   <div class="card">
+    <h3>⚙️ إعدادات «العربون المحفوظ في مقر Theniet Go (ماتن)»</h3>
+    <div class="sec-note">يُحفظ العربون لدى المقر لضمان جدّية حجز رحلات سيارات الأجرة عبر الولايات: يُخصم من السعر الإجمالي عند حضور الزبون (يدفع لصاحب السيارة الباقي فقط)، ويصير تعويضاً كاملاً لصاحب السيارة عند إخلاف الموعد. عند إلغاء العربون تُقبل الحجوزات البعيدة بدون عربون.</div>
+    <button class="btn" id="tx58EnabledBtn" type="button" style="width:100%;margin-bottom:12px">…</button>
+    <label class="l" for="tx58Deposit">قيمة العربون (دج)</label>
+    <input id="tx58Deposit" type="number" min="0" placeholder="مثال: 500">
+    <label class="l" for="tx58DepCommission">عمولة المنصة على العربون (%) — تُخصم قبل تسليم مستحقات السائق في المقر</label>
+    <input id="tx58DepCommission" type="number" min="0" max="100" placeholder="مثال: 10">
+    <div class="msg err" id="tx58CfgErr"></div>
+    <button class="btn green" id="tx58CfgSave" type="button">💾 حفظ إعدادات العربون</button>
+   </div>
+   <div class="card">
+    <h3>⏱ قاعدة الـ30 دقيقة + 💼 قفل عمولة C.Go (سيارات الأجرة عبر الولايات)</h3>
+    <div class="sec-note">كل حجز رحلة عبر الولايات يصل إليك (المدير العام/الأدمن) أولاً مع عدّاد تنازلي 30:00. إن أسندتَ الطلب لسائق يدوياً من الجدول أدناه فوراً، يُسند مباشرة؛ وإن انقضت المهلة دون تدخّل يُحوَّل تلقائياً لأحد أصحاب السيارات النشطين الذين يغطّون تلك الولاية. وفي الوضع المدفوع لا يستلم السائق رقم الزبون إلا إذا كان رصيد C.Go يكفي عمولة الرحلة أو اشتراكه نشطاً.</div>
+    <label class="l" for="tx58DispatchSecs">⏱ مهلة إسناد المدير العام (بالدقائق) — بعدها تحويل تلقائي لسائق</label>
+    <input id="tx58DispatchSecs" type="number" min="1" placeholder="30">
+    <label class="l" for="tx58ChargeSecs">💼 مهلة شحن رصيد C.Go للسائق (بالدقائق) — بعدها تُحوَّل الرحلة تلقائياً لسائق آخر</label>
+    <input id="tx58ChargeSecs" type="number" min="1" placeholder="30">
+    <label class="l" for="tx58CommissionPct">💼 نسبة عمولة الرحلة على رصيد C.Go (%) — في الوضع المدفوع</label>
+    <input id="tx58CommissionPct" type="number" min="0" max="100" placeholder="10">
+    <div class="msg err" id="tx58RuleErr"></div>
+    <button class="btn green" id="tx58RuleSave" type="button">💾 حفظ إعدادات القاعدة</button>
+   </div>
+   <div class="card">
+    <h3>💼 محافظ C.Go لأصحاب سيارات الأجرة (عمولة الرحلات عبر الولايات)</h3>
+    <div class="sec-note">اشحن رصيد C.Go لصاحب السيارة لتغطية عمولة الرحلات (الوضع المدفوع)، أو فعّل/مدّد اشتراكه فيُعفى من العمولة. عند كفاية الرصيد أو الاشتراك يُفتح الطلب ويُكشف رقم الزبون للسائق تلقائياً.</div>
+    <label class="l" for="txwOffer">صاحب السيارة</label>
+    <select id="txwOffer"></select>
+    <label class="l" for="txwAmount">المبلغ (دج) — موجب للشحن وسالب للخصم</label>
+    <input id="txwAmount" type="number" step="1" placeholder="مثال: 1000 أو -300">
+    <label class="l" for="txwMonths">تمديد/تفعيل الاشتراك (بالأشهر) — اتركه فارغاً إن لم ترغب</label>
+    <input id="txwMonths" type="number" min="0" placeholder="مثال: 12">
+    <div class="msg err" id="txwErr"></div>
+    <button class="btn green" id="txwSave" type="button">💾 تنفيذ وتحديث المحفظة</button>
+    <table id="txwTable"></table>
+   </div>
+  </section>
+  <section id="t-blocked" class="hide">
+   <div class="card">
+    <h3>🚫 المحظورون (إخلاف الوعد) — حظر شامل على كل الخدمات</h3>
+    <div class="sec-note">أي رقم محظور هنا يمنع الحجز في جميع خدمات المنصة (التوصيل · سيارات الأجرة · البلاي ستيشن · العقارات · الرواق) ويُعرض لصاحبه سبب الحظر مع خانة تقديم توضيح. يمكنك إلغاء الحظر يدوياً.</div>
+    <table id="blkTable"></table>
+   </div>
+   <div class="card">
+    <h3>✍️ طلبات المراجعة (توضيح / إعادة القبول)</h3>
+    <div class="sec-note">يقرأ المدير تبرير المحظور ويملك زرّين: «✅ قبول وإلغاء الحظر» أو «❌ رفض الطلب».</div>
+    <table id="blkAppeals"></table>
+   </div>
   </section>
   <section id="t-go" class="hide">
    <div class="card">
@@ -178,12 +351,246 @@
    <div class="card"><h3>💳 البطاقات</h3><table id="gotable"></table></div>
    <div class="card"><h3>⚡ طلبات شحن الرصيد</h3><table id="goreqs"></table></div>
    <div class="card"><h3>🏪 المحلات المتعاقدة (SHP-XXXX)</h3><table id="goshops"></table></div>
+   <div class="card">
+    <h3>👑 عروض وتخفيضات محلات VIP (PROMO) — مراجعة واعتماد</h3>
+    <div class="sec-note">لا يظهر أي عرض في قسم «👑 عروض وتخفيضات محلات VIP في ثنية الحد» بالصفحة الرئيسية إلا بعد اعتمادك هنا، وبشرط أن يكون المحل مشتركاً في VIP (is_vip = 1).</div>
+    <table id="promoTable"></table>
+   </div>
+   <div class="card">
+    <h3>🛒 طلبات عروض VIP مع التوصيل — البيانات الكاملة للمدير فقط</h3>
+    <div class="sec-note">المدير وحده يرى اسم ورقم الزبون والعنوان. عند إشعار المحل يُرسَل باسم المنصة حفاظاً على العمولة.</div>
+    <table id="promoOrders"></table>
+   </div>
+   <div class="card">
+    <h3>⭐ طلبات اشتراك باقة VIP للمحلات</h3>
+    <div class="sec-note">طلبات المحلات غير المشتركة الراغبة بالظهور في واجهة VIP — الموافقة تُفعّل اشتراك المحل تلقائياً.</div>
+    <table id="vipReqs"></table>
+   </div>
+   <div class="card">
+    <h3>🏦 عهدة مقر Theniet Go (ماتن) — مبالغ السلع المدفوعة برصيد Go</h3>
+    <div class="sec-note">مبالغ سلع دفعت مسبقاً برصيد Go (استلام من المحل/البائع) — تُسلّم لأصحابها نقداً من مقر Theniet Go (ماتن). اضغط «✅ تم التسليم» بعد دفع المبلغ لصاحبه.</div>
+    <div class="msg" id="custodyTot"></div>
+    <table id="custodyTable"></table>
+   </div>
+  </section>
+  <section id="t-agents" class="hide">
+   <div class="card">
+    <h3>🧑‍💼 مندوب «رصيد Go» والتحصيل الأسبوعي</h3>
+    <div class="sec-note">حساب مخصّص يدخل بكوده من بوابة /partner — يشحن أرصدة المحلات والزبائن (GO-XXXXXX) ويؤكّد استلام المبالغ الأسبوعية من المحلات، مع إشعار فوري للمدير العام بعد كل عملية.</div>
+    <input id="ag-n" placeholder="اسم المندوب">
+    <input id="ag-p" type="tel" inputmode="numeric" placeholder="الهاتف (اختياري) 05XXXXXXXX">
+    <div class="msg">اتركه فارغاً لتوليد كود تلقائي بالشكل AGT-XXXX.</div>
+    <div class="msg err" id="ag-err"></div>
+    <button class="btn green" id="ag-add" type="button">💾 إضافة المندوب</button>
+    <table id="ag-table"></table>
+   </div>
+   <div class="card">
+    <h3>💰 جدول التحصيل الأسبوعي من المحلات</h3>
+    <div class="sec-note" id="ag-week"></div>
+    <table id="ag-collect"></table>
+   </div>
+   <div class="card">
+    <h3>📋 سجل عمليات المندوب (شحن · تحصيل)</h3>
+    <table id="ag-log"></table>
+   </div>
+  </section>
+  <section id="t-free" class="hide">
+   <div class="card">
+    <h3>🎁 إدارة مجانية النشر والعروض الترويجية</h3>
+    <div class="sec-note">تحكّم فوري: عند تفعيل النشر المجاني يُسمح لأصحاب المحلات والمعلنين بالنشر فوراً دون اشتراك ودون خصم أي دينار من «رصيد Go»، وتظهر لهم شارة خضراء «🎁 النشر مجاني حالياً هدية من إدارة Theniet Go». عند إعادة الزرّ إلى الوضع المدفوع يعود النظام تلقائياً للأسبوع المجاني ثم خصم 100 دج أو الاشتراك.</div>
+    <div id="freeBox"></div>
+   </div>
+  </section>
+  <section id="t-cam" class="hide">
+   <div class="card">
+    <h3>📸 مُصوّر المنصة المحترف (CAM-XXXX)</h3>
+    <div class="sec-note">أضف اسم ورقم هاتف المصوّر المعتمد — يُولّد النظام كود دخوله تلقائياً بالشكل CAM-XXXX ليدخل به من بوابة /partner، فيستلم طلبات التصوير ويرفع صور المحلات الاحترافية.</div>
+    <input id="cam-name" maxlength="60" placeholder="اسم المصوّر">
+    <input id="cam-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="هاتف المصوّر 05XXXXXXXX">
+    <input id="cam-code" style="direction:ltr" placeholder="الكود (اختياري — اتركه فارغاً للتوليد التلقائي CAM-XXXX)">
+    <div class="msg err" id="cam-err"></div>
+    <button class="btn green" id="cam-add" type="button">💾 إضافة المصوّر</button>
+    <table id="cam-table"></table>
+   </div>
+   <div class="card">
+    <h3>📩 طلبات التصوير الواردة من التجار</h3>
+    <div class="sec-note">كل طلب يُرسل تلقائياً إلى المصوّر المعتمد وإلى الإدارة مع موقع GPS واسم الشارع ورقم التاجر.</div>
+    <table id="cam-reqs"></table>
+   </div>
+  </section>
+  <section id="t-phm" class="hide">
+   <div class="card">
+    <h3>💊 أكواد الصيدليات المناوبة (PHM-XXXX)</h3>
+    <div class="sec-note">كل صيدلية تدخل بكودها من بوابة /partner، تحدّد اسم شارعها وتثبّت موقعها مرة واحدة، ثم تفعّل مناوبتها فتظهر تلقائياً في بطاقة «الصيدلية المناوبة الليلة» بالصفحة الرئيسية وتختفي عند انتهاء الوقت.</div>
+    <input id="phm-name" maxlength="80" placeholder="اسم الصيدلية">
+    <input id="phm-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="هاتف الصيدلية (اختياري) 05XXXXXXXX">
+    <input id="phm-street" maxlength="160" placeholder="اسم الشارع (اختياري — يثبّته الصيدلي عند أول دخول)">
+    <input id="phm-code" style="direction:ltr" placeholder="الكود (اختياري — اتركه فارغاً للتوليد التلقائي PHM-XXXX)">
+    <div class="msg err" id="phm-err"></div>
+    <button class="btn green" id="phm-add" type="button">💾 إضافة الصيدلية</button>
+    <table id="phm-table"></table>
+   </div>
+  </section>
+  <section id="t-bus" class="hide">
+   <div class="card">
+    <h3>🚌 أكواد الحافلات وسيارات الأجرة الجماعية (BUS-XXXX)</h3>
+    <div class="sec-note">كل سائق يدخل بكوده من بوابة /partner، يختار الوجهة وساعة الانطلاق ويضغط «موجود في المحطة — جاهز للانطلاق» فيظهر فوراً في جدول الرحلات المباشر بالصفحة الرئيسية.</div>
+    <input id="bus-name" maxlength="60" placeholder="اسم السائق / الناقل">
+    <input id="bus-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="هاتف السائق (اختياري) 05XXXXXXXX">
+    <select id="bus-vtype"><option value="bus">🚌 حافلة</option><option value="taxi">🚕 سيارة أجرة جماعية</option></select>
+    <input id="bus-code" style="direction:ltr" placeholder="الكود (اختياري — اتركه فارغاً للتوليد التلقائي BUS-XXXX)">
+    <div class="msg err" id="bus-err"></div>
+    <button class="btn green" id="bus-add" type="button">💾 إضافة السائق</button>
+    <table id="bus-table"></table>
+   </div>
+  </section>
+  <section id="t-sourcing" class="hide">
+   <div class="card">
+    <h3>⚙️ إعدادات خدمة التوريد «🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك!»</h3>
+    <div class="sec-note">اختر وضع الدفع للزبون عند طلب سلعة غير متوفرة: 🟢 كوموندي مجاناً (بلا دفع مسبق) أو 💳 دفع ضمان مسبق يُقتطع من «رصيد Go» ويُرجَع تلقائياً إن أعلنت الإدارة أن السلعة مفقودة.</div>
+    <label class="l" for="srqPayMode">وضع الدفع للزبون</label>
+    <select id="srqPayMode"><option value="free">🟢 كوموندي مجاناً (بلا ضمان)</option><option value="deposit">💳 دفع ضمان مسبق من رصيد Go</option></select>
+    <label class="l" for="srqDeposit">قيمة الضمان المسبق (دج) — تُطبَّق فقط في وضع الضمان</label>
+    <input id="srqDeposit" type="number" min="0" placeholder="مثال: 200">
+    <div class="msg err" id="srqCfgErr"></div>
+    <button class="btn green" id="srqCfgSave" type="button">💾 حفظ إعدادات الخدمة</button>
+   </div>
+   <div class="card">
+    <h3>📨 طلبات الزبائن «مالقيتش حاجتك؟» — مراجعة المدير</h3>
+    <div class="sec-note">تصل الطلبات أولاً للمدير (⏳ بانتظار الموافقة) ولا تظهر لأي محل قبلها. بعد ✅ الموافقة تُوجَّه تلقائياً لمحلات التخصص المطلوب فيضغط صاحبها «🙋 متوفرة عندي» وتُولَّد رسالة التبشير. زرّ ↩️ «السلعة مفقودة» يُرجَع الضمان لرصيد Go للزبون أوتوماتيكياً.</div>
+    <div class="msg" id="srqCount"></div>
+    <table id="srqTable"></table>
+   </div>
+  </section>
+  <section id="t-cgo" class="hide">
+   <div class="card">
+    <h3>💼 محفظة التجار المغلقة «رصيد C.Go» (CGO-XXXX)</h3>
+    <div class="sec-note">رصيد تجاري مغلق مخصّص <b>للاشتراكات · ترقية الإعلانات VIP/Promo · رسوم النشر فقط</b> — منفصل تماماً عن «رصيد Go» ويُمنع استخدامه في التوصيل/الشراء أو سحبه نقداً. كل حركة تُشعر بوت المدير فوراً، وميزة 🎁 C.Go Bonus تمنح +100 دج تلقائياً كل 10 طلبيات ناجحة.</div>
+    <label class="l" for="cgoShop">المحل</label>
+    <select id="cgoShop"></select>
+    <label class="l" for="cgoKind">نوع العملية</label>
+    <select id="cgoKind"></select>
+    <label class="l" for="cgoAmount">المبلغ (دج) — موجب للشحن وسالب للخصم</label>
+    <input id="cgoAmount" type="number" step="1" placeholder="مثال: 1500 أو -500">
+    <div class="row"><input id="cgoMonths" type="number" min="1" max="36" value="12" placeholder="عدد أشهر الاشتراك"><input id="cgoPlan" placeholder="اسم الباقة (اختياري)"></div>
+    <input id="cgoReason" placeholder="ملاحظة / سبب العملية (اختياري)">
+    <div class="msg err" id="cgoErr"></div>
+    <button class="btn green" id="cgoSave" type="button">💾 تنفيذ وتحديث الرصيد التجاري</button>
+   </div>
+   <div class="card"><h3>💳 محافظ التجار</h3><table id="cgoTable"></table></div>
+   <div class="card"><h3>📋 آخر حركات دفتر C.Go</h3><table id="cgoLedger"></table></div>
   </section>
   <section id="t-settings" class="hide"><div class="card" id="sbox"></div></section>
+  <section id="t-finance" class="hide">
+   <div class="card">
+    <h3>📊 المداخيل وتقسيم الأرباح اليومية</h3>
+    <div class="sec-note">صافي أرباح المنصة اليوم من كل قسم على حدة — حتى تعرف أي خدمة هي الأكثر نجاحاً.</div>
+    <div class="fin-grid" id="finSections"></div>
+    <div class="fin-total" id="finTotal"></div>
+   </div>
+   <div class="card">
+    <h3>🧮 حاسبة توزيع الأرباح العادلة (حصة المدير أولاً ثم المشرفون)</h3>
+    <div class="sec-note">إجمالي أرباح اليوم − حصة المدير العام الثابتة = المبلغ المتبقي، يُقسَّم بالتساوي على المشرفين النشطين المنضبطين.</div>
+    <div class="row">
+     <label class="l" for="finShare">🛡️ حصة المدير العام الثابتة (دج)</label>
+     <input id="finShare" type="number" min="0" step="1" value="3000" style="max-width:180px">
+     <button class="btn green" id="finSave" type="button">💾 حفظ وتوزيع</button>
+    </div>
+    <div id="finCalc" class="msg"></div>
+    <table id="finAdmins"></table>
+    <div class="msg" id="finSaved"></div>
+   </div>
+   <div class="card">
+    <h3>🚨 تنبيه رقابة انضباط المشرفين (المجمّدون تلقائياً)</h3>
+    <div class="sec-note">عند تجاوز المشرف حدّ الخروج/التأخر عن الرد (افتراضياً 3 مرات) يتجمّد حسابه ويظهر هنا مع أزرار فورية.</div>
+    <div id="finFrozen"></div>
+   </div>
+  </section>
+  <section id="t-directory" class="hide">
+   <div class="card">
+    <h3>📇 دليل الزبائن والشركاء الشامل</h3>
+    <div class="sec-note">قائمة موحّدة قابلة للبحث: الاسم واللقب، رقم الهاتف الكامل، والصفة (زبون · صاحب محل · سائق توصيل · سائق طاكسي ولايات · وكالة سياحية · مصوّر · وغيرهم).</div>
+    <div class="row"><input id="dirQ" placeholder="ابحث بالاسم أو الهاتف أو الكود…" style="flex:1"><button class="btn blue" id="dirGo" type="button">🔍 بحث</button></div>
+    <div class="msg" id="dirCount"></div>
+    <table id="dirTable"></table>
+   </div>
+  </section>
   <section id="t-customers" class="hide"><div class="card"><table id="ctable"></table></div></section>
+  <section id="t-partners" class="hide">
+   <div class="card">
+    <h3>⚠️ تنبيهات استرجاع الكود (شريك أخطأ في الكود وطلب استرجاعه)</h3>
+    <div class="sec-note">تصل هنا فوراً كل حالة يُخطئ فيها الشريك بالكود 3 مرات أو يضغط «🔑 نسيت كودي؟» — تظهر بياناته وكوده المسجّل، وبجانبه زرّ 📲 إرسال الكود على رقمه (واتساب).</div>
+    <div class="msg" id="ptRecovCount"></div>
+    <table id="ptRecov"></table>
+   </div>
+   <div class="card">
+    <h3>🤝 الشركاء والحسابات المسجّلة (بوابة «ادخل معنا»)</h3>
+    <div class="sec-note">كل حساب أنشأ نفسه من بوابة «🤝 ادخل معنا» يصل هنا فوراً بشارة <b>🆕 حساب جديد تحت المراقبة</b> مع رقم الهاتف والموقع (إن وُجد) ليتحقق المدير من جدّيته. يملك المدير العام والمشرفون 🚫 حظر/❄️ تجميد الحساب لمنع الحسابات غير الجدّية أو ✅ إعادة تفعيله.</div>
+    <div class="msg" id="ptCount"></div>
+    <table id="ptSignups"></table>
+   </div>
+   <div class="card">
+    <h3>🏪 محلات SHP-XXXX المتعاقدة</h3>
+    <div class="sec-note">حسابات المحلات (صاحب محل / بيتزيريا) مع تخصصها وحالة التجميد. تجميد المحل يمنع صاحبه من الدخول والنشر.</div>
+    <table id="ptShops"></table>
+   </div>
+  </section>
+  <section id="t-debts" class="hide">
+   <div class="card">
+    <h3>📒 سجل الديون والمستحقات (شحال نسال لكل محل وحساب)</h3>
+    <div class="sec-note">كل الحسابات والمحلات المدينين للمنصة: سلفة سلفلي (حتى 100 دج)، العمولات المتراكمة، والمستحقات الأسبوعية. اضغط «✅ تأكيد التسديد» لتصفير دين أي حساب بعد الدفع الفعلي في مقر Theniet Go (ماتن).</div>
+    <div class="msg" id="dbTotals"></div>
+    <table id="dbTable"></table>
+   </div>
+   <div class="card">
+    <h3>📜 آخر عمليات التسديد</h3>
+    <div class="sec-note">سجلّ بصيغة مقروءة لكل عملية تأكيد تسديد نفّذها المدير العام (تصفير دين حساب بعد قبض المبلغ).</div>
+    <table id="dbSettled"></table>
+   </div>
+  </section>
  </div>
 </main>
 <script src="/js/common.js"></script>
+<script>
+// ============================================================
+//  قائمة خدمات لوحة الإدارة — أضف خدمة جديدة بسطر واحد هنا
+//  t: معرّف القسم (يطابق <section id="t-<t>">) · icon · label
+//  لربط تحميل بيانات خدمة: SERVICE_LOADERS['<t>'] = () => { ... }
+//  للمسارات الرسمية الجاهزة: orders/hoods/drivers/night/settings/customers
+// ============================================================
+const ADMIN_TABS = [
+  { t: 'orders',    icon: '📋', label: 'الطلبات' },
+  { t: 'hoods',     icon: '🏘',  label: 'الأحياء' },
+  { t: 'drivers',   icon: '🚗', label: 'السائقون' },
+  { t: 'workers',   icon: '👷', label: 'عمّال المناوبة' },
+  { t: 'night',     icon: '🌙', label: 'التجميع الليلي' },
+  { t: 'ps',        icon: '🎮', label: 'بلاي ستيشن' },
+  { t: 'props',     icon: '🏠', label: 'عقارات وسيارات' },
+  { t: 'market',    icon: '🛍️', label: 'رواق المنشورات' },
+  { t: 'medad',     icon: '🌲', label: 'صور المداد' },
+  { t: 'mdad',      icon: '🚐', label: 'رحلات المداد بالدور' },
+  { t: 'vtc',       icon: '🚖', label: 'سيارات الأجرة عبر الولايات' },
+  { t: 'agy',       icon: '✈️', label: 'الوكالات السياحية' },
+  { t: 'blocked',   icon: '🚫', label: 'المحظورون وطلبات المراجعة' },
+  { t: 'go',        icon: '💳', label: 'محفظة Go' },
+  { t: 'sourcing',  icon: '🔍', label: 'خدمة التوريد' },
+  { t: 'cgo',       icon: '💼', label: 'رصيد C.Go' },
+  { t: 'partners',  icon: '🤝', label: 'الشركاء والحسابات المسجّلة' },
+  { t: 'agents',    icon: '🧑‍💼', label: 'مندوب رصيد Go' },
+  { t: 'finance',   icon: '📊', label: 'المداخيل وتقسيم الأرباح' },
+  { t: 'debts',     icon: '📒', label: 'سجل الديون والمستحقات' },
+  { t: 'directory', icon: '📇', label: 'دليل الزبائن والشركاء' },
+  { t: 'free',      icon: '🎁', label: 'مجانية النشر' },
+  { t: 'cam',       icon: '📸', label: 'المصوّر' },
+  { t: 'phm',       icon: '💊', label: 'الصيدليات' },
+  { t: 'bus',       icon: '🚌', label: 'الحافلات' },
+  { t: 'settings',  icon: '⚙️', label: 'الإعدادات' },
+  { t: 'customers', icon: '👥', label: 'الزبائن' }
+];
+window.SERVICE_LOADERS = {};
+document.getElementById('tabs').innerHTML = ADMIN_TABS.map((s, i) =>
+  `<button data-t="${s.t}"${i === 0 ? ' class="on"' : ''}>${s.icon} ${s.label}</button>`).join('');
+</script>
 <script src="/js/admin.js"></script>
 </body>
 </html>
