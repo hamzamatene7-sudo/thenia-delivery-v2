@@ -23,6 +23,11 @@ CREATE TABLE IF NOT EXISTS customers (
   last_lat        REAL,
   last_lng        REAL,
   orders_count    INTEGER NOT NULL DEFAULT 0,
+  balance_dzd     INTEGER NOT NULL DEFAULT 0,  -- محفظة «رصيد Go»
+  held_dzd        INTEGER NOT NULL DEFAULT 0,  -- مبلغ محجوز لطلبات VIP
+  pin_hash        TEXT,                        -- كود الحساب (يفعّله محل Theniet Go)
+  trial_started_at INTEGER,                    -- بداية الأسبوع التجريبي المجاني (7 أيام)
+  vip_until       INTEGER,                     -- نهاية اشتراك VIP للرقم
   created_at      INTEGER NOT NULL,
   updated_at      INTEGER NOT NULL
 );
@@ -74,6 +79,25 @@ CREATE TABLE IF NOT EXISTS orders (
   tg_message_id INTEGER,
   tg_has_photo  INTEGER NOT NULL DEFAULT 0,
   tg_ok         INTEGER NOT NULL DEFAULT 0,
+
+  -- 🛡️ أسبقية المدير العام (60 ثانية) + العامل المناوب
+  admin_priority_until INTEGER,                       -- ينتهي عندها حق المدير الحصري
+  admin_taken          INTEGER NOT NULL DEFAULT 0,    -- 1 = أخذها المدير بنفسه
+  assigned_worker_id   INTEGER,                       -- العامل المناوب الذي حُوّلت إليه
+  forwarded_at         INTEGER,                       -- وقت التحويل التلقائي للعامل
+
+  -- 🏪 الطلبيات التجارية من أصحاب المحلات (SHP-XXXX) + موقع الزبون الدقيق
+  shop_name      TEXT,                                -- اسم المحل صاحب الطلبية (pickup_label مصدره)
+  item_type      TEXT,                                -- نوع الطلبية: food | clothes | goods
+  customer_lat   REAL, customer_lng REAL,             -- موقع الزبون الدقيق (GPS من صفحة التتبع)
+  customer_loc_at INTEGER,                            -- وقت مشاركة الزبون لموقعه
+  strike_counted INTEGER NOT NULL DEFAULT 0,          -- 🛡️ 1 = احتُسبت على المشرف المناوب كـ«تأخر عن الرد»
+
+  -- 🏪/🆓 توجيه الطلبيات: الوضع المجاني (مباشر لصاحب المحل) مقابل المدفوع (عبر المدير ثم المشرفين)
+  shop_id             INTEGER,                        -- معرف المحل (go_partners.id) إن كانت الطلبية من محل
+  promo_id            INTEGER,                        -- معرف العرض/المنتج الذي جاءت منه الطلبية (shop_promos.id)
+  routing_mode        TEXT,                           -- free = مباشر · paid = عبر المدير العام ثم المشرفين
+  shop_owner_notified INTEGER NOT NULL DEFAULT 0,     -- 1 = أُشعر صاحب المحل مباشرة (الوضع المجاني)
 
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
@@ -171,18 +195,50 @@ CREATE TABLE IF NOT EXISTS ps_questions (
   answered INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
 );
 
--- 🏠 عقارات وكراء سيارات (MTN-XXXX)
+-- 🏠 عقارات وكراء سيارات (MTN-XXXX) — منصة عرض بنظام الوساطة المحمي
+--   contact_phone = رقم هاتف المالك (سري: لا يُكشف للزوّار إطلاقاً — للمدير فقط)
 CREATE TABLE IF NOT EXISTS properties (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ref TEXT NOT NULL UNIQUE,
   kind TEXT NOT NULL CHECK (kind IN ('sale_home','rent_home','rent_shop','car_rent')),
-  title TEXT NOT NULL, details TEXT, price INTEGER NOT NULL DEFAULT 0,
-  contact_phone TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL
+  title TEXT NOT NULL, details TEXT,
+  location_label TEXT,                          -- الموقع الدقيق في ثنية الحد
+  -- سكن (بيع/كراء): المساحة · الغرف F2..F5/فيلا · الطابق · المرافق
+  area_m2 INTEGER, rooms TEXT, floor TEXT,
+  -- محل تجاري: طول الواجهة (م)
+  front_m REAL,
+  amenities TEXT,                               -- مرافق/تجهيزات JSON: ["water","electricity","gas","furnished","garage","shutter"]
+  images TEXT,                                  -- صور الداخل JSON (Telegram file_id أو رابط)
+  images_out TEXT,                              -- صور الخارج JSON
+  map_lat REAL, map_lng REAL, map_url TEXT,     -- إحداثيات/رابط الخريطة
+  -- كراء سيارة
+  car_model TEXT, car_year INTEGER, fuel TEXT,  -- الطراز · السنة · الوقود (petrol/diesel)
+  ac INTEGER NOT NULL DEFAULT 0,                -- مكيّف
+  mileage_mode TEXT,                            -- unlimited | limited
+  km_per_day INTEGER,                           -- الكيلومتراج المحدود (كم/يوم)
+  min_age INTEGER, min_license_years INTEGER,   -- شروط الكراء
+  caution_dzd INTEGER,                          -- قيمة الضمان
+  available INTEGER NOT NULL DEFAULT 1,         -- 🟢 متاحة / 🔴 مكريّة حالياً
+  return_at INTEGER,                            -- ⏳ وقت عودة سيارة الكراء (unix sec) — عدّاد تنازلي حيّ للزبائن
+  owner_code TEXT,                              -- كود بوابة المالك (CAR-XXXX)
+  price INTEGER NOT NULL DEFAULT 0,             -- سعر البيع/كراء الشهر/اليوم (دج)
+  price_on_talk INTEGER NOT NULL DEFAULT 0,     -- 1 = 💬 السعر عند التحدث
+  commission_dzd INTEGER NOT NULL DEFAULT 0,    -- عمولة المنصة المتفق عليها
+  owner_name TEXT,                              -- سري: لا يُكشف للزوّار
+  contact_phone TEXT NOT NULL,                  -- سري: هاتف المالك (للمدير فقط)
+  status TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('pending','approved','rejected')),
+  active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS property_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   property_id INTEGER REFERENCES properties(id) ON DELETE SET NULL,
-  customer_name TEXT NOT NULL, phone TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL
+  customer_name TEXT NOT NULL, phone TEXT NOT NULL, note TEXT,
+  car_days INTEGER,                             -- عدد أيام الكراء (كراء سيارة)
+  license_fid TEXT,                             -- صورة رخصة السياقة (file_id — للمدير فقط)
+  booking_status TEXT NOT NULL DEFAULT 'new',   -- new | confirmed | declined
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','notified','closed')),
+  owner_notified INTEGER NOT NULL DEFAULT 0,    -- هل أُشعر المالك (بدون كشف رقم الزبون)؟
+  created_at INTEGER NOT NULL
 );
 
 -- 💳 محفظة رصيد Go (GO-XXXXXX) + طلبات الشحن
@@ -208,12 +264,26 @@ CREATE TABLE IF NOT EXISTS driver_payouts (
   UNIQUE(driver_id, payout_date)
 );
 
--- 👥 المشرفون (24/24)
+-- 👥 المشرفون (24/24) + 🛡️ رقابة الانضباط (offline_strikes · تجميد · حظر)
+--   offline_strikes = عدد مرات الخروج/التأخر عن الرد (يُسجَّل تلقائياً عند تفويت الطلبات)
+--   frozen          = 1 ⇒ الحساب مجمّد تلقائياً (تجاوز حدّ الانضباط) ويظهر تنبيه للمدير العام
+--   banned          = 1 ⇒ حظر نهائي يدوي من المدير العام
+--   on_duty         = 1 ⇒ المشرف المناوب المنتظَر ردّه (يُحتسب عليه التأخر تلقائياً)
 CREATE TABLE IF NOT EXISTS supervisors (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL, phone TEXT NOT NULL,
-  active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL
+  code TEXT,                                    -- كود المشرف (SVN-XXXX) اختياري
+  active INTEGER NOT NULL DEFAULT 1,
+  frozen INTEGER NOT NULL DEFAULT 0,            -- 1 = مجمّد تلقائياً
+  banned INTEGER NOT NULL DEFAULT 0,            -- 1 = محظور يدوياً
+  on_duty INTEGER NOT NULL DEFAULT 0,           -- 1 = مشرف مناوب الآن (الرد مطلوب منه)
+  offline_strikes INTEGER NOT NULL DEFAULT 0,   -- عدد مرات الخروج/التأخر عن الرد
+  last_strike_at INTEGER,                       -- وقت آخر تسجيل خروج/تأخر
+  last_reset_at INTEGER,                        -- وقت آخر تصفير للعدّاد
+  note TEXT,
+  created_at INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_supervisors_state ON supervisors(active, frozen, banned);
 
 -- 🛣️ النقل بين الولايات وسيارات الأجرة (Inter-Wilaya Taxi)
 CREATE TABLE IF NOT EXISTS iw_routes (
@@ -288,3 +358,877 @@ CREATE TABLE IF NOT EXISTS vtc_bookings (
   confirmed_at INTEGER,
   created_at INTEGER NOT NULL
 );
+
+-- 🛍️ رواق المنشورات والسوق (MKT-XXXX) — بيع وشراء بين السكان بوساطة المنصة
+--   seller_phone = رقم هاتف البائع (سري: لا يُكشف للمشترين إطلاقاً — للمدير فقط)
+CREATE TABLE IF NOT EXISTS market_posts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref TEXT NOT NULL UNIQUE,
+  category TEXT NOT NULL CHECK (category IN ('phones','furniture','vehicles','clothing','misc')),
+  title TEXT NOT NULL,
+  details TEXT,
+  item_condition TEXT NOT NULL DEFAULT 'used' CHECK (item_condition IN ('new','used')),
+  price INTEGER NOT NULL DEFAULT 0,             -- السعر بالدج (0 = عند التحدث)
+  price_on_talk INTEGER NOT NULL DEFAULT 0,     -- 1 = 💬 السعر عند التحدث
+  -- 🚗 بيع سيارات ودراجات (قسم المركبات): النوع الفرعي + حقول خاصة
+  sub_kind TEXT,                                -- car | moto | bike (فقط لقسم المركبات)
+  car_year INTEGER,                             -- السنة (سيارة/دراجة نارية)
+  fuel TEXT,                                    -- petrol | diesel (سيارة/دراجة نارية)
+  mileage_km INTEGER,                           -- الكيلومتراج بالكم (سيارة/دراجة نارية)
+  body_state TEXT,                              -- حالة الهيكل والضربات (شا فيها ضرابي / السبيغة)
+  bike_size TEXT,                               -- مقاس العجلات (دراجة هوائية)
+  bike_type TEXT,                               -- نوع الدراجة الهوائية
+  asking_prev INTEGER NOT NULL DEFAULT 0,       -- 🤝 شحال عطاولو فيها (أعلى سومة وصلته)
+  images TEXT,                                  -- صور السلعة من الهاتف JSON (Telegram file_id أو رابط) — حتى 4 صور
+  seller_name TEXT,
+  seller_phone TEXT NOT NULL,                   -- سري: هاتف البائع (للمدير فقط)
+  place_street TEXT,                            -- 📍 اسم الشارع/الحي لمكان الاستلام (يُكشف للزبون في الوضع المجاني فقط)
+  place_lat REAL,                               -- 📍 إحداثيات مكان الاستلام (GPS)
+  place_lng REAL,
+  commission_dzd INTEGER NOT NULL DEFAULT 0,    -- عمولة المنصة المتفق عليها
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  active INTEGER NOT NULL DEFAULT 1,
+  sold INTEGER NOT NULL DEFAULT 0,              -- 🏷️ 1 = ✅ تم البيع (تباعت) — يُخفى زرّ الشراء
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_market_posts ON market_posts(status, active, created_at);
+
+-- طلبات المشترين على منشورات السوق (اسم ورقم المشتري سريّان لدى الإدارة)
+CREATE TABLE IF NOT EXISTS market_orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_id INTEGER REFERENCES market_posts(id) ON DELETE SET NULL,
+  customer_name TEXT NOT NULL,
+  phone TEXT NOT NULL,                          -- سري: هاتف المشتري (للمدير فقط)
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','closed')),
+  owner_notified INTEGER NOT NULL DEFAULT 0,    -- هل أُشعر البائع (بدون كشف رقم المشتري)؟
+  -- 🧠 نافذة الطلب الذكية: استلام/توصيل + الدفع برصيد Go أو نقداً بمهلة
+  fulfillment TEXT NOT NULL DEFAULT 'delivery', -- delivery = توصيل لباب المنزل · pickup = استلام مباشر
+  address TEXT,                                 -- عنوان التوصيل (عند اختيار التوصيل)
+  amount_dzd INTEGER NOT NULL DEFAULT 0,        -- 💰 قيمة الغرض (سعر المنشور)
+  pay_mode TEXT NOT NULL DEFAULT 'cash',        -- go = الدفع المضمون برصيد Go · cash = طلب عادي (نقداً)
+  delivery_fee_dzd INTEGER NOT NULL DEFAULT 0,  -- رسوم التوصيل (100 دج عند التوصيل · 0 عند الاستلام)
+  delivery_ordered INTEGER NOT NULL DEFAULT 0,  -- 1 = أُنشئت طلبية توصيل تلقائية بخصم رصيد Go
+  delivery_order_code TEXT,                     -- كود طلبية التوصيل المُنشأة (TH-XXX)
+  go_paid_dzd INTEGER NOT NULL DEFAULT 0,       -- 💳 المبلغ المخصوم من رصيد Go (سعر السلعة)
+  custody_dzd INTEGER NOT NULL DEFAULT 0,       -- 🏦 المبلغ المسجّل في عهدة مقر Theniet Go (استلام + دفع Go)
+  hold_until INTEGER,                           -- ⏱ نهاية مهلة الحجز العادي (unix sec) — يُلغى تلقائياً بعدها
+  hold_state TEXT NOT NULL DEFAULT 'none',      -- none | active | expired | confirmed | cancelled
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_market_orders ON market_orders(post_id, created_at);
+
+-- عمولة المنصة الافتراضية على منشورات السوق (تُعدَّل من لوحة الإدارة)
+INSERT OR IGNORE INTO settings(key,value) VALUES ('market_commission','0');
+
+-- 👑 محلات VIP وعروض التخفيضات (PROMO) — Theniet Go
+--  go_partners = المحلات المتعاقدة (كود دخول صاحب المحل SHP-XXXX)
+--  is_vip = 1 ⇒ اشتراك VIP مفعّل (يظهر قسم عروضه في واجهة VIP الرئيسية)
+CREATE TABLE IF NOT EXISTS go_partners (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref TEXT UNIQUE,                              -- كود دخول صاحب المحل SHP-XXXX
+  name TEXT NOT NULL,
+  area TEXT,
+  pin_hash TEXT,
+  quota_dzd INTEGER NOT NULL DEFAULT 0,
+  discount_pct INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  is_vip INTEGER NOT NULL DEFAULT 0,            -- 1 = مشترك في باقة VIP للمحلات
+  shop_lat REAL,                                -- إحداثيات المحل (GPS)
+  shop_lng REAL,
+  street TEXT,                                  -- اسم الشارع والحي في ثنية الحد
+  owner_name TEXT,                              -- الاسم واللقب لصاحب المحل
+  phone TEXT,                                   -- هاتف صاحب المحل
+  specialization TEXT,                          -- 🤝 تخصص المحل (من قائمة تخصصات ثنية الحد)
+  frozen INTEGER NOT NULL DEFAULT 0,            -- ❄️ 1 = حساب مجمّد (منع الدخول والنشر)
+  frozen_reason TEXT,                           -- سبب التجميد (يُعرض لصاحب الحساب)
+  profile_set INTEGER NOT NULL DEFAULT 0,       -- 1 = أكمل ملفه (يُطلب مرة واحدة فقط)
+  weekly_due_dzd INTEGER NOT NULL DEFAULT 0,    -- المستحق الأسبوعي على المحل
+  last_collected_at INTEGER,                    -- آخر تحصيل أسبوعي مؤكد
+  hold_minutes INTEGER NOT NULL DEFAULT 30,     -- ⏱ مهلة الحجز العادي (دقائق) يحدّدها صاحب المحل للطلبات النقدية
+  cgo_code TEXT,                                -- 💼 كود محفظة التجار C.Go (CGO-XXXX)
+  cgo_balance_dzd INTEGER NOT NULL DEFAULT 0,   -- 💼 رصيد C.Go التجاري (للاشتراكات والترويج فقط)
+  sub_expires_at INTEGER,                       -- 💼 تاريخ انتهاء اشتراك المحل (تجاري)
+  success_orders INTEGER NOT NULL DEFAULT 0,    -- 💼 عدّاد الطلبيات الناجحة (لميزة C.Go Bonus كل 10)
+  debt_dzd INTEGER NOT NULL DEFAULT 0,          -- 📒 دين مستحق للمنصة (سلفة سلفلي غير مسدّدة)
+  created_at INTEGER NOT NULL
+);
+
+-- =====================================================================
+--  🤝 التسجيل الذاتي «ادخل معنا» — التسجيل الذاتي والحصول على الكود فوراً
+--  كل متقدّم يختار نوع نشاطه فيحصل فوراً على كود فريد حسب تخصصه:
+--   MKT- بائع الرواق · SHP- محل/بيتزيريا · DRV- سائق توصيل · TAX- طاكسي ولايات
+--   EST- عقار/كراء سيارات · PHM- صيدلية · BUS- حافلة نقل · AGY- وكالة سياحية · CAM- مصوّر محترف
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS partner_signups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,                           -- نوع النشاط (market_seller/shop/delivery/taxi/estate/pharmacy/bus/agency/cameraman)
+  prefix TEXT NOT NULL,                         -- بادئة الكود (MKT/SHP/DRV/TAX/EST/PHM/BUS/AGY/CAM)
+  code TEXT NOT NULL UNIQUE,                    -- الكود الفريد الصادر فوراً (PREFIX-XXXX)
+  name TEXT NOT NULL,                           -- الاسم واللقب
+  phone TEXT NOT NULL,                          -- رقم الهاتف (إجباري للجميع)
+  area TEXT,                                    -- الحي / المدينة
+  street TEXT,                                  -- اسم الشارع (للأنشطة الثابتة)
+  lat REAL,                                     -- إحداثيات GPS (إجبارية للأنشطة الثابتة فقط)
+  lng REAL,
+  specialization TEXT,                          -- تخصص المحل (لنشاط «صاحب محل / بيتزيريا»)
+  note TEXT,
+  source TEXT,                                  -- مصدر التسجيل (index/partner/market)
+  frozen INTEGER NOT NULL DEFAULT 0,            -- ❄️ 1 = حساب مجمّد
+  frozen_reason TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_partner_signups ON partner_signups(kind, frozen, created_at);
+
+-- =====================================================================
+--  🔑 طلبات استرجاع الكود المنسي (Forgot Code Recovery)
+--  يصل الطلب فوراً للإدارة عند إدخال الشريك كوداً خاطئاً 3 مرات أو ضغطه «🔑 نسيت كودي؟»
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS code_recovery_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone TEXT NOT NULL,                -- رقم الهاتف المُدخل من الشريك عند طلب الاسترجاع
+  code TEXT,                          -- الكود الحقيقي المسجّل في قاعدة البيانات (عند المطابقة)
+  name TEXT,                          -- اسم الشريك / المحل
+  kind TEXT,                          -- نوع النشاط
+  specialization TEXT,                -- التخصص (للمحلات)
+  matched INTEGER NOT NULL DEFAULT 0, -- 1 = تم العثور على حساب مطابق للرقم
+  handled INTEGER NOT NULL DEFAULT 0, -- 1 = أرسلت الإدارة الكود للشريك
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_code_recovery ON code_recovery_requests(handled, created_at);
+
+-- 💳 باقات الاشتراك وموقع مكتب Theniet Go (تُضبط من لوحة الإدارة)
+INSERT OR IGNORE INTO settings(key,value) VALUES
+ ('sub_price_once','100'),    -- سعر المرة الواحدة (دج)
+ ('sub_price_month','1000'),  -- سعر اشتراك شهر واحد (دج)
+ ('sub_price_6m','5000'),     -- سعر اشتراك 6 أشهر (دج)
+ ('sub_price_year','9000'),   -- سعر اشتراك سنة كاملة (دج)
+ ('go_office_lat','35.8667'), -- إحداثيات موقع مكتب Theniet Go (lat)
+ ('go_office_lng','2.0167'),  -- إحداثيات موقع مكتب Theniet Go (lng)
+ ('go_office_link',''),       -- رابط موقع المكتب على الخريطة (اختياري)
+ ('go_office_name','مكتب Theniet Go — ثنية الحد');  -- اسم نقطة/مكتب Theniet Go
+
+-- عروض التخفيضات (PROMO) لمحلات VIP — قدّمها صاحب المحل وتُنشر بعد اعتماد الإدارة
+CREATE TABLE IF NOT EXISTS shop_promos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref TEXT NOT NULL UNIQUE,
+  shop_id INTEGER REFERENCES go_partners(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  details TEXT,
+  old_price INTEGER NOT NULL DEFAULT 0,         -- السعر الأصلي
+  promo_price INTEGER NOT NULL DEFAULT 0,       -- سعر التخفيض
+  discount_pct INTEGER NOT NULL DEFAULT 0,      -- نسبة الخصم المحسوبة
+  images TEXT,                                  -- صور السلعة JSON (Telegram file_id) حتى 4 صور
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  active INTEGER NOT NULL DEFAULT 1,
+  golden_cup INTEGER NOT NULL DEFAULT 0,        -- 🏆 1 = كأس ذهبية (سومة ممتازة) يمنحها المدير العام
+  sold INTEGER NOT NULL DEFAULT 0,              -- 🏷️ 1 = ✅ تم البيع (تباعت) — يُخفي زرّ الطلب ويعرض شريط «تم البيع»
+  paid_dzd INTEGER NOT NULL DEFAULT 0,          -- 💵 الرسوم المدفوعة على هذا العرض (تُرجَع لرصيد Go عند إلغائه)
+  paid_phone TEXT,                              -- هاتف محفظة صاحب المحل (لإرجاع الرصيد عند إلغاء العرض)
+  reject_reason TEXT,                           -- سبب الإلغاء (مثال: السعر غالي)
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_shop_promos ON shop_promos(status, active, created_at);
+
+-- طلبات الزبائن على عروض VIP (اسم ورقم الزبون سريّان لدى الإدارة فقط)
+CREATE TABLE IF NOT EXISTS promo_orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  promo_id INTEGER REFERENCES shop_promos(id) ON DELETE SET NULL,
+  shop_id INTEGER,                              -- 🏪 المحل صاحب العرض (go_partners.id)
+  customer_name TEXT NOT NULL,
+  phone TEXT NOT NULL,                          -- سري: هاتف الزبون (للمدير فقط)
+  address TEXT,
+  fulfillment TEXT NOT NULL DEFAULT 'delivery', -- delivery = مع التوصيل · pickup = استلام من المحل
+  amount_dzd INTEGER NOT NULL DEFAULT 0,        -- 💰 قيمة المعاملة (سعر العرض)
+  routing_mode TEXT,                            -- free = مباشر لصاحب المحل · paid = عبر الإدارة
+  shop_notified INTEGER NOT NULL DEFAULT 0,     -- 1 = أُشعر صاحب المحل مباشرة (الوضع المجاني)
+  -- 🧠 نافذة الطلب الذكية: الدفع المضمون برصيد Go أو طلب عادي نقداً بمهلة زمنية
+  pay_mode TEXT NOT NULL DEFAULT 'cash',        -- go = الدفع المضمون برصيد Go · cash = طلب عادي (نقداً)
+  delivery_fee_dzd INTEGER NOT NULL DEFAULT 0,  -- رسوم التوصيل (100 دج عند التوصيل · 0 عند الاستلام)
+  delivery_ordered INTEGER NOT NULL DEFAULT 0,  -- 1 = أُنشئت طلبية توصيل تلقائية بخصم رصيد Go
+  delivery_order_code TEXT,                     -- كود طلبية التوصيل المُنشأة (TH-XXX)
+  go_paid_dzd INTEGER NOT NULL DEFAULT 0,       -- 💳 المبلغ المخصوم من رصيد Go
+  custody_dzd INTEGER NOT NULL DEFAULT 0,       -- 🏦 المبلغ المسجّل في عهدة مقر Theniet Go (استلام + دفع Go)
+  hold_until INTEGER,                           -- ⏱ نهاية مهلة الحجز العادي (unix sec) — يُلغى تلقائياً بعدها
+  hold_state TEXT NOT NULL DEFAULT 'none',      -- none | active | expired | confirmed | cancelled
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','closed')),
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_promo_orders ON promo_orders(promo_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_promo_orders_hold ON promo_orders(hold_state, hold_until);
+
+-- 🏦 عهدة مقر Theniet Go (ماتن) — مبالغ السلع المدفوعة برصيد Go والمراد استلامها نقداً من المقر
+CREATE TABLE IF NOT EXISTS go_custody (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,                           -- promo = عرض محل · market = منشور سوق
+  order_id INTEGER,                             -- promo_orders.id / market_orders.id
+  shop_id INTEGER,                              -- go_partners.id (قد يكون NULL لمنشور سوق)
+  shop_name TEXT,
+  seller_phone TEXT,
+  item_title TEXT,
+  customer_name TEXT,
+  customer_phone TEXT,
+  amount_dzd INTEGER NOT NULL DEFAULT 0,        -- المبلغ المستحق لصاحب المحل/البائع
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','collected')),
+  collected_at INTEGER,                         -- وقت استلام المبلغ نقداً من المقر
+  note TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_go_custody ON go_custody(status, created_at);
+
+-- 🧠 إعدادات نافذة الطلب الذكية (رسوم التوصيل + المهلة الافتراضية للحجز العادي)
+INSERT OR IGNORE INTO settings(key,value) VALUES
+ ('promo_delivery_fee','100'),   -- رسوم التوصيل لباب المنزل (دج)
+ ('promo_hold_minutes','30');    -- المهلة الافتراضية للحجز العادي (دقائق)
+
+-- طلبات اشتراك VIP من أصحاب المحلات (ترسلها البوابة للإدارة لتفعيل الاشتراك)
+CREATE TABLE IF NOT EXISTS shop_vip_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  shop_id INTEGER REFERENCES go_partners(id) ON DELETE SET NULL,
+  shop_name TEXT,
+  shop_ref TEXT,
+  phone TEXT,
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_shop_vip_requests ON shop_vip_requests(status, created_at);
+
+-- =====================================================================
+--  🆕 الجداول الأساسية المستعملة في worker.js (السائقون · الشفتات · التجميع الليلي · سجل الرصيد · VIP)
+-- =====================================================================
+
+-- 🛵 السائقون (يدخلون بالكود فقط — لا حساب ولا كلمة سر)
+CREATE TABLE IF NOT EXISTS drivers (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  name           TEXT    NOT NULL,
+  phone          TEXT    NOT NULL,
+  role           TEXT    NOT NULL DEFAULT 'both' CHECK (role IN ('taxi','delivery','both')),
+  pin_hash       TEXT    NOT NULL UNIQUE,
+  is_active      INTEGER NOT NULL DEFAULT 1,
+  is_online      INTEGER NOT NULL DEFAULT 0,
+  active_service TEXT,                          -- taxi | delivery | both (وقت التواجد)
+  online_until   INTEGER,
+  last_seen_at   INTEGER,
+  wallet_dzd     INTEGER NOT NULL DEFAULT 0,    -- 💼 رصيد المحفظة التجارية للسائق (تُخصم منها عمولة الطلبية في الوضع المدفوع)
+  debt_dzd       INTEGER NOT NULL DEFAULT 0,    -- 📒 دين مستحق للمنصة (سلفة سلفلي غير مسدّدة)
+  salefni_at     INTEGER,                       -- 🤝 آخر مرة أخذ فيها السائق سلفة «سلفلي»
+  last_lat       REAL,                          -- 📡 آخر إحداثيات معروفة للسائق (لرادار البحث الذكي عن الأقرب)
+  last_lng       REAL,
+  last_loc_at    INTEGER,
+  gps_frozen     INTEGER NOT NULL DEFAULT 0,    -- ❄️ إجبارية GPS: تجميد تلقائي عند إغلاق/رفض الموقع أثناء الأونلاين
+  gps_frozen_at  INTEGER,                       -- وقت التجميد التلقائي (لعرضه في لوحة الإدارة)
+  created_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_drivers_pin ON drivers(pin_hash);
+CREATE INDEX IF NOT EXISTS idx_drivers_gps ON drivers(gps_frozen, is_online);
+
+-- 📒 دفتر حركات محفظة السائق (عمولات · سلف سلفلي · تسويات)
+CREATE TABLE IF NOT EXISTS driver_ledger (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  driver_id  INTEGER NOT NULL,
+  amount_dzd INTEGER NOT NULL DEFAULT 0,
+  kind       TEXT    NOT NULL DEFAULT 'adjust',   -- commission | salefni | settle | adjust
+  reason     TEXT,
+  actor      TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_driver_ledger ON driver_ledger(driver_id, id);
+
+-- 📒 سجل تسوية الديون والمستحقات (تصفير دين حساب بعد الدفع الفعلي)
+CREATE TABLE IF NOT EXISTS debt_settlements (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_kind TEXT   NOT NULL,                   -- driver | shop
+  account_id  INTEGER NOT NULL,
+  name        TEXT,
+  phone       TEXT,
+  amount_dzd  INTEGER NOT NULL DEFAULT 0,
+  note        TEXT,
+  actor       TEXT,
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_debt_settlements ON debt_settlements(account_kind, account_id);
+
+-- 🤝 ديون سلفلي على حسابات أصحاب سيارات الأجرة عبر الولايات (تُعرَّف برقم الهاتف)
+CREATE TABLE IF NOT EXISTS partner_debts (
+  phone      TEXT PRIMARY KEY,                  -- رقم هاتف صاحب السيارة (0XXXXXXXXX)
+  name       TEXT,
+  debt_dzd   INTEGER NOT NULL DEFAULT 0,        -- 📒 دين سلفلي مستحق للمنصة (غير مسدّد)
+  salefni_at INTEGER,                           -- 🤝 وقت آخر سلفة سلفلي
+  updated_at INTEGER NOT NULL
+);
+
+-- 🕒 سجل حضور/غياب السائقين اليومي
+CREATE TABLE IF NOT EXISTS driver_shifts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  driver_id  INTEGER NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
+  shift_date TEXT    NOT NULL,
+  service    TEXT,
+  status     TEXT    NOT NULL DEFAULT 'present' CHECK (status IN ('present','left','absent')),
+  started_at INTEGER NOT NULL,
+  ended_at   INTEGER,
+  note       TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_driver_shifts ON driver_shifts(driver_id, shift_date);
+
+-- 🚐 التجميع الليلي (مقاعد مشتركة بين الركاب)
+CREATE TABLE IF NOT EXISTS night_pools (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_name          TEXT    NOT NULL,
+  to_name            TEXT    NOT NULL,
+  pickup_label       TEXT,
+  seat_price         INTEGER NOT NULL DEFAULT 0,
+  target_seats       INTEGER NOT NULL DEFAULT 4,
+  expires_at         INTEGER NOT NULL,
+  status             TEXT    NOT NULL DEFAULT 'open' CHECK (status IN ('open','ready','dispatched','expired','closed')),
+  assigned_driver_id INTEGER REFERENCES drivers(id) ON DELETE SET NULL,
+  created_at         INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS night_pool_bookings (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  pool_id         INTEGER NOT NULL REFERENCES night_pools(id) ON DELETE CASCADE,
+  customer_name   TEXT    NOT NULL,
+  customer_phone  TEXT    NOT NULL,
+  seats_requested INTEGER NOT NULL DEFAULT 1,
+  status          TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','cancelled')),
+  created_at      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_npb ON night_pool_bookings(pool_id, status);
+
+-- 💳 سجل حركة محفظة «رصيد Go» (إضافة/خصم)
+CREATE TABLE IF NOT EXISTS customer_ledger (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone      TEXT    NOT NULL,
+  amount_dzd INTEGER NOT NULL,                  -- موجب = إضافة · سالب = خصم
+  reason     TEXT,
+  order_code TEXT,
+  partner_id INTEGER,
+  agent_id   INTEGER,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ledger_phone ON customer_ledger(phone, id);
+
+-- ⭐ كتالوج خدمات VIP (تعبئة رصيد · أنترنت · باقات)
+CREATE TABLE IF NOT EXISTS vip_catalog (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind      TEXT    NOT NULL CHECK (kind IN ('topup','internet','bundle')),
+  provider  TEXT    NOT NULL,
+  title     TEXT    NOT NULL,
+  months    INTEGER,
+  price_dzd INTEGER NOT NULL DEFAULT 0,
+  active    INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS vip_orders (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_code     TEXT    NOT NULL UNIQUE,
+  customer_phone TEXT    NOT NULL,
+  catalog_id     INTEGER REFERENCES vip_catalog(id) ON DELETE SET NULL,
+  target         TEXT    NOT NULL,
+  price_dzd      INTEGER NOT NULL DEFAULT 0,
+  status         TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','done','cancelled')),
+  note           TEXT,
+  created_at     INTEGER NOT NULL,
+  done_at        INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_vip_orders ON vip_orders(status, id);
+
+-- =====================================================================
+--  🛡️ 1+2) أسبقية المدير العام (60 ثانية) + عمّال المناوبة الليلية (6 عمّال)
+--  (أعمدة orders: admin_priority_until · admin_taken · assigned_worker_id · forwarded_at — معرّفة أعلاه)
+-- =====================================================================
+
+-- 👷 عمّال المناوبة الليلية — عددهم 6، يدخلون بكود تمنحه الإدارة
+CREATE TABLE IF NOT EXISTS workers (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  name         TEXT    NOT NULL,
+  phone        TEXT    NOT NULL,
+  pin_hash     TEXT    UNIQUE,
+  is_active    INTEGER NOT NULL DEFAULT 1,
+  is_online    INTEGER NOT NULL DEFAULT 0,
+  online_until INTEGER,
+  last_seen_at INTEGER,
+  created_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_workers_pin ON workers(pin_hash);
+
+-- 📅 جدول المناوبة الليلية بالتناوب: عامل واحد فقط لكل ليلة
+CREATE TABLE IF NOT EXISTS worker_shifts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  worker_id  INTEGER NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
+  shift_date TEXT    NOT NULL UNIQUE,           -- YYYY-MM-DD (توقيت الجزائر)
+  source     TEXT    NOT NULL DEFAULT 'auto' CHECK (source IN ('auto','manual')),
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_worker_shifts ON worker_shifts(shift_date);
+
+-- =====================================================================
+--  💰 3) مندوب «رصيد Go» والتحصيل الأسبوعي من المحلات
+-- =====================================================================
+
+-- 🧑💼 مندوب رصيد Go (يدخل بكود تمنحه الإدارة)
+CREATE TABLE IF NOT EXISTS go_agents (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  code       TEXT    NOT NULL UNIQUE,           -- كود دخول المندوب (مثل AGT-XXXX)
+  name       TEXT    NOT NULL,
+  phone      TEXT,
+  pin_hash   TEXT,
+  is_active  INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+
+-- 🧾 سجل عمليات المندوب (شحن أرصدة · تحصيل أسبوعي)
+CREATE TABLE IF NOT EXISTS go_agent_log (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  agent_id   INTEGER REFERENCES go_agents(id) ON DELETE SET NULL,
+  kind       TEXT    NOT NULL DEFAULT 'topup' CHECK (kind IN ('topup','collect')),
+  target     TEXT,                              -- GO-XXXXXX أو رقم الهاتف المشحون
+  phone      TEXT,
+  shop_id    INTEGER REFERENCES go_partners(id) ON DELETE SET NULL,
+  amount_dzd INTEGER NOT NULL DEFAULT 0,
+  note       TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agent_log ON go_agent_log(agent_id, created_at);
+
+-- 📆 سجل التحصيل الأسبوعي من المحلات المتعاقدة
+CREATE TABLE IF NOT EXISTS weekly_collections (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  shop_id      INTEGER NOT NULL REFERENCES go_partners(id) ON DELETE CASCADE,
+  amount_dzd   INTEGER NOT NULL DEFAULT 0,
+  week_label   TEXT,
+  agent_id     INTEGER REFERENCES go_agents(id) ON DELETE SET NULL,
+  collected_at INTEGER NOT NULL,
+  created_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_weekly_collections ON weekly_collections(shop_id, collected_at);
+
+-- =====================================================================
+--  📱 5) الفحص الآلي عبر رقم الهاتف: حساب الزبون + الأسبوع التجريبي + اشتراك VIP
+--  (أعمدة customers: balance_dzd · held_dzd · pin_hash · trial_started_at · vip_until — معرّفة أعلاه)
+-- =====================================================================
+INSERT OR IGNORE INTO settings(key,value) VALUES
+ ('publish_fee','100'),        -- خصم نشر منشور واحد من محفظة رصيد Go (دج)
+ ('trial_days','7'),           -- مدة الأسبوع التجريبي المجاني (أيام)
+ ('vip_month_price','1500'),   -- سعر اشتراك VIP الشهري (دج)
+ ('admin_priority_secs','60'); -- أسبقية المدير العام على الطلبات (ثانية)
+
+-- 💵 رسوم نشر عرض تخفيض (Promo) في الوضع المدفوع — 0 = مجاني دائماً (تُرجَع لرصيد Go عند إلغاء العرض)
+INSERT OR IGNORE INTO settings(key,value) VALUES ('promo_fee','0');
+
+-- =====================================================================
+--  🌲 6) الحظيرة الوطنية المداد — عدسة الزوار (صور يرفعها الزوار ويعتمدها المدير)
+--  (شريط الأحوال الجوية يعمل عبر Open-Meteo من الواجهة مباشرة — بلا جدول)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS elmedad_photos (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref          TEXT    NOT NULL UNIQUE,          -- MED-XXXX
+  visitor_name TEXT    NOT NULL,                 -- اسم صاحب الصورة (زائر)
+  caption      TEXT,                             -- وصف قصير للصورة
+  images       TEXT,                             -- صور JSON (Telegram file_id) — صورة واحدة
+  status       TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  active       INTEGER NOT NULL DEFAULT 1,       -- 1 = ظاهرة · 0 = محذوفة من الواجهة
+  created_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_elmedad_photos ON elmedad_photos(status, active, created_at);
+
+-- =====================================================================
+--  🎁 7) وضع النشر المجاني / المدفوع (يقرؤه worker.js من settings)
+--  free_mode      : '1' مجاني · '0' مدفوع (الافتراضي مدفوع)
+--  free_sections  : 'all' أو قائمة أقسام مفصولة بفاصلة: market,partner,estate
+-- =====================================================================
+INSERT OR IGNORE INTO settings(key,value) VALUES
+ ('free_mode','0'),
+ ('free_sections','all');
+
+-- =====================================================================
+--  📸 8) مُصوّر المنصة المحترف (CAM-XXXX) + طلبات التصوير + صور المحلات
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS cameraman (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  code       TEXT    NOT NULL UNIQUE,            -- CAM-XXXX (كود دخول المصوّر)
+  name       TEXT    NOT NULL,                   -- اسم المصوّر المعتمد
+  phone      TEXT    NOT NULL,                   -- رقم هاتف المصوّر (زرّ الاتصال)
+  active     INTEGER NOT NULL DEFAULT 1,         -- 1 = معتمد وظاهر للتجار
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS photo_requests (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  merchant_name  TEXT,                           -- اسم التاجر/المعلن
+  merchant_phone TEXT    NOT NULL,               -- رقم التاجر (للاتصال به)
+  street         TEXT,                           -- اسم الشارع/الحي
+  lat            REAL,                           -- موقع GPS
+  lng            REAL,
+  note           TEXT,                           -- ملاحظة إضافية
+  source         TEXT,                           -- market | estate | partner
+  status         TEXT    NOT NULL DEFAULT 'new' CHECK (status IN ('new','done','cancelled')),
+  cameraman_id   INTEGER REFERENCES cameraman(id) ON DELETE SET NULL,
+  created_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_photo_requests ON photo_requests(status, created_at);
+
+CREATE TABLE IF NOT EXISTS shop_photos (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  shop_id     INTEGER NOT NULL REFERENCES go_partners(id) ON DELETE CASCADE,
+  images      TEXT    NOT NULL,                  -- صور JSON (Telegram file_id) — حتى 4 صور
+  uploaded_by TEXT,                              -- كود المصوّر (CAM-XXXX) أو SHP-XXXX
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_shop_photos ON shop_photos(shop_id, created_at);
+
+-- =====================================================================
+--  💊 9) الصيدليات المناوبة (PHM-XXXX) — دخول الصيدلي + مناوبة بتوقيت انتهاء
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS pharmacies (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  code         TEXT    NOT NULL UNIQUE,          -- PHM-XXXX (كود دخول الصيدلي)
+  name         TEXT    NOT NULL,                 -- اسم الصيدلية
+  phone        TEXT,                             -- هاتف الصيدلية
+  street       TEXT,                             -- اسم الشارع/الحي (يُثبّت مرة واحدة)
+  lat          REAL,                             -- موقع الصيدلية GPS (يُثبّت مرة واحدة)
+  lng          REAL,
+  location_set INTEGER NOT NULL DEFAULT 0,       -- 1 = ثبّت الموقع والشارع
+  on_duty      INTEGER NOT NULL DEFAULT 0,       -- 1 = مناوبة مفعّلة الآن
+  duty_end     INTEGER,                          -- وقت انتهاء المناوبة (unix seconds)
+  active       INTEGER NOT NULL DEFAULT 1,
+  created_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pharmacies_duty ON pharmacies(on_duty, duty_end);
+
+-- =====================================================================
+--  🚌 10) الحافلات وسيارات الأجرة الجماعية بين الولايات (BUS-XXXX)
+--  bus_drivers : السائقون (كود الدخول + نوع المركبة)
+--  bus_trips   : الرحلات الحيّة الجاهزة للانطلاق (لوحة الرئيسية)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS bus_drivers (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  code         TEXT    NOT NULL UNIQUE,          -- BUS-XXXX (كود دخول السائق)
+  name         TEXT    NOT NULL,                 -- اسم السائق/الناقل
+  phone        TEXT,                             -- هاتف السائق
+  vehicle_type TEXT    NOT NULL DEFAULT 'bus',   -- bus | taxi
+  active       INTEGER NOT NULL DEFAULT 1,
+  created_at   INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bus_trips (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  driver_id    INTEGER NOT NULL REFERENCES bus_drivers(id) ON DELETE CASCADE,
+  destination  TEXT    NOT NULL,                 -- الوجهة (ولاية)
+  vehicle_type TEXT    NOT NULL DEFAULT 'bus',   -- bus | taxi
+  depart_at    INTEGER,                          -- وقت الانطلاق (unix seconds)
+  status       TEXT    NOT NULL DEFAULT 'ready' CHECK (status IN ('ready','departed','cancelled')),
+  note         TEXT,
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bus_trips_live ON bus_trips(status, depart_at);
+
+-- =====================================================================
+--  🚖 11) سيارات الأجرة عبر الولايات (الولايات الـ 58 + الدوائر)
+--  vtc_offers          : عروض الرحلات التي ينشرها أصحاب سيارات الأجرة بأنفسهم
+--  vtc_offer_bookings  : حجوزات الزوار (وساطة الإدارة — الأرقام لا تُكشف للزوار)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS vtc_offers (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  code             TEXT    NOT NULL UNIQUE,       -- TXO-XXXX (كود العرض/صاحبه)
+  owner_name       TEXT    NOT NULL,              -- اسم صاحب سيارة الأجرة
+  owner_phone      TEXT    NOT NULL,              -- هاتفه (سري — للإدارة فقط)
+  wilaya           TEXT    NOT NULL,              -- الولاية (من 58 ولاية)
+  daira            TEXT,                          -- الدائرة
+  commune          TEXT,                          -- البلدية
+  car_type         TEXT,                          -- نوع السيارة (مثال: كليو)
+  car_model        TEXT,                          -- الطراز / السنة
+  depart_place     TEXT,                          -- مكان الانطلاق في ثنية الحد
+  depart_time      TEXT,                          -- ساعة الانطلاق
+  price_dzd        INTEGER NOT NULL DEFAULT 0,    -- السعر (دج)
+  smoking          TEXT    NOT NULL DEFAULT 'no'  CHECK (smoking IN ('no','yes')),   -- 🚬 التدخين
+  music            TEXT    NOT NULL DEFAULT 'none' CHECK (music IN ('none','calm')), -- 🎵 الموسيقى
+  ac               INTEGER NOT NULL DEFAULT 0,    -- ❄️ المكيّف/المبرد
+  coverage_mode    TEXT    NOT NULL DEFAULT 'all',-- 🌍 نطاق عمل السائق: all = كل الولايات الـ58 · specific = ولايات محددة
+  covered_wilayas  TEXT,                          -- 📍 الولايات التي يخدمها السائق (مفصولة بفواصل) عند specific
+  cgo_balance_dzd  INTEGER NOT NULL DEFAULT 0,    -- 💼 رصيد C.Go لصاحب سيارة الأجرة (لتغطية عمولة الرحلة عبر الولايات)
+  sub_expires_at   INTEGER,                       -- 💳 اشتراك صاحب السيارة (إن وُجد نشطاً تُعفى عمولة الرحلة)
+  telegram_chat_id TEXT,
+  active           INTEGER NOT NULL DEFAULT 1,
+  created_at       INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_vtc_offers ON vtc_offers(active, wilaya);
+
+CREATE TABLE IF NOT EXISTS vtc_offer_bookings (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref             TEXT    NOT NULL UNIQUE,       -- TXB-XXXX
+  offer_id        INTEGER REFERENCES vtc_offers(id) ON DELETE SET NULL,
+  wilaya          TEXT,
+  daira           TEXT,
+  trip_mode       TEXT    NOT NULL DEFAULT 'oneway' CHECK (trip_mode IN ('oneway','full_day','stopover')),
+  stopover_wilaya TEXT,                          -- ولاية التوقف بالطريق (عند اختيار stopover)
+  customer_name   TEXT    NOT NULL,
+  customer_phone  TEXT    NOT NULL,
+  price_dzd       INTEGER NOT NULL DEFAULT 0,
+  status          TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','notified','confirmed','cancelled')),
+  deposit_dzd     INTEGER NOT NULL DEFAULT 0,    -- 💰 العربون المحفوظ في مقر Theniet Go (ماتن)
+  deposit_status  TEXT    NOT NULL DEFAULT 'none' CHECK (deposit_status IN ('none','held','completed','noshow_reported','noshow','paid')),
+  deposit_commission_dzd INTEGER NOT NULL DEFAULT 0, -- عمولة المنصة المخصومة من العربون
+  driver_dues_dzd INTEGER NOT NULL DEFAULT 0,    -- مستحقات السائق في المقر (العربون بعد العمولة أو التعويض الكامل)
+  customer_remaining_dzd INTEGER NOT NULL DEFAULT 0, -- المتبقي على الزبون لصاحب السيارة (السعر - العربون)
+  deposit_decided_at INTEGER,                    -- وقت تسوية العربون (حضر / لم يحضر)
+  deposit_paid_at INTEGER,                       -- وقت تسليم العربون نقداً للسائق في المقر
+  -- ⏱ قاعدة الـ30 دقيقة: الطلب يصل المدير/الأدمن أولاً ثم يُسنَد يدوياً أو تلقائياً
+  dispatch_state  TEXT    NOT NULL DEFAULT 'admin_window', -- admin_window | assigned | awaiting_charge | cancelled | expired
+  dispatch_deadline INTEGER,                     -- نهاية مهلة إسناد المدير العام (created_at + مدة الإسناد)
+  assigned_offer_id INTEGER,                     -- 🚕 السائق (vtc_offers.id) المُسنَد إليه الطلب فعلاً
+  assigned_at     INTEGER,                       -- وقت الإسناد الفعلي
+  auto_assigned   INTEGER NOT NULL DEFAULT 0,    -- 1 = أُسنِد تلقائياً بعد انقضاء مهلة المدير
+  -- 💼 قفل عمولة C.Go: لحين شحن رصيد السائق (الوضع المدفوع فقط)
+  charge_deadline INTEGER,                       -- نهاية مهلة الشحن (assigned_at + مدة الشحن) قبل التحويل لسائق آخر
+  commission_dzd  INTEGER NOT NULL DEFAULT 0,    -- عمولة الرحلة المستحقة على رصيد C.Go
+  commission_status TEXT NOT NULL DEFAULT 'none',-- none | sub (اشتراك نشط) | paid (خُصمت) | locked (بانتظار الشحن)
+  notified_at     INTEGER,
+  confirmed_at    INTEGER,
+  created_at      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_vtc_offer_bookings ON vtc_offer_bookings(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_vtc_offer_bookings_deposit ON vtc_offer_bookings(deposit_status);
+CREATE INDEX IF NOT EXISTS idx_vtc_offer_bookings_dispatch ON vtc_offer_bookings(dispatch_state, dispatch_deadline);
+
+-- 💰 إعدادات العربون المحفوظ في مقر Theniet Go (ماتن) لرحلات سيارات الأجرة عبر الولايات
+INSERT OR IGNORE INTO settings(key,value) VALUES
+ ('taxi58_deposit_enabled','1'),        -- 💳 زرّ التبديل: 1 = تفعيل العربون الإجباري · 0 = إلغاء العربون (حجز بدون عربون)
+ ('taxi58_deposit_dzd','500'),          -- قيمة العربون الافتراضية (دج) — 0 = إلغاء نظام العربون
+ ('taxi58_deposit_commission_pct','10');-- عمولة المنصة على العربون % (تُخصم قبل تسليم مستحقات السائق)
+
+-- ⏱/💼 إعدادات قاعدة الـ30 دقيقة وقفل عمولة C.Go لسيارات الأجرة عبر الولايات
+INSERT OR IGNORE INTO settings(key,value) VALUES
+ ('taxi_dispatch_secs','1800'),   -- ⏱ مهلة إسناد المدير العام/الأدمن قبل التحويل التلقائي لسائق (ثانية) — 1800 = 30 دقيقة
+ ('taxi_charge_secs','1800'),     -- 💼 مهلة شحن رصيد C.Go للسائق قبل تحويل الرحلة لسائق آخر (ثانية) — 1800 = 30 دقيقة
+ ('taxi_commission_pct','10');    -- 💼 نسبة عمولة الرحلة المستحقة على رصيد C.Go (الوضع المدفوع فقط)
+
+-- =====================================================================
+--  🚫 12) نظام الحظر الشامل عند إخلاف الوعد (Global Blacklist & Appeal)
+--  blocked_users : الأرقام المحظورة + سبب الحظر المسجّل من الإدارة
+--  appeals       : توضيحات/طلبات إعادة القبول التي يرسلها المحظور للإدارة
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS blocked_users (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone      TEXT    NOT NULL UNIQUE,            -- الرقم المحظور (بصيغة موحّدة 0XXXXXXXXX)
+  reason     TEXT    NOT NULL,                   -- سبب الحظر (يُعرض للشخص عند محاولة الحجز)
+  section    TEXT,                               -- الخدمة: delivery | taxi | ps | estate | market
+  ref        TEXT,                               -- مرجع الطلب الذي سبّب الحظر (اختياري)
+  active     INTEGER NOT NULL DEFAULT 1,         -- 1 = محظور · 0 = أُلغي الحظر
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_blocked_users ON blocked_users(active, phone);
+
+CREATE TABLE IF NOT EXISTS appeals (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone       TEXT    NOT NULL,                  -- رقم المُعترض
+  name        TEXT,                              -- اسمه (اختياري)
+  section     TEXT,                              -- الخدمة المعنية
+  reason_text TEXT    NOT NULL,                  -- تبريره / توضيحه للإدارة
+  status      TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  created_at  INTEGER NOT NULL,
+  decided_at  INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_appeals ON appeals(status, created_at);
+
+-- =====================================================================
+--  🌲 13) رحلات الحظيرة الوطنية المداد بالدور (queue lock)
+--  medad_trips          : رحلة حافلة واحدة مفتوحة نحو المداد في نفس الوقت (الدور الواحد)
+--  medad_trip_bookings  : حجوزات الزوار على الرحلة المفتوحة (وساطة الإدارة — بلا كشف الأرقام)
+--  • لا يستطيع أي سائق إطلاق رحلة جديدة ما دامت هناك رحلة بحالة 'open'
+--  • عند امتلاء المقاعد (seats_taken >= seats_total) تُصبح 'full' ويُفتح الدور تلقائياً
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS medad_trips (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  driver_id    INTEGER NOT NULL REFERENCES bus_drivers(id) ON DELETE CASCADE,
+  driver_code  TEXT    NOT NULL,                 -- BUS-XXXX أو MED-XXXX (كود صاحب الحافلة)
+  driver_name  TEXT    NOT NULL,                 -- اسم صاحب الحافلة (يُعرض للزوار)
+  price_dzd    INTEGER NOT NULL DEFAULT 0,       -- سعر المقعد للمداد (دج)
+  family       INTEGER NOT NULL DEFAULT 0,       -- 1 = رحلة عائلية · 0 = رحلة عامة
+  seats_total  INTEGER NOT NULL DEFAULT 0,       -- عدد المقاعد الكلي
+  seats_taken  INTEGER NOT NULL DEFAULT 0,       -- عدد المقاعد المحجوزة
+  depart_at    INTEGER,                          -- ساعة الانطلاق (unix seconds)
+  note         TEXT,
+  status       TEXT    NOT NULL DEFAULT 'open' CHECK (status IN ('open','full','done','cancelled')),
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_medad_trips ON medad_trips(status, created_at);
+
+CREATE TABLE IF NOT EXISTS medad_trip_bookings (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref            TEXT    NOT NULL UNIQUE,        -- MDT-XXXX
+  trip_id        INTEGER NOT NULL REFERENCES medad_trips(id) ON DELETE CASCADE,
+  customer_name  TEXT    NOT NULL,
+  customer_phone TEXT    NOT NULL,
+  seats          INTEGER NOT NULL DEFAULT 1,
+  price_dzd      INTEGER NOT NULL DEFAULT 0,
+  status         TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','cancelled')),
+  created_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_medad_trip_bookings ON medad_trip_bookings(trip_id, status);
+
+-- =====================================================================
+--  ✈️ 14) رواق الوكالات السياحية (Travel Agencies — AGY-XXXX)
+--  agencies              : الوكالات المعتمدة (كود الدخول + الاسم + الهاتف السري)
+--  agency_trips          : عروض رحلات الوكالات (سعر البالغ + سعر الطفل + النوع + الوجبات + حتى 4 صور)
+--  agency_trip_bookings  : حجوزات الزوار (وساطة Theniet Go المحمية — تصل الإدارة أولاً)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS agencies (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  code       TEXT    NOT NULL UNIQUE,            -- AGY-XXXX (كود دخول الوكالة)
+  name       TEXT    NOT NULL,                   -- اسم الوكالة السياحية
+  phone      TEXT,                               -- هاتف الوكالة
+  active     INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS agency_trips (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  agency_id        INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE,
+  title            TEXT    NOT NULL,             -- عنوان الرحلة
+  trip_type        TEXT    NOT NULL DEFAULT 'day' CHECK (trip_type IN ('day','week','hotel')), -- يوم واحد | أسبوع | مبيت فندق/إقامة
+  duration_label   TEXT,                         -- وصف المدة (اختياري: مثال 3 أيام / ليلتان)
+  adult_price_dzd  INTEGER NOT NULL DEFAULT 0,   -- سعر الفرد البالغ (دج)
+  child_price_dzd  INTEGER NOT NULL DEFAULT 0,   -- سعر الطفل (دج)
+  meals            TEXT,                         -- الوجبات المشمولة CSV: breakfast,dinner,full
+  images           TEXT,                         -- صور JSON (Telegram file_id) — حتى 4 صور
+  details          TEXT,                         -- تفاصيل وبرنامج الرحلة
+  depart_at        INTEGER,                      -- موعد الانطلاق (unix seconds)
+  status           TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  active           INTEGER NOT NULL DEFAULT 1,   -- 1 = ظاهر · 0 = محذوف
+  created_at       INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agency_trips ON agency_trips(status, active);
+
+CREATE TABLE IF NOT EXISTS agency_trip_bookings (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref            TEXT    NOT NULL UNIQUE,        -- AGB-XXXX
+  trip_id        INTEGER NOT NULL REFERENCES agency_trips(id) ON DELETE CASCADE,
+  customer_name  TEXT    NOT NULL,
+  customer_phone TEXT    NOT NULL,
+  adults         INTEGER NOT NULL DEFAULT 1,
+  children       INTEGER NOT NULL DEFAULT 0,
+  note           TEXT,
+  status         TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','contacted','confirmed','cancelled')),
+  created_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agency_trip_bookings ON agency_trip_bookings(trip_id, status);
+
+INSERT OR IGNORE INTO settings(key,value) VALUES ('agency_commission_pct','20');
+
+-- =====================================================================
+--  📊 15) المنظومة المالية والرقابية للمدير العام — Theniet Go
+--  • حصة المدير العام الثابتة اليومية (تُخصم قبل توزيع الباقي على المشرفين)
+--  • نسب عمولة المنصة لكل قسم (تُستعمل لحساب صافي أرباح المنصة)
+--  • قيود توزيع الأرباح المحفوظة (سجلّ رقابي)
+-- =====================================================================
+INSERT OR IGNORE INTO settings(key,value) VALUES
+ ('manager_share_dzd','3000'),        -- حصة المدير العام الثابتة يومياً (دج) — تُخصم أولاً
+ ('delivery_commission_pct','20'),    -- عمولة المنصة على التوصيل السريع %
+ ('estate_commission_pct','0'),       -- عمولة العقارات وكراء/بيع السيارات % (0 = تُستعمل عمولة العرض المتفق عليها)
+ ('market_commission_pct','0'),       -- عمولة رواق المنشورات % (0 = تُستعمل عمولة العرض)
+ ('vip_share_pct','100'),             -- حصة المنصة من اشتراكات محلات VIP %
+ ('strike_limit','3');                -- حدّ الانضباط: تجميد تلقائي عند تجاوزه (عدد مرات الخروج/التأخر)
+
+-- 📆 قيود توزيع الأرباح اليومية (سجلّ رقابي يحفظه المدير العام)
+CREATE TABLE IF NOT EXISTS finance_distributions (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  dist_date          TEXT    NOT NULL UNIQUE,     -- YYYY-MM-DD بتوقيت الجزائر
+  total_revenue_dzd  INTEGER NOT NULL DEFAULT 0,  -- إجمالي أرباح المنصة لليوم
+  manager_share_dzd  INTEGER NOT NULL DEFAULT 0,  -- حصة المدير العام (تُخصم أولاً)
+  remaining_dzd      INTEGER NOT NULL DEFAULT 0,  -- المبلغ المتبقي بعد حصة المدير
+  admins_count       INTEGER NOT NULL DEFAULT 0,  -- عدد المشرفين النشطين المنضبطين
+  per_admin_dzd      INTEGER NOT NULL DEFAULT 0,  -- نصيب كل مشرف بالتساوي
+  note               TEXT,
+  created_at         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_finance_dist ON finance_distributions(dist_date);
+
+-- =====================================================================
+--  🔍 16) طلبات الزبائن بالتخصص — «مالقيتش حاجتك؟ كوموندي ونجيبوهالك!»
+--  يختار الزبون تخصص المحل المطلوب (بدون مطاعم) مع الصور والحقول الذكية،
+--  فيصل الطلب أولاً لإدارة المنصة (pending_admin) ولا يظهر لأي محل إلا بعد موافقة المدير.
+--  status: pending_admin = بانتظار موافقة المدير · approved = وُجّه للمحلات المختصة
+--          · claimed = التقطه محل · available = «🙋 متوفرة عندي» · unavailable = السلعة مفقودة (إرجاع الضمان)
+--          · closed/cancelled = منتهٍ
+--  shop_id/shop_ref = المحل الذي التقط الطلب · accept_shop_id/accept_shop_ref = المحل الذي قال «متوفرة عندي»
+--  pickup_lat/pickup_lng/pickup_label = موقع الاستلام (GPS المحل أو نقطة يختارها المدير)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS shop_requests (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref            TEXT    NOT NULL UNIQUE,        -- SRQ-XXXX (مرجع الطلب)
+  specialization TEXT    NOT NULL,               -- تخصص المحل المطلوب (من قائمة تخصصات ثنية الحد)
+  customer_name  TEXT    NOT NULL,               -- اسم الزبون
+  customer_phone TEXT    NOT NULL,               -- هاتف الزبون (يُعرض للمحل صاحب التخصص والإدارة)
+  area           TEXT,                           -- الحي / المدينة
+  item_text      TEXT    NOT NULL,               -- اسم المنتج / القطعة المطلوبة
+  brand          TEXT,                           -- 🧠 الماركة / المواصفات الفنية (الهواتف · الكونكايري)
+  size           TEXT,                           -- 🧠 المقاس (الملابس والأحذية: S/M/L/XL/XXL أو مقاس الحذاء)
+  color          TEXT,                           -- 🧠 اللون المطلوب (الملابس والأحذية)
+  car_type       TEXT,                           -- 🧠 نوع السيارة/الدراجة (قطع الغيار)
+  car_year       TEXT,                           -- 🧠 سنة الصنع (قطع الغيار)
+  specs          TEXT,                           -- 🧠 مواصفات فنية إضافية
+  images         TEXT,                           -- 🖼️ حتى 4 صور (Telegram file_id) JSON
+  qty            TEXT,                           -- الكمية (اختياري)
+  budget_dzd     INTEGER NOT NULL DEFAULT 0,     -- السعر الأقصى / الميزانية (0 = غير محدّدة)
+  note           TEXT,
+  shops_count    INTEGER NOT NULL DEFAULT 0,     -- عدد محلات التخصص لحظة الطلب
+  routing_mode   TEXT,                           -- free = مجاني · paid = عبر الإدارة
+  pay_mode       TEXT    NOT NULL DEFAULT 'free',-- 🟢 free = كوموندي مجاناً · 💳 deposit = يتطلب دفع ضمان مسبق
+  deposit_dzd    INTEGER NOT NULL DEFAULT 0,     -- مبلغ الضمان المدفوع مقدماً (دج)
+  deposit_phone  TEXT,                           -- هاتف محفظة الزبون التي دفع منها الضمان (لإرجاعه لرصيد Go)
+  deposit_refunded INTEGER NOT NULL DEFAULT 0,   -- 1 = أُرجِع الضمان لرصيد Go (زرّ ↩️ السلعة مفقودة)
+  shop_id        INTEGER,                        -- المحل الذي التقط الطلب (go_partners.id)
+  shop_ref       TEXT,                           -- كود المحل الذي التقط الطلب (SHP-XXXX)
+  accept_shop_id INTEGER,                        -- المحل الذي ضغط «🙋 متوفرة عندي»
+  accept_shop_ref TEXT,                          -- كود المحل الذي ضغط «🙋 متوفرة عندي»
+  pickup_lat     REAL,                           -- موقع الاستلام lat
+  pickup_lng     REAL,                           -- موقع الاستلام lng
+  pickup_label   TEXT,                           -- وصف نقطة الاستلام
+  status         TEXT    NOT NULL DEFAULT 'pending_admin',
+  admin_note     TEXT,                           -- ملاحظة المدير عند المراجعة
+  created_at     INTEGER NOT NULL,
+  updated_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_shop_requests ON shop_requests(specialization, status, created_at);
+
+-- =====================================================================
+--  💼 17) محفظة التجار التجارية المغلقة «رصيد C.Go» (CGO-XXXX)
+--  محفظة مستقلة ومغلقة لأصحاب المحلات والتجار فقط — منفصلة تماماً عن «رصيد Go» (GO-XXXXXX).
+--  🚫 يُمنع استخدامها في طلب توصيل أو الشراء كزبون عادي أو سحبها نقداً.
+--  ✅ تُستخدم حصراً لدفع: اشتراكات المحل (شهرية/سنوية) · ترقية الإعلانات (VIP/Promo) · رسوم النشر.
+--  🎁 ميزة C.Go Bonus: عند إتمام المحل كل 10 طلبيات ناجحة يُضاف له تلقائياً +100 دج.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS cgo_wallets (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  code           TEXT    NOT NULL UNIQUE,        -- CGO-XXXX (كود محفظة التاجر)
+  shop_id        INTEGER,                        -- go_partners.id
+  shop_ref       TEXT,                           -- كود المحل SHP-XXXX
+  name           TEXT,                           -- اسم المحل / التاجر
+  phone          TEXT,                           -- هاتف التاجر
+  balance_dzd    INTEGER NOT NULL DEFAULT 0,     -- الرصيد التجاري (دج)
+  sub_plan       TEXT,                           -- الباقة المشتراة (مثلاً: باقة 12 شهر)
+  sub_expires_at INTEGER,                        -- تاريخ انتهاء الاشتراك (epoch)
+  orders_cycle   INTEGER NOT NULL DEFAULT 0,     -- عدّاد الطلبيات في الدورة الحالية (لميزة C.Go Bonus)
+  bonus_total_dzd INTEGER NOT NULL DEFAULT 0,    -- إجمالي مكافآت C.Go Bonus الممنوحة
+  active         INTEGER NOT NULL DEFAULT 1,
+  created_at     INTEGER NOT NULL,
+  updated_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cgo_wallets ON cgo_wallets(shop_ref, code);
+
+-- سجل حركات محفظة C.Go (كل الشحن والتعديلات والمكافآت والخصومات التجارية)
+CREATE TABLE IF NOT EXISTS cgo_ledger (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  code       TEXT    NOT NULL,                   -- كود محفظة C.Go
+  amount_dzd INTEGER NOT NULL,                   -- موجب = إضافة · سالب = خصم
+  kind       TEXT    NOT NULL DEFAULT 'topup',   -- topup/sub/bonus/vip/promo/fee/adjust
+  reason     TEXT,
+  actor      TEXT,                               -- admin / agent / system
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cgo_ledger ON cgo_ledger(code, created_at);
