@@ -29,7 +29,8 @@ const SETTING_KEYS = ['free_delivery_threshold', 'center_lat', 'center_lng', 'ba
   'taxi58_deposit_enabled', 'taxi58_deposit_dzd', 'taxi58_deposit_commission_pct',
   'taxi_dispatch_secs', 'taxi_charge_secs', 'taxi_commission_pct',
   'driver_commission_dzd', 'salefni_amount_dzd',
-  'promo_delivery_fee', 'promo_hold_minutes'];
+  'promo_delivery_fee', 'promo_hold_minutes',
+  'clinic_deposit_enabled', 'clinic_deposit_dzd', 'clinic_deposit_commission_pct'];
 const MAX_PHOTO = 6 * 1024 * 1024;
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -149,6 +150,10 @@ async function getSettings(env) {
   out.go_office_name = String(S.go_office_name || 'مكتب Theniet Go — ثنية الحد');
   // 🔍 وضع خدمة التوريد الخاصة «مالقيتش حاجتك؟»: free = كوموندي مجاناً · deposit = يتطلّب دفع ضمان مسبق
   out.sourcing_pay_mode = (String(S.sourcing_pay_mode || 'free') === 'deposit') ? 'deposit' : 'free';
+  // 🩺 ضمان العربون بـ رصيد Go للأطباء والمخابر — مغلق افتراضياً (الوضع المجاني بدون عربون)
+  if (!('clinic_deposit_enabled' in S)) out.clinic_deposit_enabled = 0;         // 1 = مفعّل · 0 = الوضع المجاني
+  if (!('clinic_deposit_dzd' in S)) out.clinic_deposit_dzd = 100;               // قيمة العربون الافتراضية (دج)
+  if (!('clinic_deposit_commission_pct' in S)) out.clinic_deposit_commission_pct = 10; // عمولة المنصة على العربون (%)
   return out;
 }
 
@@ -4174,6 +4179,11 @@ async function adminRoutes(req, env, url, path) {
   // 🔑 طلبات استرجاع الكود المنسي (Forgot Code Recovery)
   if (path === '/api/admin/recoveries' && method === 'GET') return await adminRecoveries(env);
   if ((m = path.match(/^\/api\/admin\/recoveries\/(\d+)\/handled$/)) && method === 'POST') return await adminRecoveryHandled(req, env, Number(m[1]));
+  // 🩺 إدارة الأطباء ومخابر التحاليل الطبية (DOC-XXXX | LAB-XXXX) + طابور العربون
+  if (path === '/api/admin/clinics' && (method === 'GET' || method === 'POST')) return await adminClinics(req, env, url, null);
+  if (path === '/api/admin/clinics/queue' && method === 'GET') return await adminClinicQueue(env);
+  if ((m = path.match(/^\/api\/admin\/clinics\/queue\/(\d+)\/deposit-paid$/)) && method === 'POST') return await adminClinicDepositPaid(env, Number(m[1]));
+  if ((m = path.match(/^\/api\/admin\/clinics\/(\d+)$/))) return await adminClinics(req, env, url, Number(m[1]));
   // 📸 إدارة مُصوّر المنصة (CAM-XXXX)
   if (path === '/api/admin/cameraman') return adminCameraman(req, env, url, null);
   if ((m = path.match(/^\/api\/admin\/cameraman\/(\d+)$/))) return adminCameraman(req, env, url, Number(m[1]));
@@ -4772,6 +4782,8 @@ async function adminRoutes(req, env, url, path) {
   if (path === '/api/admin/debt/settle' && method === 'POST') return adminDebtSettle(req, env);
   // ---- 👁️ عدّاد الزوار الحيّ (Page Views)
   if (path === '/api/admin/views' && method === 'GET') return adminViews(env);
+  // ---- 📊 إحصائيات المنصة الموحّدة (زوار اليوم + الإجمالي + تثبيتات الهواتف)
+  if (path === '/api/admin/analytics' && method === 'GET') return adminAnalytics(env);
   // ---- 📰 أخبار ثنية الحد وإعلانات الوفيات (النشر بالكود الخاص + الإشراف)
   if (path === '/api/admin/news' && method === 'GET') return adminNews(env);
   if (path === '/api/admin/news/publisher' && method === 'POST') return adminNewsPublisher(req, env);
@@ -6803,9 +6815,45 @@ const ONBOARD_ACTIVITIES = [
   { kind: 'estate',        prefix: 'EST', icon: '🏠', label: 'صاحب عقار / كراء سيارات',             gps: false },
   { kind: 'pharmacy',      prefix: 'PHM', icon: '💊', label: 'صيدلية',                              gps: true },
   { kind: 'bus',           prefix: 'BUS', icon: '🚌', label: 'حافلة نقل',                           gps: false },
-  { kind: 'agency',        prefix: 'AGY', icon: '✈️', label: 'وكالة سياحية',                        gps: true }
+  { kind: 'agency',        prefix: 'AGY', icon: '✈️', label: 'وكالة سياحية',                        gps: true },
+  // 🩺 المنظومة الطبية: طبيب/عيادة طبية ومخبر تحاليل (موقع GPS إجباري — نشاط ثابت)
+  { kind: 'doctor',        prefix: 'DOC', icon: '🩺', label: 'طبيب / عيادة طبية',                     gps: true, spec: 'doctor' },
+  { kind: 'lab',           prefix: 'LAB', icon: '🧪', label: 'مخبر تحاليل طبية',                      gps: true, spec: 'lab' }
 ];
 const ACTIVITY_BY_KIND = Object.fromEntries(ONBOARD_ACTIVITIES.map(a => [a.kind, a]));
+
+// 🩺 تخصصات الأطباء والعيادات الطبية (تُستعمل في التسجيل الذاتي وفي فلتر صفحة clinics.html)
+const MED_SPECIALTIES = {
+  general:      '🩺 طب عام',
+  pediatrics:   '👶 طب الأطفال',
+  gynecology:   '🤰 أمراض النساء والتوليد',
+  dentistry:    '🦷 طب وجراحة الأسنان',
+  cardiology:   '❤️ أمراض القلب والشرايين',
+  dermatology:  '🧴 الأمراض الجلدية',
+  ophthalmology:'👁️ طب وجراحة العيون',
+  ent:          '👂 أنف وأذن وحنجرة',
+  orthopedics:  '🦴 جراحة العظام والمفاصل',
+  urology:      '💧 المسالك البولية',
+  neuro:        '🧠 أمراض الأعصاب والدماغ',
+  gastro:       '🫃 الجهاز الهضمي والكبد',
+  endocrino:    '🧬 أمراض الغدد والسكري',
+  psychiatry:   '🧩 الطب النفسي والعقلي',
+  radiology:    '🩻 الأشعة والتصوير الطبي',
+  physio:       '🦵 العلاج الطبيعي وإعادة التأهيل',
+  other:        '📋 تخصصات طبية أخرى'
+};
+// 🧪 أنواع التحاليل الطبية في المخابر
+const LAB_TESTS = {
+  blood:        '🩸 تحاليل الدم العامة',
+  bio:          '🧪 التحاليل البيوكيميائية',
+  hormone:      '⚗️ الهرمونات والغدد',
+  microbio:     '🦠 علم الجراثيم والمناعة',
+  serology:     '🧫 التحاليل المصلية (فيروسات)',
+  urine:        '💧 تحاليل البول والكلى',
+  prenatals:    '🤰 تحاليل الحمل ومتابعة الحامل',
+  covid:        '🧬 الفحوصات الجزيئية (PCR)',
+  other:        '📋 تحاليل أخرى'
+};
 
 // 🧩 تخصصات المحلات في ثنية الحد (بدون مطاعم) — تُستعمل لنشاط «صاحب محل / بيتزيريا»
 const SHOP_SPECIALIZATIONS = {
@@ -6822,7 +6870,7 @@ const SHOP_SPECIALIZATIONS = {
   other:     '📦 تخصصات تجارية أخرى'
 };
 
-const SIGNUP_CODE_RE = /^(MKT|SHP|DRV|TAX|EST|PHM|BUS|AGY)-[0-9A-F]{4}$/;
+const SIGNUP_CODE_RE = /^(MKT|SHP|DRV|TAX|EST|PHM|BUS|AGY|DOC|LAB)-[0-9A-F]{4}$/;
 
 // توليد كود فوري فريد حسب النشاط داخل جدول التسجيل partner_signups
 async function genSignupCode(env, prefix) {
@@ -6839,6 +6887,9 @@ async function onboardOptions(req, env) {
   return json({
     activities: ONBOARD_ACTIVITIES.map(a => ({ kind: a.kind, prefix: a.prefix, icon: a.icon, label: a.label, gps_required: a.gps })),
     specializations: Object.entries(SHOP_SPECIALIZATIONS).map(([key, label]) => ({ key, label })),
+    // 🩺 تخصصات الأطباء والعيادات + 🧪 أنواع تحاليل المخابر (تُستعمل في نموذج التسجيل الذاتي وصفحة الأطباء)
+    med_specialties: Object.entries(MED_SPECIALTIES).map(([key, label]) => ({ key, label })),
+    lab_tests: Object.entries(LAB_TESTS).map(([key, label]) => ({ key, label })),
     subs: subsPayload(S)
   });
 }
@@ -6870,6 +6921,13 @@ async function onboardSubmit(req, env) {
   }
   let spec = null;
   if (kind === 'shop') spec = SHOP_SPECIALIZATIONS[b.specialization] ? b.specialization : 'other';
+  // 🩺 طبيب/عيادة: التخصص الطبي · 🧪 مخبر تحاليل: نوع التحاليل
+  if (kind === 'doctor') spec = MED_SPECIALTIES[b.specialization] ? b.specialization : 'general';
+  if (kind === 'lab') spec = LAB_TESTS[b.specialization] ? b.specialization : 'other';
+  // 🩺/🧪 المنظومة الطبية: أوقات العمل إجبارية + السعر (اختياري) + التخصص
+  const hours = (kind === 'doctor' || kind === 'lab') ? String(b.hours || '').trim().slice(0, 120) : null;
+  const price = (kind === 'doctor' || kind === 'lab') ? Math.max(0, Math.floor(num(b.price, 0))) : 0;
+  if ((kind === 'doctor' || kind === 'lab') && hours.length < 3) throw bad('اكتب أوقات العمل الرسمية للعيادة/المخبر — حقل إجباري');
   const note = String(b.note || '').trim().slice(0, 200) || null;
   const source = ['index', 'partner', 'market'].includes(b.source) ? b.source : 'partner';
   const code = await genSignupCode(env, act.prefix);
@@ -6885,9 +6943,18 @@ async function onboardSubmit(req, env) {
       ).bind(code, name, area, name, phone, street || null, okLat, okLng, spec, ts).run();
     } catch (e) { console.log('mirror shop', e.message); }
   }
+  // 🩺/🧪 الطبيب/المخبر يُنشأ أيضاً في جدول clinics ليعمل كوده DOC-XXXX / LAB-XXXX في بوابة العيادة مباشرة
+  if (kind === 'doctor' || kind === 'lab') {
+    try {
+      await env.DB.prepare(
+        'INSERT INTO clinics(kind,code,name,phone,specialty,hours,price,lat,lng,open,active,frozen,created_at) VALUES(?,?,?,?,?,?,?,?,?,0,1,0,?)'
+      ).bind(kind, code, name, phone, spec, hours, price, okLat, okLng, ts).run();
+    } catch (e) { console.log('mirror clinic', e.message); }
+  }
   const gps = (okLat != null && okLng != null) ? `\n🗺 https://maps.google.com/?q=${okLat},${okLng}` : '';
+  const specLabel = spec ? (kind === 'lab' ? (LAB_TESTS[spec] || spec) : kind === 'doctor' ? (MED_SPECIALTIES[spec] || spec) : (SHOP_SPECIALIZATIONS[spec] || spec)) : null;
   await botSend(env, 'admin',
-    `🤝 <b>تسجيل ذاتي جديد — «ادخل معنا»</b>\n${act.icon} النشاط: <b>${esc(act.label)}</b>\n👤 ${esc(name)} — ${intl(phone)}\n🏷 الكود الفوري: <b>${esc(code)}</b>\n📍 ${esc(area || '—')}${street ? ' — ' + esc(street) : ''}${spec ? '\n🧩 التخصص: ' + esc(SHOP_SPECIALIZATIONS[spec] || spec) : ''}${gps}`);
+    `🤝 <b>تسجيل ذاتي جديد — «ادخل معنا»</b>\n${act.icon} النشاط: <b>${esc(act.label)}</b>\n👤 ${esc(name)} — ${intl(phone)}\n🏷 الكود الفوري: <b>${esc(code)}</b>\n📍 ${esc(area || '—')}${street ? ' — ' + esc(street) : ''}${specLabel ? '\n🧩 التخصص: ' + esc(specLabel) : ''}${hours ? '\n🕐 أوقات العمل: ' + esc(hours) : ''}${(kind === 'doctor' || kind === 'lab') && price ? '\n💰 سعر الكشف/التحليل: ' + money(price) : ''}${gps}`);
   const S = await getSettings(env);
   return json({ ok: true, code, kind, prefix: act.prefix, icon: act.icon, activity: act.label, name, phone, frozen: 0, subs: subsPayload(S) }, 201);
 }
@@ -6902,11 +6969,25 @@ async function selfPartner(req, env) {
   if (!s) throw bad('كود غير صالح — تواصل مع إدارة Theniet Go', 404);
   const S = await getSettings(env);
   const frozen = s.frozen ? 1 : 0;
+  // 🩺/🧪 حساب طبي: نُلبّيه من جدول clinics لنجلب أوقات العمل والسعر وحالة الفتح
+  let clinic = null;
+  if (s.kind === 'doctor' || s.kind === 'lab') {
+    clinic = await env.DB.prepare('SELECT id,hours,price,open FROM clinics WHERE code=?').bind(s.code).first();
+  }
+  const specLabel = s.specialization
+    ? (s.kind === 'lab' ? (LAB_TESTS[s.specialization] || s.specialization)
+      : s.kind === 'doctor' ? (MED_SPECIALTIES[s.specialization] || s.specialization)
+      : (SHOP_SPECIALIZATIONS[s.specialization] || s.specialization))
+    : null;
   return json({
     account: {
       code: s.code, kind: s.kind, prefix: s.prefix, name: s.name, phone: s.phone,
       area: s.area || null, street: s.street || null, lat: s.lat, lng: s.lng,
-      specialization: s.specialization ? (SHOP_SPECIALIZATIONS[s.specialization] || s.specialization) : null,
+      specialization: specLabel,
+      is_clinic: (s.kind === 'doctor' || s.kind === 'lab') ? 1 : 0,
+      hours: clinic ? (clinic.hours || null) : null,
+      price: clinic ? Math.max(0, Math.floor(num(clinic.price, 0))) : 0,
+      open: clinic ? (clinic.open ? 1 : 0) : 0,
       frozen, frozen_reason: s.frozen_reason || '', created_at: s.created_at
     },
     frozen,
@@ -6978,6 +7059,546 @@ async function adminRecoveries(env) {
 // ✅ تعليم طلب استرجاع كمُعالَج بعد إرسال الكود للشريك
 async function adminRecoveryHandled(req, env, id) {
   await env.DB.prepare('UPDATE code_recovery_requests SET handled=1 WHERE id=?').bind(id).run();
+  return json({ ok: true });
+}
+
+// =====================================================================
+//  🩺 منظومة الأطباء ومخابر التحاليل الطبية (رونديفو ذكي — Smart Clinic Queue)
+//  العيادات/المخابر · أدوار المرضى بالتذكرة والـQR · التنازل وتبديل الدور ·
+//  ضمان العربون بـ رصيد Go (يُفعّله المدير العام) · الحظر التلقائي للمتغيّب
+// =====================================================================
+const CLINIC_CODE = /^(DOC|LAB)-[0-9A-F]{4}$/;
+const clinicToday = () => algiers(now()).date;
+const clinicIsLab = kind => kind === 'lab';
+// 🏷 اسم التخصص المعروض حسب النوع (طبيب = تخصص طبي · مخبر = نوع تحاليل)
+const clinicSpecLabel = (kind, spec) => clinicIsLab(kind)
+  ? (LAB_TESTS[spec] || '🧪 تحاليل طبية')
+  : (MED_SPECIALTIES[spec] || '🩺 طب عام');
+// توليد كود فريد لطبيب/مخبر يُنشَأ يدوياً من لوحة المدير
+async function genClinicCode(env, prefix) {
+  for (let i = 0; i < 15; i++) {
+    const c = prefix + '-' + randHex(2).toUpperCase();
+    if (!(await env.DB.prepare('SELECT 1 AS x FROM clinics WHERE code=?').bind(c).first())) return c;
+  }
+  return prefix + '-' + randHex(3).toUpperCase();
+}
+// 🎫 شكل تذكرة الدور المُرسَل للواجهات
+const clinicQueueRow = r => ({
+  id: r.id, ticket_no: r.ticket_no, name: r.patient_name, phone: r.patient_phone,
+  status: r.status, source: r.source || 'app', qr: r.qr, note: r.note || '',
+  deposit_dzd: r.deposit_dzd || 0, deposit_status: r.deposit_status || 'none',
+  clinic_dues_dzd: r.clinic_dues_dzd || 0, created_at: r.created_at, called_at: r.called_at,
+  on_the_way: r.on_the_way ? 1 : 0, on_the_way_at: r.on_the_way_at || null
+});
+// عدد المرضى المنتظرين قبل رقم دوري في نفس العيادة واليوم
+async function clinicAhead(env, clinicId, day, ticketNo) {
+  const r = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM clinic_queue WHERE clinic_id=? AND day=? AND status='waiting' AND ticket_no<?"
+  ).bind(clinicId, day, ticketNo).first();
+  return r ? r.n : 0;
+}
+// 🎯 قاعدة مراقبة جدّية المريض: تمييز وإلغاء دور الغائب تلقائياً (auto_skipped) + إرجاع العربون
+const CLINIC_LEFT_GRACE = 15;  // 🚪 مهلة السماح العابرة بعد مغادرة الصفحة (ثانية)
+const CLINIC_ALERT_WINDOW = 60; // ⏱ عدّاد الدقيقة عند بقاء مريض واحد (ثانية)
+// إلغاء دور مريض غائب تلقائياً (يُرجِع العربون لأنه إلغاء تلقائي لا تغيّب متعمّد)
+async function clinicAutoSkipRow(env, t, tt) {
+  let depStatus = t.deposit_status || 'none';
+  if (t.deposit_status === 'held' && t.deposit_dzd > 0 && t.patient_phone) {
+    try {
+      await goWalletDebit(env, t.patient_phone, -t.deposit_dzd, 'إرجاع عربون موعد طبي — إلغاء تلقائي لمغادرة الدور ' + t.clinic_code);
+      depStatus = 'refunded';
+    } catch { }
+  }
+  await env.DB.prepare("UPDATE clinic_queue SET status='auto_skipped', deposit_status=?, closed_at=? WHERE id=? AND status='waiting'")
+    .bind(depStatus, tt, t.id).run();
+}
+// 🧹 فحص عيادة/مخبر واحد: إلغاء أدوار من غادر صفحة المتابعة > 15 ثانية، ومن انتهى عدّاد دقيقته دون ضغط الزرّ
+async function clinicSweepClinic(env, clinicId, day) {
+  const tt = now();
+  const stale = (await env.DB.prepare(
+    `SELECT * FROM clinic_queue WHERE clinic_id=? AND day=? AND status='waiting' AND on_the_way=0 AND
+      ((last_seen_at IS NOT NULL AND (? - last_seen_at) > ?) OR (left_at IS NOT NULL AND (? - left_at) > ?) OR (alert_deadline IS NOT NULL AND alert_deadline>0 AND ? > alert_deadline))`
+  ).bind(clinicId, day, tt, CLINIC_LEFT_GRACE, tt, CLINIC_LEFT_GRACE, tt).all()).results || [];
+  for (const t of stale) await clinicAutoSkipRow(env, t, tt);
+  return stale.length;
+}
+// 🧹 فحص كل العيادات/المخابر اليوم (يُستدعى دورياً عبر الـ Cron كل دقيقة)
+async function clinicSweepAll(env) {
+  const tt = now(), day = clinicToday();
+  const stale = (await env.DB.prepare(
+    `SELECT * FROM clinic_queue WHERE day=? AND status='waiting' AND on_the_way=0 AND
+      ((last_seen_at IS NOT NULL AND (? - last_seen_at) > ?) OR (left_at IS NOT NULL AND (? - left_at) > ?) OR (alert_deadline IS NOT NULL AND alert_deadline>0 AND ? > alert_deadline))`
+  ).bind(day, tt, CLINIC_LEFT_GRACE, tt, CLINIC_LEFT_GRACE, tt).all()).results || [];
+  for (const t of stale) await clinicAutoSkipRow(env, t, tt);
+  return stale.length;
+}
+// ⏱ ضبط/تصفير عدّاد الدقيقة (60 ثانية) عند بقاء مريض واحد قبلك
+async function clinicSyncAlert(env, t, ahead) {
+  const has = num(t.alert_deadline, 0) > 0;
+  if (t.status !== 'waiting' || t.on_the_way) {
+    if (has) await env.DB.prepare('UPDATE clinic_queue SET alert_deadline=0 WHERE id=?').bind(t.id).run();
+    return 0;
+  }
+  if (ahead === 1) {
+    if (!has) {
+      const dl = now() + CLINIC_ALERT_WINDOW;
+      await env.DB.prepare('UPDATE clinic_queue SET alert_deadline=? WHERE id=?').bind(dl, t.id).run();
+      return dl;
+    }
+    return t.alert_deadline;
+  }
+  if (has) await env.DB.prepare('UPDATE clinic_queue SET alert_deadline=0 WHERE id=?').bind(t.id).run();
+  return 0;
+}
+// 🩺/🧪 قائمة الأطباء والعيادات + مخابر التحاليل (للزوّار — /api/clinics)
+async function clinicsPublic(env) {
+  const rows = (await env.DB.prepare(
+    'SELECT id,kind,code,name,phone,specialty,hours,price,lat,lng,open FROM clinics WHERE active=1 AND frozen=0 ORDER BY open DESC, name'
+  ).all()).results || [];
+  const S = await getSettings(env);
+  const items = rows.map(c => ({
+    id: c.id, kind: c.kind, code: c.code, name: c.name, phone: c.phone || null,
+    specialty: c.specialty || null, specialty_label: clinicSpecLabel(c.kind, c.specialty),
+    hours: c.hours || null, price: Math.max(0, Math.floor(num(c.price, 0))),
+    lat: c.lat, lng: c.lng, maps: (c.lat != null && c.lng != null) ? gmaps(c.lat, c.lng) : null,
+    open: c.open ? 1 : 0
+  }));
+  return json({
+    doctors: items.filter(x => !clinicIsLab(x.kind)),
+    labs: items.filter(x => clinicIsLab(x.kind)),
+    specialties: Object.entries(MED_SPECIALTIES).map(([key, label]) => ({ key, label })),
+    lab_tests: Object.entries(LAB_TESTS).map(([key, label]) => ({ key, label })),
+    deposit: { enabled: num(S.clinic_deposit_enabled) ? 1 : 0, dzd: Math.max(0, Math.floor(num(S.clinic_deposit_dzd, 100))) }
+  });
+}
+// 🎫 حجز دور عند طبيب/مخبر (POST /api/clinics/book) — مع ضمان العربون إن كان مفعّلاً
+async function clinicBook(req, env) {
+  if (!(await limit(env, 'clb:' + ipOf(req), 8, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const { b } = await parseBody(req);
+  const code = String(b.code || '').trim().toUpperCase();
+  if (!CLINIC_CODE.test(code)) throw bad('اختر العيادة أو المخبر');
+  const c = await env.DB.prepare('SELECT * FROM clinics WHERE code=? AND active=1').bind(code).first();
+  if (!c) throw bad('العيادة/المخبر غير متاح حالياً', 404);
+  if (c.frozen) throw bad('هذا الحساب موقوف مؤقتاً من الإدارة', 403);
+  const name = String(b.name || '').trim().slice(0, 80);
+  if (name.length < 3) throw bad('اكتب اسم المريض ولقبه');
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم الهاتف غير صالح');
+  await blockGuard(env, phone); // 🚫 لا يسمح بالمحظورين
+  const S = await getSettings(env);
+  const today = clinicToday();
+  // 💳 ضمان العربون بـ رصيد Go (يُفعّله المدير العام من لوحة الإدارة)
+  const depOn = num(S.clinic_deposit_enabled) ? 1 : 0;
+  const depAmt = Math.max(0, Math.floor(num(S.clinic_deposit_dzd, 100)));
+  let depHeld = 0, depStatus = 'none';
+  if (depOn && depAmt > 0) {
+    const w = await env.DB.prepare('SELECT balance_dzd, held_dzd FROM customers WHERE phone=?').bind(phone).first();
+    const avail = w ? (num(w.balance_dzd) - num(w.held_dzd)) : 0;
+    if (avail < depAmt) throw bad(`رصيد Go غير كافٍ لتأكيد الموعد — يتطلّب عربوناً ${depAmt} دج. اشحن رصيدك من محل Theniet Go ثم أعد المحاولة.`, 402);
+    if (!(await goWalletDebit(env, phone, depAmt, 'عرّبون موعد طبي — ' + code))) throw bad('تعذّر خصم العربون من رصيد Go', 402);
+    depHeld = depAmt; depStatus = 'held';
+  }
+  // 🔢 إصدار رقم الدور (يتصفّر كل يوم بتوقيت الجزائر)
+  if (c.queue_day !== today) await env.DB.prepare('UPDATE clinics SET queue_seq=0, queue_day=?, now_no=0 WHERE id=?').bind(today, c.id).run();
+  const seqRow = await env.DB.prepare('UPDATE clinics SET queue_seq=queue_seq+1 WHERE id=? RETURNING queue_seq').bind(c.id).first();
+  const ticket = seqRow ? seqRow.queue_seq : 1;
+  const qr = code + '-' + randHex(5).toUpperCase();
+  await env.DB.prepare(
+    `INSERT INTO clinic_queue(clinic_id,clinic_code,patient_name,patient_phone,ticket_no,day,qr,status,deposit_dzd,deposit_status,source,note,created_at)
+     VALUES(?,?,?,?,?,?,?,'waiting',?,?,?,?,?)`
+  ).bind(c.id, code, name, phone, ticket, today, qr, depHeld, depStatus, 'app', String(b.note || '').trim().slice(0, 200) || null, now()).run();
+  const ahead = await clinicAhead(env, c.id, today, ticket);
+  const nowNo = c.queue_day === today ? (c.now_no || 0) : 0;
+  await botSend(env, 'admin',
+    `🩺 <b>حجز دور جديد — ${esc(clinicIsLab(c.kind) ? 'مخبر تحاليل' : 'طبيب/عيادة')}</b>\n🏥 ${esc(c.name)} (${esc(code)})\n👤 ${esc(name)} — ${intl(phone)}\n🎫 رقم الدور: <b>${ticket}</b>${depHeld ? `\n💰 عربون محفوظ: ${money(depHeld)}` : ''}`).catch(() => {});
+  return json({
+    ok: true,
+    ticket: {
+      qr, ticket_no: ticket, now_no: nowNo, ahead, status: 'waiting',
+      clinic: { code, name: c.name, kind: c.kind, specialty_label: clinicSpecLabel(c.kind, c.specialty), hours: c.hours || null, price: Math.max(0, Math.floor(num(c.price, 0))), lat: c.lat, lng: c.lng, maps: (c.lat != null && c.lng != null) ? gmaps(c.lat, c.lng) : null },
+      patient: { name, phone },
+      deposit: { dzd: depHeld, status: depStatus }
+    }
+  }, 201);
+}
+// 🔎 متابعة تذكرة المريض الحيّة (GET /api/clinics/ticket?qr=) — رقم الدور والرقم الحالي و«بقي قبلك»
+async function clinicTicket(env, qr) {
+  qr = String(qr || '').trim().toUpperCase();
+  if (!qr) throw bad('رمز التذكرة مفقود');
+  let t = await env.DB.prepare('SELECT * FROM clinic_queue WHERE qr=?').bind(qr).first();
+  if (!t) throw bad('تذكرة غير موجودة', 404);
+  // 🧹 فحص جدّية الطابور (إلغاء دور الغائبين) قبل حساب «بقي قبلك»
+  await clinicSweepClinic(env, t.clinic_id, t.day);
+  t = await env.DB.prepare('SELECT * FROM clinic_queue WHERE id=?').bind(t.id).first();
+  const c = await env.DB.prepare('SELECT * FROM clinics WHERE id=?').bind(t.clinic_id).first();
+  const today = clinicToday();
+  const nowNo = (c && c.queue_day === today) ? (c.now_no || 0) : 0;
+  const ahead = t.status === 'waiting' ? await clinicAhead(env, t.clinic_id, t.day, t.ticket_no) : 0;
+  // ⏱ عدّاد الدقيقة (60 ثانية) عند بقاء مريض واحد قبلك
+  const alertDeadline = await clinicSyncAlert(env, t, ahead);
+  // 🔄 طلبات تبديل الدور: الواردة إليّ (لموافقتي) والصادرة مني
+  const sw = await env.DB.prepare(
+    "SELECT * FROM clinic_swaps WHERE status='pending' AND (requester_qr=? OR target_qr=?) ORDER BY id DESC LIMIT 1"
+  ).bind(qr, qr).first();
+  let swap_incoming = null, swap_outgoing = null;
+  if (sw && sw.target_qr === qr) {
+    const from = await env.DB.prepare('SELECT ticket_no, patient_name FROM clinic_queue WHERE qr=?').bind(sw.requester_qr).first();
+    swap_incoming = { id: sw.id, from_ticket: from ? from.ticket_no : null, from_name: from ? from.patient_name : '' };
+  } else if (sw) {
+    swap_outgoing = { id: sw.id, status: sw.status };
+  }
+  return json({
+    ticket: clinicQueueRow(t),
+    clinic: c ? { code: c.code, name: c.name, kind: c.kind, specialty_label: clinicSpecLabel(c.kind, c.specialty), hours: c.hours || null, price: Math.max(0, Math.floor(num(c.price, 0))), open: c.open ? 1 : 0, lat: c.lat, lng: c.lng, maps: (c.lat != null && c.lng != null) ? gmaps(c.lat, c.lng) : null } : null,
+    now_no: nowNo, ahead, swap_incoming, swap_outgoing,
+    on_the_way: t.on_the_way ? 1 : 0,
+    alert_deadline: alertDeadline, alert_window: CLINIC_ALERT_WINDOW,
+    server_now: now()
+  });
+}
+// 🏳️ تنازل المريض عن دوره قبل الموعد (POST /api/clinics/cancel) — يُرجِع العربون إن كان محفوظاً
+async function clinicCancel(req, env) {
+  const { b } = await parseBody(req);
+  const qr = String(b.qr || '').trim().toUpperCase();
+  const t = await env.DB.prepare('SELECT * FROM clinic_queue WHERE qr=?').bind(qr).first();
+  if (!t) throw bad('تذكرة غير موجودة', 404);
+  if (['done', 'noshow', 'cancelled', 'auto_skipped'].includes(t.status)) throw bad('لا يمكن التنازل — التذكرة مغلقة مسبقاً');
+  const tt = now();
+  let refunded = 0;
+  if (t.deposit_status === 'held' && t.deposit_dzd > 0 && t.patient_phone) {
+    await goWalletDebit(env, t.patient_phone, -t.deposit_dzd, 'إرجاع عربون موعد طبي — تنازل عن ' + t.clinic_code);
+    refunded = t.deposit_dzd;
+  }
+  await env.DB.prepare(
+    "UPDATE clinic_queue SET status='cancelled', deposit_status=CASE WHEN deposit_status='held' THEN 'refunded' ELSE deposit_status END, closed_at=? WHERE id=?"
+  ).bind(tt, t.id).run();
+  // إلغاء أي طلب تبديل معلّق يخصّني
+  await env.DB.prepare("UPDATE clinic_swaps SET status='cancelled', decided_at=? WHERE status='pending' AND (requester_qr=? OR target_qr=?)").bind(tt, qr, qr).run();
+  return json({ ok: true, refunded });
+}
+// 🔄 طلب تبديل الدور مع المريض الذي قبلي (POST /api/clinics/swap) — يُنفَّذ تلقائياً عند موافقة السابق
+async function clinicSwap(req, env) {
+  const { b } = await parseBody(req);
+  const qr = String(b.qr || '').trim().toUpperCase();
+  const t = await env.DB.prepare('SELECT * FROM clinic_queue WHERE qr=?').bind(qr).first();
+  if (!t) throw bad('تذكرة غير موجودة', 404);
+  if (t.status !== 'waiting') throw bad('لا يمكن طلب التبديل — دورك لم يعد في الانتظار');
+  const prev = await env.DB.prepare(
+    "SELECT * FROM clinic_queue WHERE clinic_id=? AND day=? AND status='waiting' AND ticket_no<? ORDER BY ticket_no DESC LIMIT 1"
+  ).bind(t.clinic_id, t.day, t.ticket_no).first();
+  if (!prev) throw bad('لا يوجد مريض قبلك لتبديل الدور معه');
+  const tt = now();
+  await env.DB.prepare("UPDATE clinic_swaps SET status='cancelled', decided_at=? WHERE status='pending' AND (requester_qr=? OR target_qr=?)").bind(tt, qr, qr).run();
+  await env.DB.prepare('INSERT INTO clinic_swaps(clinic_id,day,requester_qr,target_qr,status,created_at) VALUES(?,?,?,?,\'pending\',?)')
+    .bind(t.clinic_id, t.day, qr, prev.qr, tt).run();
+  return json({ ok: true, target: { ticket_no: prev.ticket_no, name: prev.patient_name } });
+}
+// ✅ موافقة المريض السابق على التبديل → تبديل رقمَي الدور فوراً (POST /api/clinics/swap/decide)
+async function clinicSwapDecide(req, env) {
+  const { b } = await parseBody(req);
+  const qr = String(b.qr || '').trim().toUpperCase();
+  const approve = String(b.action || '') === 'approve';
+  const sw = await env.DB.prepare("SELECT * FROM clinic_swaps WHERE target_qr=? AND status='pending' ORDER BY id DESC LIMIT 1").bind(qr).first();
+  if (!sw) throw bad('لا يوجد طلب تبديل بانتظار موافقتك', 404);
+  const tgt = await env.DB.prepare('SELECT * FROM clinic_queue WHERE qr=?').bind(sw.target_qr).first();
+  const reqq = await env.DB.prepare('SELECT * FROM clinic_queue WHERE qr=?').bind(sw.requester_qr).first();
+  const tt = now();
+  let swapped = 0;
+  if (approve && tgt && reqq && tgt.status === 'waiting' && reqq.status === 'waiting') {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE clinic_queue SET ticket_no=? WHERE id=?').bind(reqq.ticket_no, tgt.id),
+      env.DB.prepare('UPDATE clinic_queue SET ticket_no=? WHERE id=?').bind(tgt.ticket_no, reqq.id)
+    ]);
+    swapped = 1;
+  } else if (!approve) {
+    await env.DB.prepare('UPDATE clinic_swaps SET status=?, decided_at=? WHERE id=?').bind('rejected', tt, sw.id).run();
+    return json({ ok: true, swapped: 0 });
+  }
+  await env.DB.prepare('UPDATE clinic_swaps SET status=?, decided_at=? WHERE id=?').bind('done', tt, sw.id).run();
+  return json({ ok: true, swapped });
+}
+// 🩺/🧪 لوحة الطبيب/المخبر بالكود (POST /api/clinic/panel) — الحساب + طابور اليوم + إعداد العربون
+async function clinicPanel(req, env) {
+  if (!(await limit(env, 'clp:' + ipOf(req), 40, 300))) throw bad('محاولات كثيرة، انتظر قليلاً', 429);
+  const b = await req.json().catch(() => ({}));
+  const code = String(b.code || '').trim().toUpperCase();
+  if (!CLINIC_CODE.test(code)) throw bad('اكتب كودك بالشكل الصحيح (مثال: DOC-1A2B)');
+  const c = await env.DB.prepare('SELECT * FROM clinics WHERE code=? AND active=1').bind(code).first();
+  if (!c) throw bad('كود غير صالح — تواصل مع إدارة Theniet Go', 404);
+  const today = clinicToday();
+  // 🧹 فحص جدّية الطابور قبل عرض اللوحة (إلغاء دور الغائبين تلقائياً)
+  await clinicSweepClinic(env, c.id, today);
+  const nowNo = c.queue_day === today ? (c.now_no || 0) : 0;
+  const rows = (await env.DB.prepare('SELECT * FROM clinic_queue WHERE clinic_id=? AND day=? ORDER BY ticket_no').bind(c.id, today).all()).results || [];
+  const S = await getSettings(env);
+  const base = String(S.site_url || '').replace(/\/+$/, '');
+  return json({
+    account: {
+      id: c.id, kind: c.kind, code: c.code, name: c.name, phone: c.phone || null, specialty: c.specialty || null,
+      specialty_label: clinicSpecLabel(c.kind, c.specialty), hours: c.hours || null, price: Math.max(0, Math.floor(num(c.price, 0))),
+      lat: c.lat, lng: c.lng, open: c.open ? 1 : 0, frozen: c.frozen ? 1 : 0, frozen_reason: c.frozen_reason || ''
+    },
+    day: today, now_no: nowNo, total: rows.length,
+    queue: rows.map(clinicQueueRow),
+    deposit: { enabled: num(S.clinic_deposit_enabled) ? 1 : 0, dzd: Math.max(0, Math.floor(num(S.clinic_deposit_dzd, 100))), commission_pct: Math.max(0, Math.floor(num(S.clinic_deposit_commission_pct, 10))) },
+    follow_base: base ? (base + '/clinics.html?t=') : '/clinics.html?t='
+  });
+}
+// 🟢/🔴 تبديل حالة العيادة/المخبر مفتوح/مغلق (POST /api/clinic/open)
+async function clinicOpenToggle(req, env) {
+  const { b } = await parseBody(req);
+  const code = String(b.code || '').trim().toUpperCase();
+  const c = await env.DB.prepare('SELECT id FROM clinics WHERE code=? AND active=1').bind(code).first();
+  if (!c) throw bad('كود غير صالح', 404);
+  const open = b.open ? 1 : 0;
+  await env.DB.prepare('UPDATE clinics SET open=?, updated_at=? WHERE id=?').bind(open, now(), c.id).run();
+  return json({ ok: true, open });
+}
+// 📢 نداء المريض التالي (POST /api/clinic/next) — يُغلق الحالي (ويُصفّي عربونه) ثم ينادي التالي
+async function clinicCallNext(req, env) {
+  const { b } = await parseBody(req);
+  const code = String(b.code || '').trim().toUpperCase();
+  const c = await env.DB.prepare('SELECT * FROM clinics WHERE code=? AND active=1').bind(code).first();
+  if (!c) throw bad('كود صالح غير موجود', 404);
+  const today = clinicToday();
+  const S = await getSettings(env);
+  const tt = now();
+  // إغلاق أي مريض قيد الخدمة حالياً وتصفية عربونه (حضر وكُشف → يُخصم من السعر الإجمالي)
+  const cur = await env.DB.prepare("SELECT * FROM clinic_queue WHERE clinic_id=? AND day=? AND status='serving'").bind(c.id, today).first();
+  if (cur) {
+    if (cur.deposit_status === 'held' && cur.deposit_dzd > 0) {
+      const dep = Math.max(0, Math.floor(num(cur.deposit_dzd, 0)));
+      const pct = Math.max(0, Math.min(100, Math.floor(num(S.clinic_deposit_commission_pct, 10))));
+      const comm = Math.round(dep * pct / 100);
+      const remaining = Math.max(0, Math.floor(num(c.price, 0)) - dep);
+      await env.DB.prepare("UPDATE clinic_queue SET deposit_status='settled_visit', deposit_commission_dzd=?, clinic_dues_dzd=?, customer_remaining_dzd=?, deposit_decided_at=? WHERE id=?")
+        .bind(comm, dep - comm, remaining, tt, cur.id).run();
+    }
+    await env.DB.prepare("UPDATE clinic_queue SET status='done', closed_at=? WHERE id=?").bind(tt, cur.id).run();
+  }
+  const nxt = await env.DB.prepare("SELECT * FROM clinic_queue WHERE clinic_id=? AND day=? AND status='waiting' ORDER BY ticket_no ASC LIMIT 1").bind(c.id, today).first();
+  if (!nxt) {
+    await env.DB.prepare('UPDATE clinics SET now_no=0 WHERE id=?').bind(c.id).run();
+    return json({ ok: true, serving: null, done: cur ? clinicQueueRow({ ...cur, status: 'done' }) : null });
+  }
+  await env.DB.prepare("UPDATE clinic_queue SET status='serving', called_at=? WHERE id=?").bind(tt, nxt.id).run();
+  await env.DB.prepare('UPDATE clinics SET now_no=?, queue_day=? WHERE id=?').bind(nxt.ticket_no, today, c.id).run();
+  await botSend(env, 'admin', `📢 <b>نداء المريض التالي</b> — ${esc(c.name)} (${esc(code)})\n🎫 الرقم الحالي: <b>${nxt.ticket_no}</b> — ${esc(nxt.patient_name)}`).catch(() => {});
+  return json({ ok: true, serving: clinicQueueRow({ ...nxt, status: 'serving' }) });
+}
+// ⏭️ تخطّي متغيّب No-Show (POST /api/clinic/noshow) — العربون تعويض كامل للعيادة + حظر تلقائي
+async function clinicNoShow(req, env) {
+  const { b } = await parseBody(req);
+  const code = String(b.code || '').trim().toUpperCase();
+  const c = await env.DB.prepare('SELECT * FROM clinics WHERE code=? AND active=1').bind(code).first();
+  if (!c) throw bad('كود صالح غير موجود', 404);
+  const t = await env.DB.prepare('SELECT * FROM clinic_queue WHERE id=? AND clinic_id=?').bind(Number(b.id), c.id).first();
+  if (!t) throw bad('التذكرة غير موجودة', 404);
+  if (['done', 'noshow', 'cancelled', 'auto_skipped'].includes(t.status)) throw bad('التذكرة مغلقة مسبقاً');
+  const S = await getSettings(env);
+  const tt = now();
+  let forfeited = 0;
+  if (t.deposit_status === 'held' && t.deposit_dzd > 0) {
+    const dep = Math.max(0, Math.floor(num(t.deposit_dzd, 0)));
+    const pct = Math.max(0, Math.min(100, Math.floor(num(S.clinic_deposit_commission_pct, 10))));
+    const comm = Math.round(dep * pct / 100);
+    await env.DB.prepare("UPDATE clinic_queue SET deposit_status='forfeited', deposit_commission_dzd=?, clinic_dues_dzd=?, customer_remaining_dzd=0, deposit_decided_at=? WHERE id=?")
+      .bind(comm, dep - comm, tt, t.id).run();
+    forfeited = dep;
+  } else {
+    await env.DB.prepare("UPDATE clinic_queue SET deposit_status='forfeited', deposit_decided_at=? WHERE id=?").bind(tt, t.id).run();
+  }
+  await env.DB.prepare("UPDATE clinic_queue SET status='noshow', closed_at=? WHERE id=?").bind(tt, t.id).run();
+  // 🚫 الحماية المجانية: الحظر التلقائي لأي رقم يتغيّب دون تنازل مسبق (في الوضع المدفوع يكفي تغيّب واحد)
+  let blocked = 0;
+  const phone = normPhone(t.patient_phone);
+  if (phone) {
+    const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM clinic_queue WHERE patient_phone=? AND status='noshow'").bind(phone).first()).n;
+    const threshold = num(S.clinic_deposit_enabled) ? 1 : 2;
+    if (n >= threshold) {
+      await env.DB.prepare(
+        `INSERT INTO blocked_users(phone,reason,section,ref,active,created_at,updated_at) VALUES(?,?,?,?,1,?,?)
+         ON CONFLICT(phone) DO UPDATE SET reason=excluded.reason, section=excluded.section, ref=excluded.ref, active=1, updated_at=excluded.updated_at`
+      ).bind(phone, 'إخلاف موعد طبي محجوز دون تنازل مسبق', 'clinic', code, tt, tt).run();
+      blocked = 1;
+    }
+  }
+  await botSend(env, 'admin', [
+    `⏭️ <b>تخطّي متغيّب — ${esc(c.name)} (${esc(code)})</b>`,
+    `👤 ${esc(t.patient_name)}${phone ? ' — ' + intl(phone) : ''}`,
+    `🎫 رقم الدور: ${t.ticket_no}`,
+    forfeited ? `💰 العربون تعويض مستحق للعيادة/المخبر في المقر: ${money(forfeited)}` : '🟢 الوضع المجاني — بلا عربون',
+    blocked ? '🚫 حُظر الرقم تلقائياً (تغيّب دون تنازل مسبق).' : ''
+  ].filter(Boolean).join('\n')).catch(() => {});
+  return json({ ok: true, forfeited, blocked });
+}
+// 🧾 تسجيل مريض حضر للعيادة بدون منصة + توليد تذكرة QR (POST /api/clinic/walkin)
+async function clinicWalkin(req, env) {
+  const { b } = await parseBody(req);
+  const code = String(b.code || '').trim().toUpperCase();
+  const c = await env.DB.prepare('SELECT * FROM clinics WHERE code=? AND active=1').bind(code).first();
+  if (!c) throw bad('كود صالح غير موجود', 404);
+  const name = String(b.name || '').trim().slice(0, 80);
+  if (name.length < 2) throw bad('اكتب اسم المريض');
+  const phone = normPhone(b.phone) || null;
+  const today = clinicToday();
+  if (c.queue_day !== today) await env.DB.prepare('UPDATE clinics SET queue_seq=0, queue_day=?, now_no=0 WHERE id=?').bind(today, c.id).run();
+  const seqRow = await env.DB.prepare('UPDATE clinics SET queue_seq=queue_seq+1 WHERE id=? RETURNING queue_seq').bind(c.id).first();
+  const ticket = seqRow ? seqRow.queue_seq : 1;
+  const qr = code + '-' + randHex(5).toUpperCase();
+  await env.DB.prepare(
+    `INSERT INTO clinic_queue(clinic_id,clinic_code,patient_name,patient_phone,ticket_no,day,qr,status,deposit_dzd,deposit_status,source,created_at)
+     VALUES(?,?,?,?,?,?,?,'waiting',0,'none','walkin',?)`
+  ).bind(c.id, code, name, phone, ticket, today, qr, now()).run();
+  return json({ ok: true, ticket: { qr, ticket_no: ticket, name, phone } }, 201);
+}
+// 📲 رابط متابعة الدور للواتساب/SMS (POST /api/clinic/notify)
+async function clinicNotify(req, env) {
+  const { b } = await parseBody(req);
+  const code = String(b.code || '').trim().toUpperCase();
+  const c = await env.DB.prepare('SELECT * FROM clinics WHERE code=? AND active=1').bind(code).first();
+  if (!c) throw bad('كود صالح غير موجود', 404);
+  const t = await env.DB.prepare('SELECT * FROM clinic_queue WHERE id=? AND clinic_id=?').bind(Number(b.id), c.id).first();
+  if (!t) throw bad('التذكرة غير موجودة', 404);
+  const S = await getSettings(env);
+  const base = String(S.site_url || '').replace(/\/+$/, '');
+  const link = (base || '') + '/clinics.html?t=' + encodeURIComponent(t.qr);
+  const msg = `أهلاً ${t.patient_name} 👋\nمتابعة دورك عند ${c.name} عبر منصة Theniet Go:\n🔢 رقم دورك: ${t.ticket_no}\nتابع دورك وموقع العيادة مباشرة من الرابط:\n${link}`;
+  const phone = normPhone(t.patient_phone);
+  return json({
+    ok: true, link, message: msg,
+    wa: phone ? waLink(phone, msg) : null,
+    sms: phone ? ('sms:' + intl(phone) + '?body=' + encodeURIComponent(msg)) : null
+  });
+}
+// ⏱ نبضة البقاء (POST /api/clinic/hb) — تُرسَل كل 5 ثوانٍ طالما صفحة المريض مفتوحة
+async function clinicHeartbeat(req, env) {
+  const { b } = await parseBody(req);
+  const qr = String(b.qr || '').trim().toUpperCase();
+  if (!qr) throw bad('رمز التذكرة مفقود');
+  const t = await env.DB.prepare('SELECT * FROM clinic_queue WHERE qr=?').bind(qr).first();
+  if (!t) throw bad('تذكرة غير موجودة', 404);
+  const tt = now();
+  // ✅ تحديث نبضة البقاء + إزالة إشعار المغادرة (عاد المريض خلال المهلة)
+  await env.DB.prepare('UPDATE clinic_queue SET last_seen_at=?, left_at=NULL WHERE id=?').bind(tt, t.id).run();
+  // 🧹 فحص جدّية الطابور (إلغاء دور الغائبين) + ضبط عدّاد الدقيقة
+  await clinicSweepClinic(env, t.clinic_id, t.day);
+  const fresh = await env.DB.prepare('SELECT * FROM clinic_queue WHERE id=?').bind(t.id).first();
+  const c = await env.DB.prepare('SELECT now_no, queue_day FROM clinics WHERE id=?').bind(t.clinic_id).first();
+  const today = clinicToday();
+  const nowNo = (c && c.queue_day === today) ? (c.now_no || 0) : 0;
+  const ahead = fresh.status === 'waiting' ? await clinicAhead(env, fresh.clinic_id, fresh.day, fresh.ticket_no) : 0;
+  const alertDeadline = await clinicSyncAlert(env, fresh, ahead);
+  return json({
+    ok: true, status: fresh.status, ahead, now_no: nowNo,
+    on_the_way: fresh.on_the_way ? 1 : 0,
+    alert_deadline: alertDeadline, alert_window: CLINIC_ALERT_WINDOW, server_now: now()
+  });
+}
+// 🚪 إشعار مغادرة فوري (POST /api/clinic/left) — يُرسَل عبر navigator.sendBeacon وقد يصل نصّاً خاماً
+async function clinicLeft(req, env) {
+  let qr = '';
+  try {
+    const txt = await req.text();
+    try { const j = JSON.parse(txt); qr = String((j && j.qr) || ''); } catch { qr = String(txt || ''); }
+  } catch { }
+  qr = qr.trim().toUpperCase();
+  if (qr) {
+    await env.DB.prepare("UPDATE clinic_queue SET left_at=? WHERE qr=? AND status='waiting'").bind(now(), qr).run();
+  }
+  return json({ ok: true });
+}
+// 🗺️ تأكيد «أنا في الطريق للعيادة» مع التقاط GPS (POST /api/clinic/ontheway) — يُعفي من شرط البقاء في الصفحة
+async function clinicOnTheWay(req, env) {
+  const { b } = await parseBody(req);
+  const qr = String(b.qr || '').trim().toUpperCase();
+  if (!qr) throw bad('رمز التذكرة مفقود');
+  const t = await env.DB.prepare('SELECT * FROM clinic_queue WHERE qr=?').bind(qr).first();
+  if (!t) throw bad('تذكرة غير موجودة', 404);
+  if (t.status !== 'waiting') throw bad('دورك لم يعد في الانتظار');
+  const lat = Number(b.lat), lng = Number(b.lng);
+  const hasGps = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+  const tt = now();
+  await env.DB.prepare(
+    'UPDATE clinic_queue SET on_the_way=1, on_the_way_at=?, on_the_way_lat=?, on_the_way_lng=?, alert_deadline=0, last_seen_at=?, left_at=NULL WHERE id=?'
+  ).bind(tt, hasGps ? lat : null, hasGps ? lng : null, tt, t.id).run();
+  const c = await env.DB.prepare('SELECT * FROM clinics WHERE id=?').bind(t.clinic_id).first();
+  const maps = (c && c.lat != null && c.lng != null)
+    ? (hasGps ? `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${c.lat},${c.lng}&travelmode=driving` : gmaps(c.lat, c.lng))
+    : (hasGps ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` : null);
+  await botSend(env, 'admin',
+    `🚶 <b>المريض في الطريق للعيادة الآن</b>\n🏥 ${esc(c ? c.name : '')} (${esc(t.clinic_code)})\n👤 ${esc(t.patient_name)} — رقم الدور ${t.ticket_no}${hasGps ? `\n📍 موقعه: ${lat}, ${lng}` : ''}`).catch(() => {});
+  return json({ ok: true, on_the_way: 1, maps, on_the_way_at: tt });
+}
+// 🛡️ لوحة المدير: قائمة/إنشاء/تعديل/حذف الأطباء والمخابر
+async function adminClinics(req, env, url, id) {
+  const method = req.method;
+  if (id == null) {
+    if (method === 'GET') {
+      const rows = (await env.DB.prepare('SELECT * FROM clinics ORDER BY kind, id DESC LIMIT 500').all()).results || [];
+      const S = await getSettings(env);
+      return json({
+        clinics: rows, med_specialties: MED_SPECIALTIES, lab_tests: LAB_TESTS,
+        deposit: { enabled: num(S.clinic_deposit_enabled) ? 1 : 0, dzd: Math.max(0, Math.floor(num(S.clinic_deposit_dzd, 100))), commission_pct: Math.max(0, Math.floor(num(S.clinic_deposit_commission_pct, 10))) }
+      });
+    }
+    if (method === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const kind = b.kind === 'lab' ? 'lab' : 'doctor';
+      const name = String(b.name || '').trim().slice(0, 80);
+      if (name.length < 2) throw bad('اكتب اسم الطبيب/المخبر');
+      const phone = normPhone(b.phone);
+      const spec = kind === 'lab' ? (LAB_TESTS[b.specialty] ? b.specialty : 'other') : (MED_SPECIALTIES[b.specialty] ? b.specialty : 'general');
+      const hours = String(b.hours || '').trim().slice(0, 120) || null;
+      const price = Math.max(0, Math.floor(num(b.price, 0)));
+      const lat = Number(b.lat), lng = Number(b.lng);
+      const code = await genClinicCode(env, kind === 'lab' ? 'LAB' : 'DOC');
+      await env.DB.prepare('INSERT INTO clinics(kind,code,name,phone,specialty,hours,price,lat,lng,open,active,frozen,created_at) VALUES(?,?,?,?,?,?,?,?,?,0,1,0,?)')
+        .bind(kind, code, name, phone, spec, hours, price, Number.isFinite(lat) ? lat : null, Number.isFinite(lng) ? lng : null, now()).run();
+      return json({ ok: true, code }, 201);
+    }
+    throw bad('غير مدعوم', 405);
+  }
+  const cur = await env.DB.prepare('SELECT * FROM clinics WHERE id=?').bind(id).first();
+  if (!cur) throw bad('غير موجود', 404);
+  if (method === 'PATCH' || method === 'PUT') {
+    const b = await req.json().catch(() => ({}));
+    const name = 'name' in b ? String(b.name || '').trim().slice(0, 80) : cur.name;
+    const phone = 'phone' in b ? normPhone(b.phone) : cur.phone;
+    const specialty = 'specialty' in b ? String(b.specialty || '').trim() : cur.specialty;
+    const hours = 'hours' in b ? (String(b.hours || '').trim().slice(0, 120) || null) : cur.hours;
+    const price = 'price' in b ? Math.max(0, Math.floor(num(b.price, 0))) : cur.price;
+    const open = 'open' in b ? (b.open ? 1 : 0) : cur.open;
+    const active = 'active' in b ? (b.active ? 1 : 0) : cur.active;
+    const frozen = 'frozen' in b ? (b.frozen ? 1 : 0) : cur.frozen;
+    const reason = 'frozen_reason' in b ? (String(b.frozen_reason || '').trim().slice(0, 160) || null) : cur.frozen_reason;
+    await env.DB.prepare('UPDATE clinics SET name=?,phone=?,specialty=?,hours=?,price=?,open=?,active=?,frozen=?,frozen_reason=?,updated_at=? WHERE id=?')
+      .bind(name, phone, specialty, hours, price, open, active, frozen, reason, now(), id).run();
+    // مزامنة التجميد مع سجل التسجيل الذاتي (partner_signups) لتبقى البوابة متطابقة
+    await env.DB.prepare('UPDATE partner_signups SET frozen=?, frozen_reason=? WHERE code=?').bind(frozen, reason, cur.code).run();
+    return json({ ok: true });
+  }
+  if (method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM clinics WHERE id=?').bind(id).run();
+    await env.DB.prepare('UPDATE partner_signups SET active=0 WHERE code=?').bind(cur.code).run();
+    return json({ ok: true });
+  }
+  throw bad('غير مدعوم', 405);
+}
+// 🛡️ لوحة المدير: طابور أدوار المرضى (لعرض العربون والتصفية المالية)
+async function adminClinicQueue(env) {
+  const rows = (await env.DB.prepare(
+    `SELECT q.*, c.name AS clinic_name, c.kind AS clinic_kind FROM clinic_queue q LEFT JOIN clinics c ON c.id=q.clinic_id ORDER BY q.id DESC LIMIT 300`
+  ).all()).results || [];
+  return json({ queue: rows });
+}
+// 💵 تمّ تسليم العربون نقداً للطبيب/المخبر في مقر Theniet Go — إغلاق التصفية المالية للتذكرة
+async function adminClinicDepositPaid(env, queueId) {
+  const q = await env.DB.prepare('SELECT * FROM clinic_queue WHERE id=?').bind(Number(queueId)).first();
+  if (!q) throw bad('التذكرة غير موجودة', 404);
+  if (!['settled_visit', 'forfeited'].includes(q.deposit_status)) throw bad('لا يوجد عربون مستحق التسليم لهذه التذكرة');
+  await env.DB.prepare("UPDATE clinic_queue SET deposit_status='paid', deposit_paid_at=? WHERE id=?").bind(now(), q.id).run();
+  await botSend(env, 'admin', `💵 تمّ تسليم العربون (${money(q.clinic_dues_dzd || 0)}) في مقر Theniet Go (ماتن) — ${esc(q.clinic_code)} رقم ${q.ticket_no}.`).catch(() => {});
   return json({ ok: true });
 }
 
@@ -7416,12 +8037,22 @@ const newsCode = () => 'NWS-' + randHex(2).toUpperCase();
 const newsPostRef = () => 'PST-' + randHex(4).toUpperCase();
 const numOrNull = v => { const n = Number(v); return Number.isFinite(n) ? n : null; };
 
+// 👁️ تسجيل زيارة من الواجهة (POST /api/analytics/view) — حماية ضد الإفراط ثم تسجيل في page_views
+async function analyticsView(req, env) {
+  if (!(await limit(env, 'anv:' + ipOf(req), 60, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  await recordPageView(env, '/index.html');
+  return json({ ok: true });
+}
 // 👁️ العدّاد الحيّ: يُسجَّل كل دخول لصفحة HTML تلقائياً (بلا ملفات الأصول)
 async function recordPageView(env, path) {
   try {
     const day = algiers(now()).date;
     await env.DB.prepare(
       `INSERT INTO page_views(day,views,updated_at) VALUES(?,1,?)
+       ON CONFLICT(day) DO UPDATE SET views=views+1, updated_at=excluded.updated_at`).bind(day, now()).run();
+    // 📊 الجدول الموحّد site_analytics (زوار اليوم) — يخدم مسار GET /api/admin/analytics
+    await env.DB.prepare(
+      `INSERT INTO site_analytics(day,views,installs,updated_at) VALUES(?,1,0,?)
        ON CONFLICT(day) DO UPDATE SET views=views+1, updated_at=excluded.updated_at`).bind(day, now()).run();
   } catch (e) { /* الجدول غير مهيّأ بعد */ }
 }
@@ -7432,6 +8063,10 @@ async function recordAppInstall(req, env) {
     const day = algiers(now()).date;
     await env.DB.prepare(
       `INSERT INTO app_installs(day,installs,updated_at) VALUES(?,1,?)
+       ON CONFLICT(day) DO UPDATE SET installs=installs+1, updated_at=excluded.updated_at`).bind(day, now()).run();
+    // 📊 الجدول الموحّد site_analytics (تثبيتات الهواتف)
+    await env.DB.prepare(
+      `INSERT INTO site_analytics(day,views,installs,updated_at) VALUES(?,0,1,?)
        ON CONFLICT(day) DO UPDATE SET installs=installs+1, updated_at=excluded.updated_at`).bind(day, now()).run();
   } catch (e) { if (e instanceof HttpError) throw e; /* الجدول غير مهيّأ بعد */ }
   return json({ ok: true });
@@ -7450,6 +8085,34 @@ async function adminViews(env) {
     insTotal = iT ? iT.n : 0;
   } catch (e) { /* الجدول غير مهيّأ بعد */ }
   return json({ ok: true, date: today, today: row ? row.views : 0, total: tot ? tot.n : 0, days, installs_today: insToday, installs_total: insTotal });
+}
+
+// 📊 إحصائيات المنصة الموحّدة (GET /api/admin/analytics)
+//  تعرض: زوار اليوم + إجمالي الزيارات الكلي + إجمالي تثبيتات المنصة على الهواتف.
+//  تقرأ من الجدول الموحّد site_analytics، وترجع تلقائياً للجدولين القديمين إن لم يُهيّأ بعد.
+async function adminAnalytics(env) {
+  const today = algiers(now()).date;
+  let todayViews = 0, totalViews = 0, totalInstalls = 0, todayInstalls = 0, ok = false;
+  try {
+    const row = await env.DB.prepare('SELECT views, installs FROM site_analytics WHERE day=?').bind(today).first();
+    const tot = await env.DB.prepare('SELECT COALESCE(SUM(views),0) AS v, COALESCE(SUM(installs),0) AS i FROM site_analytics').first();
+    todayViews = row ? (row.views || 0) : 0;
+    todayInstalls = row ? (row.installs || 0) : 0;
+    totalViews = tot ? (tot.v || 0) : 0;
+    totalInstalls = tot ? (tot.i || 0) : 0;
+    ok = true;
+  } catch (e) { /* الجدول غير مهيّأ بعد — نرجع للجدولين القديمين */ }
+  if (!ok) {
+    try {
+      const rp = await env.DB.prepare('SELECT views FROM page_views WHERE day=?').bind(today).first();
+      const tp = await env.DB.prepare('SELECT COALESCE(SUM(views),0) AS n FROM page_views').first();
+      todayViews = rp ? rp.views : 0; totalViews = tp ? tp.n : 0;
+      const ri = await env.DB.prepare('SELECT installs FROM app_installs WHERE day=?').bind(today).first();
+      const ti = await env.DB.prepare('SELECT COALESCE(SUM(installs),0) AS n FROM app_installs').first();
+      todayInstalls = ri ? ri.installs : 0; totalInstalls = ti ? ti.n : 0;
+    } catch (e) { /* الجداول غير مهيّأة بعد */ }
+  }
+  return json({ ok: true, date: today, today_views: todayViews, total_views: totalViews, today_installs: todayInstalls, total_installs: totalInstalls });
 }
 
 // عرض عام لمنشور (أخبار/وفيات) — بلا أي بيانات خاصة
@@ -7645,6 +8308,7 @@ async function adminNewsComment(req, env) {
 const PAGES = {
   '/': '/index.html', '/track': '/track.html', '/admin': '/admin.html', '/order': '/order.html', '/driver': '/driver.html',
   '/ps': '/ps.html', '/vtc': '/vtc.html', '/estate': '/estate.html', '/go': '/go.html', '/partner': '/partner.html',
+  '/clinics': '/clinics.html',
   '/market': '/market.html', '/shops': '/shops.html', '/news': '/news.html'
 };
 
@@ -7706,6 +8370,24 @@ export default {
         if (path === '/api/ps' && req.method === 'GET') return await psPublic(env);
         if (path === '/api/ps/book' && req.method === 'POST') return await psBook(req, env);
         if (path === '/api/ps/ask' && req.method === 'POST') return await psAsk(req, env);
+        // 🩺 الأطباء ومخابر التحاليل الطبية (رونديفو ذكي) — العيادات · أدوار المرضى · التنازل وتبديل الدور
+        if (path === '/api/clinics' && req.method === 'GET') return await clinicsPublic(env);
+        if (path === '/api/clinics/book' && req.method === 'POST') return await clinicBook(req, env);
+        if (path === '/api/clinics/ticket' && req.method === 'GET') return await clinicTicket(env, url.searchParams.get('qr'));
+        if (path === '/api/clinics/cancel' && req.method === 'POST') return await clinicCancel(req, env);
+        if (path === '/api/clinics/swap' && req.method === 'POST') return await clinicSwap(req, env);
+        if (path === '/api/clinics/swap/decide' && req.method === 'POST') return await clinicSwapDecide(req, env);
+        // 🩺/🧪 بوابة الطبيب/المخبر بالكود DOC-XXXX | LAB-XXXX
+        if (path === '/api/clinic/panel' && req.method === 'POST') return await clinicPanel(req, env);
+        if (path === '/api/clinic/open' && req.method === 'POST') return await clinicOpenToggle(req, env);
+        if (path === '/api/clinic/next' && req.method === 'POST') return await clinicCallNext(req, env);
+        if (path === '/api/clinic/noshow' && req.method === 'POST') return await clinicNoShow(req, env);
+        if (path === '/api/clinic/walkin' && req.method === 'POST') return await clinicWalkin(req, env);
+        if (path === '/api/clinic/notify' && req.method === 'POST') return await clinicNotify(req, env);
+        // 🎯 قاعدة مراقبة جدّية المريض: نبضة البقاء + إشعار المغادرة + «أنا في الطريق للعيادة»
+        if (path === '/api/clinic/hb' && req.method === 'POST') return await clinicHeartbeat(req, env);
+        if (path === '/api/clinic/left' && req.method === 'POST') return await clinicLeft(req, env);
+        if (path === '/api/clinic/ontheway' && req.method === 'POST') return await clinicOnTheWay(req, env);
         if (path === '/api/iw/routes' && req.method === 'GET') return await iwRoutesPublic(env);
         if (path === '/api/iw/book' && req.method === 'POST') return await iwBook(req, env);
         if (path === '/api/iw/partner' && req.method === 'POST') { const b = await req.json().catch(() => ({})); return await iwPartner(env, b.phone); }
@@ -7760,6 +8442,9 @@ export default {
         if (path === '/api/news-photo' && req.method === 'GET') return await newsPhoto(req, env, url);
         // 📲 تسجيل تثبيت التطبيق على الهاتف (حدث appinstalled)
         if (path === '/api/app-install' && req.method === 'POST') return await recordAppInstall(req, env);
+        // 👁️📲 مسارات التحليلات الرسمية للواجهة (public/index.html)
+        if (path === '/api/analytics/view' && req.method === 'POST') return await analyticsView(req, env);
+        if (path === '/api/analytics/install' && req.method === 'POST') return await recordAppInstall(req, env);
       if (path === '/api/partner/topup' && req.method === 'POST') return await partnerGoRasidiTopup(req, env);
       if (path === '/api/partner/car' && req.method === 'POST') return await carPartner(req, env);
       if (path === '/api/partner/car/toggle' && req.method === 'POST') return await carPartnerToggle(req, env);
@@ -7864,7 +8549,10 @@ export default {
     
       // الواجهة الثابتة
       // 👁️ عدّاد الزوار الحيّ: يُسجَّل كل دخول لصفحة HTML تلقائياً (بلا ملفات الأصول)
-      if (req.method === 'GET' && !path.startsWith('/api/') && (req.headers.get('accept') || '').includes('text/html')) {
+      // ملاحظة: الصفحة الرئيسية (/ أو /index.html) تُسجِّل زيارتها من الواجهة عبر POST /api/analytics/view
+      //         لتفادي الاحتساب المزدوج؛ بقية الصفحات تُسجَّل هنا.
+      const isIndexPath = (path === '/' || path === '/index.html');
+      if (!isIndexPath && req.method === 'GET' && !path.startsWith('/api/') && (req.headers.get('accept') || '').includes('text/html')) {
         ctx.waitUntil(recordPageView(env, path));
       }
       const target = PAGES[path] ? new URL(PAGES[path], url) : url;
@@ -7884,6 +8572,8 @@ export default {
       try { await promoHoldSweep(env); } catch (e) { console.log('cron promoHoldSweep', e.message); }
       // ⏱/💼 كل دقيقة: قاعدة الـ30 دقيقة لسيارات الأجرة عبر الولايات (إسناد تلقائي + تحويل عند انتهاء مهلة شحن C.Go)
       try { await taxiDispatchSweep(env); } catch (e) { console.log('cron taxiDispatchSweep', e.message); }
+      // 🎯 كل دقيقة: قاعدة مراقبة جدّية المريض — إلغاء أدوار من غادر صفحة المتابعة > 15 ثانية أو انتهى عدّاد دقيقته دون ضغط الزرّ
+      try { await clinicSweepAll(env); } catch (e) { console.log('cron clinicSweepAll', e.message); }
       // 🛡️ كل دقيقة: رقابة انضباط المشرفين — تسجيل «الخروج/التأخر عن الرد» + التجميد التلقائي عند تجاوز الحدّ
       try { await supervisorDisciplineSweep(env); } catch (e) { console.log('cron supervisorSweep', e.message); }
       // ❄️ كل دقيقة: إجبارية الـ GPS — تجميد تلقائي لكل سائق «أونلاين» توقّف عن إرسال إحداثياته الحيّة وإخفاؤه من الرادار

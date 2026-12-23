@@ -1308,6 +1308,17 @@ CREATE TABLE IF NOT EXISTS page_views (
 CREATE INDEX IF NOT EXISTS idx_page_views ON page_views(day);
 
 -- =====================================================================
+--  📲 عدّاد تثبيت التطبيق على الهواتف (App Installs) — يُسجَّل عند نجاح التثبيت
+--  من المتصفح (حدث appinstalled) عبر المسارين POST /api/analytics/install و /api/app-install
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS app_installs (
+  day        TEXT    PRIMARY KEY,                 -- YYYY-MM-DD بتوقيت الجزائر
+  installs   INTEGER NOT NULL DEFAULT 0,          -- عدد التثبيتات الناجحة لهذا اليوم
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_app_installs ON app_installs(day);
+
+-- =====================================================================
 --  🏪 22) المتجر الشخصي وإدارة المنتجات والمخزون (Seller Products & Stock)
 --  لكل بائع مسجّل (صاحب محل ثابت SHP-XXXX أو بائع الرواق بدون محل MKT-XXXX) متجر شخصي
 --  خاص به يعرض فيه منتجاته مع السعر والكمية المتوفرة (stock_qty) — ويظهر للزوار
@@ -1375,3 +1386,83 @@ CREATE TABLE IF NOT EXISTS storefront_orders (
   updated_at    INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_storefront_orders ON storefront_orders(seller_code, status, id);
+
+-- =====================================================================
+--  🩺 25) الأطباء ومخابر التحاليل الطبية (رونديفو ذكي — Smart Clinic Queue)
+--  clinics      : بطاقة كل طبيب/عيادة أو مخبر تحاليل (نوع، تخصص، أوقات، سعر، موقع GPS، حالة مفتوح/مغلق)
+--  clinic_queue : أدوار المرضى (رقم الدور + تذكرة QR + حالة العربون + الحضور/التغيّب)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS clinics (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind          TEXT    NOT NULL DEFAULT 'doctor',  -- doctor = طبيب/عيادة خاصة · lab = مخبر تحاليل طبية
+  code          TEXT    NOT NULL UNIQUE,            -- كود الدخول الفوري: DOC-XXXX | LAB-XXXX
+  name          TEXT    NOT NULL,                   -- اسم الطبيب / العيادة / المخبر
+  phone         TEXT,                               -- هاتف التواصل
+  specialty     TEXT,                               -- التخصص الطبي (طبيب) أو نوع التحاليل (مخبر)
+  hours         TEXT,                               -- أوقات العمل الرسمية (نصّ حرّ)
+  price         INTEGER NOT NULL DEFAULT 0,         -- سعر الكشف / التحليل (دج)
+  lat           REAL,                               -- 📍 موقع العيادة/المخبر (GPS)
+  lng           REAL,
+  open          INTEGER NOT NULL DEFAULT 0,         -- 🟢 مفتوح الآن (1) / 🔴 مغلق (0) — يبدّله الطبيب/المخبر
+  queue_seq     INTEGER NOT NULL DEFAULT 0,         -- عدّاد إصدار أرقام الأدوار (يتصفّر كل يوم)
+  queue_day     TEXT,                               -- اليوم الحالي للعدّاد (YYYY-MM-DD بتوقيت الجزائر)
+  now_no        INTEGER NOT NULL DEFAULT 0,         -- 🔢 الرقم الحالي المُنادى عند الطبيب/المخبر
+  active        INTEGER NOT NULL DEFAULT 1,         -- 1 = ظاهر للزوار
+  frozen        INTEGER NOT NULL DEFAULT 0,         -- ❄️ حساب مجمّد من الإدارة
+  frozen_reason TEXT,
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_clinics_kind ON clinics(kind, active, open);
+
+CREATE TABLE IF NOT EXISTS clinic_queue (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  clinic_id      INTEGER NOT NULL,                 -- clinics.id
+  clinic_code    TEXT    NOT NULL,                 -- كود العيادة/المخبر (للاستعلام السريع)
+  patient_name   TEXT    NOT NULL,                 -- اسم المريض
+  patient_phone  TEXT,                             -- هاتف المريض (متابعة الدور عبر واتساب/SMS)
+  ticket_no      INTEGER NOT NULL,                 -- رقم الدور في اليوم
+  day            TEXT    NOT NULL,                 -- YYYY-MM-DD بتوقيت الجزائر
+  qr             TEXT    NOT NULL UNIQUE,          -- رمز تذكرة QR Code (متابعة الدور)
+  status         TEXT    NOT NULL DEFAULT 'waiting', -- waiting|serving|done|noshow|cancelled|auto_skipped
+  deposit_dzd    INTEGER NOT NULL DEFAULT 0,       -- 💰 مبلغ العربون المقتطع من محفظة رصيد Go
+  deposit_status TEXT    NOT NULL DEFAULT 'none',  -- none|held|settled_visit|forfeited|refunded|paid
+  deposit_commission_dzd INTEGER NOT NULL DEFAULT 0, -- عمولة المنصة على العربون (تُخصم قبل تسليم المستحقات)
+  clinic_dues_dzd        INTEGER NOT NULL DEFAULT 0, -- مستحقات العيادة/المخبر من العربون (بعد العمولة) تُسلَّم في المقر
+  customer_remaining_dzd INTEGER NOT NULL DEFAULT 0, -- الباقي الذي دفعه المريض للعيادة/المخبر نقداً عند الكشف
+  deposit_decided_at     INTEGER,                  -- وقت تسوية العربون (حضور/تغيّب)
+  deposit_paid_at        INTEGER,                  -- وقت تسليم العربون نقداً في المقر
+  source         TEXT    NOT NULL DEFAULT 'app',   -- app = حجز من المنصة · walkin = حضور مباشر للعيادة
+  note           TEXT,
+  created_at     INTEGER NOT NULL,
+  called_at      INTEGER,
+  closed_at      INTEGER,
+  -- 🎯 قاعدة مراقبة جدّية المريض (Exit Auto-Skip + عدّاد الدقيقة)
+  last_seen_at   INTEGER,                           -- ⏱ آخر نبضة بقاء (Heartbeat) من صفحة المريض (كل 5 ثوانٍ)
+  left_at        INTEGER,                           -- 🚪 وقت إشعار المغادرة الفوري (sendBeacon /api/clinic/left)
+  on_the_way     INTEGER NOT NULL DEFAULT 0,        -- 🚶 1 = أكّد أنه في الطريق للعيادة (معفى من شرط البقاء في الصفحة)
+  on_the_way_at  INTEGER,                           -- وقت ضغط زرّ «🗺️ أنا في الطريق للعيادة»
+  on_the_way_lat REAL,                              -- 📍 إحداثيات انطلاق المريض (GPS)
+  on_the_way_lng REAL,
+  alert_deadline INTEGER                            -- ⏱ موعد انتهاء عدّاد الدقيقة (60 ثانية) عند بقاء مريض واحد
+);
+CREATE INDEX IF NOT EXISTS idx_clinic_queue ON clinic_queue(clinic_id, day, status);
+CREATE INDEX IF NOT EXISTS idx_clinic_queue_phone ON clinic_queue(patient_phone, status);
+
+CREATE TABLE IF NOT EXISTS clinic_swaps (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  clinic_id     INTEGER NOT NULL,                  -- clinics.id
+  day           TEXT    NOT NULL,                  -- YYYY-MM-DD بتوقيت الجزائر
+  requester_qr  TEXT    NOT NULL,                  -- تذكرة طالب التبديل
+  target_qr     TEXT    NOT NULL,                  -- تذكرة المريض الذي قبله (صاحب قرار الموافقة)
+  status        TEXT    NOT NULL DEFAULT 'pending',-- pending|done|rejected|cancelled
+  created_at    INTEGER NOT NULL,
+  decided_at    INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_clinic_swaps ON clinic_swaps(clinic_id, day, status);
+
+-- ===== إعدادات «ضمان العربون بـ رصيد Go للأطباء والمخابر» =====
+--  الافتراضي: مغلق (الوضع المجاني بدون عربون) — يُفعّله المدير العام من لوحة الإدارة
+INSERT OR IGNORE INTO settings(key,value) VALUES ('clinic_deposit_enabled','0');             -- 1 = تفعيل ضمان العربون · 0 = الوضع المجاني بدون عربون
+INSERT OR IGNORE INTO settings(key,value) VALUES ('clinic_deposit_dzd','100');               -- قيمة العربون (دج)
+INSERT OR IGNORE INTO settings(key,value) VALUES ('clinic_deposit_commission_pct','10');     -- عمولة المنصة على العربون (%)
