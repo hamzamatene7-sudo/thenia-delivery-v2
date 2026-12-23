@@ -1,0 +1,1972 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>نقطة شحن go rasidi — Theniet Go</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0a0f0d">
+  <link rel="apple-touch-icon" href="/icons/icon.svg">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Theniet Go">
+  <style>
+    *{box-sizing:border-box}
+    html{overflow-x:hidden}
+    body{margin:0;padding:16px;background:#0b0f17;color:#eef2f8;font-family:system-ui,Tahoma,sans-serif;line-height:1.5;overflow-x:hidden;max-width:100%}
+    .card{max-width:420px;margin:0 auto;background:#141b27;border:1px solid #253044;border-radius:18px;padding:16px}
+    .brand{text-align:center;margin-bottom:12px}
+    .brand img{width:84px;height:84px;object-fit:contain;border-radius:14px;background:#0b0f17;padding:6px;border:1px solid #253044}
+    .brand h1{margin:8px 0 2px;font-size:19px;color:#e0b84a}
+    .brand small{color:#8d9ab0;font-size:13px}
+    label{display:block;margin-top:10px;font-size:14px}
+    input,button,select,textarea{width:100%;margin-top:5px;padding:12px;border-radius:12px;font:inherit;font-size:16px}
+    input,select,textarea{background:#0b0f17;color:#fff;border:1px solid #253044}
+    textarea{resize:vertical}
+    .ltr{direction:ltr;text-align:left}
+    button{margin-top:14px;border:0;background:#e0b84a;color:#111;font-weight:800;cursor:pointer}
+    button:disabled{opacity:.6;cursor:not-allowed}
+    #msg{margin-top:12px;padding:10px;border-radius:12px;background:#0b0f17;border:1px solid #253044;font-size:14px;white-space:pre-line}
+    #msg.ok{border-color:#2e7d32;color:#b8f5c4}
+    #msg.err{border-color:#a33;color:#ffb4b4}
+    #sh-msg{margin-top:12px;padding:10px;border-radius:12px;background:#0b0f17;border:1px solid #253044;font-size:14px;white-space:pre-line}
+    #sh-msg.ok{border-color:#2e7d32;color:#b8f5c4}
+    #sh-msg.err{border-color:#a33;color:#ffb4b4}
+    #phm-msg,#bus-msg,#mdp-msg,#agy-msg{margin-top:12px;padding:10px;border-radius:12px;background:#0b0f17;border:1px solid #253044;font-size:14px;white-space:pre-line}
+    #phm-msg.ok,#bus-msg.ok,#mdp-msg.ok,#agy-msg.ok{border-color:#2e7d32;color:#b8f5c4}
+    #phm-msg.err,#bus-msg.err,#mdp-msg.err,#agy-msg.err{border-color:#a33;color:#ffb4b4}
+    .pcard{margin-top:12px;padding:12px;border:1px solid #253044;border-radius:12px;background:#0b0f17;font-size:14px;white-space:pre-line}
+    .pcard img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid #253044}
+    .pcard .gal{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+    .pcard .meals{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;margin-top:10px}
+    .pcard .meals label{display:flex;align-items:center;gap:6px;margin:0}
+    .pcard .meals input{width:auto;margin:0}
+    .pcard textarea{width:100%;margin-top:5px;padding:12px;border-radius:12px;font:inherit;font-size:15px;background:#0b0f17;color:#fff;border:1px solid #253044;resize:vertical}
+    .pcard .hint{font-size:12px;color:#8d9ab0;margin-top:4px}
+    .pcard .danger{background:#a33;color:#fff;margin-inline-start:8px}
+    .free-badge{max-width:420px;margin:0 auto 14px;padding:10px 14px;border:1px solid #2e7d32;background:rgba(46,125,50,.14);color:#b8f5c4;border-radius:14px;text-align:center;font-weight:800;font-size:14px}
+    a.link-gold{color:#e0b84a}
+    /* 🤝 «ادخل معنا» + بطاقة الاشتراك */
+    .join-top{max-width:420px;margin:0 auto 16px;padding:14px 16px;border:1px solid #e0b84a;border-radius:18px;background:linear-gradient(135deg,rgba(224,184,74,.16),rgba(11,15,23,.4));text-align:center}
+    .join-top b{color:#e0b84a;font-size:16px;display:block}
+    .join-top span{color:#8d9ab0;font-size:12.5px;display:block;margin-top:4px}
+    .join-top button{margin-top:10px;background:linear-gradient(135deg,#e0b84a,#b8912a);color:#111;border:0;font-weight:900;font-size:15px;padding:12px}
+    #jOut{margin-top:10px}
+    /* 🔐 بوابة دخول الشركاء وأصحاب الخدمات — بطاقة موحّدة (أزرار اختيار سريعة + خانة كود واحدة) */
+    .ulogin{max-width:420px;margin:0 auto 16px;padding:14px 16px;border:1px solid #e0b84a;border-radius:18px;background:linear-gradient(135deg,rgba(224,184,74,.16),rgba(11,15,23,.4));text-align:center}
+    .ulogin> b{color:#e0b84a;font-size:16px;display:block}
+    .ulogin> span{color:#8d9ab0;font-size:12.5px;display:block;margin-top:4px}
+    .ulogin .uopts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;justify-content:center}
+    .ulogin .uopt{flex:1 1 46%;margin:0;padding:9px 8px;border:1px solid #253044;border-radius:12px;background:#0b0f17;color:#eef2f8;font-size:12.5px;font-weight:800;cursor:pointer}
+    .ulogin .uopt.on{border-color:#e0b84a;background:rgba(224,184,74,.14);color:#e0b84a}
+    .ulogin .uopt .ui{margin-inline-end:3px}
+    .ulogin #u-code{margin-top:10px}
+    .ulogin #uGo{margin-top:8px;background:linear-gradient(135deg,#e0b84a,#b8912a);color:#111;border:0;font-weight:900}
+    .ulogin .uRegister{margin-top:8px;background:transparent;border:1px dashed #2e7d32;color:#b8f5c4;font-weight:800}
+    /* 💼 بطاقة محفظة التجار C.Go (ذهبية) */
+    .cgo-card{max-width:420px;margin:12px auto 0;padding:14px;border:1px solid #e0b84a;border-radius:16px;background:linear-gradient(160deg,rgba(224,184,74,.2),rgba(11,15,23,.5));color:#fdf3d6}
+    .cgo-card h3{margin:0 0 6px;color:#f5d76e;font-size:16px;display:flex;align-items:center;gap:6px}
+    .cgo-card .row{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;padding:5px 0;border-bottom:1px dashed rgba(224,184,74,.28)}
+    .cgo-card .row:last-child{border-bottom:0}
+    .cgo-card .row b{color:#f5d76e}
+    .cgo-card .bal{font-size:26px;font-weight:900;color:#f5d76e;direction:ltr;text-align:center;margin:6px 0}
+    .cgo-card .note{margin-top:8px;font-size:12px;color:#e8dcb8;background:rgba(0,0,0,.28);border:1px dashed rgba(224,184,74,.4);border-radius:10px;padding:8px 10px;line-height:1.6}
+    /* 📩 رسالة التبشير + زرّ واتساب (طلبات التخصص) */
+    .bless{margin-top:8px;padding:10px;border:1px dashed #2e7d32;border-radius:11px;background:rgba(46,125,50,.1);color:#d6ffe0;font-size:13px;white-space:pre-line}
+    .bless a{display:inline-block;margin-top:8px;padding:9px 13px;border-radius:11px;text-decoration:none;font-weight:900;color:#04231a;background:linear-gradient(135deg,#25d366,#128c4a)}
+    .subs-card{max-width:420px;margin:14px auto 0;padding:14px;border:1px solid #e0b84a;border-radius:16px;background:linear-gradient(160deg,rgba(224,184,74,.12),rgba(11,15,23,.5))}
+    .subs-card h3{margin:0 0 6px;color:#e0b84a;font-size:16px}
+    .subs-card .free-note{color:#b8f5c4;font-size:13px;background:rgba(46,125,50,.14);border:1px solid #2e7d32;border-radius:10px;padding:8px;text-align:center;font-weight:800}
+    .subs-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+    .subs-grid .p{border:1px solid #253044;border-radius:12px;padding:10px;text-align:center;background:#0b0f17}
+    .subs-grid .p b{display:block;color:#e0b84a;font-size:16px}
+    .subs-grid .p span{color:#8d9ab0;font-size:12px}
+    .subs-office{margin-top:10px;font-size:13px;color:#cbd5e1}
+    .subs-office a{display:inline-block;margin-top:8px;padding:11px 14px;border-radius:12px;text-decoration:none;font-weight:900;color:#04231a;background:linear-gradient(135deg,#e0b84a,#b8912a)}
+    .frozen-badge{max-width:420px;margin:0 auto 14px;padding:12px 14px;border:1px solid #a33;background:rgba(163,51,51,.16);color:#ffb4b4;border-radius:14px;text-align:center;font-weight:800;font-size:14px}
+    .hide{display:none !important}
+    .sub{color:#8d9ab0;font-size:12.5px}
+    .req{color:#ffb4b4}
+    /* ✨ زرّ الحصول على كود جديد (التسجيل الذاتي الفوري) داخل بطاقات الدخول */
+    .noCode{display:block;width:100%;margin-top:10px;padding:12px;border-radius:12px;border:1px dashed #e0b84a;background:rgba(224,184,74,.1);color:#f5d76e;font-weight:800;font-size:13.5px;text-align:center;cursor:pointer}
+    .join-modal{position:fixed;inset:0;background:rgba(3,6,12,.82);display:flex;align-items:flex-start;justify-content:center;padding:18px;z-index:9999;overflow:auto}
+    .join-box{width:100%;max-width:440px;background:#141b27;border:1px solid #e0b84a;border-radius:18px;padding:16px;margin-top:10px}
+    .join-box h3{margin:0 0 4px;color:#e0b84a;font-size:17px}
+    .join-res{margin-top:12px;padding:12px;border:1px solid #2e7d32;background:rgba(46,125,50,.12);border-radius:14px;text-align:center}
+    .join-res .code{font-family:ui-monospace,monospace;font-size:26px;font-weight:900;letter-spacing:2px;color:#e0b84a;margin:8px 0;direction:ltr}
+    .join-res .go-now{display:block;margin-top:10px;padding:13px;border-radius:12px;text-decoration:none;font-weight:900;color:#111;background:linear-gradient(135deg,#e0b84a,#b8912a)}
+    #jMsg{margin-top:10px;font-size:13px;color:#8d9ab0;white-space:pre-line}
+    #jMsg.err{color:#ffb4b4}
+  </style>
+</head>
+<body>
+  <!-- 🔐 بوابة دخول الشركاء وأصحاب الخدمات — بطاقة موحّدة أنيقة (أزرار اختيار سريعة + خانة كود واحدة + التسجيل الذاتي) -->
+  <div class="ulogin" id="uniLogin">
+    <b>🔐 بوابة دخول الشركاء وأصحاب الخدمات</b>
+    <span>اختر نوع حسابك ثم أدخل كودك واضغط دخول — أو اكتب الكود فقط والنظام يتعرّف على نوع حسابك تلقائياً.</span>
+    <div class="uopts" id="uOpts">
+      <button type="button" class="uopt" data-kind="shop"><span class="ui">🏪</span> صاحب محل</button>
+      <button type="button" class="uopt" data-kind="car"><span class="ui">🔑</span> صاحب سيارة كراء الكراي</button>
+      <button type="button" class="uopt" data-kind="taxi"><span class="ui">🚖</span> طاكسي ولايات وحافلات</button>
+      <button type="button" class="uopt" data-kind="phm"><span class="ui">💊</span> صيدلية مناوبة</button>
+      <button type="button" class="uopt" data-kind="agy"><span class="ui">✈️</span> وكالة سياحية</button>
+      <button type="button" class="uopt" data-kind="agent"><span class="ui">💼</span> مندوب شحن رصيد Go</button>
+    </div>
+    <input id="u-code" class="ltr" placeholder="اكتب كودك — مثال: SHP-1A2B" autocomplete="off">
+    <button type="button" id="uGo">🚀 دخول لحسابي</button>
+    <button type="button" id="jOpen" class="uRegister">✨ ليس لديك كود؟ اضغط هنا وسجّل معنا الآن ليصلك كودك أوتوماتيكياً في ثوانٍ!</button>
+    <button type="button" id="uForgot" class="uRegister" style="border-color:#a33;color:#ffb4b4;margin-top:6px">🔑 نسيت كودي؟</button>
+    <div id="uMsg" class="sub" style="margin-top:8px"></div>
+    <div id="uOut"></div>
+  </div>
+
+  <!-- 🔑 دخول الحساب الذاتي بالكود + بطاقة باقات الاشتراك وموقع Go -->
+  <main class="card" id="selfCard" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>🔑 حسابي — الدخول بالكود</h1>
+      <small>ادخل بالكود الذي حصلت عليه فور تسجيلك (مثال: MKT-1A2B · SHP-9C3D · DRV-…)</small>
+    </div>
+    <label>كودي
+      <input id="jCodeIn" class="ltr" placeholder="SHP-XXXX" autocomplete="off">
+    </label>
+    <button id="selfGo" type="button">🔓 الدخول لحسابي الآن</button>
+    <div id="jOut">اكتب كودك واضغط الدخول لعرض حسابك وباقات الاشتراك.</div>
+  </main>
+
+  <!-- 🛵🚖 لوحة سائق التوصيل / الطاكسي المحلي (ثنية الحد) — ❄️ إجبارية الـ GPS الحيّ -->
+  <main class="card" id="drvCard" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>🛵🚖 سائق التوصيل / الطاكسي المحلي</h1>
+      <small>منصة Theniet Go — ثنية الحد · لا أونلاين بلا GPS مفتوح</small>
+    </div>
+    <div id="drvGpsAlert" style="display:none;margin-top:12px;padding:14px;border-radius:14px;background:linear-gradient(180deg,#3a0f12,#2a0a0c);border:1px solid #7a2a2e;color:#ffd7d9;font-weight:800;font-size:14.5px;line-height:1.7"></div>
+    <label>كود السائق (من إدارة Theniet Go)
+      <input id="drvPin" type="password" class="ltr" autocomplete="off" placeholder="كود السائق (6 إلى 32 حرفاً/رقماً)">
+    </label>
+    <div id="drvGpsChip" style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#8d9ab0;margin-top:6px"><span style="width:9px;height:9px;border-radius:50%;background:#64748b;display:inline-block"></span><span id="drvGpsTxt">GPS: مغلق</span></div>
+    <label>الخدمة
+      <select id="drvService">
+        <option value="delivery">🛵 توصيل أغراض / مشتريات</option>
+        <option value="taxi">🚖 طاكسي محلي</option>
+      </select>
+    </label>
+    <label>ملاحظة (اختيارية)
+      <input id="drvNote" maxlength="300" placeholder="مثلاً: متواجد وسط المدينة">
+    </label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+      <button type="button" id="drvStart" style="background:linear-gradient(135deg,#e0b84a,#b8912a);color:#111">🟢 بدء الخدمة (يتطلب GPS)</button>
+      <button type="button" id="drvRenew" style="background:#253044;color:#eef2f8">⏱ تمديد ساعتين</button>
+      <button type="button" id="drvLeave" style="background:#3a1417;color:#ffb4b4">⚪ أوفلاين</button>
+      <button type="button" id="drvStatus" style="background:#253044;color:#eef2f8">🔄 فحص الحالة</button>
+    </div>
+    <div id="drvMsg" class="sub" style="margin-top:10px">أدخل كود السائق واضغط «بدء الخدمة».</div>
+    <div id="drvDash" class="hide" style="margin-top:12px"></div>
+  </main>
+
+  <main class="card" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>go rasidi — نقطة شحن</h1>
+      <small>شحن رصيد التوصيل بعد قبض المبلغ كاش</small>
+    </div>
+
+    <form id="f">
+      <label>رقم المحل
+        <input id="pid" type="number" min="1" inputmode="numeric" required placeholder="مثلاً: 1">
+      </label>
+
+      <label>كود المحل
+        <input id="pin" type="password" autocomplete="off" required placeholder="الكود من Theniet Go">
+      </label>
+
+      <label>رقم هاتف الزبون
+        <input id="phone" class="ltr" type="tel" inputmode="tel" required placeholder="05 / 06 / 07 ...">
+      </label>
+
+      <label>المبلغ (دج)
+        <input id="amount" type="number" min="100" max="5000" step="50" inputmode="numeric" required placeholder="100 إلى 5000">
+      </label>
+
+      <button id="go" type="submit">شحن الرصيد</button>
+    </form>
+
+    <div id="msg">اقبض المبلغ كاش أولاً ثم اضغط شحن الرصيد.</div>
+  </main>
+
+  <!-- 🛣️ بوابة سائق سيارات الأجرة -->
+  <main class="card" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>🚕 بوابة سائق الأجرة</h1>
+      <small>الرحلات الولائية المسندة إليك — ببنود التفاهم وصافي أجرك</small>
+    </div>
+    <label>هاتفك المسجّل لدى الإدارة
+      <input id="txp" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
+    </label>
+    <button id="txgo" type="button">🔍 عرض رحلاتي</button>
+    <div id="txmsg">ادخل رقم هاتفك المسجّل كسائق سيارة أجرة.</div>
+    <div id="txout"></div>
+  </main>
+
+  <!-- 🚖 بوابة صاحب سيارة الأجرة عبر الولايات (58 ولاية + الدوائر) -->
+  <main class="card" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>🚖 بوابة صاحب سيارة الأجرة</h1>
+      <small>انشر عرض رحلتك بنفسك: الولاية (من 58) + الدائرة، ونوع السيارة والانطلاق والسعر، وشروط سيارتك (🚬 التدخين · 🎵 الموسيقى · ❄️ المكيّف) — والحجز يمرّ عبر إدارة Theniet Go</small>
+    </div>
+    <label>اسمك ولقبك
+      <input id="txo-name" maxlength="60" placeholder="مثال: محمد بن علي">
+    </label>
+    <label>هاتفك (معرّفك كصاحب سيارة)
+      <input id="txo-phone" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
+    </label>
+    <button id="txo-login" type="button">🔓 دخول / عرض عروضي</button>
+    <div id="txo-msg">أدخل اسمك ورقم هاتفك لعرض عروضك أو نشر عرض جديد.</div>
+    <div id="txo-out"></div>
+  </main>
+
+  <!-- 🚗 بوابة صاحب السيارة (الكراي) -->
+  <main class="card" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>🚗 بوابة صاحب السيارة</h1>
+      <small>أدخل الكود الذي منحك إياه مدير Theniet Go — تابع طلباتك وصافي مستحقاتك</small>
+    </div>
+    <label>كود الدخول (CAR-XXXX)
+      <input id="cr-code" class="ltr" placeholder="CAR-XXXX" autocomplete="off">
+    </label>
+    <button id="cr-go" type="button">🔓 دخول</button>
+    <div id="cr-msg"></div>
+    <button type="button" class="noCode" data-join>✨ ليس لديك كود؟ اضغط هنا وسجّل معنا الآن ليصلك كودك أوتوماتيكياً في ثوانٍ!</button>
+    <div id="cr-out"></div>
+  </main>
+
+  <!-- 👑 بوابة صاحب المحل (SHP-XXXX) — VIP وعروض التخفيضات PROMO -->
+  <main class="card" id="shCard" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>👑 بوابة صاحب المحل — VIP</h1>
+      <small>أدخل كود محلك SHP-XXXX لنشر عروض التخفيضات (PROMO) في واجهة VIP الرئيسية</small>
+    </div>
+    <label>كود المحل (SHP-XXXX)
+      <input id="sh-code" class="ltr" placeholder="SHP-XXXX" autocomplete="off">
+    </label>
+    <button id="sh-go" type="button">🔓 دخول</button>
+    <div id="sh-msg"></div>
+    <button type="button" class="noCode" data-join>✨ ليس لديك كود؟ اضغط هنا وسجّل معنا الآن ليصلك كودك أوتوماتيكياً في ثوانٍ!</button>
+    <div id="sh-out"></div>
+  </main>
+
+  <!-- 🧑💼 بوابة مندوب «رصيد Go» والتحصيل الأسبوعي (كود AGT-XXXX من الإدارة) -->
+  <main class="card" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>🧑💼 مندوب «رصيد Go» والتحصيل الأسبوعي</h1>
+      <small>شحن أرصدة المحلات والزبائن (GO-XXXXXX) وتحصيل أموال المحلات أسبوعياً</small>
+    </div>
+    <label>كود المندوب (AGT-XXXX)
+      <input id="ag-code" class="ltr" placeholder="AGT-XXXX" autocomplete="off">
+    </label>
+    <button id="ag-go" type="button">🔓 دخول</button>
+    <div id="ag-msg"></div>
+    <button type="button" class="noCode" data-join>✨ ليس لديك كود؟ اضغط هنا وسجّل معنا الآن ليصلك كودك أوتوماتيكياً في ثوانٍ!</button>
+    <div id="ag-out"></div>
+  </main>
+
+  <!-- 📸 بوابة المصوّر المحترف (CAM-XXXX) نُقلت بالكامل إلى لوحة الإدارة — المصوّر تابع للإدارة فقط -->
+
+  <!-- 💊 بوابة الصيدلي المناوب (PHM-XXXX) -->
+  <main class="card" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>💊 بوابة الصيدلي المناوب</h1>
+      <small>ادخل بكود PHM-XXXX — ثبّت موقع صيدليتك مرة واحدة ثم فعّل مناوبتك الليلة</small>
+    </div>
+    <label>كود الصيدلية (PHM-XXXX)
+      <input id="phm-code" class="ltr" placeholder="PHM-XXXX" autocomplete="off">
+    </label>
+    <button id="phm-go" type="button">🔓 دخول</button>
+    <div id="phm-msg"></div>
+    <button type="button" class="noCode" data-join>✨ ليس لديك كود؟ اضغط هنا وسجّل معنا الآن ليصلك كودك أوتوماتيكياً في ثوانٍ!</button>
+    <div id="phm-out"></div>
+  </main>
+
+  <!-- 🚌 بوابة سائق الحافلة / سيارة الأجرة الجماعية (BUS-XXXX) -->
+  <main class="card" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>🚌 بوابة سائق الحافلة / الأجرة الجماعية</h1>
+      <small>ادخل بكود BUS-XXXX — أعلن وجهتك وساعة انطلاقك لتظهر في اللوحة الحيّة</small>
+    </div>
+    <label>كود السائق (BUS-XXXX)
+      <input id="bus-code" class="ltr" placeholder="BUS-XXXX" autocomplete="off">
+    </label>
+    <button id="bus-go" type="button">🔓 دخول</button>
+    <div id="bus-msg"></div>
+    <button type="button" class="noCode" data-join>✨ ليس لديك كود؟ اضغط هنا وسجّل معنا الآن ليصلك كودك أوتوماتيكياً في ثوانٍ!</button>
+    <div id="bus-out"></div>
+  </main>
+
+  <!-- 🌲 بوابة رحلات الحظيرة الوطنية المداد بالدور (BUS-XXXX / MED-XXXX) -->
+  <main class="card" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>🌲 بوابة رحلات المداد بالدور</h1>
+      <small>ادخل بكودك BUS-XXXX أو MED-XXXX — أطلق رحلة واحدة نحو الحظيرة الوطنية المداد</small>
+    </div>
+    <label>كودك (BUS-XXXX أو MED-XXXX)
+      <input id="mdp-code" class="ltr" placeholder="BUS-XXXX / MED-XXXX" autocomplete="off">
+    </label>
+    <button id="mdp-go" type="button">🔓 دخول</button>
+    <div id="mdp-msg">نظام الدور الواحد: لا يمكن إطلاق رحلة جديدة للمداد حتى تمتلئ الرحلة الحالية أو تنتهي.</div>
+    <div id="mdp-out"></div>
+  </main>
+
+  <!-- ✈️ بوابة الوكالة السياحية (AGY-XXXX) -->
+  <main class="card" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>✈️ بوابة الوكالة السياحية</h1>
+      <small>ادخل بكود AGY-XXXX — انشر رحلاتك (حتى 4 صور) وتابع حجوزاتك</small>
+    </div>
+    <label>كود الوكالة (AGY-XXXX)
+      <input id="agy-code" class="ltr" placeholder="AGY-XXXX" autocomplete="off">
+    </label>
+    <button id="agy-go" type="button">🔓 دخول</button>
+    <div id="agy-msg"></div>
+    <button type="button" class="noCode" data-join>✨ ليس لديك كود؟ اضغط هنا وسجّل معنا الآن ليصلك كودك أوتوماتيكياً في ثوانٍ!</button>
+    <div id="agy-out"></div>
+  </main>
+
+  <!-- 📱 الفحص والفتح الآلي عبر رقم الهاتف ومحفظة «رصيد Go» -->
+  <main class="card" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>📱 فحص اشتراكك ورصيد «رصيد Go»</h1>
+      <small>ادخل رقمك لعرض حالة أسبوعك المجاني (7 أيام) ورصيد محفظتك</small>
+    </div>
+    <label>رقم هاتفك
+      <input id="ph-check" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
+    </label>
+    <div id="ph-out" style="margin-top:10px;font-size:14px;color:#8d9ab0">—</div>
+  </main>
+
+  <!-- 🤝 نافذة «ادخل معنا» — التسجيل الذاتي وإصدار الكود فوراً -->
+  <div id="joinModal" class="join-modal hide">
+    <div class="join-box">
+      <h3>🤝 ادخل معنا — أنشئ حسابك واحصل على كودك فوراً</h3>
+      <div class="sub">اختر نوع نشاطك، واملأ البيانات، ويصدر لك كودك فوراً حسب تخصصك.</div>
+      <form id="jForm">
+        <label>نوع النشاط <span class="req">*</span></label>
+        <select id="jKind"><option value="">— اختر نوع نشاطك —</option></select>
+
+        <label>الاسم واللقب <span class="req">*</span></label>
+        <input id="jName" maxlength="80" placeholder="مثال: محمد بن علي">
+
+        <label>رقم الهاتف <span class="req">*</span></label>
+        <input id="jPhone" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
+
+        <label>الحي / المدينة <span class="req">*</span></label>
+        <input id="jArea" maxlength="80" placeholder="مثال: حي 20 أوت — ثنية الحد">
+
+        <label id="jStreetLbl">اسم الشارع (اختياري)</label>
+        <input id="jStreet" maxlength="160" placeholder="اسم الشارع">
+
+        <div id="jSpecWrap" class="hide">
+          <label>تخصص المحل <span class="req">*</span></label>
+          <select id="jSpec"></select>
+        </div>
+
+        <div id="jGpsWrap" class="hide">
+          <button type="button" id="jGpsBtn">📍 تثبيت موقعي على الخريطة (GPS)</button>
+          <div class="sub" id="jGpsState" style="margin-top:6px">لم يُلتقط الموقع بعد.</div>
+        </div>
+
+        <label>ملاحظة (اختياري)</label>
+        <input id="jNote" maxlength="200" placeholder="أي تفاصيل إضافية">
+
+        <button type="button" id="jSend">📤 أنشئ حسابي وأصدر كودي فوراً</button>
+        <div id="jMsg"></div>
+      </form>
+      <div class="join-res hide" id="jResult">
+        <div>✅ تم إنشاء حسابك — كودك الفوري:</div>
+        <div class="code" id="jCodeRes">—</div>
+        <div class="sub" id="jResInfo"></div>
+        <a class="go-now" id="jEnter" href="/partner#self">🚀 الدخول لحسابي الآن</a>
+      </div>
+      <div style="margin-top:12px"><button class="btn2" type="button" id="jClose" style="background:#253044;color:#eef2f8">إغلاق</button></div>
+    </div>
+  </div>
+
+  <!-- 🔑 نافذة استرجاع الكود المنسي — تُرسل إشعاراً فورياً للإدارة للتحقق من الهوية -->
+  <div id="recoverModal" class="join-modal hide">
+    <div class="join-box" style="text-align:center">
+      <h3>🔑 استرجاع كود الدخول</h3>
+      <div class="sub" style="margin-top:6px">نسيت كودك؟ اكتب رقم هاتفك المسجّل لدى إدارة Theniet Go، وسيصلها إشعار فوري للتحقق من هويتك ثم يوصلك كودك الخاص.</div>
+      <label style="text-align:right;margin-top:10px">رقم هاتفك المسجّل <span class="req">*</span>
+        <input id="rcPhone" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
+      </label>
+      <button type="button" id="rcSend">📩 إرسال طلب الاسترجاع للإدارة</button>
+      <div id="rcMsg" class="sub" style="margin-top:8px;white-space:pre-line"></div>
+      <div class="join-res hide" id="rcRes" style="color:#b8f5c4;font-weight:800">📩 تم إرسال إشعار للإدارة! سوف تستلم كودك الخاص على رقم هاتفك بعد التحقق من هويتك.</div>
+      <div style="margin-top:12px"><button class="btn2" type="button" id="rcClose" style="background:#253044;color:#eef2f8">إغلاق</button></div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    // ===== 🤝 «ادخل معنا» — التسجيل الذاتي + بطاقة 💳 باقات الاشتراك وموقع Go =====
+    const JQ = id => document.getElementById(id);
+    let JOIN_OPTS = null, JOIN_ACT = null, JOIN_GPS = null;
+
+    // 💳 بطاقة باقات الاشتراك وتفعيل الحساب + خريطة/موقع مكتب Theniet Go (GPS)
+    function subsCardHTML(subs) {
+      if (!subs) return '';
+      if (subs.free_mode) {
+        return '<div class="subs-card"><h3>💳 باقات الاشتراك وتفعيل الحساب</h3><div class="free-note">🎁 الوضع المجاني مُفعّل حالياً — حسابك يعمل مجاناً بلا أي رسوم اشتراك.</div></div>';
+      }
+      const p = subs.prices || {}, o = subs.office || {};
+      const mapLink = o.link ? o.link : ((o.lat != null && o.lng != null) ? `https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}&travelmode=driving` : '');
+      return `<div class="subs-card"><h3>💳 باقات الاشتراك وتفعيل الحساب</h3>
+        <div class="subs-grid">
+          <div class="p"><span>المرة الواحدة</span><b>${p.once ?? 0} دج</b></div>
+          <div class="p"><span>شهر واحد</span><b>${p.month ?? 0} دج</b></div>
+          <div class="p"><span>6 أشهر</span><b>${p.m6 ?? 0} دج</b></div>
+          <div class="p"><span>سنة كاملة</span><b>${p.year ?? 0} دج</b></div>
+        </div>
+        <div class="subs-office">📍 ${o.name || 'مكتب Theniet Go — ثنية الحد'}${(o.lat != null && o.lng != null) ? ` · (${o.lat}, ${o.lng})` : ''}${mapLink ? `<a href="${mapLink}" target="_blank" rel="noopener">🧭 التوجه لمقر Theniet Go للدفع/الشحن</a>` : ''}<div class="sub" style="margin-top:8px">ادفع نقداً في المقر أو عبر رصيد Go.</div></div>
+      </div>`;
+    }
+    function subsAppend(out, subs) {
+      const html = subsCardHTML(subs);
+      if (!html) return;
+      const w = document.createElement('div'); w.innerHTML = html;
+      out.append(w.firstElementChild);
+    }
+    function frozenBadge(out, reason) {
+      const b = document.createElement('div'); b.className = 'frozen-badge';
+      b.textContent = '❄️ حسابك مجمّد من إدارة Theniet Go' + (reason ? ' — ' + reason : '') + '. تواصل مع إدارة المنصة لإعادة تفعيله.';
+      out.append(b);
+    }
+
+    async function joinOpen() {
+      JQ('joinModal').classList.remove('hide');
+      if (!JOIN_OPTS) {
+        try {
+          const r = await fetch('/api/onboard/options');
+          JOIN_OPTS = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(JOIN_OPTS.error || 'خطأ');
+          JQ('jKind').innerHTML = '<option value="">— اختر نوع نشاطك —</option>' +
+            JOIN_OPTS.activities.map(a => `<option value="${a.kind}">${a.icon} ${a.label}</option>`).join('');
+          JQ('jSpec').innerHTML = JOIN_OPTS.specializations.map(s => `<option value="${s.key}">${s.label}</option>`).join('');
+        } catch (e) { JQ('jMsg').className = 'err'; JQ('jMsg').textContent = '❌ ' + e.message; return; }
+      }
+      JQ('jMsg').className = ''; JQ('jMsg').textContent = '';
+      JQ('jResult').classList.add('hide'); JQ('jForm').classList.remove('hide');
+    }
+    function joinKindChanged() {
+      JOIN_ACT = (JOIN_OPTS ? JOIN_OPTS.activities.find(a => a.kind === JQ('jKind').value) : null) || null;
+      JOIN_GPS = null;
+      const gps = !!(JOIN_ACT && JOIN_ACT.gps_required);
+      const isShop = !!(JOIN_ACT && JOIN_ACT.kind === 'shop');
+      JQ('jGpsWrap').classList.toggle('hide', !gps);
+      JQ('jSpecWrap').classList.toggle('hide', !isShop);
+      // 🏪 صاحب محل: اسم الشارع والحي إجباري (اسم ولقب + هاتف + شارع/حي + 📍 موقع GPS)
+      JQ('jStreetLbl').innerHTML = isShop ? 'اسم الشارع والحي في ثنية الحد <span class="req">*</span>' : 'اسم الشارع (اختياري)';
+      JQ('jStreet').placeholder = isShop ? 'مثال: شارع السوق — حي 20 أوت، ثنية الحد' : 'اسم الشارع';
+      JQ('jGpsState').textContent = 'لم يُلتقط الموقع بعد.';
+    }
+    function joinGps() {
+      if (!navigator.geolocation) { JQ('jGpsState').textContent = 'المتصفح لا يدعم GPS'; return; }
+      JQ('jGpsState').textContent = '⏳ جارٍ التقاط الموقع…'; JQ('jGpsBtn').disabled = true;
+      navigator.geolocation.getCurrentPosition(p => {
+        JQ('jGpsBtn').disabled = false; JOIN_GPS = { lat: p.coords.latitude, lng: p.coords.longitude };
+        JQ('jGpsState').textContent = `✔ تم التقاط الموقع (${JOIN_GPS.lat.toFixed(5)}, ${JOIN_GPS.lng.toFixed(5)})`;
+      }, () => { JQ('jGpsBtn').disabled = false; JQ('jGpsState').textContent = '⚠️ تعذّر التقاط الموقع — شغّل GPS واسمح بالوصول.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    }
+    async function joinSend() {
+      const m = JQ('jMsg');
+      if (!JOIN_ACT) { m.className = 'err'; m.textContent = '❌ اختر نوع نشاطك'; return; }
+      const name = JQ('jName').value.trim(), phone = JQ('jPhone').value.trim(), area = JQ('jArea').value.trim();
+      const street = JQ('jStreet').value.trim();
+      if (name.length < 3) { m.className = 'err'; m.textContent = '❌ اكتب الاسم واللقب'; return; }
+      if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, '').replace(/^213/, '0').replace(/^00213/, '0'))) { m.className = 'err'; m.textContent = '❌ رقم الهاتف غير صالح'; return; }
+      if (area.length < 2) { m.className = 'err'; m.textContent = '❌ اكتب الحي أو المدينة'; return; }
+      if (JOIN_ACT.gps_required && !JOIN_GPS) { m.className = 'err'; m.textContent = '❌ هذا النشاط ثابت — ثبّت موقعك على الخريطة (GPS) أولاً'; return; }
+      // 🏪 صاحب محل/متجر: بيانات كاملة إجبارية (شارع/حي + 📍 موقع GPS) قبل حفظ الحساب
+      if (JOIN_ACT.kind === 'shop') {
+        if (street.length < 3) { m.className = 'err'; m.textContent = '❌ اكتب اسم الشارع والحي في ثنية الحد — حقل إجباري'; return; }
+        if (!JOIN_GPS) { m.className = 'err'; m.textContent = '📍 تحديد موقع المحل GPS إجباري — ثبّت موقع محلك على الخريطة'; return; }
+      }
+      JQ('jSend').disabled = true; m.className = ''; m.textContent = '⏳ جارٍ إنشاء حسابك وإصدار كودك…';
+      try {
+        const r = await fetch('/api/onboard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+          kind: JOIN_ACT.kind, name, phone, area, street: street,
+          specialization: JOIN_ACT.kind === 'shop' ? JQ('jSpec').value : '',
+          note: JQ('jNote').value.trim(), source: 'partner',
+          lat: JOIN_GPS ? JOIN_GPS.lat : '', lng: JOIN_GPS ? JOIN_GPS.lng : ''
+        }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'خطأ');
+        JQ('jForm').classList.add('hide'); JQ('jResult').classList.remove('hide');
+        JQ('jCodeRes').textContent = d.code;
+        JQ('jResInfo').textContent = `${d.icon} ${d.activity}`;
+        JQ('jEnter').href = d.kind === 'shop' ? '/partner#shop' : '/partner#self';
+      } catch (e) { m.className = 'err'; m.textContent = '❌ ' + e.message; }
+      JQ('jSend').disabled = false;
+    }
+    if (JQ('jOpen')) JQ('jOpen').onclick = joinOpen;
+    if (JQ('jClose')) JQ('jClose').onclick = () => JQ('joinModal').classList.add('hide');
+    if (JQ('jKind')) JQ('jKind').onchange = joinKindChanged;
+    if (JQ('jGpsBtn')) JQ('jGpsBtn').onclick = joinGps;
+    if (JQ('jSend')) JQ('jSend').onclick = joinSend;
+
+    // ===== ✨ زرّ «ليس لديك كود؟» في كل بطاقات الدخول يفتح نموذج التسجيل الذاتي الفوري =====
+    document.querySelectorAll('[data-join]').forEach(b => b.onclick = joinOpen);
+
+    // ===== 🔑 استرجاع الكود المنسي — إشعار فوري للإدارة + رسالة واضحة للشريك =====
+    async function doRecover(phone, msgEl, btn) {
+      const clean = String(phone || '').replace(/\D/g, '').replace(/^213/, '0').replace(/^00213/, '0');
+      if (!/^0\d{8,9}$/.test(clean)) { msgEl.style.color = '#ffb4b4'; msgEl.textContent = '❌ اكتب رقم هاتفك المسجّل بشكل صحيح (05XXXXXXXX)'; return; }
+      btn.disabled = true; msgEl.style.color = '#8d9ab0'; msgEl.textContent = '⏳ جارٍ إرسال الطلب للإدارة…';
+      try { await fetch('/api/partner/recover', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: clean }) }); } catch { }
+      btn.disabled = false; msgEl.style.color = '#b8f5c4';
+      msgEl.textContent = '📩 تم إرسال إشعار للإدارة! سوف تستلم كودك الخاص على رقم هاتفك بعد التحقق من هويتك.';
+    }
+    function recoverOpen() {
+      const box = JQ('recoverModal'); if (!box) return;
+      box.classList.remove('hide');
+      const m = JQ('rcMsg'); if (m) { m.textContent = ''; m.style.color = '#8d9ab0'; }
+      const res = JQ('rcRes'); if (res) res.classList.add('hide');
+      setTimeout(() => { const p = JQ('rcPhone'); if (p) p.focus(); }, 120);
+    }
+    if (JQ('uForgot')) JQ('uForgot').onclick = recoverOpen;
+    if (JQ('rcClose')) JQ('rcClose').onclick = () => JQ('recoverModal').classList.add('hide');
+    if (JQ('rcSend')) JQ('rcSend').onclick = async () => {
+      const btn = JQ('rcSend'); btn.disabled = true;
+      await doRecover(JQ('rcPhone').value.trim(), JQ('rcMsg'), btn);
+      btn.disabled = false; JQ('rcRes').classList.remove('hide');
+    };
+
+    // ===== 🔑 دخول الحساب الذاتي بالكود (MKT/SHP/DRV/TAX/EST/PHM/BUS/AGY/CAM) =====
+    function selfDraw(d) {
+      const out = $('jOut'); out.textContent = '';
+      if (d.frozen) frozenBadge(out, d.account.frozen_reason);
+      const a = d.account;
+      const card = document.createElement('div'); card.className = 'pcard';
+      card.innerHTML = `<b style="color:#e0b84a">${a.name}</b>\n🔑 كودك: ${a.code}\n🧩 النشاط: ${a.kind}${a.specialization ? '\n🏪 التخصص: ' + a.specialization : ''}\n📞 ${a.phone}${a.area ? '\n📍 ' + a.area : ''}${a.street ? ' — ' + a.street : ''}`;
+      out.append(card);
+      subsAppend(out, d.subs);
+    }
+    if ($('selfGo')) $('selfGo').onclick = async () => {
+      const out = $('jOut'); out.textContent = '⏳ جارٍ التحقّق…';
+      try {
+        const r = await fetch('/api/partner/self', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: $('jCodeIn').value.trim().toUpperCase() }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { out.textContent = '❌ ' + (d.error || 'كود غير صالح'); return; }
+        selfDraw(d);
+      } catch { out.textContent = '❌ تعذّر الاتصال بالخادم.'; }
+    };
+
+    // ===== 💼 بطاقة محفظة التجار المغلقة «رصيد C.Go» (ذهبية) — تُعرض لصاحب المحل =====
+    function cgoCard(d) {
+      const w = d.wallet || {}, s = d.shop || {};
+      const box = document.createElement('div'); box.className = 'cgo-card';
+      const exp = w.sub_expires_at ? new Date(w.sub_expires_at * 1000).toLocaleDateString('ar-DZ') : '—';
+      const active = w.sub_expires_at && w.sub_expires_at > Math.floor(Date.now() / 1000);
+      box.innerHTML =
+        `<h3>💼 محفظة التجار (رصيد C.Go)</h3>` +
+        `<div style="font-size:12.5px;color:#e8dcb8;text-align:center">🏪 ${escH(s.name || '')}${s.ref ? ' — ' + escH(s.ref) : ''}</div>` +
+        `<div class="bal">${w.balance_dzd || 0} دج</div>` +
+        `<div class="row"><span>🎫 كود المحفظة</span><b>${escH(w.code || '')}</b></div>` +
+        `<div class="row"><span>📦 باقة الاشتراك</span><b>${escH(w.sub_plan || 'باقة 12 شهر — 1500 دج')}</b></div>` +
+        `<div class="row"><span>📅 انتهاء الاشتراك</span><b>${escH(exp)} ${active ? '✅' : '⌛'}</b></div>` +
+        `<div class="row"><span>🎁 C.Go Bonus</span><b>+${w.bonus_dzd || 100} دج كل ${w.bonus_step || 10} طلبيات</b></div>` +
+        `<div class="row"><span>🔁 المتبقّي للمكافأة</span><b>${w.orders_to_bonus || 0} طلبية</b></div>` +
+        `<div class="note">⚠️ هذا رصيد تجاري مغلق مخصّص <b>للاشتراكات والترويج التجاري داخل المنصة فقط</b> (اشتراك المحل · ترقية إعلان VIP/Promo · رسوم النشر) — يُمنع استخدامه في التوصيل/الشراء أو تحويله أو سحبه نقداً.</div>`;
+      return box;
+    }
+    async function shCgoLoad(out) {
+      try {
+        const r = await fetch('/api/partner/cgo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: SHOP.ref }) });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) out.append(cgoCard(d));
+      } catch { }
+    }
+
+    // ===== 🔐 بوابة دخول الشركاء الموحّدة — أزرار اختيار سريعة + كود واحد يتعرّف على نوع الحساب تلقائياً =====
+    const UNI_MAP = {
+      SHP: { input: 'sh-code', btn: 'sh-go', card: 'shCard' },
+      CAR: { input: 'cr-code', btn: 'cr-go' },
+      AGT: { input: 'ag-code', btn: 'ag-go' },
+      PHM: { input: 'phm-code', btn: 'phm-go' },
+      AGY: { input: 'agy-code', btn: 'agy-go' },
+      BUS: { input: 'bus-code', btn: 'bus-go' },
+      MKT: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' },
+      DRV: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' },
+      TAX: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' },
+      EST: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' }
+    };
+    let UNI_KIND = '';
+    const uniMsg = (t, err) => { const m = $('uMsg'); if (!m) return; m.style.color = err ? '#ffb4b4' : '#8d9ab0'; m.textContent = t; };
+    const uniScroll = el => { if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); };
+    async function uniGo() {
+      const code = $('u-code').value.trim().toUpperCase();
+      const pre = (code.split('-')[0] || '').toUpperCase();
+      $('uOut').textContent = '';
+      if (!code) { uniMsg('اكتب كودك أولاً — مثال: SHP-1A2B', 1); return; }
+      if (pre === 'CGO') {
+        // 💼 محفظة التجار C.Go — بطاقة ذهبية مباشرة
+        uniMsg('⏳ جارٍ تحميل محفظة C.Go…');
+        try {
+          const r = await fetch('/api/partner/cgo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || 'كود غير صالح');
+          uniMsg('✅ أهلاً بك في محفظتك التجارية.');
+          $('uOut').append(cgoCard(d));
+        } catch (e) { uniMsg('❌ ' + e.message, 1); }
+        return;
+      }
+      const t = UNI_MAP[pre];
+      if (!t) { uniMsg('❌ كود غير معروف — تأكد من الكود، أو اضغط «✨ ليس لديك كود؟ اضغط هنا وسجّل معنا الآن» للحصول على كودك فوراً، أو «🔑 نسيت كودي؟» لاسترجاعه.', 1); return; }
+      const inp = $(t.input), btn = $(t.btn);
+      if (inp) inp.value = code;
+      uniScroll(t.card ? $(t.card) : (inp ? inp.closest('.card') : null));
+      if (btn) { uniMsg('⏳ جارٍ الدخول لحسابك…'); setTimeout(() => uniMsg(''), 900); btn.click(); }
+    }
+    if ($('uOpts')) $('uOpts').querySelectorAll('.uopt').forEach(b => b.onclick = () => {
+      const wasOn = b.classList.contains('on');
+      $('uOpts').querySelectorAll('.uopt').forEach(x => x.classList.remove('on'));
+      if (wasOn) { UNI_KIND = ''; return; }
+      b.classList.add('on'); UNI_KIND = b.dataset.kind;
+      const hint = { shop: 'SHP-XXXX', car: 'CAR-XXXX', taxi: 'TAX-XXXX / BUS-XXXX', phm: 'PHM-XXXX', agy: 'AGY-XXXX', agent: 'AGT-XXXX' }[UNI_KIND] || '';
+      if (hint) $('u-code').placeholder = 'اكتب كودك — مثال: ' + hint;
+      $('u-code').focus();
+    });
+    if ($('uGo')) $('uGo').onclick = uniGo;
+    if ($('u-code')) $('u-code').onkeydown = e => { if (e.key === 'Enter') uniGo(); };
+
+    $('f').onsubmit = async (e) => {
+      e.preventDefault();
+      const partner_id = Number($('pid').value);
+      const pin = $('pin').value.trim();
+      const phone = $('phone').value.trim();
+      const amount_dzd = Math.floor(Number($('amount').value));
+
+      if (!partner_id || !pin || !phone || amount_dzd < 100 || amount_dzd > 5000) {
+        $('msg').className = 'err';
+        $('msg').textContent = 'تأكّد من رقم المحل، الكود، الهاتف، والمبلغ (100 إلى 5000 دج).';
+        return;
+      }
+
+      if (!confirm(`تأكيد شحن ${amount_dzd} دج للرقم ${phone}؟`)) return;
+
+      $('go').disabled = true;
+      $('msg').className = '';
+      $('msg').textContent = 'جارٍ الشحن...';
+
+      try {
+        const r = await fetch('/api/partner/topup', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ partner_id, pin, phone, amount_dzd })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          $('msg').className = 'err';
+          $('msg').textContent = d.error || `خطأ (${r.status})`;
+          return;
+        }
+        $('msg').className = 'ok';
+        $('msg').textContent =
+          `تم شحن ${d.added_dzd} دج للرقم ${d.phone}\nالسقف المتبقي: ${d.quota_left_dzd} دج`;
+        $('phone').value = '';
+        $('amount').value = '';
+      } catch {
+        $('msg').className = 'err';
+        $('msg').textContent = 'تعذّر الاتصال بالخادم — لا تعِد الضغط قبل التحقّق.';
+      } finally {
+        $('go').disabled = false;
+      }
+    };
+
+    // ===== 🛣️ بوابة سائق الأجرة =====
+    const TRIP_AR = { oneway: 'ذهاب فقط', round_quick: 'ذهاب وإياب (ثام ثام — عودة فورية)', round_wait: 'ذهاب وإياب (تطوّل — مع انتظار السائق)' };
+    $('txgo').onclick = async () => {
+      const m = $('txmsg'); m.className = ''; m.textContent = '⏳ جارٍ البحث…';
+      $('txout').textContent = '';
+      try {
+        const r = await fetch('/api/iw/partner', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: $('txp').value.trim() }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { m.className = 'err'; m.textContent = d.error || 'خطأ'; return; }
+        m.className = 'ok'; m.textContent = `🚕 أهلاً ${d.taxi.name}${d.taxi.car ? ' — ' + d.taxi.car : ''} — عمولة الإدارة: ${d.commission_pct}%`;
+        const out = $('txout');
+        if (!d.trips.length) { out.innerHTML = '<div id="txmsg" style="margin-top:10px">لا رحلات مسندة إليك حالياً.</div>'; return; }
+        d.trips.forEach(t => {
+          const c = document.createElement('div');
+          c.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #253044;border-radius:12px;background:#0b0f17;font-size:14px;white-space:pre-line';
+          c.innerHTML = `<b style="color:#e0b84a">🛣️ ${t.ref} — ${t.wilaya || ''}</b>\n🚕 ${TRIP_AR[t.trip] || t.trip}\n📍 التلاقي: ${t.meeting_point || '—'}\n⏰ الانطلاق: ${t.depart_time || '—'}\n👤 زبون منصة Theniet Go (طلب ${t.ref})\n💺 ${t.seats} مقعد\n🚬 ${t.smoking === 'yes' ? 'مسموح التدخين' : 'ممنوع التدخين'}\n🎵 ${t.music === 'calm' ? 'موسيقى هادئة' : 'بدون موسيقى'}\n🛑 ${t.stopover ? 'توقف: ' + t.stopover : 'رحلة مباشرة بدون توقف'}\n💰 أجرة الرحلة: ${t.price_dzd} دج\n💵 <b style="color:#b8f5c4">صافي أجرك: ${t.net_dzd} دج</b>${t.status === 'done' ? '\n🏁 منتهية' : ''}`;
+          out.append(c);
+        });
+      } catch { m.className = 'err'; m.textContent = 'تعذّر الاتصال بالخادم.'; }
+    };
+
+    // ===== 🚖 بوابة صاحب سيارة الأجرة عبر الولايات (58 ولاية + الدوائر) =====
+    const WILAYAS58 = ['أدرار','الشلف','الأغواط','أم البواقي','باتنة','بجاية','بسكرة','بشار','البليدة','البويرة','تمنراست','تبسة','تلمسان','تيارت','تيزي وزو','الجزائر','الجلفة','جيجل','سطيف','سعيدة','سكيكدة','سيدي بلعباس','عنابة','قالمة','قسنطينة','المدية','مستغانم','المسيلة','معسكر','ورقلة','وهران','البيض','إليزي','برج بوعريريج','بومرداس','الطارف','تندوف','تيسمسيلت','الوادي','خنشلة','سوق أهراس','تيبازة','ميلة','عين الدفلى','النعامة','عين تموشنت','غرداية','غليزان','تيميمون','برج باجي مختار','أولاد جلال','بني عباس','عين صالح','عين قزام','تقرت','جانت','المغير','المنيعة'];
+    const TXO_TRIP_AR = { oneway: '🚖 ذهاب فقط', full_day: '📅 يوم كامل (مع السائق)', stopover: '🛑 توقف في ولاية أخرى بالطريق' };
+    const TXO_ST_AR = { pending: '⏳ بانتظار إشعار الإدارة', notified: '📩 أُشعر صاحب السيارة', confirmed: '✅ مؤكّد', cancelled: '❌ ملغى' };
+    let TXO_PHONE = '';
+    const txoCard = (html) => { const d = document.createElement('div'); d.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #253044;border-radius:12px;background:#0b0f17;font-size:14px;white-space:pre-line'; d.innerHTML = html; return d; };
+
+    function txoFormFields() {
+      const wrap = document.createElement('div'); wrap.style.cssText = 'border-top:1px dashed #253044;padding-top:10px;margin-top:10px';
+      wrap.innerHTML = '<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">📤 نشر عرض رحلة / تعديل عرض قائم</div>';
+      const wil = document.createElement('select');
+      wil.innerHTML = '<option value="">— اختر الولاية (58 ولاية) —</option>' + WILAYAS58.map(w => `<option>${w}</option>`).join('');
+      const daira = document.createElement('input'); daira.placeholder = 'الدائرة';
+      const commune = document.createElement('input'); commune.placeholder = 'البلدية (اختياري)';
+      const carType = document.createElement('input'); carType.placeholder = 'نوع السيارة (مثال: رينو سيمبول)';
+      const carModel = document.createElement('input'); carModel.placeholder = 'الطراز / السنة (اختياري)';
+      const place = document.createElement('input'); place.placeholder = 'مكان الانطلاق في ثنية الحد';
+      const tm = document.createElement('input'); tm.type = 'time';
+      const price = document.createElement('input'); price.type = 'number'; price.min = '0'; price.placeholder = 'السعر (دج)';
+      const smoking = document.createElement('select'); smoking.innerHTML = '<option value="no">🚬 التدخين: ممنوع</option><option value="yes">🚬 التدخين: مسموح</option>';
+      const music = document.createElement('select'); music.innerHTML = '<option value="none">🎵 الموسيقى: ممنوعة</option><option value="calm">🎵 الموسيقى: مسموحة</option>';
+      const acRow = document.createElement('label'); acRow.className = 'l'; acRow.style.marginTop = '10px';
+      const ac = document.createElement('input'); ac.type = 'checkbox'; ac.checked = true; ac.style.width = 'auto';
+      acRow.append(ac, document.createTextNode(' ❄️ المكيّف / المبرد متوفر'));
+      // 📍 نطاق عمل السائق: 🌍 جميع الولايات الـ58 · 📍 ولايات محددة فقط (قائمة اختيار متعددة)
+      const covLbl = document.createElement('label'); covLbl.className = 'l'; covLbl.style.marginTop = '10px';
+      covLbl.textContent = '📍 نطاق عملك (الولايات التي تخدمها)';
+      const covMode = document.createElement('select');
+      covMode.innerHTML = '<option value="all">🌍 أعمل على جميع ولايات الجزائر الـ 58</option><option value="specific">📍 أعمل على ولايات محددة فقط</option>';
+      const covWrap = document.createElement('div'); covWrap.style.display = 'none';
+      const covHint = document.createElement('div'); covHint.style.cssText = 'font-size:12px;color:#8d9ab0;margin:6px 0';
+      covHint.textContent = 'اضغط مطوّلاً (Ctrl) لتحديد عدة ولايات — ستظهر سيارتك فقط لزبائن هذه الولايات.';
+      const covSel = document.createElement('select'); covSel.multiple = true; covSel.size = 8;
+      covSel.innerHTML = WILAYAS58.map(w => `<option value="${w}">${w}</option>`).join('');
+      covWrap.append(covHint, covSel);
+      covMode.onchange = () => { covWrap.style.display = covMode.value === 'specific' ? 'block' : 'none'; };
+      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '📤 نشر العرض'; btn.style.marginTop = '10px';
+      let editId = 0;
+      const fill = (o) => {
+        editId = o ? o.id : 0;
+        wil.value = o ? (o.wilaya || '') : ''; daira.value = o ? (o.daira || '') : ''; commune.value = o ? (o.commune || '') : '';
+        carType.value = o ? (o.car_type || '') : ''; carModel.value = o ? (o.car_model || '') : '';
+        place.value = o ? (o.depart_place || '') : ''; tm.value = o ? (o.depart_time || '') : ''; price.value = o ? (o.price_dzd || '') : '';
+        smoking.value = o ? (o.smoking || 'no') : 'no'; music.value = o ? (o.music || 'none') : 'none'; ac.checked = o ? !!o.ac : true;
+        // 🌍/📍 نطاق الولايات
+        covMode.value = (o && o.coverage_mode === 'specific') ? 'specific' : 'all';
+        covWrap.style.display = covMode.value === 'specific' ? 'block' : 'none';
+        const sel = new Set(String((o && o.covered_wilayas) || '').split(',').map(s => s.trim()).filter(Boolean));
+        Array.from(covSel.options).forEach(op => { op.selected = sel.has(op.value); });
+        btn.textContent = o ? '💾 حفظ التعديل' : '📤 نشر العرض';
+        if (o) wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+      btn.onclick = async () => {
+        if (!wil.value) { alert('❌ اختر الولاية من قائمة الولايات الـ 58'); return; }
+        if (!price.value || Number(price.value) <= 0) { alert('❌ اكتب السعر (دج)'); return; }
+        const covered = Array.from(covSel.selectedOptions).map(op => op.value);
+        if (covMode.value === 'specific' && !covered.length) { alert('❌ اختر ولاية واحدة على الأقل تخدمها'); return; }
+        btn.disabled = true;
+        try {
+          const r = await fetch('/api/partner/taxi-offer/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+            id: editId || undefined, phone: TXO_PHONE, name: $('txo-name').value.trim(),
+            wilaya: wil.value, daira: daira.value.trim(), commune: commune.value.trim(),
+            car_type: carType.value.trim(), car_model: carModel.value.trim(), depart_place: place.value.trim(),
+            depart_time: tm.value, price_dzd: Number(price.value), smoking: smoking.value, music: music.value, ac: ac.checked,
+            coverage_mode: covMode.value, covered_wilayas: covMode.value === 'specific' ? covered : []
+          }) });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          alert(editId ? '✅ تم تعديل عرضك.' : '✅ تم نشر عرضك — ظهر الآن لزوار المنصة.');
+          txoReload();
+        } catch (e) { alert('❌ ' + e.message); }
+        btn.disabled = false;
+      };
+      wrap.append(wil, daira, commune, carType, carModel, place, tm, price, smoking, music, acRow, covLbl, covMode, covWrap, btn);
+      return { wrap, fill };
+    }
+
+    function txoDraw(d) {
+      const out = $('txo-out'); out.textContent = '';
+      const { wrap, fill } = txoFormFields();
+      out.append(wrap);
+
+      out.append(txoCard('📋 <b>عروضي المنشورة</b>'));
+      if (!d.offers.length) { const e = txoCard('لا عروض منشورة بعد — انشر عرضك الأول في النموذج أعلاه.'); e.style.color = '#8d9ab0'; out.append(e); }
+      d.offers.forEach(o => {
+        const c = txoCard(`<b style="color:#e0b84a">🚖 ${o.wilaya}${o.daira ? ' — ' + o.daira : ''}${o.commune ? ' / ' + o.commune : ''}</b>\n🔖 ${o.code} · ${o.active ? '🟢 ظاهر للزوار' : '🔴 مخفي'}\n🚕 ${[o.car_type, o.car_model].filter(Boolean).join(' ') || 'سيارة أجرة'}\n📍 ${o.depart_place || 'ثنية الحد'}${o.depart_time ? ' — ⏰ ' + o.depart_time : ''}\n💰 ${o.price_dzd} دج\n🚬 ${o.smoking === 'yes' ? 'التدخين مسموح' : 'التدخين ممنوع'} · 🎵 ${o.music === 'calm' ? 'الموسيقى مسموحة' : 'بدون موسيقى'} · ❄️ ${o.ac ? 'مكيّف' : 'بدون مكيّف'}\n${o.coverage_mode === 'specific' ? '📍 ولايات محددة: ' + escH(o.covered_wilayas || '—') : '🌍 جميع الولايات الـ58'}`);
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';
+        const ed = document.createElement('button'); ed.type = 'button'; ed.textContent = '✏️ تعديل'; ed.style.cssText = 'width:auto;margin:0';
+        ed.onclick = () => fill(o);
+        const tg = document.createElement('button'); tg.type = 'button'; tg.textContent = o.active ? '🔴 إخفاء' : '🟢 إظهار'; tg.style.cssText = 'width:auto;margin:0';
+        tg.onclick = async () => {
+          tg.disabled = true;
+          try { const r = await fetch('/api/partner/taxi-offer/toggle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: TXO_PHONE, id: o.id }) }); const dd = await r.json().catch(() => ({})); if (!r.ok) throw new Error(dd.error || 'خطأ'); txoReload(); } catch (e) { alert('❌ ' + e.message); tg.disabled = false; }
+        };
+        const del = document.createElement('button'); del.type = 'button'; del.textContent = '🗑 حذف'; del.style.cssText = 'width:auto;margin:0';
+        del.onclick = async () => {
+          if (!confirm('حذف هذا العرض نهائياً؟')) return;
+          del.disabled = true;
+          try { const r = await fetch('/api/partner/taxi-offer/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: TXO_PHONE, id: o.id }) }); const dd = await r.json().catch(() => ({})); if (!r.ok) throw new Error(dd.error || 'خطأ'); txoReload(); } catch (e) { alert('❌ ' + e.message); del.disabled = false; }
+        };
+        row.append(ed, tg, del); c.append(row); out.append(c);
+      });
+
+      // 💼 بطاقة محفظة C.Go (تظهر في الوضع المدفوع — الاشتراكات)
+      if (d.paid_mode) {
+        const w = d.wallet || {};
+        const exp = Number(w.sub_expires_at) || 0;
+        const subTxt = w.sub_active ? ('💳 اشتراكك نشط حتى ' + new Date(exp * 1000).toLocaleDateString('ar-DZ')) : (exp ? ('⌛ اشتراكك منتهٍ — ' + new Date(exp * 1000).toLocaleDateString('ar-DZ')) : '— بلا اشتراك');
+        const debt = Number(w.debt_dzd) || 0;
+        const debtTxt = debt > 0 ? ('\n📒 دين مستحق للمنصة (سلفلي غير مسدّد): ' + debt + ' دج — يُسوّى في مقر Theniet Go (ماتن)') : '';
+        const wc = txoCard('💼 <b>محفظة رصيدك C.Go</b>\n💰 الرصيد الحالي: ' + (w.cgo_balance_dzd || 0) + ' دج' + debtTxt + '\n' + subTxt + '\n🧾 عمولة الرحلة عبر الولايات: ' + (w.commission_pct || 0) + '% (تُخصم من الرصيد إن لم يكن اشتراكك نشطاً)\n📌 اشتراك نشط أو رصيد كافٍ = تُفتح لك بيانات الزبون تلقائياً. وإلا لديك مهلة 30 دقيقة للشحن وإلا تُحوَّل الرحلة لسائق آخر.');
+        // 🤝 زرّ «سلفلي» — سلفة C.Go فورية بحدّ أقصى يُحدّده المدير، عند نفاذ الرصيد ودون دين سابق
+        if (w.can_salefni && (debt === 0)) {
+          const sb = document.createElement('button'); sb.type = 'button';
+          sb.textContent = '🤝 سلفلي (حتى ' + (w.salefni_dzd || 100) + ' دج)';
+          sb.style.cssText = 'width:100%;margin-top:10px;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206;font-weight:800;border:0;padding:12px;border-radius:10px;cursor:pointer';
+          sb.onclick = async () => {
+            if (!confirm('أخذ سلفة فورية بقيمة تصل إلى ' + (w.salefni_dzd || 100) + ' دج تُسجَّل ديناً عليك لصالح إدارة Theniet Go؟\nلا يمكنك أخذ سلفة جديدة حتى تسدّد هذا الدين في المقر.')) return;
+            sb.disabled = true;
+            try {
+              const r = await fetch('/api/partner/salefni', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: TXO_PHONE }) });
+              const dd = await r.json().catch(() => ({}));
+              if (!r.ok) throw new Error(dd.error || 'خطأ');
+              alert('🤝 تمّت إضافة سلفة ' + dd.amount_dzd + ' دج لرصيد C.Go.\n📒 الدين المسجّل عليك: ' + dd.debt_dzd + ' دج — يُسوّى في مقر Theniet Go (ماتن).');
+              txoReload();
+            } catch (e) { alert('❌ ' + e.message); sb.disabled = false; }
+          };
+          wc.append(sb);
+        }
+        out.append(wc);
+      }
+
+      out.append(txoCard('📨 <b>حجوزات على سيارتك (بعد إشعار الإدارة)</b>'));
+      if (!d.bookings.length) { const e = txoCard('لا حجوزات مؤكّدة بعد.'); e.style.color = '#8d9ab0'; out.append(e); }
+      d.bookings.forEach(b => {
+        const dep = Number(b.deposit_dzd) || 0;
+        const depSt = b.deposit_status || 'none';
+        let depLine = '';
+        if (dep > 0 && depSt === 'held') depLine = `\n💰 عربون محفوظ في مقر Theniet Go (ماتن): ${dep} دج`;
+        else if (depSt === 'completed') depLine = `\n✅ حضر الزبون وتمّت الرحلة\n🧾 المتبقي على الزبون لك: ${b.customer_remaining_dzd || 0} دج\n💰 مستحقاتك في مقر Theniet Go (ماتن): ${b.driver_dues_dzd || 0} دج`;
+        else if (depSt === 'noshow_reported') depLine = `\n⏳ أبلغتَ بعدم حضور الزبون — بانتظار تأكيد المدير العام في لوحة الإدارة`;
+        else if (depSt === 'noshow') depLine = `\n❌ الزبون لم يحضر (إخلاف موعد)\n💰 العربون تعويض مستحق لك: ${b.driver_dues_dzd || 0} دج — يُستلم نقداً من مقر Theniet Go (ماتن)`;
+        else if (depSt === 'paid') depLine = `\n💵 تمّ تسليم العربون لك نقداً في مقر Theniet Go (ماتن) — صُفّي الحساب`;
+        // 💼 في الوضع المدفوع: يبقى رقم الزبون مخفياً حتى تسوية عمولة C.Go
+        const locked = !!b.phone_locked;
+        const phoneLine = locked ? '🔒 رقم الزبون مخفي — يُفتح بعد تسوية عمولة C.Go' : ('📞 ' + (b.customer_phone || '—'));
+        const card = txoCard(`<b style="color:#e0b84a">🎫 ${b.ref}</b>\n🧭 ${b.trip_ar}${b.stopover_wilaya ? ' — توقف في: ' + b.stopover_wilaya : ''}\n🗺 ${b.wilaya}${b.daira ? ' — ' + b.daira : ''}\n👤 ${b.customer_name}\n${phoneLine}\n💰 ${b.price_dzd} دج\n📌 ${TXO_ST_AR[b.status] || b.status}${depLine}`);
+        // ⚠️ تنبيه عاجل: رصيد C.Go غير كافٍ — مهلة 30:00 للشحن قبل التحويل التلقائي لسائق آخر
+        if (locked) {
+          const warn = document.createElement('div');
+          warn.style.cssText = 'margin-top:8px;padding:10px;border:1px solid rgba(225,29,72,.5);background:rgba(225,29,72,.12);border-radius:10px;font-weight:800;color:#ffb4b4;line-height:1.7';
+          warn.innerHTML = '⚠️ جاتك رحلة جديدة عبر الولايات! رصيدك في C.Go غير كافٍ لدفع العمولة' + (b.commission_dzd ? ' (' + b.commission_dzd + ' دج)' : '') + ' — لديك <span class="txo-charge-cd" data-dl="' + (Number(b.charge_deadline) || 0) + '">30:00</span> دقيقة للشحن وتأكيد الطلب وإلا ستُحوّل الرحلة تلقائياً إلى سائق آخر!';
+          const acc = document.createElement('button'); acc.type = 'button'; acc.textContent = '💳 تأكيد رصيد C.Go وفتح الطلب الآن'; acc.style.cssText = 'width:auto;margin:8px 0 0;background:#1c7c3e';
+          acc.onclick = async () => {
+            if (!confirm('تأكيد أنك شحنت رصيد C.Go وسُتخصم العمولة لفتح بيانات الزبون الآن؟')) return;
+            acc.disabled = true;
+            try {
+              const r = await fetch('/api/partner/taxi-offer/booking/accept', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: TXO_PHONE, id: b.id }) });
+              const dd = await r.json().catch(() => ({}));
+              if (!r.ok) throw new Error(dd.error || 'خطأ');
+              alert('✅ تمّ التحقّق من رصيدك وفتح الطلب.\n📞 رقم الزبون: ' + (dd.customer_phone || '—'));
+              txoReload();
+            } catch (e) { alert('❌ ' + e.message); acc.disabled = false; }
+          };
+          card.append(warn, acc);
+        }
+        if (dep > 0 && depSt === 'held') {
+          const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';
+          const okBtn = document.createElement('button'); okBtn.type = 'button'; okBtn.textContent = '✅ حضر الزبون وتمّت الرحلة'; okBtn.style.cssText = 'width:auto;margin:0;background:#1c7c3e';
+          okBtn.onclick = async () => {
+            if (!confirm('تأكيد أن الزبون حضر وتمّت الرحلة؟ سيُخصم العربون من السعر ويُحسب المتبقي للزبون ومستحقاتك في المقر.')) return;
+            okBtn.disabled = true;
+            try {
+              const r = await fetch('/api/partner/taxi-offer/booking/done', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: TXO_PHONE, id: b.id }) });
+              const dd = await r.json().catch(() => ({})); if (!r.ok) throw new Error(dd.error || 'خطأ');
+              alert(`✅ تمّت الرحلة.\n🧾 المتبقي على الزبون لك: ${dd.customer_remaining_dzd} دج\n💵 العربون المحفوظ في المقر: ${dd.deposit_dzd} دج\n💰 مستحقاتك في مقر Theniet Go (ماتن): ${dd.driver_dues_dzd} دج`);
+              txoReload();
+            } catch (e) { alert('❌ ' + e.message); okBtn.disabled = false; }
+          };
+          const noBtn = document.createElement('button'); noBtn.type = 'button'; noBtn.textContent = '❌ الزبون لم يحضر (إخلاف موعد)'; noBtn.style.cssText = 'width:auto;margin:0;background:#b02a2a';
+          noBtn.onclick = async () => {
+            if (!confirm('تأكيد أن الزبون لم يحضر؟ سيُرسَل إبلاغ للمدير العام، وبعد تأكيده يصير كامل العربون تعويضاً مستحقاً لك ويُحظر الزبون تلقائياً.')) return;
+            noBtn.disabled = true;
+            try {
+              const r = await fetch('/api/partner/taxi-offer/booking/noshow', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: TXO_PHONE, id: b.id }) });
+              const dd = await r.json().catch(() => ({})); if (!r.ok) throw new Error(dd.error || 'خطأ');
+              alert('⏳ تمّ إبلاغ الإدارة بعدم حضور الزبون — بانتظار تأكيد المدير العام لتسجيل العربون تعويضاً لك.');
+              txoReload();
+            } catch (e) { alert('❌ ' + e.message); noBtn.disabled = false; }
+          };
+          row.append(okBtn, noBtn); card.append(row);
+        }
+        out.append(card);
+      });
+      const pv = txoCard('🔒 المنصة وسيط حصري: أرقام وأسماء الزبائن لا تُكشف في واجهة الزوار أبداً — تتولّى إدارة Theniet Go التنسيق الكامل.');
+      pv.style.color = '#8d9ab0'; pv.style.fontSize = '12px'; out.append(pv);
+    }
+
+    async function txoReload() {
+      if (!TXO_PHONE) return;
+      try { const r = await fetch('/api/partner/taxi-offer/list', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: TXO_PHONE }) }); const d = await r.json().catch(() => ({})); if (r.ok) txoDraw(d); } catch { }
+    }
+    // ⏱ عدّاد تنازلي حيّ لمهلة شحن C.Go (30:00) على الحجوزات المقفلة
+    setInterval(() => {
+      document.querySelectorAll('.txo-charge-cd').forEach(sp => {
+        const dl = Number(sp.dataset.dl) || 0;
+        const left = dl ? Math.max(0, dl - Math.floor(Date.now() / 1000)) : 0;
+        sp.textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+      });
+    }, 1000);
+
+    $('txo-login').onclick = async () => {
+      const m = $('txo-msg'); const phone = $('txo-phone').value.trim(); const nm = $('txo-name').value.trim();
+      if (nm.length < 2) { m.className = 'err'; m.textContent = 'اكتب اسمك ولقبك أولاً.'; return; }
+      m.className = ''; m.textContent = '⏳ جارٍ التحقّق…'; $('txo-out').textContent = '';
+      TXO_PHONE = phone;
+      try {
+        const r = await fetch('/api/partner/taxi-offer/list', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { m.className = 'err'; m.textContent = d.error || 'رقم غير صالح'; return; }
+        m.className = 'ok'; m.textContent = '✅ أهلاً — انشر عرضك وتابع حجوزاتك.';
+        txoDraw(d);
+      } catch { m.className = 'err'; m.textContent = 'تعذّر الاتصال بالخادم.'; }
+    };
+
+    // ===== 🚗 بوابة صاحب السيارة (الكراي) =====
+    const FUEL_AR = { petrol: 'بنزين', diesel: 'مازوت' };
+    const BOOK_AR = { new: '⏳ بانتظار اعتماد الإدارة', notified: '📩 أُشعر المالك', closed: '🏁 مغلق', confirmed: '✅ محجوزة', declined: '🚫 مرفوض' };
+    let CR_CODE = '';
+    let crTimer = null;
+    const crCard = (html) => { const d = document.createElement('div'); d.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #253044;border-radius:12px;background:#0b0f17;font-size:14px;white-space:pre-line'; d.innerHTML = html; return d; };
+    // ⏳ صياغة العدّاد التنازلي الحيّ (يوم · ساعة · دقيقة · ثانية)
+    function crFmtCd(sec) {
+      if (sec <= 0) return '🟢 متاحة للكراء الآن';
+      const dd = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+      const parts = [];
+      if (dd > 0) parts.push(dd + ' يوم');
+      if (h > 0) parts.push(h + ' ساعة');
+      parts.push(m + ' دقيقة'); parts.push(s + ' ثانية');
+      return '⏳ تتوفر بعد: ' + parts.join(' و ');
+    }
+
+    function crDraw(d) {
+      const out = $('cr-out'); out.textContent = ''; const c = d.car;
+      out.append(crCard(`<b style="color:#e0b84a">${c.ref}</b>\n🚗 ${c.title}${c.car_model ? ' — ' + c.car_model : ''}${c.car_year ? ' ' + c.car_year : ''}\n⛽ ${FUEL_AR[c.fuel] || '—'}${c.ac ? ' · ❄️ مكيّف' : ''}\n💰 سعر الكراء اليومي: ${c.price} دج`));
+
+      const row = document.createElement('div'); row.style.cssText = 'margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+      const st = document.createElement('span'); st.style.cssText = 'font-weight:800';
+      const btn = document.createElement('button'); btn.type = 'button'; btn.style.cssText = 'width:auto;margin:0';
+      const cd = document.createElement('div'); cd.style.cssText = 'width:100%;margin-top:8px;font-weight:800;font-size:12.5px;color:#fca5a5;background:rgba(225,29,72,.12);border:1px solid rgba(225,29,72,.42);border-radius:10px;padding:9px 10px;text-align:center';
+      const paint = a => { st.textContent = a ? '🟢 متاحة للكراء' : '🔴 غير متاحة (مكريّة حالياً)'; st.style.color = a ? '#b8f5c4' : '#ffb4b4'; };
+      function paintCd() {
+        if (c.available || !c.return_at) { cd.textContent = ''; cd.style.display = 'none'; return; }
+        cd.style.display = 'block';
+        const left = Math.floor(Number(c.return_at) - Date.now() / 1000);
+        cd.textContent = crFmtCd(left);
+        cd.style.color = left <= 0 ? '#6ee7b7' : '#fca5a5';
+        cd.style.background = left <= 0 ? 'rgba(16,185,129,.12)' : 'rgba(225,29,72,.12)';
+        cd.style.borderColor = left <= 0 ? 'rgba(16,185,129,.42)' : 'rgba(225,29,72,.42)';
+        if (left <= 0) { c.available = 1; c.return_at = null; paint(true); btn.textContent = '🔴 اجعلها غير متاحة'; }
+      }
+      paint(c.available);
+      btn.textContent = c.available ? '🔴 اجعلها غير متاحة' : '🟢 اجعلها متاحة';
+      btn.onclick = async () => {
+        const body = { code: CR_CODE };
+        if (c.available) {
+          // ⏳ ستُصبح 🔴 غير متاحة → حدّد وقت العودة لحساب العدّاد (أيام أو ساعات)
+          const inp = prompt('⏳ متى تعود السيارة للكراء؟\n• اكتب عدد الأيام (مثال: 3)\n• أو اكتب «ساعات:12» لعدد الساعات\n(اتركه فارغاً إن لم تكن متأكداً)', '');
+          if (inp === null) return;
+          const v = String(inp).trim();
+          const hm = /^(?:ساعات?|ساعة|س)[:\s]*(\d+(?:\.\d+)?)$/.exec(v);
+          if (hm) body.return_hours = Number(hm[1]);
+          else if (/^\d+(?:\.\d+)?$/.test(v) && Number(v) > 0) body.return_days = Number(v);
+        }
+        btn.disabled = true;
+        try {
+          const r = await fetch('/api/partner/car/toggle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          c.available = dd.available; c.return_at = dd.return_at || null;
+          paint(dd.available);
+          btn.textContent = dd.available ? '🔴 اجعلها غير متاحة' : '🟢 اجعلها متاحة';
+          paintCd();
+        } catch (e) { alert('❌ ' + e.message); }
+        btn.disabled = false;
+      };
+      row.append(st, btn); out.append(row, cd);
+      if (crTimer) clearInterval(crTimer);
+      crTimer = setInterval(paintCd, 1000); paintCd();
+
+      out.append(crCard(`<b style="color:#b8f5c4">💵 صافي مستحقاتك حتى الآن: ${d.net_dzd} دج</b>\n📈 إجمالي الحجوزات المعتمدة: ${d.gross_dzd} دج\n🧾 عمولة المنصة: ${d.commission_dzd} دج`));
+
+      if (!d.requests.length) { const e = crCard('لا طلبات على سيارتك بعد.'); e.style.color = '#8d9ab0'; out.append(e); return; }
+      d.requests.forEach(q => out.append(crCard(
+        `<b style="color:#e0b84a">${q.label}</b>\n📅 عدد أيام الكراء: ${q.car_days}\n💵 المستحق التقديري: ${q.estimate_dzd} دج\n📌 الحالة: ${BOOK_AR[q.booking_status] || q.booking_status || '—'}${q.note ? '\n💬 ملاحظة الإدارة: ' + q.note : ''}`)));
+      const pv = crCard('🔒 تعمل المنصة كوسيط حصري: لا تُكشف لك بيانات الزبون (الاسم/الهاتف) أبداً — تتولّى الإدارة التنسيق الكامل والتسليم.');
+      pv.style.color = '#8d9ab0'; pv.style.fontSize = '12px'; out.append(pv);
+    }
+
+    $('cr-go').onclick = async () => {
+      const m = $('cr-msg'); m.className = ''; m.textContent = '⏳ جارٍ التحقّق…'; $('cr-out').textContent = '';
+      const code = $('cr-code').value.trim().toUpperCase(); CR_CODE = code;
+      try {
+        const r = await fetch('/api/partner/car', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { m.className = 'err'; m.textContent = d.error || 'كود غير صالح'; return; }
+        m.className = 'ok'; m.textContent = `✅ أهلاً — ${d.car.title}${d.car.car_model ? ' — ' + d.car.car_model : ''}`;
+        crDraw(d);
+      } catch { m.className = 'err'; m.textContent = 'تعذّر الاتصال بالخادم.'; }
+    };
+
+    // ===== 👑 بوابة صاحب المحل (SHP-XXXX) — VIP + نشر عروض PROMO =====
+    let SHOP = null;
+    const PROMO_ST = { pending: '⏳ بانتظار اعتماد الإدارة', approved: '✅ منشور في «🔥 العروض الخاصة»', rejected: '🚫 ملغى / مرفوض' };
+    const shCard = (html) => { const d = document.createElement('div'); d.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #253044;border-radius:12px;background:#0b0f17;font-size:14px;white-space:pre-line'; d.innerHTML = html; return d; };
+    // ضغط صورة داخل المتصفح (Canvas) → Blob خفيف (نسخة محلية بلا تبعية خارجية)
+    async function compressImg(file, max = 1280, q = 0.72) {
+      if (!file || !/^image\//.test(file.type)) return file;
+      try {
+        const bmp = await createImageBitmap(file);
+        const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        return (await new Promise(res => c.toBlob(res, 'image/jpeg', q))) || file;
+      } catch { return file; }
+    }
+
+    // 📝 خطوة واحدة فقط: إكمال ملف صاحب المحل (اسم المحل · الاسم واللقب · الهاتف · الشارع · موقع GPS) — تُحفظ مرة واحدة في الحساب
+    function shProfileForm(d) {
+      const out = $('sh-out');
+      const box = document.createElement('div'); box.style.cssText = 'margin-top:10px;border-top:1px dashed #253044;padding-top:10px';
+      box.innerHTML = '<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">📝 خطوة واحدة فقط: أكمل ملف محلك</div><div style="color:#8d9ab0;font-size:13px">تُحفظ مرة واحدة في حسابك ولا تُطلب منك مجدداً.</div>';
+      const name = document.createElement('input'); name.maxLength = 80; name.placeholder = 'اسم المحل'; name.value = d.shop.name || '';
+      const owner = document.createElement('input'); owner.maxLength = 80; owner.placeholder = 'الاسم واللقب';
+      const phone = document.createElement('input'); phone.className = 'ltr'; phone.type = 'tel'; phone.inputMode = 'tel'; phone.placeholder = 'رقم الهاتف 05XXXXXXXX'; if (d.shop.phone) phone.value = d.shop.phone;
+      const street = document.createElement('input'); street.maxLength = 160; street.placeholder = 'اسم الشارع والحي في ثنية الحد'; if (d.shop.street) street.value = d.shop.street;
+      const gps = document.createElement('button'); gps.type = 'button'; gps.textContent = '📍 تثبيت موقع المحل على الخريطة (GPS)';
+      const st = document.createElement('div'); st.style.cssText = 'margin-top:8px;font-size:13px;color:#8d9ab0';
+      let coords = (d.shop.lat != null && d.shop.lng != null) ? { lat: +d.shop.lat, lng: +d.shop.lng } : null;
+      st.textContent = coords ? `✔ موقع محلك محفوظ (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})` : 'لم يُلتقط الموقع بعد — اضغط زرّ 📍 من داخل المحل.';
+      const save = document.createElement('button'); save.type = 'button'; save.textContent = '💾 حفظ ملف المحل'; save.style.marginTop = '10px';
+      gps.onclick = () => {
+        if (!navigator.geolocation) { st.style.color = '#ffb4b4'; st.textContent = 'المتصفح لا يدعم GPS'; return; }
+        st.style.color = '#8d9ab0'; st.textContent = '⏳ جارٍ التقاط الموقع…'; gps.disabled = true;
+        navigator.geolocation.getCurrentPosition(p => {
+          gps.disabled = false; coords = { lat: p.coords.latitude, lng: p.coords.longitude };
+          st.style.color = '#b8f5c4'; st.textContent = `✔ تم التقاط موقع المحل (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})`;
+        }, () => { gps.disabled = false; st.style.color = '#ffb4b4'; st.textContent = '⚠️ تعذّر التقاط الموقع — شغّل GPS واسمح للمتصفح بالوصول للموقع.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+      };
+      save.onclick = async () => {
+        if (!name.value.trim() || name.value.trim().length < 2) { alert('❌ اكتب اسم المحل'); return; }
+        if (!owner.value.trim() || owner.value.trim().length < 3) { alert('❌ اكتب الاسم واللقب'); return; }
+        if (!/^0\d{8,9}$/.test(phone.value.replace(/\D/g, '').replace(/^213/, '0').replace(/^00213/, '0'))) { alert('❌ رقم هاتف غير صالح'); return; }
+        if (!street.value.trim() || street.value.trim().length < 3) { alert('❌ اكتب اسم الشارع والحي'); return; }
+        if (!coords) { alert('❌ ثبّت موقع المحل على الخريطة أولاً (GPS)'); return; }
+        save.disabled = true;
+        try {
+          const r = await fetch('/api/partner/shop/profile', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: SHOP.ref, name: name.value.trim(), owner_name: owner.value.trim(), phone: phone.value.trim(), street: street.value.trim(), lat: coords.lat, lng: coords.lng }) });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          alert('✅ تم حفظ ملف محلك وموقعك — لا تُطلب منك هذه الخطوة مجدداً.');
+          shReload();
+        } catch (e) { alert('❌ ' + e.message); save.disabled = false; }
+      };
+      box.append(name, owner, phone, street, gps, st, save); out.append(box);
+    }
+
+    // 🛵 قسم بارز: صاحب المحل يطلب سائق توصيل لطلبيته (نوع الطلبية + رقم الزبون ومكان التوصيل + المبلغ المطلوب تحصيله)
+    function shDeliveryForm(out) {
+      const box = document.createElement('div');
+      box.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #e0b84a;border-radius:14px;background:linear-gradient(160deg,rgba(224,184,74,.13),rgba(11,15,23,.4))';
+      box.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:16px;margin-bottom:4px">🛵 اطلب سائق توصيل لطلبيتك الآن</div><div style="color:#8d9ab0;font-size:12.5px">اختر نوع الطلبية، اكتب رقم الزبون ومكان التوصيل والمبلغ المطلوب تحصيله — تصل طلبيتك فوراً لإدارة Theniet Go وتُبثّ للسائقين.</div>';
+      const item = document.createElement('select');
+      item.innerHTML = '<option value="food">🍕 بيتزا / وجبات</option><option value="clothes">👕 ملابس وأحذية</option><option value="goods">📦 بضاعة أخرى</option>';
+      const cphone = document.createElement('input'); cphone.className = 'ltr'; cphone.type = 'tel'; cphone.inputMode = 'tel'; cphone.placeholder = 'رقم هاتف الزبون 05XXXXXXXX';
+      const cname = document.createElement('input'); cname.maxLength = 60; cname.placeholder = 'اسم الزبون (اختياري)';
+      const drop = document.createElement('input'); drop.maxLength = 160; drop.placeholder = 'الحي / مكان التوصيل في ثنية الحد';
+      const amount = document.createElement('input'); amount.type = 'number'; amount.min = '0'; amount.inputMode = 'numeric'; amount.placeholder = 'المبلغ المطلوب تحصيله من الزبون (دج)';
+      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '🚀 إرسال الطلبية'; btn.style.marginTop = '10px';
+      const msg = document.createElement('div'); msg.style.cssText = 'margin-top:8px;font-size:13px;color:#8d9ab0;white-space:pre-line';
+      btn.onclick = async () => {
+        if (!/^0\d{8,9}$/.test(cphone.value.replace(/\D/g, '').replace(/^213/, '0').replace(/^00213/, '0'))) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ رقم هاتف الزبون غير صالح'; return; }
+        if (!drop.value.trim() || drop.value.trim().length < 3) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ اكتب الحي / مكان التوصيل'; return; }
+        btn.disabled = true; msg.style.color = '#8d9ab0'; msg.textContent = '⏳ جارٍ إرسال الطلبية…';
+        try {
+          const r = await fetch('/api/partner/shop/order-request', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: SHOP.ref, item_type: item.value, customer_phone: cphone.value.trim(), customer_name: cname.value.trim(), drop_text: drop.value.trim(), amount: Number(amount.value) || 0 }) });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          msg.style.color = '#b8f5c4'; msg.textContent = `✅ تم إرسال الطلبية (${dd.code}) — وصلت الآن لإدارة Theniet Go وستُبثّ للسائقين.\n📍 رابط تتبع الزبون: ${dd.track_url}`;
+          cphone.value = ''; cname.value = ''; drop.value = ''; amount.value = '';
+        } catch (e) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ ' + e.message; }
+        btn.disabled = false;
+      };
+      box.append(item, cphone, cname, drop, amount, btn, msg);
+      out.append(box);
+    }
+
+    // 📨 قسم «طلبات تخصصي» — صاحب المحل يرى عدد ونوع طلبات الزبائن الخاصة بتخصصه فقط
+    async function shSpecRequests(out) {
+      const box = document.createElement('div');
+      box.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #253044;border-radius:14px;background:#0b0f17';
+      box.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:15px">📨 طلبات تخصصي</div><div style="color:#8d9ab0;font-size:12.5px;margin-bottom:6px">طلبات الزبائن «🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك!» التي تخصّ تخصص محلك فقط — التقطها للتواصل مع الزبون.</div>';
+      const list = document.createElement('div'); list.style.cssText = 'margin-top:6px;font-size:13.5px;color:#8d9ab0';
+      box.append(list); out.append(box);
+      shSpecLoad(list);
+    }
+    async function shSpecLoad(list) {
+      list.textContent = '⏳ جاري تحميل طلبات تخصصك…';
+      try {
+        const r = await fetch('/api/partner/shop/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: SHOP.ref }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'تعذّر التحميل');
+        list.textContent = '';
+        if (!d.specialization) { const e = document.createElement('div'); e.style.color = '#8d9ab0'; e.textContent = 'حدّد تخصص محلك (من الإدارة) لتظهر طلبات الزبائن الخاصة به.'; list.append(e); return; }
+        const head = document.createElement('div'); head.style.cssText = 'color:#9aa8a0;font-size:12px;margin-bottom:6px';
+        head.textContent = `تخصصك: ${d.label || d.specialization} — عدد الطلبات المعتمدة: ${d.requests.length}`;
+        list.append(head);
+        if (!d.requests.length) { const e = document.createElement('div'); e.style.color = '#8d9ab0'; e.textContent = 'لا توجد طلبات معتمدة على تخصصك حالياً.'; list.append(e); return; }
+        d.requests.forEach(q => {
+          const c = document.createElement('div'); c.style.cssText = 'margin-top:8px;padding:10px;border:1px solid #253044;border-radius:11px;background:#0e1520';
+          const bits = [];
+          if (q.brand) bits.push('🏷 الماركة: ' + escH(q.brand));
+          if (q.size) bits.push('📐 المقاس: ' + escH(q.size));
+          if (q.color) bits.push('🎨 اللون: ' + escH(q.color));
+          if (q.car_type) bits.push('🚗 النوع: ' + escH(q.car_type));
+          if (q.car_year) bits.push('📅 سنة الصنع: ' + escH(q.car_year));
+          if (q.specs) bits.push('⚙️ المواصفات: ' + escH(q.specs));
+          if (q.qty) bits.push('🔢 الكمية: ' + escH(q.qty));
+          if (q.budget_dzd) bits.push('💰 السعر الأقصى: ' + q.budget_dzd + ' دج');
+          if (q.area) bits.push('📍 ' + escH(q.area));
+          if (q.note) bits.push('💬 ' + escH(q.note));
+          const info = document.createElement('div'); info.style.whiteSpace = 'pre-line';
+          info.innerHTML = `<b style="color:#e0b84a">${escH(q.item_text)}</b>` + (bits.length ? '\n' + bits.join('\n') : '') +
+            `\n${q.pay_mode === 'deposit' ? '💳 وضع الضمان' : '🟢 كوموندي مجاناً'}\n🧭 ${escH(q.ref)}`;
+          const stTxt = q.status === 'shop_accepted' ? (q.mine ? '🙋 قبلتَه أنت — بانتظار استلام الزبون.' : '✅ التقطه محل آخر (' + escH(q.accept_shop_ref || '') + ')')
+            : (q.status === 'ready_pickup' ? '📦 جاهز للاستلام عند المحل.' : '🟢 متاح — كُن أول من يقبله.');
+          const stat = document.createElement('div'); stat.style.cssText = 'margin-top:6px;font-weight:800;color:#b8f5c4;font-size:13px'; stat.textContent = stTxt;
+          c.append(info, stat);
+          if (q.images && q.images.length) {
+            const gal = document.createElement('div'); gal.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px';
+            q.images.forEach(fid => {
+              const im = document.createElement('img'); im.src = `/api/shop-request-photo?fid=${encodeURIComponent(fid)}&code=${encodeURIComponent(SHOP.ref)}`;
+              im.style.cssText = 'width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #253044;cursor:pointer';
+              im.onclick = () => window.open(im.src, '_blank'); gal.append(im);
+            });
+            c.append(gal);
+          }
+          if (q.status === 'approved') {
+            const b = document.createElement('button'); b.type = 'button'; b.textContent = '🙋 متوفرة عندي — أقبل الطلب'; b.style.cssText = 'margin-top:8px;background:linear-gradient(135deg,#25d366,#128c4a);color:#04231a;font-weight:900';
+            b.onclick = async () => {
+              if (!confirm('تأكيد أن السلعة متوفرة عندك؟ سيُولَّد نصّ التبشير للزبون.')) return;
+              b.disabled = true; b.textContent = '⏳ جارٍ القبول…';
+              try {
+                const rr = await fetch('/api/partner/shop/requests/accept', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: SHOP.ref, id: q.id }) });
+                const dd = await rr.json().catch(() => ({}));
+                if (!rr.ok) throw new Error(dd.error || 'تعذّر قبول الطلب');
+                stat.textContent = '🙋 قبلتَه أنت — بانتظار استلام الزبون.';
+                const bl = document.createElement('div'); bl.className = 'bless';
+                bl.textContent = (dd.mode === 'deposit'
+                  ? '✅ تم إرسال موافقتك لإدارة Theniet Go لتحديد موقع الاستلام وإبلاغ الزبون برسالة التبشير.\n\n'
+                  : '🎉 تم قبول الطلب — هذه رسالة التبشير الجاهزة لإرسالها للزبون:\n\n') + (dd.message || '');
+                if (dd.wa_link) { const a = document.createElement('a'); a.href = dd.wa_link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '📲 إرسال رسالة التبشير عبر واتساب'; bl.append(document.createElement('br'), a); }
+                c.append(bl); b.remove();
+              } catch (e) { alert('❌ ' + e.message); b.disabled = false; b.textContent = '🙋 متوفرة عندي — أقبل الطلب'; }
+            };
+            c.append(b);
+          }
+          list.append(c);
+        });
+      } catch (e) { list.textContent = '⚠️ ' + e.message; }
+    }
+
+    // ⏱ قسم تحديد مهلة الحجز العادي (الدفع نقداً) — يظهر للزبون عدّاد تنازلي ويُلغى الحجز تلقائياً بعدها
+    function shHoldForm(out, d) {
+      const box = document.createElement('div');
+      box.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #253044;border-radius:14px;background:#0b0f17';
+      box.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:15px">⏱ مهلة الحجز العادي (الدفع نقداً)</div><div style="color:#8d9ab0;font-size:12.5px;margin-bottom:6px">حدّد المهلة التي يُحجز بها المنتج للزبون في «الطلب العادي» — يظهر له عدّاد تنازلي، وإن لم يحضر قبل انتهائها يُلغى الحجز تلقائياً وتعود السلعة متاحة للبيع لزبون آخر.</div>';
+      const cur = Math.max(5, Math.floor(Number(d.shop.hold_minutes) || Number(d.hold_minutes_default) || 30));
+      const sel = document.createElement('select');
+      sel.innerHTML = '<option value="15">15 دقيقة</option><option value="30">30 دقيقة</option><option value="60">ساعة واحدة</option><option value="120">ساعتان</option><option value="180">3 ساعات</option>';
+      if (![...sel.options].some(o => Number(o.value) === cur)) { const o = document.createElement('option'); o.value = String(cur); o.textContent = cur + ' دقيقة (الحالية)'; sel.append(o); }
+      sel.value = String(cur);
+      const fee = Math.max(0, Math.floor(Number(d.promo_delivery_fee) || 0));
+      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '💾 حفظ المهلة'; btn.style.marginTop = '10px';
+      const msg = document.createElement('div'); msg.style.cssText = 'margin-top:8px;font-size:13px;color:#8d9ab0';
+      msg.textContent = `المعتمد حالياً: ${cur} دقيقة${fee ? ' · أجرة التوصيل للزبون: ' + fee + ' دج' : ''}`;
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          const r = await fetch('/api/partner/shop/hold', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: SHOP.ref, hold_minutes: Number(sel.value) }) });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          msg.style.color = '#b8f5c4'; msg.textContent = `✔ تم حفظ مهلة الحجز: ${dd.hold_minutes} دقيقة.`;
+        } catch (e) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ ' + e.message; }
+        btn.disabled = false;
+      };
+      box.append(sel, btn, msg); out.append(box);
+    }
+
+    // 💰 إشعار عهدة مقر Theniet Go (ماتن) — عند دفع زبون سعر سلعة عبر رصيد Go (استلام من المحل)
+    async function shCustodyNotice(out) {
+      try {
+        const r = await fetch('/api/partner/shop/custody', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: SHOP.ref }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.custodies || !d.custodies.length) return;
+        const box = document.createElement('div');
+        box.style.cssText = 'margin-top:12px;padding:14px;border:2px solid #ffcf40;border-radius:14px;background:linear-gradient(160deg,rgba(255,207,64,.18),rgba(11,15,23,.5))';
+        box.innerHTML = '<div style="color:#ffcf40;font-weight:900;font-size:16px;margin-bottom:4px">💰 تم دفع سعر السلعة عبر رصيد Go!</div>' +
+          '<div style="color:#e8eef7;font-size:13px;line-height:1.7">تفضّل باستلام مبلغك نقداً من محل/مقر Theniet Go (ماتن).<br>📌 السلعة محجوزة باسم الزبون نهائياً ولا تُلغى أبداً.</div>' +
+          `<div style="margin-top:8px;font-weight:900;color:#b8f5c4;font-size:15px">إجمالي المستحق نقداً: ${d.pending_total} دج</div>`;
+        d.custodies.forEach(c => {
+          const row = document.createElement('div');
+          row.style.cssText = 'margin-top:8px;padding:9px;border:1px solid #253044;border-radius:11px;background:#0e1520;font-size:13px;color:#cbd6e6';
+          row.innerHTML = `🏷 <b>${escH(c.item_title || 'سلعة')}</b><br>👤 ${escH(c.customer_name || '')} · ${c.kind === 'promo' ? 'عرض محل' : 'منشور سوق'}<br>💵 ${c.amount_dzd} دج`;
+          box.append(row);
+        });
+        out.append(box);
+      } catch { }
+    }
+
+    function shDraw(d) {
+      const out = $('sh-out'); out.textContent = ''; SHOP = d.shop;
+      out.append(shCard(`<b style="color:#e0b84a">👑 ${d.shop.name}</b>\n🔑 كود المحل: ${d.shop.ref}${d.shop.specialization ? '\n🏪 التخصص: ' + d.shop.specialization : ''}${d.shop.area ? '\n📍 ' + d.shop.area : ''}${d.shop.street ? '\n🛣 ' + d.shop.street : ''}\n${d.is_vip ? '⭐ اشتراك VIP مفعّل — عروضك تظهر في واجهة VIP الرئيسية.' : (d.free_promo ? '🎁 الوضع المجاني مُفعّل — تنشر عروضك الآن مجاناً في «🔥 العروض الخاصة» برواق المحلات.' : '❌ لا يوجد اشتراك VIP بعد.')}`));
+      // 💳 بطاقة باقات الاشتراك وتفعيل الحساب (تختفي قيود الدفع في الوضع المجاني)
+      subsAppend(out, d.subs);
+
+      // 💰 إشعار بارز: عهدة مقر Theniet Go (ماتن) — مبالغ مدفوعة مسبقاً برصيد Go ومستحقة نقداً
+      shCustodyNotice(out);
+
+      // 💼 بطاقة محفظة التجار المغلقة «رصيد C.Go» (ذهبية) — منفصلة عن «رصيد Go»
+      shCgoLoad(out);
+
+      // 📝 خطوة إكمال الملف مرة واحدة فقط قبل فتح بقية الأقسام
+      if (!d.shop.profile_set) { shProfileForm(d); return; }
+
+      // 🛵 قسم طلب سائق توصيل للطلبية (بارز)
+      shDeliveryForm(out);
+
+      // 📨 قسم «طلبات تخصصي» — عدد ونوع طلبات الزبائن الخاصة بتخصص المحل فقط
+      shSpecRequests(out);
+
+      // ⏱ قسم تحديد مهلة الحجز العادي (الدفع نقداً) — العدّاد التنازلي للزبون
+      shHoldForm(out, d);
+
+      // 👑 نشر عرض PROMO: متاح لمحلات VIP · وفي «الوضع المجاني» لكل المحلات بلا اشتراك
+      if (!d.is_vip && !d.free_promo) {
+        const box = document.createElement('div'); box.style.cssText = 'margin-top:10px';
+        box.innerHTML = '<div style="color:#8d9ab0;font-size:13px;margin-bottom:6px">للظهور في قسم «👑 عروض وتخفيضات محلات VIP» اطلب الاشتراك:</div>';
+        const ph = document.createElement('input'); ph.className = 'ltr'; ph.placeholder = 'رقم هاتفك للتواصل (اختياري)';
+        const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '⭐ طلب الاشتراك في باقة VIP'; btn.style.marginTop = '8px';
+        btn.onclick = async () => {
+          btn.disabled = true;
+          try {
+            const r = await fetch('/api/partner/shop/vip-request', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: SHOP.ref, phone: ph.value.trim() }) });
+            const dd = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(dd.error || 'خطأ');
+            alert('✔ ' + (dd.message || (dd.pending ? 'طلبك قيد المراجعة.' : 'تم الإرسال.')));
+          } catch (e) { alert('❌ ' + e.message); }
+          btn.disabled = false;
+        };
+        box.append(ph, btn); out.append(box);
+      } else {
+        const f = document.createElement('div'); f.style.cssText = 'margin-top:10px;border-top:1px dashed #253044;padding-top:10px';
+        const freeTag = d.free_promo ? ' 🎁 (الوضع المجاني — نشر مجاني)' : (d.promo_fee > 0 ? ` — رسوم النشر ${d.promo_fee} دج تُخصم من رصيد Go` : '');
+        f.innerHTML = `<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">👑 نشر عرض تخفيض (PROMO)${freeTag}</div><div style="color:#8d9ab0;font-size:12.5px;margin-bottom:4px">يُنشر تلقائياً في «🔥 العروض الخاصة والتخفيضات» برواق المحلات، ويراجعه المدير لمنح 🏆 الكأس الذهبية.</div>`;
+        const title = document.createElement('input'); title.placeholder = 'اسم المنتج / العرض';
+        const op = document.createElement('input'); op.type = 'number'; op.min = '0'; op.placeholder = 'السعر الأصلي (دج)';
+        const pp = document.createElement('input'); pp.type = 'number'; pp.min = '0'; pp.placeholder = 'سعر التخفيض (Promo — دج)';
+        const det = document.createElement('input'); det.placeholder = 'تفاصيل (اختياري)';
+        const file = document.createElement('input'); file.type = 'file'; file.accept = 'image/*'; file.multiple = true; file.style.marginTop = '8px';
+        const hint = document.createElement('div'); hint.style.cssText = 'color:#8d9ab0;font-size:12px;margin-top:4px'; hint.textContent = '📷 حتى 4 صور من هاتفك (ضغط تلقائي)';
+        const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.textContent = '📤 نشر العرض في العروض الخاصة'; sbtn.style.marginTop = '10px';
+        sbtn.onclick = async () => {
+          sbtn.disabled = true;
+          try {
+            if (!title.value.trim()) throw new Error('اكتب اسم المنتج / العرض');
+            const files = [...(file.files || [])].slice(0, 4);
+            const fd = new FormData();
+            fd.append('code', SHOP.ref); fd.append('title', title.value.trim());
+            fd.append('old_price', op.value); fd.append('promo_price', pp.value);
+            if (det.value.trim()) fd.append('details', det.value.trim());
+            for (const fl of files) fd.append('promo', await compressImg(fl), 'promo.jpg');
+            const r = await fetch('/api/partner/shop/promo', { method: 'POST', body: fd });
+            const dd = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(dd.error || 'خطأ');
+            alert(`✔ تم نشر عرضك في «🔥 العروض الخاصة والتخفيضات» برواق المحلات.\nنسبة الخصم: ${dd.discount_pct}%` + (dd.charged_dzd > 0 ? `\n💵 خُصم ${dd.charged_dzd} دج من رصيد Go (يُرجَع إن ألغى المدير العرض).` : (dd.free ? '\n🎁 نشر مجاني (الوضع المجاني).' : '')));
+            title.value = op.value = pp.value = det.value = ''; file.value = '';
+            shReload();
+          } catch (e) { alert('❌ ' + e.message); }
+          sbtn.disabled = false;
+        };
+        f.append(title, op, pp, det, file, hint, sbtn); out.append(f);
+      }
+
+      if (d.promos && d.promos.length) {
+        out.append(shCard('📋 <b>عروضك</b>'));
+        d.promos.forEach(p => {
+          const isSold = p.sold ? 1 : 0;
+          const band = isSold ? '<div style="color:#fff;background:linear-gradient(135deg,#b91c1c,#7f1d1d 50%,#b8912a);border-radius:9px;padding:8px;text-align:center;font-weight:900;margin-bottom:8px">🏷️ تم البيع عبر منصة Theniet Go</div>' : '';
+          const card = shCard(`${band}<b style="color:#e0b84a">${p.title}</b> — ${PROMO_ST[p.status] || p.status}${p.golden_cup ? ' · 🏆 كأس ذهبية' : ''}\n💰 ${p.old_price} دج → <b>${p.promo_price} دج</b> (-${p.discount_pct}%)\n🔖 ${p.ref}`);
+          const sb = document.createElement('button'); sb.type = 'button';
+          sb.style.cssText = 'margin-top:8px;width:100%;padding:11px;border:1px dashed #253044;border-radius:12px;font-weight:800;font-size:13.5px;cursor:pointer;font-family:inherit;background:rgba(255,255,255,.04);color:#e0b84a';
+          sb.textContent = isSold ? '↩️ إلغاء شارة «تم البيع»' : '✅ تم البيع (تباعت)';
+          sb.onclick = async () => {
+            if (!confirm(isSold ? 'إلغاء شارة «تم البيع» وإعادة العرض للبيع؟' : 'تأكيد أن هذا العرض تم بيعه (تباعت)؟')) return;
+            sb.disabled = true;
+            try {
+              const r = await fetch('/api/partner/shop/promo-sold', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: SHOP.ref, id: p.id, sold: isSold ? 0 : 1 }) });
+              const dd = await r.json().catch(() => ({}));
+              if (!r.ok) throw new Error(dd.error || 'خطأ');
+              shReload();
+            } catch (e) { alert('❌ ' + e.message); sb.disabled = false; }
+          };
+          card.append(sb); out.append(card);
+        });
+      } else {
+        const e = shCard('لا عروض منشورة بعد.'); e.style.color = '#8d9ab0'; out.append(e);
+      }
+    }
+
+    async function shReload() {
+      if (!SHOP) return;
+      try {
+        const r = await fetch('/api/partner/shop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: SHOP.ref }) });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) shDraw(d);
+      } catch { }
+    }
+
+    $('sh-go').onclick = async () => {
+      const m = $('sh-msg'); m.className = ''; m.textContent = '⏳ جارٍ التحقّق…'; $('sh-out').textContent = '';
+      try {
+        const r = await fetch('/api/partner/shop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: $('sh-code').value.trim().toUpperCase() }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { m.className = 'err'; m.textContent = d.error || 'كود غير صالح'; return; }
+        m.className = 'ok'; m.textContent = '✅ أهلاً — ' + d.shop.name;
+        shDraw(d);
+      } catch { m.className = 'err'; m.textContent = 'تعذّر الاتصال بالخادم.'; }
+    };
+
+    // 🏪 الوصول المباشر لقسم دخول أصحاب المحلات عبر رابط /partner#shop (من زرّ الواجهة الرئيسية)
+    if (location.hash === '#shop') {
+      const sc = $('shCard');
+      if (sc) setTimeout(() => { sc.scrollIntoView({ behavior: 'smooth', block: 'start' }); const c = $('sh-code'); if (c) c.focus(); }, 200);
+    }
+    // 🤝 الوصول المباشر لقسم «ادخل معنا»/الحساب الذاتي عبر رابط /partner#self
+    if (location.hash === '#self') {
+      const sc = $('selfCard');
+      if (sc) setTimeout(() => { sc.scrollIntoView({ behavior: 'smooth', block: 'start' }); const c = $('jCodeIn'); if (c) c.focus(); }, 200);
+    }
+
+    // ===== 🧑💼 مندوب «رصيد Go» والتحصيل الأسبوعي =====
+    let AG_CODE = '';
+    const agCard = (html) => { const d = document.createElement('div'); d.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #253044;border-radius:12px;background:#0b0f17;font-size:14px;white-space:pre-line'; d.innerHTML = html; return d; };
+    function agDrawTopup(out) {
+      const f = document.createElement('div'); f.style.cssText = 'margin-top:10px;border:1px solid #253044;border-radius:12px;padding:12px';
+      f.innerHTML = '<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">💳 شحن رصيد «رصيد Go» (محل / زبون)</div>';
+      const phone = document.createElement('input'); phone.className = 'ltr'; phone.placeholder = 'رقم الزبون / المحل 05XXXXXXXX';
+      const name = document.createElement('input'); name.placeholder = 'اسم الزبون / المحل';
+      const amount = document.createElement('input'); amount.type = 'number'; amount.min = '100'; amount.max = '5000'; amount.step = '50'; amount.placeholder = 'المبلغ (100 إلى 5000 دج)';
+      const cardNo = document.createElement('input'); cardNo.className = 'ltr'; cardNo.placeholder = 'رقم بطاقة GO-XXXXXX (اختياري)';
+      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '💳 شحن الرصيد'; btn.style.marginTop = '10px';
+      const msg = document.createElement('div'); msg.style.cssText = 'margin-top:8px;font-size:13px;color:#8d9ab0';
+      btn.onclick = async () => {
+        btn.disabled = true; msg.style.color = '#8d9ab0'; msg.textContent = '⏳ جارٍ الشحن…';
+        try {
+          const r = await fetch('/api/agent/topup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: AG_CODE, phone: phone.value.trim(), name: name.value.trim(), amount_dzd: Number(amount.value), target: cardNo.value.trim() }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || 'خطأ');
+          msg.style.color = '#b8f5c4'; msg.textContent = `✅ تم شحن ${d.added_dzd} دج للرقم ${d.phone}`;
+          phone.value = ''; amount.value = ''; cardNo.value = '';
+        } catch (e) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ ' + e.message; }
+        btn.disabled = false;
+      };
+      f.append(phone, name, amount, cardNo, btn, msg); out.append(f);
+    }
+    function agDrawShops(d) {
+      const out = $('ag-out');
+      out.append(agCard(`📅 <b>جدول التحصيل الأسبوعي</b> — ${d.week_label}`));
+      if (!d.shops.length) { const e = agCard('لا محلات متعاقدة بعد.'); e.style.color = '#8d9ab0'; out.append(e); return; }
+      d.shops.forEach(s => {
+        const c = agCard(`<b style="color:#e0b84a">🏪 ${s.name}</b> (${s.ref})${s.street ? '\n🛣 ' + s.street : ''}\n💰 المستحق هذا الأسبوع: ${s.due_dzd} دج\n${s.collected_this_week ? '✅ تم التحصيل (' + s.paid_dzd + ' دج)' : '⌛ لم يُحصَّل بعد'}`);
+        if (!s.collected_this_week && s.due_dzd > 0) {
+          const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '💰 تأكيد استلام المبلغ الأسبوعي'; btn.style.marginTop = '8px';
+          btn.onclick = async () => {
+            if (!confirm(`تأكيد استلام ${s.due_dzd} دج من ${s.name}؟`)) return;
+            btn.disabled = true;
+            try {
+              const r = await fetch('/api/agent/collect', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: AG_CODE, shop_id: s.id }) });
+              const dd = await r.json().catch(() => ({}));
+              if (!r.ok) throw new Error(dd.error || 'خطأ');
+              alert('✅ تم تأكيد التحصيل وأُرسل تقرير فوري للمدير العام.');
+              agLoadShops();
+            } catch (e) { alert('❌ ' + e.message); btn.disabled = false; }
+          };
+          c.append(btn);
+        }
+        out.append(c);
+      });
+    }
+    async function agLoadShops() {
+      try {
+        const r = await fetch('/api/agent/shops', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: AG_CODE }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'خطأ');
+        const out = $('ag-out'); out.textContent = '';
+        agDrawTopup(out); agDrawShops(d);
+      } catch (e) { $('ag-msg').className = 'err'; $('ag-msg').textContent = '❌ ' + e.message; }
+    }
+    $('ag-go').onclick = async () => {
+      const m = $('ag-msg'); m.className = ''; m.textContent = '⏳ جارٍ التحقّق…'; $('ag-out').textContent = '';
+      AG_CODE = $('ag-code').value.trim().toUpperCase();
+      try {
+        const r = await fetch('/api/agent/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: AG_CODE }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { m.className = 'err'; m.textContent = d.error || 'كود غير صالح'; return; }
+        m.className = 'ok'; m.textContent = `✅ أهلاً ${d.agent.name} — ${d.agent.code}`;
+        agLoadShops();
+      } catch { m.className = 'err'; m.textContent = 'تعذّر الاتصال بالخادم.'; }
+    };
+
+    // ===== 📱 الفحص والفتح الآلي عبر رقم الهاتف + محفظة «رصيد Go» =====
+    $('ph-check').addEventListener('blur', async () => {
+      const phone = $('ph-check').value.trim(), out = $('ph-out');
+      out.style.color = '#8d9ab0'; out.textContent = '⏳ جارٍ الفحص…';
+      try {
+        const r = await fetch('/api/phone-status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'رقم غير صالح');
+        if (d.is_active) { out.style.color = '#b8f5c4'; out.textContent = `✅ اشتراكك نشط — باقي ${d.free_left_days} يوم — النشر مفتوح مجاناً.`; }
+        else {
+          out.style.color = '#e0b84a';
+          out.innerHTML = `⌛ انتهى أسبوعك التجريبي المجاني.<br>💰 رصيد «رصيد Go»: <b>${d.available_dzd} دج</b><br>` +
+            `⚡ خصم ${d.publish_fee} دج تلقائياً من رصيد Go · 👑 تفعيل اشتراك شهري (${d.vip_month_price} دج) · 💳 الدفع عبر BaridiMob / نقداً للإدارة`;
+        }
+      } catch (e) { out.style.color = '#ffb4b4'; out.textContent = '❌ ' + e.message; }
+    });
+
+    // ===== 🎁 شارة النشر المجاني (من إعدادات الإدارة) =====
+    let FREE_MODE = 0, FREE_SECTIONS = 'all';
+    function isFreeHere(section) {
+      if (!FREE_MODE) return false;
+      const fs = String(FREE_SECTIONS || 'all');
+      return fs === 'all' || !fs || fs.split(',').map(x => x.trim()).includes(section);
+    }
+    (async () => {
+      try {
+        const d = await fetch('/api/config').then(r => r.json());
+        FREE_MODE = d.settings && d.settings.free_mode ? 1 : 0;
+        FREE_SECTIONS = (d.settings && d.settings.free_sections) || 'all';
+        if (isFreeHere('partner')) {
+          const b = document.createElement('div');
+          b.className = 'free-badge';
+          b.textContent = '🎁 النشر مجاني حالياً هدية من إدارة Theniet Go';
+          document.body.insertBefore(b, document.body.firstChild);
+        }
+      } catch { }
+    })();
+
+    // ===== 💊 بوابة الصيدلي المناوب (PHM-XXXX) =====
+    let PHM_CODE_V = '';
+    const phmCard = (html) => { const d = document.createElement('div'); d.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #253044;border-radius:12px;background:#0b0f17;font-size:14px;white-space:pre-line'; d.innerHTML = html; return d; };
+    function phmDraw(d) {
+      const out = $('phm-out'); out.textContent = ''; const p = d.pharmacy;
+      out.append(phmCard(`💊 <b style="color:#e0b84a">${p.name}</b> (${p.code})${p.phone ? '\n📞 ' + p.phone : ''}${p.street ? '\n🛣 ' + p.street : ''}`));
+      if (!p.location_set) {
+        const box = document.createElement('div'); box.style.cssText = 'margin-top:10px;border-top:1px dashed #253044;padding-top:10px';
+        box.innerHTML = '<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">📍 خطوة إجبارية مرة واحدة: ثبّت موقع صيدليتك</div><div style="color:#8d9ab0;font-size:13px">اكتب اسم الشارع والحي، ثم التقط الموقع من داخل الصيدلية، ثم احفظ.</div>';
+        const street = document.createElement('input'); street.placeholder = 'اسم الشارع والحي في ثنية الحد';
+        const gps = document.createElement('button'); gps.type = 'button'; gps.textContent = '📍 التقاط موقع الصيدلية (GPS)';
+        const st = document.createElement('div'); st.style.cssText = 'margin-top:8px;font-size:13px;color:#8d9ab0'; st.textContent = 'لم يُلتقط الموقع بعد.';
+        const save = document.createElement('button'); save.type = 'button'; save.textContent = '💾 حفظ موقع الصيدلية'; save.disabled = true;
+        let coords = null;
+        gps.onclick = () => {
+          if (!navigator.geolocation) { st.style.color = '#ffb4b4'; st.textContent = 'المتصفح لا يدعم GPS'; return; }
+          gps.disabled = true; st.style.color = '#8d9ab0'; st.textContent = '⏳ جارٍ التقاط الموقع…';
+          navigator.geolocation.getCurrentPosition(pp => { gps.disabled = false; coords = { lat: pp.coords.latitude, lng: pp.coords.longitude }; st.style.color = '#b8f5c4'; st.textContent = `✔ تم التقاط الموقع (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})`; save.disabled = false; },
+            () => { gps.disabled = false; st.style.color = '#ffb4b4'; st.textContent = '⚠️ تعذّر التقاط الموقع — شغّل GPS واسمح للمتصفح.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+        };
+        save.onclick = async () => {
+          if (!street.value.trim() || street.value.trim().length < 3) { alert('❌ اكتب اسم الشارع (3 أحرف على الأقل)'); return; }
+          if (!coords) { alert('❌ التقط الموقع أولاً'); return; }
+          save.disabled = true;
+          try {
+            const r = await fetch('/api/partner/pharmacy/location', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: PHM_CODE_V, street: street.value.trim(), lat: coords.lat, lng: coords.lng }) });
+            const dd = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(dd.error || 'خطأ');
+            alert('✅ تم تثبيت موقع الصيدلية.'); phmReload();
+          } catch (e) { alert('❌ ' + e.message); save.disabled = false; }
+        };
+        box.append(street, gps, st, save); out.append(box); return;
+      }
+      const box = document.createElement('div'); box.style.cssText = 'margin-top:10px;border-top:1px dashed #253044;padding-top:10px';
+      box.innerHTML = `<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">🟢 حالة المناوبة الليلة</div><div style="color:#8d9ab0;font-size:13px">${p.on_duty ? 'مناوبتك مفعّلة وتظهر في الصفحة الرئيسية.' : 'مناوبتك غير مفعّلة حالياً.'}</div>`;
+      const hrs = document.createElement('input'); hrs.type = 'number'; hrs.min = '1'; hrs.max = '72'; hrs.value = '12'; hrs.placeholder = 'عدد ساعات المناوبة';
+      const on = document.createElement('button'); on.type = 'button'; on.textContent = '🟢 تفعيل المناوبة الآن'; on.style.marginTop = '8px';
+      on.onclick = async () => {
+        on.disabled = true;
+        try {
+          const r = await fetch('/api/partner/pharmacy/shift', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: PHM_CODE_V, on_duty: 1, hours: Number(hrs.value) }) });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          alert('✅ تم تفعيل مناوبتك — ستظهر في الصفحة الرئيسية حتى انتهاء الوقت.'); phmReload();
+        } catch (e) { alert('❌ ' + e.message); on.disabled = false; }
+      };
+      const off = document.createElement('button'); off.type = 'button'; off.textContent = '🔴 إيقاف المناوبة'; off.style.marginTop = '8px';
+      off.onclick = async () => {
+        off.disabled = true;
+        try {
+          const r = await fetch('/api/partner/pharmacy/shift', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: PHM_CODE_V, on_duty: 0 }) });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          alert('تم إيقاف المناوبة.'); phmReload();
+        } catch (e) { alert('❌ ' + e.message); off.disabled = false; }
+      };
+      box.append(hrs, on, off); out.append(box);
+    }
+    async function phmReload() { if (!PHM_CODE_V) return; try { const r = await fetch('/api/partner/pharmacy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: PHM_CODE_V }) }); const d = await r.json().catch(() => ({})); if (r.ok) phmDraw(d); } catch { } }
+    $('phm-go').onclick = async () => {
+      const m = $('phm-msg'); m.className = ''; m.textContent = '⏳ جارٍ التحقّق…'; $('phm-out').textContent = '';
+      PHM_CODE_V = $('phm-code').value.trim().toUpperCase();
+      try {
+        const r = await fetch('/api/partner/pharmacy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: PHM_CODE_V }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { m.className = 'err'; m.textContent = d.error || 'كود غير صالح'; return; }
+        m.className = 'ok'; m.textContent = '✅ أهلاً — ' + d.pharmacy.name;
+        phmDraw(d);
+      } catch { m.className = 'err'; m.textContent = 'تعذّر الاتصال بالخادم.'; }
+    };
+
+    // ===== 🚌 بوابة سائق الحافلة / الأجرة الجماعية (BUS-XXXX) =====
+    let BUS_CODE_V = '';
+    const VEHICLE_AR_JS = { bus: '🚌 حافلة', taxi: '🚕 سيارة أجرة جماعية' };
+    const TRIP_ST_AR = { ready: '🟢 جاهز للانطلاق', departed: '🏁 انطلق', cancelled: '🚫 ملغى' };
+    const DEST_LIST = ['تيسمسيلت', 'الشلف', 'البليدة', 'الجزائر العاصمة', 'وهران', 'تيارت', 'عين الدفلى', 'الجلفة', 'المدية', 'غليزان', 'مستغانم', 'سطيف'];
+    const busCard = (html) => { const d = document.createElement('div'); d.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #253044;border-radius:12px;background:#0b0f17;font-size:14px;white-space:pre-line'; d.innerHTML = html; return d; };
+    function fmtTime(sec) { try { return new Date(sec * 1000).toLocaleTimeString('ar-DZ', { hour: '2-digit', minute: '2-digit' }); } catch { return ''; } }
+    function busDraw(d) {
+      const out = $('bus-out'); out.textContent = ''; const dr = d.driver;
+      out.append(busCard(`🚌 <b style="color:#e0b84a">${dr.name}</b> (${dr.code})\n${dr.vehicle_ar}${dr.phone ? '\n📞 ' + dr.phone : ''}`));
+      const f = document.createElement('div'); f.style.cssText = 'margin-top:10px;border-top:1px dashed #253044;padding-top:10px';
+      f.innerHTML = '<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">🟢 أعلن جاهزيتك للانطلاق</div>';
+      const dest = document.createElement('select');
+      dest.innerHTML = DEST_LIST.map(x => `<option>${x}</option>`).join('') + '<option value="__other">وجهة أخرى…</option>';
+      const destOther = document.createElement('input'); destOther.placeholder = 'اكتب الوجهة'; destOther.style.display = 'none';
+      dest.onchange = () => { destOther.style.display = dest.value === '__other' ? 'block' : 'none'; };
+      const vt = document.createElement('select'); vt.innerHTML = '<option value="bus">🚌 حافلة</option><option value="taxi">🚕 سيارة أجرة جماعية</option>';
+      vt.value = dr.vehicle_type || 'bus';
+      const time = document.createElement('input'); time.type = 'time';
+      const note = document.createElement('input'); note.placeholder = 'ملاحظة (اختياري)';
+      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '🟢 موجود في المحطة — جاهز للانطلاق'; btn.style.marginTop = '10px';
+      btn.onclick = async () => {
+        const destination = dest.value === '__other' ? destOther.value.trim() : dest.value;
+        if (!destination) { alert('❌ اختر الوجهة'); return; }
+        let depart_at = null;
+        if (time.value) { const [h, mm] = time.value.split(':').map(Number); depart_at = h * 3600 + mm * 60; }
+        btn.disabled = true;
+        try {
+          const r = await fetch('/api/partner/bus/ready', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: BUS_CODE_V, destination, vehicle_type: vt.value, depart_at, note: note.value.trim() }) });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          alert('✅ تم إعلان رحلتك — ظهرت الآن في اللوحة الحيّة.'); busReload();
+        } catch (e) { alert('❌ ' + e.message); }
+        btn.disabled = false;
+      };
+      f.append(dest, destOther, vt, time, note, btn); out.append(f);
+      if (d.trips && d.trips.length) {
+        out.append(busCard('📋 <b>رحلاتك</b>'));
+        d.trips.forEach(t => {
+          const c = busCard(`🧭 ${t.destination} · ${VEHICLE_AR_JS[t.vehicle_type] || t.vehicle_type}\n📌 ${TRIP_ST_AR[t.status] || t.status}${t.depart_at ? '\n🕒 ' + fmtTime(t.depart_at) : ''}`);
+          if (t.status === 'ready') {
+            const done = document.createElement('button'); done.type = 'button'; done.textContent = '🏁 انطلقنا'; done.style.marginTop = '8px';
+            done.onclick = async () => { done.disabled = true; try { const r = await fetch('/api/partner/bus/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: BUS_CODE_V, id: t.id, status: 'departed' }) }); const dd = await r.json().catch(() => ({})); if (!r.ok) throw new Error(dd.error || 'خطأ'); busReload(); } catch (e) { alert('❌ ' + e.message); done.disabled = false; } };
+            c.append(done);
+          }
+          out.append(c);
+        });
+      }
+    }
+    async function busReload() { if (!BUS_CODE_V) return; try { const r = await fetch('/api/partner/bus', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: BUS_CODE_V }) }); const d = await r.json().catch(() => ({})); if (r.ok) busDraw(d); } catch { } }
+    $('bus-go').onclick = async () => {
+      const m = $('bus-msg'); m.className = ''; m.textContent = '⏳ جارٍ التحقّق…'; $('bus-out').textContent = '';
+      BUS_CODE_V = $('bus-code').value.trim().toUpperCase();
+      try {
+        const r = await fetch('/api/partner/bus', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: BUS_CODE_V }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { m.className = 'err'; m.textContent = d.error || 'كود غير صالح'; return; }
+        m.className = 'ok'; m.textContent = '✅ أهلاً ' + d.driver.name;
+        busDraw(d);
+      } catch { m.className = 'err'; m.textContent = 'تعذّر الاتصال بالخادم.'; }
+    };
+
+    // ===== 🌲 بوابة رحلات الحظيرة الوطنية المداد بالدور (BUS-XXXX / MED-XXXX) =====
+    const escH = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const MDAD_ST_JS = { open: '🟢 رحلة مفتوحة', full: '🟠 امتلأت المقاعد', done: '🏁 انتهت', cancelled: '🚫 ملغاة' };
+    let MDAD_CODE_V = '';
+    const pCard = (html) => { const d = document.createElement('div'); d.className = 'pcard'; d.innerHTML = html; return d; };
+
+    function mdadDraw(d) {
+      const out = $('mdp-out'); out.textContent = ''; const dr = d.driver;
+      out.append(pCard(`🚌 <b style="color:#e0b84a">${escH(dr.name)}</b> (${escH(dr.code)})`));
+      if (d.current) {
+        const c = d.current;
+        out.append(pCard(`🌲 <b>الرحلة النشطة الآن نحو المداد</b>\n👤 ${escH(c.driver_name)} (${escH(c.driver_code)})\n📌 ${MDAD_ST_JS[c.status] || c.status}\n💺 ${c.seats_taken}/${c.seats_total} مقعد (متبقٍ ${c.seats_left})\n💰 ${c.price_dzd} دج${c.family ? ' · 👨‍👩‍👧‍👦 عائلية' : ' · عامة'}${c.depart_at ? '\n🕒 ' + fmtTime(c.depart_at) : ''}`));
+      } else {
+        out.append(pCard('🔴 لا توجد رحلة نشطة نحو المداد الآن — إن كان دورك، أطلقها بالأسفل.'));
+      }
+      if (d.can_launch) {
+        const f = document.createElement('div'); f.style.cssText = 'margin-top:10px;border-top:1px dashed #253044;padding-top:10px';
+        f.innerHTML = '<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">🟢 دورك مفتوح — أطلق رحلة واحدة نحو المداد</div>';
+        const price = document.createElement('input'); price.type = 'number'; price.min = '0'; price.placeholder = 'سعر المقعد (دج)';
+        const seats = document.createElement('input'); seats.type = 'number'; seats.min = '1'; seats.max = '80'; seats.placeholder = 'عدد المقاعد (1 إلى 80)';
+        const time = document.createElement('input'); time.type = 'time';
+        const note = document.createElement('input'); note.placeholder = 'ملاحظة (اختياري)';
+        const fam = document.createElement('label'); fam.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px';
+        const famc = document.createElement('input'); famc.type = 'checkbox'; famc.style.width = 'auto'; famc.style.margin = '0';
+        fam.append(famc, document.createTextNode('👨‍👩‍👧‍👦 رحلة عائلية'));
+        const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '🚌 إطلاق الرحلة نحو المداد'; btn.style.marginTop = '10px';
+        btn.onclick = async () => {
+          const price_dzd = Math.floor(Number(price.value) || 0);
+          const seats_total = Math.floor(Number(seats.value) || 0);
+          if (!(seats_total >= 1)) { alert('❌ اكتب عدد المقاعد (1 إلى 80)'); return; }
+          let depart_at = null;
+          if (time.value) { const [h, mm] = time.value.split(':').map(Number); depart_at = h * 3600 + mm * 60; }
+          btn.disabled = true;
+          try {
+            const r = await fetch('/api/partner/medad/launch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: MDAD_CODE_V, price_dzd, family: famc.checked ? 1 : 0, seats_total, depart_at, note: note.value.trim() }) });
+            const dd = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(dd.error || 'خطأ');
+            alert('✅ تم إطلاق الرحلة — ظهرت الآن في بطاقة المداد بالواجهة الرئيسية.');
+            mdadReload();
+          } catch (e) { alert('❌ ' + e.message); btn.disabled = false; }
+        };
+        f.append(price, seats, time, note, fam, btn); out.append(f);
+      }
+      if (d.trips && d.trips.length) {
+        out.append(pCard('📋 <b>رحلاتك نحو المداد</b>'));
+        d.trips.forEach(t => {
+          const c = pCard(`🌲 ${MDAD_ST_JS[t.status] || t.status}\n💺 ${t.seats_taken}/${t.seats_total} مقعد · 💰 ${t.price_dzd} دج${t.family ? ' · 👨‍👩‍👧‍👦 عائلية' : ' · عامة'}${t.depart_at ? '\n🕒 ' + fmtTime(t.depart_at) : ''}`);
+          if (t.status === 'open' || t.status === 'full') {
+            const done = document.createElement('button'); done.type = 'button'; done.textContent = '🏁 انتهت الرحلة'; done.style.marginTop = '8px';
+            done.onclick = async () => { done.disabled = true; try { const r = await fetch('/api/partner/medad/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: MDAD_CODE_V, id: t.id, status: 'done' }) }); const dd = await r.json().catch(() => ({})); if (!r.ok) throw new Error(dd.error || 'خطأ'); mdadReload(); } catch (e) { alert('❌ ' + e.message); done.disabled = false; } };
+            const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = '🚫 إلغاء'; cancel.className = 'danger'; cancel.style.marginTop = '8px';
+            cancel.onclick = async () => { if (!confirm('تأكيد إلغاء الرحلة؟')) return; cancel.disabled = true; try { const r = await fetch('/api/partner/medad/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: MDAD_CODE_V, id: t.id, status: 'cancelled' }) }); const dd = await r.json().catch(() => ({})); if (!r.ok) throw new Error(dd.error || 'خطأ'); mdadReload(); } catch (e) { alert('❌ ' + e.message); cancel.disabled = false; } };
+            c.append(done, cancel);
+          }
+          out.append(c);
+        });
+      }
+    }
+    async function mdadReload() { if (!MDAD_CODE_V) return; try { const r = await fetch('/api/partner/medad', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: MDAD_CODE_V }) }); const d = await r.json().catch(() => ({})); if (r.ok) mdadDraw(d); } catch { } }
+    $('mdp-go').onclick = async () => {
+      const m = $('mdp-msg'); m.className = ''; m.textContent = '⏳ جارٍ التحقّق…'; $('mdp-out').textContent = '';
+      MDAD_CODE_V = $('mdp-code').value.trim().toUpperCase();
+      try {
+        const r = await fetch('/api/partner/medad', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: MDAD_CODE_V }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { m.className = 'err'; m.textContent = d.error || 'كود غير صالح'; return; }
+        m.className = 'ok'; m.textContent = '✅ أهلاً ' + d.driver.name;
+        mdadDraw(d);
+      } catch { m.className = 'err'; m.textContent = 'تعذّر الاتصال بالخادم.'; }
+    };
+
+    // ===== ✈️ بوابة الوكالة السياحية (AGY-XXXX) =====
+    const AGY_TRIP_JS = { day: '☀️ رحلة يوم واحد', week: '🗓️ رحلة أسبوع', hotel: '🏨 مبيت في فندق / إقامة' };
+    const AGY_MEAL_JS = { breakfast: '☕ فطور الصباح', dinner: '🍽️ عشاء', full: '🥗 إقامة كاملة' };
+    const AGY_ST_JS = { pending: '⏳ بانتظار اعتماد الإدارة', approved: '✅ معتمدة وظاهرة للزوّار', rejected: '🚫 مرفوضة' };
+    const AGY_BK_ST_JS = { pending: '⏳ جديد', confirmed: '✅ مؤكّد', contacted: '📞 تم التواصل', cancelled: '❌ ملغى' };
+    let AGY_CODE_V = '';
+
+    function agyDraw(d) {
+      const out = $('agy-out'); out.textContent = '';
+      out.append(pCard(`✈️ <b style="color:#e0b84a">${escH(d.agency.name)}</b> (${escH(d.agency.code)})`));
+
+      const f = document.createElement('div'); f.style.cssText = 'margin-top:10px;border-top:1px dashed #253044;padding-top:10px';
+      f.innerHTML = '<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">➕ انشر رحلة سياحية</div>';
+      const title = document.createElement('input'); title.placeholder = 'عنوان الرحلة (مثلاً: تلمسان — الغزوات)';
+      const type = document.createElement('select'); type.innerHTML = '<option value="day">☀️ رحلة يوم واحد</option><option value="week">🗓️ رحلة أسبوع</option><option value="hotel">🏨 مبيت في فندق / إقامة</option>';
+      const dur = document.createElement('input'); dur.placeholder = 'المدة (اختياري، مثلاً: 3 أيام)';
+      const ap = document.createElement('input'); ap.type = 'number'; ap.min = '0'; ap.placeholder = 'سعر الفرد البالغ (دج)';
+      const cp = document.createElement('input'); cp.type = 'number'; cp.min = '0'; cp.placeholder = 'سعر الطفل (دج)';
+      const meals = document.createElement('div'); meals.className = 'meals';
+      const mealKeys = ['breakfast', 'dinner', 'full']; const mealBoxes = {};
+      mealKeys.forEach(k => {
+        const lab = document.createElement('label');
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = k;
+        lab.append(cb, document.createTextNode(AGY_MEAL_JS[k]));
+        meals.append(lab); mealBoxes[k] = cb;
+      });
+      const time = document.createElement('input'); time.type = 'time';
+      const details = document.createElement('textarea'); details.placeholder = 'تفاصيل الرحلة'; details.rows = 3;
+      const imgs = document.createElement('input'); imgs.type = 'file'; imgs.accept = 'image/*'; imgs.multiple = true;
+      const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'حتى 4 صور للرحلة — تظهر للزوّار بعد اعتماد الإدارة.';
+      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '📤 نشر الرحلة (بانتظار اعتماد الإدارة)'; btn.style.marginTop = '10px';
+      btn.onclick = async () => {
+        if (title.value.trim().length < 3) { alert('❌ اكتب عنواناً واضحاً للرحلة'); return; }
+        btn.disabled = true;
+        try {
+          const fd = new FormData();
+          fd.append('code', AGY_CODE_V);
+          fd.append('title', title.value.trim());
+          fd.append('trip_type', type.value);
+          fd.append('duration_label', dur.value.trim());
+          fd.append('adult_price_dzd', String(Math.floor(Number(ap.value) || 0)));
+          fd.append('child_price_dzd', String(Math.floor(Number(cp.value) || 0)));
+          mealKeys.forEach(k => { if (mealBoxes[k].checked) fd.append('meals', k); });
+          fd.append('details', details.value.trim());
+          if (time.value) { const [h, mm] = time.value.split(':').map(Number); fd.append('depart_at', String(h * 3600 + mm * 60)); }
+          [...(imgs.files || [])].slice(0, 4).forEach(file => fd.append('cy', file));
+          const r = await fetch('/api/partner/agency/save', { method: 'POST', body: fd });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          alert('✅ تم إرسال الرحلة — ستراجعها الإدارة ثم تظهر للزوّار.');
+          agyReload();
+        } catch (e) { alert('❌ ' + e.message); btn.disabled = false; }
+      };
+      f.append(title, type, dur, ap, cp, meals, time, details, imgs, hint, btn); out.append(f);
+
+      if (d.trips && d.trips.length) {
+        out.append(pCard('🗂️ <b>رحلاتك</b>'));
+        d.trips.forEach(t => {
+          let html = `🧭 <b>${escH(t.title)}</b>\n${AGY_TRIP_JS[t.trip_type] || t.trip_type}\n📌 ${AGY_ST_JS[t.status] || t.status}\n💵 بالغ: ${t.adult_price_dzd} دج · طفل: ${t.child_price_dzd} دج`;
+          if (t.duration_label) html += '\n⏱️ المدة: ' + escH(t.duration_label);
+          if (t.meals_ar && t.meals_ar.length) html += '\n🍽️ ' + t.meals_ar.join(' · ');
+          const c = pCard(html);
+          if (t.image_urls && t.image_urls.length) {
+            const g = document.createElement('div'); g.className = 'gal';
+            t.image_urls.forEach(u => { const im = document.createElement('img'); im.src = u; im.alt = t.title; g.append(im); });
+            c.append(g);
+          }
+          const del = document.createElement('button'); del.type = 'button'; del.textContent = '🗑️ حذف'; del.className = 'danger'; del.style.marginTop = '8px';
+          del.onclick = async () => { if (!confirm('حذف هذه الرحلة؟')) return; del.disabled = true; try { const r = await fetch('/api/partner/agency/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: AGY_CODE_V, id: t.id }) }); const dd = await r.json().catch(() => ({})); if (!r.ok) throw new Error(dd.error || 'خطأ'); agyReload(); } catch (e) { alert('❌ ' + e.message); del.disabled = false; } };
+          c.append(del);
+          out.append(c);
+        });
+      }
+
+      if (d.bookings && d.bookings.length) {
+        out.append(pCard('📋 <b>حجوزات وكالتك</b>'));
+        d.bookings.forEach(bk => {
+          out.append(pCard(`🧭 ${escH(bk.title || '')}\n👤 ${escH(bk.customer_name)} — ${escH(bk.customer_phone)}\n👥 بالغون: ${bk.adults} · أطفال: ${bk.children}\n📌 ${AGY_BK_ST_JS[bk.status] || bk.status}${bk.note ? '\n💬 ' + escH(bk.note) : ''}`));
+        });
+      }
+    }
+    async function agyReload() { if (!AGY_CODE_V) return; try { const r = await fetch('/api/partner/agency', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: AGY_CODE_V }) }); const d = await r.json().catch(() => ({})); if (r.ok) agyDraw(d); } catch { } }
+    $('agy-go').onclick = async () => {
+      const m = $('agy-msg'); m.className = ''; m.textContent = '⏳ جارٍ التحقّق…'; $('agy-out').textContent = '';
+      AGY_CODE_V = $('agy-code').value.trim().toUpperCase();
+      try {
+        const r = await fetch('/api/partner/agency', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: AGY_CODE_V }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { m.className = 'err'; m.textContent = d.error || 'كود غير صالح'; return; }
+        m.className = 'ok'; m.textContent = '✅ أهلاً ' + d.agency.name;
+        agyDraw(d);
+      } catch { m.className = 'err'; m.textContent = 'تعذّر الاتصال بالخادم.'; }
+    };
+
+    // ===== 🔒 حماية الدخول بالكود — منع التخمين المتكرر (3 محاولات) + التواصل مع الإدارة 0774748484 =====
+    (function () {
+      const ADMIN_PHONE = '0774748484', KEY = 'tg_code_lock', MAX_FAILS = 3, LOCK_MS = 15 * 60 * 1000;
+      const ENDPOINTS = ['/api/partner/self', '/api/partner/car', '/api/partner/shop', '/api/partner/cgo',
+        '/api/partner/pharmacy', '/api/partner/bus', '/api/partner/agency', '/api/agent/login', '/api/partner/medad'];
+      const GATE_BTNS = new Set(['uGo', 'selfGo', 'cr-go', 'sh-go', 'ag-go', 'phm-go', 'bus-go', 'mdp-go', 'agy-go']);
+      const GATE_INPUTS = new Set(['u-code', 'jCodeIn', 'cr-code', 'sh-code', 'ag-code', 'phm-code', 'bus-code', 'mdp-code', 'agy-code']);
+      const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } };
+      const write = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { } };
+      let st = read(), timer = null;
+      const locked = () => st.until && st.until > Date.now();
+      const fmt = s => { s = Math.max(0, s); const m = Math.floor(s / 60), x = s % 60; return `${m} دقيقة و ${x} ثانية`; };
+      function showLock() {
+        let box = document.getElementById('tgLockModal');
+        if (!box) {
+          box = document.createElement('div');
+          box.id = 'tgLockModal'; box.className = 'join-modal';
+          box.innerHTML = `<div class="join-box" style="text-align:center;border:2px solid #ff5a5a;box-shadow:0 0 0 3px rgba(255,90,90,.15)">
+            <h3 style="color:#ff8a8a;font-size:17px">🔑 نسيت كودك؟ استرجعه الآن</h3>
+            <p style="color:#e8dcb8;font-size:14px;line-height:1.9;margin:8px 0">
+              أدخلت الكود الخاطئ 3 مرات. اكتب رقم هاتفك المسجّل لدى الإدارة وسنرسل كودك بعد التحقق من هويتك.
+              <br>أو تواصل مع الإدارة على: <b style="color:#e0b84a;direction:ltr;display:inline-block;letter-spacing:1px">${ADMIN_PHONE}</b>
+            </p>
+            <input id="tgRcPhone" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
+            <button type="button" id="tgRcSend">📩 إرسال طلب الاسترجاع للإدارة</button>
+            <div id="tgRcMsg" style="margin-top:8px;font-size:13px;color:#8d9ab0;white-space:pre-line"></div>
+            <a href="tel:${ADMIN_PHONE}" style="display:block;margin-top:10px;padding:12px;border-radius:12px;text-decoration:none;font-weight:900;color:#111;background:linear-gradient(135deg,#e0b84a,#b8912a)">📞 اتصال بالإدارة: ${ADMIN_PHONE}</a>
+            <div id="tgLockTimer" style="margin-top:8px;font-size:12.5px;color:#8d9ab0"></div>
+            <button type="button" class="uRegister" id="tgLockClose" style="margin-top:8px">إغلاق</button>
+          </div>`;
+          document.body.appendChild(box);
+          box.querySelector('#tgLockClose').onclick = () => box.remove();
+          box.querySelector('#tgRcSend').onclick = async () => {
+            const b = box.querySelector('#tgRcSend');
+            await doRecover(box.querySelector('#tgRcPhone').value.trim(), box.querySelector('#tgRcMsg'), b);
+          };
+        }
+        const t = box.querySelector('#tgLockTimer');
+        clearInterval(timer);
+        const tick = () => {
+          if (!locked()) { clearInterval(timer); box.remove(); st = {}; write(st); return; }
+          t.textContent = '⏳ يمكنك إعادة المحاولة بعد: ' + fmt(Math.ceil((st.until - Date.now()) / 1000));
+        };
+        tick(); timer = setInterval(tick, 1000);
+      }
+      function fail() {
+        if (locked()) return;
+        st.n = (st.n || 0) + 1;
+        if (st.n >= MAX_FAILS) { st.until = Date.now() + LOCK_MS; st.n = 0; }
+        write(st);
+        if (locked()) showLock();
+      }
+      function ok() { if (st.n || st.until) { st = {}; write(st); } }
+      // اعتراض محاولات الدخول: عدّ الأكواد الخاطئة وإعادة الضبط عند النجاح
+      const _fetch = window.fetch.bind(window);
+      window.fetch = async function (input, init) {
+        const r = await _fetch(input, init);
+        try {
+          const u = (typeof input === 'string') ? input : ((input && input.url) || '');
+          if (ENDPOINTS.some(e => u.indexOf(e) !== -1)) {
+            if (r.ok) ok();
+            else { const d = await r.clone().json().catch(() => ({})); if (/كود|غير صالح|غير معروف/.test(String(d.error || ''))) fail(); }
+          }
+        } catch { }
+        return r;
+      };
+      // منع الإدخال المتكرر أثناء القفل
+      document.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('button');
+        if (!b || !GATE_BTNS.has(b.id)) return;
+        if (locked()) { e.preventDefault(); e.stopPropagation(); showLock(); }
+      }, true);
+      document.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || !locked()) return;
+        if (e.target && GATE_INPUTS.has(e.target.id)) { e.preventDefault(); e.stopPropagation(); showLock(); }
+      }, true);
+      if (locked()) showLock();
+    })();
+  </script>
+  <script>
+    // ===== 🛵🚖 لوحة سائق التوصيل/الطاكسي المحلي — ❄️ إجبارية الـ GPS الحيّ (تجميد تلقائي عند إغلاقه) =====
+    (function () {
+      const $ = id => document.getElementById(id);
+      if (!$('drvPin')) return;
+      const GPS_ALERT = '⚠️ تم تجميد حسابك مؤقتاً لأن الـ GPS مغلق! افتح موقع GPS في هاتفك فوراً لإعادة تفعيل حسابك واستقبال الطلبيات.';
+      let gpsWatch = null, gpsPush = null, lastPos = null, gpsOk = false;
+      const showAlert = (on, text) => {
+        const a = $('drvGpsAlert'); if (!a) return;
+        if (!on) { a.style.display = 'none'; return; }
+        a.textContent = text || GPS_ALERT; a.style.display = 'block';
+      };
+      const chip = on => {
+        const c = $('drvGpsChip'); if (!c) return;
+        c.querySelector('span').style.background = on ? '#28c76f' : '#e5484d';
+        $('drvGpsTxt').textContent = on ? 'GPS: مفتوح ويُرسل موقعك الحيّ' : 'GPS: مغلق';
+      };
+      function pushLocate(pin) {
+        if (!pin || !gpsOk || !lastPos) return;
+        fetch('/api/driver/locate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin, lat: lastPos.lat, lng: lastPos.lng }) })
+          .then(r => { if (r.ok) showAlert(false); }).catch(() => { });
+      }
+      function startGpsWatch(pin) {
+        if (!navigator.geolocation) { showAlert(true, '⚠️ هاتفك لا يدعم تحديد الموقع (GPS) — لا يمكن الاتصال.'); gpsOk = false; chip(false); return; }
+        if (gpsWatch != null) { pushLocate(pin); return; }
+        gpsWatch = navigator.geolocation.watchPosition(
+          pos => { lastPos = { lat: pos.coords.latitude, lng: pos.coords.longitude }; gpsOk = true; chip(true); showAlert(false); pushLocate(pin); },
+          () => { gpsOk = false; chip(false); showAlert(true, GPS_ALERT); },
+          { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 }
+        );
+        if (gpsPush == null) gpsPush = setInterval(() => pushLocate(pin), 10000);
+      }
+      function stopGps() {
+        if (gpsWatch != null) { try { navigator.geolocation.clearWatch(gpsWatch); } catch { } gpsWatch = null; }
+        if (gpsPush) { clearInterval(gpsPush); gpsPush = null; }
+        gpsOk = false; chip(false);
+      }
+      function getGpsOnce() {
+        return new Promise((resolve, reject) => {
+          if (lastPos && gpsOk) { resolve(lastPos); return; }
+          if (!navigator.geolocation) { reject(new Error('nosupport')); return; }
+          navigator.geolocation.getCurrentPosition(
+            pos => { lastPos = { lat: pos.coords.latitude, lng: pos.coords.longitude }; gpsOk = true; chip(true); resolve(lastPos); },
+            () => reject(new Error('denied')),
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+          );
+        });
+      }
+      async function drvSend(action) {
+        const pin = $('drvPin').value.trim();
+        if (!pin) { $('drvMsg').textContent = 'اكتب كود السائق أولاً.'; return; }
+        $('drvMsg').textContent = 'جارٍ الإرسال...';
+        const body = { action, pin, service: $('drvService').value, note: $('drvNote').value.trim() };
+        if (action === 'start' || action === 'renew') {
+          try { const p = await getGpsOnce(); body.lat = p.lat; body.lng = p.lng; }
+          catch {
+            showAlert(true, GPS_ALERT);
+            $('drvMsg').textContent = '❌ لا يمكن تفعيل الاتصال بدون GPS: افتح موقع GPS في هاتفك واسمح للمنصة به ثم أعد المحاولة.';
+            return;
+          }
+        }
+        try {
+          const r = await fetch('/api/driver/shift', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { $('drvMsg').textContent = d.error || ('خطأ (' + r.status + ')'); return; }
+          const st = d.state || d;
+          if (st.gps_frozen) showAlert(true, GPS_ALERT);
+          if (st.is_online) {
+            startGpsWatch(pin);
+            const min = Math.max(0, Math.ceil((st.seconds_left || 0) / 60));
+            $('drvMsg').textContent = '🟢 أونلاين (' + (st.active_service || $('drvService').value) + ')\nTime left: ~' + min + ' دقيقة';
+          } else { $('drvMsg').textContent = '⚪ أوفلاين حالياً.'; stopGps(); }
+          drvLoadDash(pin);
+        } catch { $('drvMsg').textContent = 'تعذّر الاتصال بالخادم — جرّب بعد قليل.'; }
+      }
+      async function drvLoadDash(pin) {
+        if (!pin) return;
+        try {
+          const r = await fetch('/api/driver/dashboard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { $('drvDash').classList.add('hide'); return; }
+          const box = $('drvDash'); box.classList.remove('hide');
+          if (d.gps_frozen) showAlert(true, GPS_ALERT);
+          const s = d.summary || {};
+          box.innerHTML = `<div style="background:rgba(40,199,111,.08);border:1px solid rgba(40,199,111,.2);border-radius:14px;padding:10px;text-align:center;color:#eef2f8">
+            <b style="color:#e0b84a">📊 حسابي اليوم</b><br>
+            ✅ ${s.done_count || 0} طلبية · 💰 ${s.earned_dzd || 0} دج · 🧾 20%: ${s.dues_dzd || 0} دج</div>`;
+          (d.active_orders || []).forEach(o => {
+            const el = document.createElement('div');
+            el.style.cssText = 'border:1px solid #253044;border-radius:12px;padding:10px;margin-top:8px;font-size:14px;color:#eef2f8';
+            el.innerHTML = `<b>${o.code} — ${o.service === 'taxi' ? '🚖 تاكسي' : '🛵 توصيل'}</b>` +
+              (o.drop ? `<br>🏁 ${o.drop.label || 'وجهة على الخريطة'}` : '') +
+              `<br>💰 نصيبك: ${o.share} دج`;
+            box.append(el);
+          });
+        } catch { }
+      }
+      $('drvStart').onclick = () => drvSend('start');
+      $('drvRenew').onclick = () => drvSend('renew');
+      $('drvLeave').onclick = () => drvSend('leave');
+      $('drvStatus').onclick = () => drvSend('status');
+      let savedPin = '';
+      $('drvPin').addEventListener('input', () => { savedPin = $('drvPin').value.trim(); });
+      setInterval(async () => {
+        if (!savedPin) return;
+        try {
+          const r = await fetch('/api/driver/shift', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'status', pin: savedPin }) });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.gps_frozen) showAlert(true, GPS_ALERT);
+          if (r.ok && d.is_online) startGpsWatch(savedPin);
+          drvLoadDash(savedPin);
+        } catch { }
+      }, 10000);
+    })();
+  </script>
+  <script src="/js/install-bubble.js" defer></script>
+</body>
+</html>

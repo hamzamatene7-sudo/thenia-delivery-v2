@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>رواق المنشورات والسوق — Theniet Go</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0a0f0d; --card:rgba(255,255,255,.045); --line:rgba(212,175,55,.22); --gold:#d4af37; --gold2:#f5d76e; --emerald:#10b981; --txt:#f4f4f0; --mut:#9aa8a0; }
+  * { box-sizing: border-box; }
+  .hide { display: none !important; }
+  html { overflow-x: hidden; }
+  body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; overflow-x: hidden; max-width: 100%; }
+  header.top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(10,15,13,.82); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+  header.top b { color: var(--gold2); }
+  header.top a { color: var(--txt); text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px 14px 60px; }
+  .page-head { text-align: center; margin: 18px 0 10px; }
+  .page-head .ico { font-size: 40px; }
+  h1.brand { margin: 6px 0 2px; font-size: 23px; font-weight: 900; }
+  .brand-sub { color: var(--mut); font-size: 14px; }
+  .searchbar { display: flex; gap: 8px; margin: 14px 0 4px; }
+  .searchbar input { flex: 1; width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--txt); font-family: inherit; font-size: 15px; }
+  .searchbar input:focus { outline: none; border-color: var(--gold); }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 12px 0 8px; }
+  .fbtn { cursor: pointer; font-family: inherit; font-size: 13.5px; font-weight: 700; color: var(--mut); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 8px 15px; transition: .16s; }
+  .fbtn:hover { color: var(--txt); }
+  .fbtn.on { color: #161206; background: linear-gradient(135deg, var(--gold), #b8912a); border-color: var(--gold); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 16px; margin: 14px 0; }
+  .loading { grid-column: 1/-1; text-align: center; color: var(--mut); padding: 40px 0; }
+  .card3 { border: 1px solid var(--line); border-radius: 18px; background: var(--card); backdrop-filter: blur(10px); overflow: hidden; display: flex; flex-direction: column; }
+  .gallery { position: relative; aspect-ratio: 4/3; background: linear-gradient(160deg,#16221c,#0a0f0d); }
+  .g-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .g-ph { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 52px; opacity: .5; }
+  .g-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: rgba(10,15,13,.72); color: var(--gold2); font-size: 20px; line-height: 1; cursor: pointer; }
+  .g-prev { right: 8px; } .g-next { left: 8px; }
+  .g-count { position: absolute; bottom: 8px; left: 10px; font-size: 11.5px; background: rgba(10,15,13,.78); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; color: var(--txt); }
+  .cond-tag { position: absolute; top: 10px; right: 10px; font-size: 11.5px; font-weight: 700; background: rgba(10,15,13,.8); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; color: var(--gold2); }
+  .cat-tag { position: absolute; top: 10px; left: 10px; font-size: 11.5px; font-weight: 700; background: rgba(212,175,55,.16); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; color: var(--gold2); }
+  .body3 { padding: 14px; display: flex; flex-direction: column; gap: 9px; flex: 1; }
+  .top3 { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .top3 b { font-size: 15.5px; color: var(--gold2); }
+  .ref { font-size: 11.5px; color: var(--mut); direction: ltr; white-space: nowrap; }
+  .trust { font-size: 11.5px; color: #a7f3d0; background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.25); border-radius: 9px; padding: 6px 9px; line-height: 1.5; }
+  .price { font-size: 18px; font-weight: 900; color: #34d399; }
+  .price.talk { font-size: 14.5px; color: var(--gold2); }
+  .details3 { font-size: 12.5px; color: var(--mut); line-height: 1.65; }
+  .buy-btn { margin-top: auto; width: 100%; padding: 12px; border: 0; border-radius: 12px; font-weight: 800; font-size: 15px; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .buy-btn:hover { filter: brightness(1.08); }
+  /* 🏷️ «تم البيع (تباعت)» */
+  .sold-band { padding: 11px 14px; text-align: center; font-weight: 900; font-size: 14px; color: #fff; background: linear-gradient(135deg, #b91c1c, #7f1d1d 50%, #b8912a); letter-spacing: .2px; }
+  .card3.sold { border-color: #b91c1c; box-shadow: 0 0 0 1px rgba(185,28,28,.5), 0 12px 34px rgba(0,0,0,.32); }
+  .card3.sold .gallery::after { content: '🏷️ تم البيع'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 900; color: #fff; background: rgba(10,5,5,.55); text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+  .owner-sold-btn { margin-top: 8px; width: 100%; padding: 11px; border: 1px dashed var(--line); border-radius: 12px; font-weight: 800; font-size: 13.5px; cursor: pointer; background: rgba(255,255,255,.04); color: var(--gold2); font-family: inherit; }
+  .owner-sold-btn:hover { background: rgba(212,175,55,.12); border-color: var(--gold); }
+  .owner-cta { display: block; width: 100%; margin: 26px 0 10px; padding: 16px; border: 1px dashed var(--line); border-radius: 16px; background: rgba(212,175,55,.06); color: var(--gold2); font-family: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .owner-cta:hover { background: rgba(212,175,55,.12); }
+  footer.foot { text-align: center; color: var(--mut); font-size: 12px; padding: 20px 14px 40px; }
+  .overlay { position: fixed; inset: 0; z-index: 90; background: rgba(3,6,5,.72); backdrop-filter: blur(4px); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 18px 12px 40px; }
+  .overlay.hide { display: none; }
+  .modal { position: relative; width: 100%; max-width: 520px; background: linear-gradient(180deg,#0f1714,#0a0f0d); border: 1px solid var(--line); border-radius: 18px; padding: 20px 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .modal h3 { margin: 0 0 8px; color: var(--gold2); font-size: 18px; }
+  .modal .x { position: absolute; top: 12px; left: 12px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--txt); font-size: 15px; cursor: pointer; }
+  .modal label { display: block; margin-top: 11px; font-size: 12.5px; color: var(--mut); }
+  .modal input, .modal select, .modal textarea { width: 100%; padding: 11px 12px; margin-top: 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: var(--txt); font-family: inherit; font-size: 15px; }
+  .modal textarea { min-height: 70px; resize: vertical; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn-g { width: 100%; margin-top: 14px; padding: 13px; border: 0; border-radius: 12px; font-weight: 800; font-size: 15px; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .btn-g:disabled { opacity: .6; cursor: progress; }
+  .msg2 { margin-top: 10px; font-size: 13.5px; color: var(--mut); white-space: pre-line; }
+  .msg2.ok { color: #34d399; } .msg2.err { color: #f87171; }
+  .privacy { margin-top: 12px; font-size: 12px; color: var(--mut); background: rgba(212,175,55,.07); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; line-height: 1.6; }
+  .req-info { font-size: 13px; color: var(--txt); background: rgba(255,255,255,.05); border-radius: 10px; padding: 10px 12px; margin-bottom: 4px; }
+  .req-info b { color: var(--gold2); }
+  /* 🧠 نافذة الشراء الذكية: استلام/توصيل + الدفع برصيد Go أو نقداً بمهلة */
+  .fill-checks { display: flex; gap: 8px; margin-top: 6px; }
+  .fill-checks label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--txt); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 11px 6px; cursor: pointer; text-align: center; }
+  .fill-checks input { width: auto; margin: 0; }
+  .fill-checks label.on { border-color: var(--gold); background: rgba(212,175,55,.12); }
+  .pay-checks { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+  .pay-checks label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; font-weight: 700; color: var(--txt); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 11px 12px; cursor: pointer; }
+  .pay-checks input { width: auto; margin: 0; }
+  .pay-checks label.on { border-color: var(--gold); background: rgba(212,175,55,.12); }
+  .pay-checks label.dis { opacity: .45; cursor: not-allowed; }
+  .pay-note { margin-top: 8px; font-size: 12.5px; color: #fbbf24; line-height: 1.6; }
+  .cd-timer { margin-top: 10px; text-align: center; font-size: 21px; font-weight: 900; color: var(--gold2); direction: ltr; letter-spacing: 1px; }
+  .cd-timer.hide { display: none; }
+  .upload { display: block; margin-top: 6px; border: 1.5px dashed var(--line); border-radius: 12px; background: rgba(212,175,55,.05); color: var(--gold2); font-weight: 800; font-size: 14px; text-align: center; padding: 13px; cursor: pointer; }
+  .upload:hover { background: rgba(212,175,55,.12); }
+  .prev { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .prev-item { position: relative; width: 70px; height: 70px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+  .prev-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .prev-item button { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border: 0; border-radius: 50%; background: rgba(225,29,72,.9); color: #fff; font-size: 11px; cursor: pointer; line-height: 1; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .checks label { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--txt); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 7px 11px; cursor: pointer; }
+  .checks input { width: auto; margin: 0; }
+  /* 📱 حالة الرقم + محفظة «رصيد Go» */
+  .status-box { margin-top: 10px; border-radius: 12px; padding: 11px 12px; font-size: 13px; line-height: 1.7; border: 1px solid var(--line); }
+  .status-box.ok { color: #34d399; background: rgba(16,185,129,.1); border-color: rgba(16,185,129,.3); }
+  .status-box.warn { color: var(--gold2); background: rgba(212,175,55,.08); }
+  .status-box b { color: #fff; }
+  .pay-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .pay-chip { font-size: 11.5px; font-weight: 700; color: var(--gold2); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; }
+  .sub-note { font-size: 11.5px; color: var(--mut); margin-top: 5px; }
+  /* 🔗 أزرار المشاركة الاجتماعية */
+  .share-row { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .share-btn { flex: 1 1 0; min-width: 46px; text-align: center; text-decoration: none; font-size: 11.5px; font-weight: 800; border-radius: 10px; padding: 7px 4px; border: 1px solid var(--line); color: var(--txt); background: rgba(255,255,255,.04); cursor: pointer; font-family: inherit; white-space: nowrap; }
+  .share-btn.ms { border-color: #0084ff66; color: #7cc4ff; }
+  .share-btn.fb { border-color: #1877f266; color: #8ab6ff; }
+  .share-btn.wa { border-color: #25d36666; color: #6ee7b7; }
+  .share-btn.cp { border-color: var(--line); color: var(--gold2); }
+  /* 📸 بطاقة طلب المصوّر المحترف + 🎁 شارة النشر المجاني */
+  .cam-ask { margin-top: 10px; border: 1px dashed var(--emerald); border-radius: 12px; padding: 10px 12px; background: rgba(16,185,129,.07); }
+  .cam-ask b { color: #34d399; font-size: 13.5px; }
+  .cam-note { font-size: 12px; color: var(--mut); margin-top: 4px; line-height: 1.6; }
+  .cam-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .cam-btn { flex: 1; min-width: 130px; text-align: center; text-decoration: none; font: inherit; font-size: 12.5px; font-weight: 800; border-radius: 10px; padding: 9px; border: 1px solid var(--line); color: var(--txt); background: transparent; cursor: pointer; }
+  .cam-btn.go { background: linear-gradient(135deg, var(--emerald), #059669); color: #04231a; border: 0; }
+  .free-badge { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--emerald); background: rgba(16,185,129,.12); color: #6ee7b7; border-radius: 12px; text-align: center; font-weight: 800; font-size: 13.5px; }
+  /* 🤝 «ادخل معنا» + 💳 باقات الاشتراك وموقع Go */
+  .join-cta { display: block; width: 100%; margin: 10px 0 0; padding: 16px; border: 0; border-radius: 16px; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; font-family: inherit; font-size: 16px; font-weight: 900; cursor: pointer; }
+  .join-cta:hover { filter: brightness(1.08); }
+  .subs-card { margin: 16px 0 0; padding: 14px; border: 1px solid var(--gold); border-radius: 16px; background: linear-gradient(160deg, rgba(212,175,55,.1), rgba(10,15,13,.5)); }
+  .subs-card h3 { margin: 0 0 8px; color: var(--gold2); font-size: 16px; }
+  .subs-card .free-note { color: #6ee7b7; font-size: 13px; background: rgba(16,185,129,.12); border: 1px solid var(--emerald); border-radius: 10px; padding: 8px; text-align: center; font-weight: 800; }
+  .subs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .subs-grid .p { border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; background: rgba(0,0,0,.3); }
+  .subs-grid .p b { display: block; color: var(--gold2); font-size: 16px; }
+  .subs-grid .p span { color: var(--mut); font-size: 12px; }
+  .subs-office { margin-top: 10px; font-size: 13px; color: var(--txt); }
+  .subs-office a { display: inline-block; margin-top: 8px; padding: 11px 14px; border-radius: 12px; text-decoration: none; font-weight: 900; color: #161206; background: linear-gradient(135deg, var(--gold), #b8912a); }
+  .frozen-badge { margin: 0 0 12px; padding: 12px 14px; border: 1px solid #a33; background: rgba(163,51,51,.16); color: #ffb4b4; border-radius: 12px; text-align: center; font-weight: 800; font-size: 13.5px; }
+  .req { color: #f87171; }
+  .sub { color: var(--mut); font-size: 12.5px; }
+  .jres-code { font-family: ui-monospace, monospace; font-size: 26px; font-weight: 900; letter-spacing: 2px; color: var(--gold2); margin: 8px 0; direction: ltr; text-align: center; }
+  /* 🎁 بطاقة التأكيد الأنيقة (الوضع المجاني): اسم/رقم البائع + الموقع + زرّ التوصيل */
+  .conf-card { margin-top: 14px; border: 1px solid var(--gold); border-radius: 16px; background: linear-gradient(160deg, rgba(212,175,55,.14), rgba(10,15,13,.5)); padding: 14px; }
+  .conf-card .ch { color: var(--gold2); font-weight: 900; font-size: 15px; text-align: center; margin-bottom: 10px; }
+  .conf-card .cr { font-size: 14px; margin: 6px 0; display: flex; gap: 7px; align-items: flex-start; }
+  .conf-card .cr b { color: var(--gold2); }
+  .conf-btn { display: block; text-align: center; text-decoration: none; font-weight: 800; font-size: 14px; border-radius: 12px; padding: 11px 12px; margin-top: 9px; }
+  .conf-btn.call { background: #10b981; color: #04241a; }
+  .conf-btn.map { background: rgba(255,255,255,.08); color: var(--txt); border: 1px solid var(--line); }
+  .conf-btn.home { background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; font-size: 15px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <b>🛍️ رواق المنشورات والسوق</b>
+  <a href="/">🏠 الرئيسية</a>
+</header>
+<main>
+  <div class="page-head">
+    <div class="ico">🛍️</div>
+    <h1 class="brand">رواق المنشورات والسوق</h1>
+    <div class="brand-sub">بيع وشراء بين سكان ثنية الحد — بوساطة منصة Theniet Go</div>
+  </div>
+
+  <!-- 🔍 محرك البحث الذكي الشامل عبر جميع الرواقات والأقسام -->
+  <div id="gsearch" data-scope="all"></div>
+
+  <div class="searchbar"><input id="search" type="search" placeholder="🔎 ابحث في منشورات هذا الرواق… (هاتف، أثاث، دراجة…)"></div>
+
+  <div class="filters" id="filters"></div>
+  <div class="grid" id="grid"><div class="loading">⏳ جاري تحميل المنشورات…</div></div>
+
+  <button class="owner-cta" id="openSeller" type="button">➕ انشر غرضك للبيع مجاناً</button>
+
+  <!-- 🤝 «ادخل معنا» — التسجيل الذاتي والحصول على الكود فوراً -->
+  <button class="join-cta" id="joinCta" type="button">🤝 ادخل معنا (افتح حسابك واحصل على كودك فوراً)</button>
+
+  <!-- 💳 بطاقة باقات الاشتراك وتفعيل الحساب + موقع مكتب Theniet Go -->
+  <div id="subsBox"></div>
+
+  <footer class="foot">© <span id="yr"></span> Theniet Go — خدمات إلكترونية ثنية الحد</footer>
+</main>
+
+<!-- نافذة الشراء (المشتري) -->
+<div class="overlay hide" id="mBuy">
+  <div class="modal">
+    <button class="x" data-close type="button">✕</button>
+    <h3>🛒 أعجبني — أريد الشراء</h3>
+    <div class="req-info" id="buyInfo"></div>
+    <label>الاسم</label><input id="b-n" maxlength="60" placeholder="اسمك">
+    <label>الهاتف</label><input id="b-p" type="tel" inputmode="numeric" maxlength="10" placeholder="05XXXXXXXX">
+    <label>1️⃣ طريقة الاستلام</label>
+    <div class="fill-checks" id="b-fill">
+      <label class="on" data-v="delivery"><input type="radio" name="bfill" value="delivery" checked> 🛵 توصيل لباب الدار (+100 دج)</label>
+      <label data-v="pickup"><input type="radio" name="bfill" value="pickup"> 🏪 استلام مباشر (0 دج)</label>
+    </div>
+    <label>2️⃣ طريقة الدفع والحجز</label>
+    <div class="pay-checks" id="b-pay">
+      <label class="on" data-v="go"><input type="radio" name="bpay" value="go" checked> 💳 الدفع المضمون عبر رصيد Go</label>
+      <label data-v="cash"><input type="radio" name="bpay" value="cash"> 💵 طلب عادي (دفع نقدي عند الاستلام)</label>
+    </div>
+    <label>عنوان التوصيل (عند اختيار التوصيل)</label><input id="b-addr" maxlength="160" placeholder="الحي / الشارع">
+    <label>ملاحظة (اختياري)</label><input id="b-note" maxlength="300" placeholder="متى يناسبك الاستلام؟">
+    <div class="pay-note" id="b-paynote"></div>
+    <button class="btn-g" id="b-go" type="button">📩 تأكيد الشراء</button>
+    <div class="msg2" id="b-msg"></div>
+    <div class="cd-timer hide" id="b-cd"></div>
+    <div id="b-confirm" class="hide"></div>
+    <div class="privacy" id="b-privacy">🔒 تعمل المنصة كوسيط: بياناتك ورقم البائع محفوظان لدى <b>إدارة منصة Theniet Go</b> فقط — تتولّى الإدارة التنسيق الكامل وتضمن عمولتها دون أن يظهر رقم البائع للمشتري أو رقمك للبائع.</div>
+  </div>
+</div>
+
+<!-- نافذة نشر غرض (البائع) -->
+<div class="overlay hide" id="mSell">
+  <div class="modal">
+    <button class="x" data-close type="button">✕</button>
+    <h3>➕ انشر غرضك للبيع مجاناً</h3>
+    <div class="privacy">🛡️ النشر مجاني تماماً — يراجع فريق الإدارة منشورك ويعتمده ثم ينشره. اسمك ورقمك يبقيان سريّين لدى الإدارة، ونتولّى التنسيق مع المشتري وضمان العمولة.</div>
+    <label>القسم</label>
+    <select id="s-cat">
+      <option value="phones">📱 هواتف وإلكترونيات</option>
+      <option value="vehicles">🚗 بيع سيارات ودراجات</option>
+      <option value="furniture">🛋️ أثاث ومنزل</option>
+      <option value="clothing">👕 ملابس وإكسسوارات</option>
+      <option value="misc">📦 أغراض متنوعة</option>
+    </select>
+
+    <!-- 🚗 حقول قسم «بيع سيارات ودراجات» — تظهر فقط عند اختيار القسم -->
+    <div id="s-veh" class="hide">
+      <label>النوع الفرعي</label>
+      <select id="s-sub">
+        <option value="car">🚗 سيارة</option>
+        <option value="moto">🏍️ دراجة نارية</option>
+        <option value="bike">🚲 دراجة هوائية</option>
+      </select>
+      <div id="s-motor">
+        <div class="row2">
+          <div><label>السنة</label><input id="s-year" type="number" min="1950" max="2100" placeholder="مثال: 2018"></div>
+          <div><label>نوع الوقود</label><select id="s-fuel"><option value="petrol">⛽ بنزين</option><option value="diesel">🛢 مازوت</option></select></div>
+        </div>
+        <div class="row2">
+          <div><label>الكيلومتراج (كم)</label><input id="s-km" type="number" min="0" placeholder="مثال: 120000"></div>
+          <div><label>حالة الهيكل والضربات</label><input id="s-body" maxlength="200" placeholder="شا فيها ضرابي / السبيغة"></div>
+        </div>
+      </div>
+      <div id="s-bike" class="hide">
+        <div class="row2">
+          <div><label>مقاس العجلات</label><input id="s-bsize" maxlength="40" placeholder="مثال: 26 بوصة"></div>
+          <div><label>نوع الدراجة</label><input id="s-btype" maxlength="60" placeholder="مثال: جبلية / مدينة"></div>
+        </div>
+      </div>
+      <label>🤝 شحال عطاولو فيها (أعلى سومة وصلتك — اختياري)</label>
+      <input id="s-askprev" type="number" min="0" placeholder="اختياري">
+    </div>
+
+    <label>عنوان الغرض</label><input id="s-title" maxlength="120" placeholder="مثال: هاتف Samsung A54 نظيف">
+    <label>الحالة</label>
+    <select id="s-cond">
+      <option value="used">♻️ مستعمل نظيف</option>
+      <option value="new">✨ جديد</option>
+    </select>
+    <label>التفاصيل (اختياري)</label><textarea id="s-details" maxlength="1000" placeholder="وصف الغرض: الحالة، المدة، ملاحظات…"></textarea>
+
+    <label>📸 صور الغرض من الهاتف (من 1 إلى 4 صور كحدّ أقصى)</label>
+    <label class="upload" for="s-imgs">📷 رفع / تصوير صور الغرض — ضغط ومعاينة تلقائية</label>
+    <input id="s-imgs" type="file" accept="image/*" multiple capture="environment" class="hide">
+    <div class="prev" id="s-prev"></div>
+
+    <!-- 📸 ما عندكش صور احترافية؟ اطلب مصوّر Theniet Go -->
+    <div class="cam-ask">
+      <b>📸 ما عندكش صور احترافية؟</b>
+      <div class="cam-note">اطلب مصوّر Theniet Go يجيك يصورلك بضاعتك احترافياً في عين المكان.</div>
+      <div class="cam-actions">
+        <a class="cam-btn" id="cam-call" href="#" style="display:none">📞 اتصال بالمصوّر</a>
+        <button class="cam-btn go" id="cam-req" type="button">📩 إرسال طلب تصوير فوري</button>
+      </div>
+    </div>
+
+    <div class="row2">
+      <div><label>السعر (دج)</label><input id="s-price" type="number" min="0" placeholder="مثال: 15000"></div>
+      <div>
+        <label>خيار السعر</label>
+        <div class="checks" style="margin-top:6px"><label><input type="checkbox" id="s-talk">💬 السعر عند التحدث</label></div>
+      </div>
+    </div>
+    <label>اسمك</label><input id="s-name" maxlength="60" placeholder="اسمك">
+    <label>رقم هاتفك (سري — للإدارة فقط)</label><input id="s-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="05XXXXXXXX">
+    <label>📍 مكان الاستلام — الشارع والحي (اختياري)</label><input id="s-street" maxlength="160" placeholder="مثال: حي 20 أوت — ثنية الحد">
+    <button type="button" id="s-gps" style="width:100%;margin-top:8px;padding:11px;border:0;border-radius:12px;font-weight:800;cursor:pointer;background:#253044;color:#eef2f8">📍 تثبيت مكان الاستلام على الخريطة (GPS)</button>
+    <div class="msg2" id="s-gps-state" style="margin-top:6px"></div>
+    <div id="s-status" class="status-box hide"></div>
+    <button class="btn-g" id="s-go" type="button">📤 إرسال المنشور للاعتماد</button>
+    <div class="msg2" id="s-msg"></div>
+  </div>
+</div>
+
+<!-- 🤝 نافذة «ادخل معنا» — التسجيل الذاتي وإصدار الكود فوراً -->
+<div class="overlay hide" id="joinModal">
+  <div class="modal">
+    <button class="x" data-close type="button">✕</button>
+    <h3>🤝 ادخل معنا — أنشئ حسابك واحصل على كودك فوراً</h3>
+    <div class="sub" style="margin-bottom:6px">اختر نوع نشاطك، واملأ البيانات، ويصدر لك كودك فوراً حسب تخصصك.</div>
+    <form id="jForm">
+      <label>نوع النشاط <span class="req">*</span></label>
+      <select id="jKind"><option value="">— اختر نوع نشاطك —</option></select>
+
+      <label>الاسم واللقب <span class="req">*</span></label>
+      <input id="jName" maxlength="80" placeholder="مثال: محمد بن علي">
+
+      <label>رقم الهاتف <span class="req">*</span></label>
+      <input id="jPhone" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
+
+      <label>الحي / المدينة <span class="req">*</span></label>
+      <input id="jArea" maxlength="80" placeholder="مثال: حي 20 أوت — ثنية الحد">
+
+      <label>اسم الشارع (اختياري)</label>
+      <input id="jStreet" maxlength="160" placeholder="اسم الشارع">
+
+      <div id="jSpecWrap" class="hide">
+        <label>تخصص المحل <span class="req">*</span></label>
+        <select id="jSpec"></select>
+      </div>
+
+      <div id="jGpsWrap" class="hide">
+        <button class="cam-btn" type="button" id="jGpsBtn">📍 تثبيت موقعي على الخريطة (GPS)</button>
+        <div class="sub" id="jGpsState" style="margin-top:6px">لم يُلتقط الموقع بعد.</div>
+      </div>
+
+      <label>ملاحظة (اختياري)</label>
+      <input id="jNote" maxlength="200" placeholder="أي تفاصيل إضافية">
+
+      <button class="btn-g" type="button" id="jSend">📤 أنشئ حسابي وأصدر كودي فوراً</button>
+      <div class="msg2" id="jMsg"></div>
+    </form>
+    <div class="hide" id="jResult">
+      <div class="req-info" style="text-align:center;margin-top:10px">✅ تم إنشاء حسابك — كودك الفوري:</div>
+      <div class="jres-code" id="jCodeRes">—</div>
+      <div class="sub" id="jResInfo" style="text-align:center"></div>
+      <a class="btn-g" id="jEnter" href="/partner#self" style="display:block;text-align:center;text-decoration:none;margin-top:10px">🚀 الدخول لحسابي الآن</a>
+    </div>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const byId = id => POSTS.find(p => p.id === Number(id));
+const imgSrc = x => /^https?:/i.test(x) ? x : ('/api/photo-market?fid=' + encodeURIComponent(x));
+
+// 🔗 أزرار المشاركة الاجتماعية الفورية + نسخ الرابط المباشر
+const absUrl = u => { try { return new URL(u, location.origin).href; } catch { return location.origin + u; } };
+function shareRowHTML(title, url) {
+  const full = absUrl(url), u = encodeURIComponent(full), t = encodeURIComponent(title + '\n' + full);
+  return `<div class="share-row">
+    <a class="share-btn ms" href="https://www.facebook.com/dialog/send?app_id=291494419107518&link=${u}&redirect_uri=${u}" target="_blank" rel="noopener">💬 ماسنجر</a>
+    <a class="share-btn fb" href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener">📘 فيسبوك</a>
+    <a class="share-btn wa" href="https://wa.me/?text=${t}" target="_blank" rel="noopener">📲 واتساب</a>
+    <button class="share-btn cp" type="button" data-copy="${esc(full)}">🔗 نسخ الرابط</button>
+  </div>`;
+}
+function bindShareCopy(root) {
+  root.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+    const u = b.dataset.copy;
+    const done = () => { b.textContent = '✅ تم النسخ'; setTimeout(() => { b.textContent = '🔗 نسخ الرابط'; }, 1500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(u).then(done, () => prompt('انسخ الرابط:', u));
+    else prompt('انسخ الرابط:', u);
+  });
+}
+
+// أقسام السوق
+const CATS = [
+  { k: '',          label: 'الكل' },
+  { k: 'phones',    label: '📱 هواتف وإلكترونيات' },
+  { k: 'vehicles',  label: '🚗 بيع سيارات ودراجات' },
+  { k: 'furniture', label: '🛋️ أثاث ومنزل' },
+  { k: 'clothing',  label: '👕 ملابس وإكسسوارات' },
+  { k: 'misc',      label: '📦 أغراض متنوعة' }
+];
+const FALLBACK_ICON = { phones:'📱', furniture:'🛋️', vehicles:'🚗', clothing:'👕', misc:'🛍️' };
+// أمثلة توضيحية ديناميكية حسب الفئة (placeholders)
+const CAT_UI = {
+  phones:    { title: 'مثال: هاتف Samsung A54 نظيف',            details: 'الماركة، الذاكرة، حالة الشاشة، مدة الاستعمال…',  price: 'مثال: 42000' },
+  vehicles:  { title: 'مثال: سيارة Renault Clio 2018',          details: 'الحالة العامة، الصيانة، ملاحظات…',              price: 'سومة البيع (دج)' },
+  furniture: { title: 'مثال: طقم صالون 7 مقاعد',                details: 'النوع، اللون، الحالة، الأبعاد…',                price: 'مثال: 35000' },
+  clothing:  { title: 'مثال: جاكيت شتوي مقاس L',                details: 'المقاس، اللون، الحالة…',                        price: 'مثال: 4500' },
+  misc:      { title: 'مثال: غرض للبيع',                        details: 'وصف الغرض…',                                    price: 'مثال: 3000' }
+};
+const FUEL_AR = { petrol: '⛽ بنزين', diesel: '🛢 مازوت' };
+const SUB_AR = { car: '🚗 سيارة', moto: '🏍️ دراجة نارية', bike: '🚲 دراجة هوائية' };
+
+let POSTS = [], FILTER = '', Q = '';
+document.getElementById('yr').textContent = new Date().getFullYear();
+
+// ---------- الفلترة والبحث ----------
+document.getElementById('filters').innerHTML = CATS.map(x =>
+  `<button type="button" class="fbtn${x.k === FILTER ? ' on' : ''}" data-k="${x.k}">${x.label}</button>`).join('');
+document.getElementById('filters').addEventListener('click', e => {
+  const b = e.target.closest('.fbtn'); if (!b) return;
+  FILTER = b.dataset.k;
+  document.querySelectorAll('.fbtn').forEach(x => x.classList.toggle('on', x === b));
+  renderGrid();
+});
+document.getElementById('search').addEventListener('input', e => { Q = e.target.value.trim().toLowerCase(); renderGrid(); });
+
+// ---------- تحميل المنشورات ----------
+async function loadMarket() {
+  const grid = document.getElementById('grid');
+  try {
+    const d = await api('market');
+    POSTS = d.posts || [];
+    renderGrid();
+  } catch (e) { grid.innerHTML = `<div class="loading">❌ ${esc(e.message)}</div>`; }
+}
+
+function galleryHTML(p) {
+  const imgs = p.images || [];
+  const cat = `<span class="cat-tag">${esc(p.category_ar || '')}</span>`;
+  const cond = `<span class="cond-tag">${p.item_condition === 'new' ? '✨ جديد' : '♻️ مستعمل نظيف'}</span>`;
+  if (!imgs.length) return `<div class="gallery"><div class="g-ph">${FALLBACK_ICON[p.category] || '🛍️'}</div>${cond}${cat}</div>`;
+  return `<div class="gallery" data-id="${p.id}" data-i="0">
+    <img class="g-img" src="${esc(imgSrc(imgs[0]))}" alt="${esc(p.title)}" loading="lazy">
+    ${imgs.length > 1 ? `<button class="g-nav g-prev" type="button">‹</button><button class="g-nav g-next" type="button">›</button><div class="g-count"><span class="g-cur">1</span>/${imgs.length}</div>` : ''}
+    ${cond}${cat}
+  </div>`;
+}
+
+function specLine(p) {
+  if (p.category !== 'vehicles' || !p.sub_kind) return '';
+  let s = SUB_AR[p.sub_kind] || '';
+  if (p.sub_kind === 'bike') {
+    if (p.bike_size) s += ' · مقاس ' + p.bike_size;
+    if (p.bike_type) s += ' · ' + p.bike_type;
+  } else {
+    if (p.car_year) s += ' · سنة ' + p.car_year;
+    if (p.fuel) s += ' · ' + (FUEL_AR[p.fuel] || p.fuel);
+    if (p.mileage_km != null) s += ' · ' + p.mileage_km + ' كم';
+    if (p.body_state) s += ' · ' + p.body_state;
+  }
+  const ask = p.asking_prev ? `<div class="details3">🤝 عطاولو فيها: ${esc(p.asking_prev)} دج</div>` : '';
+  return `<div class="details3">🚗 ${esc(s)}</div>${ask}`;
+}
+
+function cardHTML(p) {
+  const price = (p.price_on_talk || !p.price)
+    ? `<div class="price talk">💬 السعر عند التحدث</div>`
+    : `<div class="price">${esc(p.price)} دج</div>`;
+  const soldBand = p.sold ? `<div class="sold-band">🏷️ تم البيع عبر منصة Theniet Go</div>` : '';
+  const actions = p.sold ? '' : `<button class="buy-btn" type="button" data-buy="${p.id}">🛒 أعجبني — أريد الشراء</button>
+      <button class="owner-sold-btn" type="button" data-sold="${p.id}">✅ تم البيع (تباعت) — لصاحب المنشور</button>`;
+  return `<article class="card3${p.sold ? ' sold' : ''}" id="p-${p.id}">
+    ${soldBand}
+    ${galleryHTML(p)}
+    <div class="body3">
+      <div class="top3"><b>${esc(p.title)}</b><span class="ref">${esc(p.ref)}</span></div>
+      <div class="trust">🛡️ عبر منصة Theniet Go — رقم البائع محمي لدى الإدارة والبيع مضمون</div>
+      ${specLine(p)}
+      ${p.details ? `<div class="details3">${esc(p.details)}</div>` : ''}
+      ${price}
+      ${shareRowHTML('🛍️ ' + p.title, '/market#p-' + p.id)}
+      ${actions}
+    </div>
+  </article>`;
+}
+
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  let list = FILTER ? POSTS.filter(p => p.category === FILTER) : POSTS;
+  if (Q) list = list.filter(p => (p.title || '').toLowerCase().includes(Q) || (p.details || '').toLowerCase().includes(Q));
+  if (!list.length) { grid.innerHTML = `<div class="loading">لا توجد منشورات معتمدة مطابقة حالياً.</div>`; return; }
+  grid.innerHTML = list.map(cardHTML).join('');
+  bindShareCopy(grid);
+  focusHash();
+}
+
+// 🎯 فتح المنشور المشارَك مباشرة (من رابط المشاركة #p-ID)
+function focusHash() {
+  const m = /^#p-(\d+)$/.exec(location.hash || ''); if (!m) return;
+  const el = document.getElementById('p-' + m[1]); if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.style.transition = 'box-shadow .4s';
+  el.style.boxShadow = '0 0 0 3px var(--gold)';
+  setTimeout(() => { el.style.boxShadow = ''; }, 2400);
+}
+
+// ---------- معرض الصور (تنقّل) ----------
+document.getElementById('grid').addEventListener('click', e => {
+  const nav = e.target.closest('.g-nav');
+  if (nav) {
+    const g = nav.closest('.gallery'), p = byId(g.dataset.id); if (!p) return;
+    const all = p.images || []; const n = all.length; if (!n) return;
+    const i = (Number(g.dataset.i) + (nav.classList.contains('g-next') ? 1 : -1) + n) % n;
+    g.dataset.i = i; g.querySelector('.g-img').src = imgSrc(all[i]); g.querySelector('.g-cur').textContent = i + 1;
+    return;
+  }
+  const bb = e.target.closest('[data-buy]');
+  if (bb) return openBuy(Number(bb.dataset.buy));
+  const sb = e.target.closest('[data-sold]');
+  if (sb) markSold(Number(sb.dataset.sold));
+});
+
+// 🏷️ صاحب المنشور يعلّم غرضه «✅ تم البيع (تباعت)» — يُتحقّق من رقمه السري لدى الإدارة
+async function markSold(id) {
+  const p = byId(id); if (!p) return;
+  if (p.sold) { alert('ℹ️ هذا المنشور معلَّم مسبقاً: ✅ تم البيع (تباعت).'); return; }
+  const phone = prompt('🔐 لتأكيد «تم البيع (تباعت)» أدخل رقم هاتفك السري الذي نشرت به الغرض (يبقى سرياً ولا يظهر لأحد):');
+  if (!phone) return;
+  try {
+    await api('market/mark-sold', { json: { post_id: id, phone } });
+    p.sold = 1; renderGrid();
+    alert('✅ تباعت! ظهر شريط «🏷️ تم البيع عبر منصة Theniet Go» واختفى زرّ الشراء حتى لا يتصل بك الزبائن.');
+  } catch (e) { alert('❌ ' + e.message); }
+}
+
+// ---------- رفع الصور من الهاتف + ضغط + معاينة ----------
+const pendingImgs = [];
+function renderPrev(prevId, store) {
+  const box = document.getElementById(prevId); box.innerHTML = '';
+  store.forEach((b, i) => {
+    const item = document.createElement('div'); item.className = 'prev-item';
+    const img = document.createElement('img'); img.src = URL.createObjectURL(b);
+    const rm = document.createElement('button'); rm.type = 'button'; rm.textContent = '✕';
+    rm.onclick = () => { store.splice(i, 1); renderPrev(prevId, store); };
+    item.append(img, rm); box.append(item);
+  });
+}
+document.getElementById('s-imgs').onchange = async e => {
+  const inp = e.target;
+  for (const f of [...inp.files]) { if (pendingImgs.length >= 4) break; try { pendingImgs.push(await compressImage(f)); } catch { } }
+  inp.value = ''; renderPrev('s-prev', pendingImgs);
+};
+
+// ---------- نافذة الشراء الذكية: استلام/توصيل + الدفع برصيد Go أو نقداً بمهلة ----------
+let buyPid = null, buyCdTimer = null, buyHasPrice = true;
+const buyFillBox = document.getElementById('b-fill');
+const buyPayBox = document.getElementById('b-pay');
+const bFillMode = () => (buyFillBox.querySelector('input:checked') || {}).value || 'delivery';
+const bPayMode = () => (buyPayBox.querySelector('input:checked') || {}).value || 'go';
+function syncBuyPayUI() {
+  [buyFillBox, buyPayBox].forEach(bx => bx.querySelectorAll('label').forEach(l => l.classList.toggle('on', l.querySelector('input').checked)));
+  const del = bFillMode() === 'delivery', pay = bPayMode();
+  document.getElementById('b-go').textContent = pay === 'go' ? '📩 تأكيد الشراء — الدفع من رصيد Go' : '📩 تأكيد الشراء العادي (نقداً)';
+  document.getElementById('b-paynote').textContent = pay === 'go'
+    ? (del ? '✅ سيُخصم ثمن الغرض + التوصيل فوراً من رصيد Go وتُنشأ طلبية توصيل تلقائية لباب منزلك، ويبقى الغرض محجوزاً باسمك نهائياً.'
+           : '✅ سيُخصم ثمن الغرض فوراً من رصيد Go ويُحفظ باسمك نهائياً، وتستلمه مباشرة.')
+    : '⏳ سيُحجز لك الغرض بمهلة زمنية يحدّدها البائع، ويُلغى الحجز تلقائياً إن لم تحضر في الوقت المحدّد.';
+}
+buyFillBox.addEventListener('change', syncBuyPayUI);
+buyPayBox.addEventListener('change', syncBuyPayUI);
+function buyStartCountdown(until) {
+  const box = document.getElementById('b-cd');
+  if (!until) { box.className = 'cd-timer hide'; return; }
+  box.className = 'cd-timer';
+  const tick = () => {
+    const left = Math.max(0, until - Math.floor(Date.now() / 1000));
+    box.innerHTML = left > 0 ? `⏳ مهلة الحجز: ${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`
+      : '⌛ انتهت مهلة الحجز — أُلغي الحجز تلقائياً وتحرّر الغرض لمشترٍ آخر.';
+    box.style.color = left > 0 ? '' : '#f87171';
+    if (left <= 0 && buyCdTimer) { clearInterval(buyCdTimer); buyCdTimer = null; }
+  };
+  if (buyCdTimer) clearInterval(buyCdTimer);
+  tick(); buyCdTimer = setInterval(tick, 1000);
+}
+function openBuy(id) {
+  const p = byId(id); if (!p) return;
+  buyPid = id;
+  buyHasPrice = !(p.price_on_talk || !p.price || Math.floor(Number(p.price)) <= 0);
+  document.getElementById('buyInfo').innerHTML =
+    `<b>${esc(p.title)}</b> — <span class="ref">${esc(p.ref)}</span><br>` +
+    `${esc(p.category_ar || '')} · ${p.item_condition === 'new' ? '✨ جديد' : '♻️ مستعمل نظيف'}` +
+    `<br>${buyHasPrice ? '💰 ' + esc(p.price) + ' دج' : '💰 السعر عند التحدث'}` +
+    `<br>🛡️ البيع مضمون عبر منصة Theniet Go`;
+  const m = document.getElementById('b-msg'); m.className = 'msg2'; m.textContent = '';
+  const cf = document.getElementById('b-confirm'); cf.className = 'hide'; cf.innerHTML = '';
+  const cd = document.getElementById('b-cd'); cd.className = 'cd-timer hide'; cd.textContent = ''; cd.style.color = '';
+  if (buyCdTimer) { clearInterval(buyCdTimer); buyCdTimer = null; }
+  // 💳 الدفع برصيد Go يتطلّب سعراً محدّداً — يُعطَّل عند «السعر عند التحدث»
+  const goIn = buyPayBox.querySelector('input[value="go"]');
+  const cashIn = buyPayBox.querySelector('input[value="cash"]');
+  if (!buyHasPrice) { goIn.checked = false; cashIn.checked = true; goIn.closest('label').classList.add('dis'); }
+  else { goIn.checked = true; cashIn.checked = false; goIn.closest('label').classList.remove('dis'); }
+  document.getElementById('b-go').disabled = false;
+  syncBuyPayUI();
+  document.getElementById('mBuy').classList.remove('hide');
+}
+// 🎁 بطاقة التأكيد الأنيقة (الوضع المجاني): اسم/رقم البائع + الموقع + زرّ التوصيل لباب المنزل
+function buyConfirmCard(seller, itemTitle) {
+  seller = seller || {};
+  const phone = String(seller.phone || '').replace(/[^\d+]/g, '');
+  const street = String(seller.street || '').trim() || 'ثنية الحد';
+  const hasGps = seller.lat != null && seller.lng != null;
+  const mapLink = hasGps ? `https://www.google.com/maps/dir/?api=1&destination=${seller.lat},${seller.lng}&travelmode=driving` : '';
+  const orderUrl = '/order.html?shop=' + encodeURIComponent((seller.name || 'البائع') + ' — ' + street) +
+    (hasGps ? '&pickup_lat=' + encodeURIComponent(seller.lat) + '&pickup_lng=' + encodeURIComponent(seller.lng) : '') +
+    '&item=' + encodeURIComponent(itemTitle || '');
+  let h = '<div class="conf-card"><div class="ch">✅ تم إرسال طلبك — تواصل مباشر مع البائع</div>';
+  h += '<div class="cr">👤 <b>' + esc(seller.name || 'البائع') + '</b></div>';
+  if (phone) h += '<a class="conf-btn call" href="tel:' + esc(phone) + '">📞 اتصال مباشر بالبائع: ' + esc(phone) + '</a>';
+  h += '<div class="cr">📍 ' + esc(street) + '</div>';
+  if (mapLink) h += '<a class="conf-btn map" href="' + esc(mapLink) + '" target="_blank" rel="noopener">🧭 موقع البائع على الخريطة (Google Maps)</a>';
+  h += '<a class="conf-btn home" href="' + esc(orderUrl) + '">🛵 هل تريد توصيلها لباب منزلك؟ اطلب التوصيل عبر Theniet Go الآن!</a>';
+  h += '</div>';
+  return h;
+}
+document.getElementById('b-go').onclick = async () => {
+  const m = document.getElementById('b-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الإرسال…';
+  const btn = document.getElementById('b-go'); btn.disabled = true;
+  const clearF = () => ['b-n', 'b-p', 'b-addr', 'b-note'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
+  try {
+    const fulfillment = bFillMode(), pay_mode = bPayMode();
+    const name = document.getElementById('b-n').value.trim();
+    const phone = document.getElementById('b-p').value.trim();
+    const address = document.getElementById('b-addr').value.trim();
+    if (name.length < 2) throw new Error('اكتب اسمك ولقبك');
+    if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, ''))) throw new Error('اكتب رقم هاتف صحيح (05XXXXXXXX)');
+    if (fulfillment === 'delivery' && address.length < 3) throw new Error('اكتب الحي/العنوان للتوصيل');
+    const title = byId(buyPid) ? byId(buyPid).title : 'الغرض';
+    const d = await api('market/order', { json: {
+      post_id: buyPid, name, phone, address, note: document.getElementById('b-note').value, fulfillment, pay_mode
+    } });
+    const cf = document.getElementById('b-confirm');
+    const total = Math.round((d.amount || 0) + (d.delivery_fee || 0));
+    const payTxt = d.amount > 0 ? `${total} دج` : (d.delivery_fee > 0 ? `السعر عند التحدث + ${d.delivery_fee} دج توصيل` : 'السعر عند التحدث');
+    if (pay_mode === 'go') {
+      // 💳 الدفع المضمون: خُصم من رصيد Go وحُفظ الغرض باسم الزبون نهائياً
+      m.className = 'msg2 ok';
+      m.textContent = `✅ تم دفع ثمن «${title}» عبر رصيد Go وحفظ الغرض باسمك نهائياً.` +
+        (d.delivery_order_code ? `\n🛵 طلبية توصيل تلقائية ${d.delivery_order_code} في الطريق إليك.`
+                               : '\n🏦 مسجّل لك مبلغ في عهدة مقر Theniet Go (ماتن) — تفضّل باستلامه من البائع.');
+      if (d.routing === 'free' && d.seller) { cf.className = ''; cf.innerHTML = buyConfirmCard(d.seller, title); }
+      clearF();
+    } else if (d.routing === 'free' && d.seller) {
+      // 🎁 الوضع المجاني: نكشف بيانات البائع للزبون في بطاقة أنيقة + زرّ التوصيل لباب المنزل
+      m.className = 'msg2 ok';
+      m.textContent = `✅ تم إرسال طلبك على «${title}» — وُجّه مباشرة للبائع.` + '\n📦 ' + (fulfillment === 'pickup' ? 'استلام مباشر.' : 'توصيل لباب الدار.') +
+        `\n💵 طلب عادي (نقداً): ${payTxt} عند الاستلام — مهلة الحجز ${d.hold_minutes || 30} دقيقة، ويُلغى الحجز تلقائياً إن لم تحضر.`;
+      cf.className = ''; cf.innerHTML = buyConfirmCard(d.seller, title);
+      buyStartCountdown(Number(d.hold_until) || 0); clearF(); btn.disabled = false;
+    } else if (pay_mode === 'cash') {
+      m.className = 'msg2 ok';
+      m.textContent = `✅ تم حجز «${title}» باسمك (طلب عادي نقداً).` +
+        `\n💵 المبلغ عند الاستلام: ${payTxt} — مهلة الحجز ${d.hold_minutes || 30} دقيقة.` +
+        '\n⏳ يُلغى الحجز تلقائياً إن لم تحضر في الوقت المحدّد — 📩 وسيتواصل معك فريق المنصة للتأكيد.';
+      buyStartCountdown(Number(d.hold_until) || 0); clearF(); btn.disabled = false;
+    } else {
+      // 💳 الوضع المدفوع: تبقى أرقام البائعين محمية لدى الإدارة كالمعتاد
+      m.className = 'msg2 ok';
+      m.textContent = `✅ تم إرسال طلبك على الغرض ${d.ref} سريّاً إلى إدارة المنصة — ستتصل بك لتأكيد الشراء والتسليم.`;
+      clearF();
+    }
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; btn.disabled = false; }
+};
+
+// ---------- نافذة نشر غرض (البائع) ----------
+document.getElementById('openSeller').onclick = () => {
+  const m = document.getElementById('s-msg'); m.className = 'msg2'; m.textContent = '';
+  document.getElementById('mSell').classList.remove('hide');
+};
+
+// أمثلة/حقول ديناميكية حسب الفئة + إظهار حقول قسم السيارات والدراجات
+const $id = i => document.getElementById(i);
+function applyCatUI() {
+  const c = $id('s-cat').value, u = CAT_UI[c] || CAT_UI.misc;
+  $id('s-title').placeholder = u.title;
+  $id('s-details').placeholder = u.details;
+  $id('s-price').placeholder = u.price;
+  $id('s-veh').classList.toggle('hide', c !== 'vehicles');
+  applySubUI();
+}
+function applySubUI() {
+  const isBike = $id('s-sub').value === 'bike';
+  $id('s-motor').classList.toggle('hide', isBike);
+  $id('s-bike').classList.toggle('hide', !isBike);
+}
+$id('s-cat').addEventListener('change', applyCatUI);
+$id('s-sub').addEventListener('change', applySubUI);
+applyCatUI();
+
+// 📱 الفحص الآلي للرقم + محفظة «رصيد Go» (يُفحص بمجرد إدخال رقم الهاتف)
+let PH_STATUS = null;
+function renderStatus(a) {
+  PH_STATUS = a;
+  const box = $id('s-status'); box.classList.remove('hide');
+  if (a.is_active) {
+    box.className = 'status-box ok';
+    box.innerHTML = `✅ <b>اشتراكك نشط</b> — باقي ${a.free_left_days} يوم — النشر مفتوح مجاناً.`;
+    return;
+  }
+  box.className = 'status-box warn';
+  const enough = a.available_dzd >= a.publish_fee;
+  box.innerHTML = `⌛ انتهى أسبوعك التجريبي المجاني.<br>💰 رصيد محفظة «رصيد Go»: <b>${a.available_dzd} دج</b>` +
+    (enough
+      ? `<div class="sub-note">يمكنك النشر الآن — سيُخصم ${a.publish_fee} دج تلقائياً من رصيد Go عند الإرسال.</div>`
+      : `<div class="sub-note" style="color:#f87171">رصيدك غير كافٍ لرسوم النشر (${a.publish_fee} دج) — اشحن رصيدك.</div>`) +
+    `<div class="pay-row">` +
+    `<span class="pay-chip">⚡ خصم ${a.publish_fee} دج تلقائياً من رصيد Go</span>` +
+    `<span class="pay-chip">👑 تفعيل اشتراك شهري (${a.vip_month_price} دج)</span>` +
+    `<span class="pay-chip">💳 الدفع عبر BaridiMob / نقداً للإدارة</span>` +
+    `</div>`;
+}
+async function checkPhone() {
+  const phone = $id('s-phone').value.trim();
+  const box = $id('s-status');
+  if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, ''))) { box.classList.add('hide'); PH_STATUS = null; return; }
+  try { renderStatus(await api('phone-status', { json: { phone } })); } catch { }
+}
+$id('s-phone').addEventListener('blur', checkPhone);
+$id('s-phone').addEventListener('change', checkPhone);
+
+// 📍 التقاط موقع الاستلام (GPS) لمنشورات السوق — يظهر للزبون في الوضع المجاني
+let SELL_GPS = null;
+$id('s-gps').onclick = () => {
+  const st = $id('s-gps-state');
+  if (!navigator.geolocation) { st.className = 'msg2 err'; st.textContent = '❌ المتصفح لا يدعم تحديد الموقع'; return; }
+  st.className = 'msg2'; st.textContent = '⏳ جارٍ تحديد موقعك…';
+  navigator.geolocation.getCurrentPosition(
+    p => { SELL_GPS = { lat: p.coords.latitude, lng: p.coords.longitude }; st.className = 'msg2 ok'; st.textContent = `✅ تم تثبيت موقع الاستلام (${SELL_GPS.lat.toFixed(5)}, ${SELL_GPS.lng.toFixed(5)})`; },
+    () => { st.className = 'msg2 err'; st.textContent = '❌ تعذّر تحديد الموقع — اسمح للمتصفح بالوصول إلى موقعك'; },
+    { enableHighAccuracy: true, timeout: 12000 }
+  );
+};
+
+document.getElementById('s-go').onclick = async () => {
+  const m = document.getElementById('s-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الإرسال…';
+  const btn = document.getElementById('s-go'); btn.disabled = true;
+  try {
+    if (!pendingImgs.length) throw new Error('أضف صورة واحدة على الأقل للغرض (من 1 إلى 4 صور)');
+    const cat = $id('s-cat').value;
+    const fd = new FormData();
+    fd.append('category', cat);
+    fd.append('title', $id('s-title').value);
+    fd.append('item_condition', $id('s-cond').value);
+    fd.append('details', $id('s-details').value);
+    fd.append('price', $id('s-price').value);
+    fd.append('price_on_talk', $id('s-talk').checked ? '1' : '0');
+    fd.append('seller_name', $id('s-name').value);
+    fd.append('seller_phone', $id('s-phone').value);
+    const placeStreet = $id('s-street').value.trim();
+    if (placeStreet) fd.append('place_street', placeStreet);
+    if (SELL_GPS) { fd.append('place_lat', SELL_GPS.lat); fd.append('place_lng', SELL_GPS.lng); }
+    if (cat === 'vehicles') {
+      fd.append('sub_kind', $id('s-sub').value);
+      fd.append('asking_prev', $id('s-askprev').value);
+      if ($id('s-sub').value !== 'bike') {
+        fd.append('car_year', $id('s-year').value);
+        fd.append('fuel', $id('s-fuel').value);
+        fd.append('mileage_km', $id('s-km').value);
+        fd.append('body_state', $id('s-body').value);
+      } else {
+        fd.append('bike_size', $id('s-bsize').value);
+        fd.append('bike_type', $id('s-btype').value);
+      }
+    }
+    pendingImgs.forEach(b => fd.append('imgs', b, 'market.jpg'));
+    const d = await api('market/submit', { body: fd });
+    m.className = 'msg2 ok';
+    m.textContent = `✅ تم استلام منشورك برقم ${d.ref} — سيُراجع من طرف الإدارة ويُنشر بعد الاعتماد.` +
+      (d.gate && d.gate.mode === 'paid' ? ` (خُصم ${d.gate.charged_dzd} دج من رصيد Go)` : '') +
+      (d.gate && d.gate.mode === 'free' ? ` 🎁 النشر مجاني حالياً — لم يُخصم أي دينار من رصيدك (هدية من إدارة Theniet Go).` : '');
+    ['s-title','s-details','s-price','s-name','s-phone','s-year','s-km','s-body','s-bsize','s-btype','s-askprev','s-street'].forEach(i => { const el = $id(i); if (el) el.value = ''; });
+    $id('s-talk').checked = false;
+    SELL_GPS = null; $id('s-gps-state').className = 'msg2'; $id('s-gps-state').textContent = '';
+    $id('s-status').classList.add('hide'); PH_STATUS = null;
+    pendingImgs.length = 0; renderPrev('s-prev', pendingImgs);
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+  btn.disabled = false;
+};
+
+// ---------- إغلاق النوافذ ----------
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.overlay').classList.add('hide'));
+document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.add('hide'); }));
+
+// ---------- 🎁 شارة النشر المجاني (من إعدادات الإدارة) ----------
+let FREE_MODE = 0, FREE_SECTIONS = 'all';
+const isFreeHere = s => FREE_MODE ? (!FREE_SECTIONS || FREE_SECTIONS === 'all' || String(FREE_SECTIONS).split(',').map(x => x.trim()).includes(s)) : false;
+(async () => {
+  try {
+    const d = await fetch('/api/config').then(r => r.json());
+    FREE_MODE = d.settings && d.settings.free_mode ? 1 : 0;
+    FREE_SECTIONS = (d.settings && d.settings.free_sections) || 'all';
+    if (isFreeHere('market')) {
+      const b = document.createElement('div');
+      b.className = 'free-badge';
+      b.textContent = '🎁 النشر مجاني حالياً هدية من إدارة Theniet Go';
+      document.querySelector('main').insertBefore(b, document.querySelector('.page-head'));
+      // 🎁 في الوضع المجاني يُكشف رقم وموقع البائع للزبون بعد إرسال الطلب مباشرة
+      const pv = document.getElementById('b-privacy');
+      if (pv) pv.innerHTML = '🎁 <b>الوضع المجاني مُفعّل:</b> بمجرد إرسال طلبك تظهر لك بيانات البائع (الاسم + رقم الهاتف للاتصال المباشر + موقع المحل على الخريطة) لتتوجّه إليه بنفسك — ويمكنك طلب التوصيل لباب منزلك عبر Theniet Go.';
+    }
+  } catch { }
+})();
+
+// ---------- 📸 طلب مصوّر محترف للبضاعة ----------
+async function askCameraman(source) {
+  let cam = null;
+  try { cam = (await fetch('/api/cameraman').then(r => r.json())).cameraman; } catch { }
+  if (!cam) { alert('⚠️ لا يوجد مصوّر معتمد حالياً — تواصل مع إدارة Theniet Go.'); return; }
+  if (!confirm(`📸 المصوّر المعتمد: ${cam.name}\n📞 ${cam.phone}\n\nإرسال طلب تصوير فوري؟ (يُرسل موقعك واسم الشارع ورقمك للمصوّر والإدارة)`)) return;
+  const street = prompt('اكتب اسم الشارع والحي في ثنية الحد:') || '';
+  const phone = $id('s-phone').value.trim() || prompt('اكتب رقم هاتفك للتواصل:') || '';
+  if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, ''))) { alert('❌ رقم هاتف غير صالح'); return; }
+  const send = (lat, lng) => fetch('/api/cameraman/request', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ merchant_phone: phone, street, lat, lng, source })
+  }).then(async r => { const d = await r.json().catch(() => ({})); alert(r.ok ? '✅ تم إرسال طلب التصوير — سيتواصل معك المصوّر قريباً.' : '❌ ' + (d.error || 'خطأ')); })
+    .catch(() => alert('❌ تعذّر الاتصال بالخادم.'));
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(p => send(p.coords.latitude, p.coords.longitude), () => send(null, null), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  } else send(null, null);
+}
+$id('cam-req').onclick = () => askCameraman('market');
+(async () => {
+  try {
+    const cam = (await fetch('/api/cameraman').then(r => r.json())).cameraman;
+    if (cam && cam.phone) { const a = $id('cam-call'); a.href = 'tel:' + cam.phone; a.textContent = '📞 اتصال بالمصوّر (' + cam.name + ')'; a.style.display = ''; }
+  } catch { }
+})();
+
+// ===== 🤝 «ادخل معنا» — التسجيل الذاتي + 💳 بطاقة باقات الاشتراك وموقع Go =====
+let JOIN_OPTS = null, JOIN_ACT = null, JOIN_GPS = null;
+function subsCardHTML(subs) {
+  if (!subs) return '';
+  if (subs.free_mode) {
+    return '<div class="subs-card"><h3>💳 باقات الاشتراك وتفعيل الحساب</h3><div class="free-note">🎁 الوضع المجاني مُفعّل حالياً — الحساب يعمل مجاناً بلا أي رسوم اشتراك.</div></div>';
+  }
+  const p = subs.prices || {}, o = subs.office || {};
+  const mapLink = o.link ? o.link : ((o.lat != null && o.lng != null) ? `https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}&travelmode=driving` : '');
+  return `<div class="subs-card"><h3>💳 باقات الاشتراك وتفعيل الحساب</h3>
+    <div class="subs-grid">
+      <div class="p"><span>المرة الواحدة</span><b>${p.once ?? 0} دج</b></div>
+      <div class="p"><span>شهر واحد</span><b>${p.month ?? 0} دج</b></div>
+      <div class="p"><span>6 أشهر</span><b>${p.m6 ?? 0} دج</b></div>
+      <div class="p"><span>سنة كاملة</span><b>${p.year ?? 0} دج</b></div>
+    </div>
+    <div class="subs-office">📍 ${o.name || 'مكتب Theniet Go — ثنية الحد'}${(o.lat != null && o.lng != null) ? ` · (${o.lat}, ${o.lng})` : ''}${mapLink ? `<a href="${mapLink}" target="_blank" rel="noopener">🧭 التوجه لمقر Theniet Go للدفع/الشحن</a>` : ''}<div class="sub" style="margin-top:8px">ادفع نقداً في المقر أو عبر رصيد Go.</div></div>
+  </div>`;
+}
+(async () => {
+  try {
+    const subs = await (await fetch('/api/subs')).json();
+    const html = subsCardHTML(subs);
+    if (html) $id('subsBox').innerHTML = html;
+  } catch { }
+})();
+
+async function joinOpen() {
+  $id('joinModal').classList.remove('hide');
+  const m = $id('jMsg'); m.className = 'msg2'; m.textContent = '';
+  if (!JOIN_OPTS) {
+    try {
+      JOIN_OPTS = await api('onboard/options');
+      $id('jKind').innerHTML = '<option value="">— اختر نوع نشاطك —</option>' +
+        JOIN_OPTS.activities.map(a => `<option value="${a.kind}">${a.icon} ${a.label}</option>`).join('');
+      $id('jSpec').innerHTML = JOIN_OPTS.specializations.map(s => `<option value="${s.key}">${s.label}</option>`).join('');
+    } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; return; }
+  }
+  $id('jResult').classList.add('hide'); $id('jForm').classList.remove('hide');
+}
+function joinKindChanged() {
+  JOIN_ACT = (JOIN_OPTS ? JOIN_OPTS.activities.find(a => a.kind === $id('jKind').value) : null) || null;
+  JOIN_GPS = null;
+  const gps = !!(JOIN_ACT && JOIN_ACT.gps_required);
+  $id('jGpsWrap').classList.toggle('hide', !gps);
+  $id('jSpecWrap').classList.toggle('hide', !(JOIN_ACT && JOIN_ACT.kind === 'shop'));
+  $id('jGpsState').textContent = 'لم يُلتقط الموقع بعد.';
+}
+function joinGps() {
+  if (!navigator.geolocation) { $id('jGpsState').textContent = 'المتصفح لا يدعم GPS'; return; }
+  $id('jGpsState').textContent = '⏳ جارٍ التقاط الموقع…'; $id('jGpsBtn').disabled = true;
+  navigator.geolocation.getCurrentPosition(p => {
+    $id('jGpsBtn').disabled = false; JOIN_GPS = { lat: p.coords.latitude, lng: p.coords.longitude };
+    $id('jGpsState').textContent = `✔ تم التقاط الموقع (${JOIN_GPS.lat.toFixed(5)}, ${JOIN_GPS.lng.toFixed(5)})`;
+  }, () => { $id('jGpsBtn').disabled = false; $id('jGpsState').textContent = '⚠️ تعذّر التقاط الموقع — شغّل GPS واسمح بالوصول.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+}
+async function joinSend() {
+  const m = $id('jMsg');
+  if (!JOIN_ACT) { m.className = 'msg2 err'; m.textContent = '❌ اختر نوع نشاطك'; return; }
+  const name = $id('jName').value.trim(), phone = $id('jPhone').value.trim(), area = $id('jArea').value.trim();
+  if (name.length < 3) { m.className = 'msg2 err'; m.textContent = '❌ اكتب الاسم واللقب'; return; }
+  if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, '').replace(/^213/, '0').replace(/^00213/, '0'))) { m.className = 'msg2 err'; m.textContent = '❌ رقم الهاتف غير صالح'; return; }
+  if (area.length < 2) { m.className = 'msg2 err'; m.textContent = '❌ اكتب الحي أو المدينة'; return; }
+  if (JOIN_ACT.gps_required && !JOIN_GPS) { m.className = 'msg2 err'; m.textContent = '❌ هذا النشاط ثابت — ثبّت موقعك على الخريطة (GPS) أولاً'; return; }
+  $id('jSend').disabled = true; m.className = 'msg2'; m.textContent = '⏳ جارٍ إنشاء حسابك وإصدار كودك…';
+  try {
+    const d = await api('onboard', { json: {
+      kind: JOIN_ACT.kind, name, phone, area, street: $id('jStreet').value.trim(),
+      specialization: JOIN_ACT.kind === 'shop' ? $id('jSpec').value : '',
+      note: $id('jNote').value.trim(), source: 'market',
+      lat: JOIN_GPS ? JOIN_GPS.lat : '', lng: JOIN_GPS ? JOIN_GPS.lng : ''
+    } });
+    $id('jForm').classList.add('hide'); $id('jResult').classList.remove('hide');
+    $id('jCodeRes').textContent = d.code;
+    $id('jResInfo').textContent = `${d.icon} ${d.activity}`;
+    $id('jEnter').href = d.kind === 'shop' ? '/partner#shop' : '/partner#self';
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+  $id('jSend').disabled = false;
+}
+$id('joinCta').onclick = joinOpen;
+$id('jKind').onchange = joinKindChanged;
+$id('jGpsBtn').onclick = joinGps;
+$id('jSend').onclick = joinSend;
+
+loadMarket();
+</script>
+<script src="/js/global-search.js" defer></script>
+<script src="/js/install-bubble.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>حضور السائق — Theniet Go</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0B0D12">
+  <link rel="apple-touch-icon" href="/icons/icon.svg">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Theniet Go">
+  <style>
+    :root{--bg:#0B0D12;--card:#131824;--gold:#D4AF37;--gold2:#f0d98a;--line:rgba(212,175,55,.28);--txt:#eef2f8;--mut:#8d9ab0;--red:#e5484d;--grn:#28c76f}
+    *{box-sizing:border-box}
+    html{overflow-x:hidden}
+    body{margin:0;padding:16px;background:
+        radial-gradient(900px 460px at 50% -120px, rgba(212,175,55,.12), transparent 60%),
+        var(--bg);
+      color:var(--txt);font-family:system-ui,Tahoma,sans-serif;line-height:1.55;overflow-x:hidden;max-width:100%}
+    .card{max-width:440px;margin:0 auto 18px;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015)) ,var(--card);
+      border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 18px 48px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.02);backdrop-filter:blur(10px)}
+    h1{margin:0 0 6px;font-size:22px;color:var(--gold);letter-spacing:.3px}
+    .sub{font-size:13px;color:var(--mut)}
+    label{display:block;margin-top:12px;font-size:14px;color:#cfd8e6}
+    input,select,textarea{width:100%;margin-top:6px;padding:13px;border-radius:12px;font:inherit;font-size:16px;background:#0B0D12;color:#fff;border:1px solid #2a3346;outline:none}
+    input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(212,175,55,.15)}
+    textarea{resize:vertical}
+    button{border:0;font-weight:800;cursor:pointer;padding:13px;border-radius:12px;font-size:15px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+    .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px;text-align:center}
+    .row3 b{display:block;font-size:18px;color:var(--gold)}
+    .row3 span{font-size:12px;color:var(--mut)}
+    .go{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#161206}
+    .renew{background:#1f2b45;color:#dbe6ff;border:1px solid #33456b}
+    .stop{background:#2a1416;color:#ff9ea1;border:1px solid #61303512}
+    .stop{border:1px solid #613035}
+    .chk{background:#1b2231;color:#cfd8e6;border:1px solid #2a3346}
+    #msg{margin-top:12px;padding:11px;border-radius:12px;background:#0e1420;border:1px solid #223;font-size:14px;white-space:pre-line;color:#d6deea}
+    .hide{display:none}
+    .ocard{border:1px solid #233048;border-radius:14px;padding:12px;margin-top:10px;font-size:14px;background:rgba(255,255,255,.02)}
+    .ocard b{font-size:15px;color:#fff}
+    .ocard .acts{display:grid;gap:6px;margin-top:10px}
+    .ocard .acts button,.ocard .acts a{text-align:center;text-decoration:none;padding:12px;border-radius:12px;font-weight:800;display:block}
+    /* ❄️ تنبيه إجبارية الـ GPS (أحمر واضح) */
+    #gpsAlert{margin-top:12px;padding:14px;border-radius:14px;background:linear-gradient(180deg,#3a0f12,#2a0a0c);border:1px solid #7a2a2e;color:#ffd7d9;font-weight:800;font-size:14.5px;line-height:1.7;box-shadow:0 0 0 3px rgba(229,72,77,.12),0 10px 30px rgba(229,72,77,.18);animation:gpulse 1.6s infinite}
+    @keyframes gpulse{50%{box-shadow:0 0 0 6px rgba(229,72,77,.16),0 10px 30px rgba(229,72,77,.25)}}
+    .gps-chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut);margin-top:6px}
+    .gps-chip .dot{width:9px;height:9px;border-radius:50%;background:#64748b;display:inline-block}
+    .gps-chip.on .dot{background:var(--grn);box-shadow:0 0 0 4px rgba(40,199,111,.16);animation:pl 1.2s infinite}
+    .gps-chip.off .dot{background:var(--red)}
+    @keyframes pl{50%{opacity:.35}}
+    .brand{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:6px}
+    .brand img{width:46px;height:46px;border-radius:12px;background:#0B0D12;border:1px solid var(--line);padding:5px}
+    .wallet{background:linear-gradient(180deg,rgba(212,175,55,.12),rgba(212,175,55,.03));border:1px solid var(--line);border-radius:14px;padding:12px;font-size:14px;white-space:pre-line;color:#e9e2cf}
+    .bermanos{border:1px solid var(--line);background:linear-gradient(180deg,rgba(212,175,55,.1),rgba(212,175,55,.02));border-radius:16px;padding:14px;margin-top:14px}
+    .bermanos .t{font-weight:900;font-size:16px;color:var(--gold)}
+    .gold-b{border:0;font-weight:800;cursor:pointer;padding:13px;border-radius:12px;font-size:16px;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#161206;width:100%}
+    h2{color:var(--gold)}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand"><img src="/icons/icon.svg" alt="Theniet Go"><div><h1 style="margin:0">حضور السائق</h1><div class="sub">منصة Theniet Go — ثنية الحد</div></div></div>
+    <div class="sub">🟢 الأونلاين يبقى ساعتين — جدّد أو أوقف كي تكمّل. <b style="color:#ffd7d9">إلزامي:</b> يجب أن يبقى الـ GPS مفتوحاً طوال الأونلاين وإلا يُجمَّد حسابك تلقائياً.</div>
+
+    <div id="gpsAlert" class="hide"></div>
+
+    <label>كود السائق
+      <input id="pin" type="password" autocomplete="off" placeholder="6 إلى 32 حرفاً/رقماً">
+    </label>
+    <div id="gpsChip" class="gps-chip off"><span class="dot"></span><span id="gpsTxt">GPS: مغلق</span></div>
+
+    <label>الخدمة
+      <select id="service">
+        <option value="delivery">🛵 توصيل (delivery)</option>
+        <option value="taxi">🚖 تاكسي (taxi)</option>
+      </select>
+    </label>
+
+    <label>ملاحظة (اختيارية)
+      <input id="note" maxlength="300" placeholder="مثلاً: متواجد وسط المدينة">
+    </label>
+
+    <div class="row">
+      <button type="button" class="go" data-act="start">🟢 بدء الخدمة (يتطلب GPS)</button>
+      <button type="button" class="renew" data-act="renew">⏱ تمديد ساعتين</button>
+      <button type="button" class="stop" data-act="leave">⚪ إنهاء (أوفلاين)</button>
+      <button type="button" class="chk" data-act="status">🔄 فحص الحالة</button>
+    </div>
+
+    <div id="msg">أدخل الكود واضغط «بدء الخدمة».</div>
+
+    <div id="dash" class="hide" style="margin-top:16px">
+      <h2 style="margin:0 0 6px;font-size:17px">📊 حسابي اليوم</h2>
+      <div class="row3" style="background:rgba(40,199,111,.08);border:1px solid rgba(40,199,111,.2);border-radius:14px;padding:10px 6px">
+        <div><b id="d-done">0</b><span>طلبية منجزة</span></div>
+        <div><b id="d-earn">0 دج</b><span>مداخيلي (80%)</span></div>
+        <div><b id="d-dues">0 دج</b><span>مستحقات الإدارة 20%</span></div>
+      </div>
+      <div id="d-rate" style="font-size:14px;margin-top:8px;color:#cfd8e6"></div>
+      <div id="d-wallet" class="hide" style="margin-top:12px"></div>
+      <h2 style="margin:16px 0 0;font-size:17px">🛵 طلبياتي الحالية</h2>
+      <div id="d-orders"></div>
+    </div>
+
+    <div id="bermanos" class="bermanos hide">
+      <div class="t">📢 إعلان برمانوس الليل (4 مقاعد)</div>
+      <div id="bermanos-info" style="font-size:14px;margin-top:6px;color:#e9e2cf"></div>
+      <button type="button" id="bermanos-join" class="gold-b" style="margin-top:10px">⚡ انضم الآن للبرمانوس</button>
+      <div id="bermanos-msg" style="font-size:13px;margin-top:6px"></div>
+    </div>
+  </main>
+
+  <!-- 🛡️ عامل المناوبة الليلية -->
+  <main class="card">
+    <h1 style="margin:0 0 6px;font-size:20px">🛡️ عامل المناوبة الليلية</h1>
+    <div class="sub">يدخل بكود العامل الذي منحته إدارة Theniet Go — يستقبل الطلبات المحوَّلة إليه بعد انتهاء دقيقة أسبقية المدير العام، مع رقم الزبون الكامل.</div>
+
+    <label>كود العامل
+      <input id="wkpin" type="password" autocomplete="off" placeholder="كود العامل من الإدارة">
+    </label>
+
+    <div class="row">
+      <button type="button" class="go" id="wk-start">بدء المناوبة</button>
+      <button type="button" class="chk" id="wk-status">فحص الطلبات</button>
+      <button type="button" class="stop" id="wk-leave">إنهاء المناوبة</button>
+    </div>
+
+    <div id="wk-msg">أدخل كود العامل واضغط «بدء المناوبة».</div>
+
+    <div id="wk-box" class="hide" style="margin-top:12px">
+      <div id="wk-head" style="font-size:14px;margin-bottom:8px;color:#cfd8e6"></div>
+      <h2 style="margin:6px 0;font-size:17px">🌙 طلباتي المحوَّلة</h2>
+      <div id="wk-orders"></div>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const gmaps = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;
+    const GPS_ALERT = '⚠️ تم تجميد حسابك مؤقتاً لأن الـ GPS مغلق! افتح موقع GPS في هاتفك فوراً لإعادة تفعيل حسابك واستقبال الطلبيات.';
+    let gpsWatch = null, gpsPush = null, lastPos = null, gpsOk = false;
+
+    // ===== ❄️ إجبارية الـ GPS: عرض/إخفاء التنبيه الأحمر + شارة الحالة =====
+    function setGpsAlert(on, text) {
+      const a = $('gpsAlert');
+      if (!on) { a.classList.add('hide'); return; }
+      a.textContent = text || GPS_ALERT; a.classList.remove('hide');
+    }
+    function setGpsChip(on) {
+      const c = $('gpsChip'); c.classList.toggle('on', !!on); c.classList.toggle('off', !on);
+      $('gpsTxt').textContent = on ? 'GPS: مفتوح ويُرسل موقعك الحيّ' : 'GPS: مغلق';
+    }
+    function pushLocate(pin) {
+      // لا يُرسل إلا في حال GPS مفتوح فعلاً (gpsOk) مع آخر إحداثيات — حتى لا يُوهم النظام بأن الموقع حيّ
+      if (!pin || !gpsOk || !lastPos) return;
+      fetch('/api/driver/locate', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ pin, lat: lastPos.lat, lng: lastPos.lng })
+      }).then(r => { if (r.ok) setGpsAlert(false); }).catch(() => { });
+    }
+    // تشغيل المتابعة المستمرة: كل نجاح ⇒ موقع حيّ، كل فشل ⇒ تنبيه أحمر فوري
+    function startGpsWatch(pin) {
+      if (!navigator.geolocation) { setGpsAlert(true, '⚠️ هاتفك لا يدعم تحديد الموقع (GPS) — لا يمكن الاتصال.'); gpsOk = false; setGpsChip(false); return; }
+      if (gpsWatch != null) { pushLocate(pin); return; }
+      gpsWatch = navigator.geolocation.watchPosition(
+        (pos) => { lastPos = { lat: pos.coords.latitude, lng: pos.coords.longitude }; gpsOk = true; setGpsChip(true); setGpsAlert(false); pushLocate(pin); },
+        () => { gpsOk = false; setGpsChip(false); setGpsAlert(true, GPS_ALERT); },
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 }
+      );
+      if (gpsPush == null) gpsPush = setInterval(() => pushLocate(pin), 10000);
+    }
+    function stopGps() {
+      if (gpsWatch != null) { try { navigator.geolocation.clearWatch(gpsWatch); } catch { } gpsWatch = null; }
+      if (gpsPush) { clearInterval(gpsPush); gpsPush = null; }
+      gpsOk = false; setGpsChip(false);
+    }
+    // جلب إحداثيات لمرة واحدة قبل الأونلاين (إجبارية) — يرفض إن كان الـ GPS مغلقاً/مرفوضاً
+    function getGpsOnce() {
+      return new Promise((resolve, reject) => {
+        if (lastPos && gpsOk) { resolve(lastPos); return; }
+        if (!navigator.geolocation) { reject(new Error('nosupport')); return; }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => { lastPos = { lat: pos.coords.latitude, lng: pos.coords.longitude }; gpsOk = true; setGpsChip(true); resolve(lastPos); },
+          () => reject(new Error('denied')),
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+      });
+    }
+
+    async function send(action) {
+      const pin = $('pin').value.trim();
+      if (!pin) { $('msg').textContent = 'اكتب كود السائق أولاً.'; return; }
+      $('msg').textContent = 'جارٍ الإرسال...';
+      const body = { action, pin, service: $('service').value, note: $('note').value.trim() };
+      // ❄️ إجبارية الـ GPS قبل الأونلاين/التمديد: لا إرسال بلا إحداثيات حيّة
+      if (action === 'start' || action === 'renew') {
+        try { const p = await getGpsOnce(); body.lat = p.lat; body.lng = p.lng; }
+        catch {
+          setGpsAlert(true, GPS_ALERT);
+          $('msg').textContent = '❌ لا يمكن تفعيل الاتصال بدون GPS: افتح موقع GPS في هاتفك واسمح للمنصة به ثم أعد المحاولة.';
+          return;
+        }
+      }
+      try {
+        const r = await fetch('/api/driver/shift', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { $('msg').textContent = d.error || `خطأ (${r.status})`; return; }
+        const st = d.state || d;
+        if (st.gps_frozen) { setGpsAlert(true, GPS_ALERT); }
+        if (st.is_online) {
+          startGpsWatch(pin);
+          const min = Math.max(0, Math.ceil((st.seconds_left || 0) / 60));
+          $('msg').textContent = `🟢 أونلاين (${st.active_service || $('service').value})\nالوقت المتبقي: ~${min} دقيقة`;
+        } else {
+          $('msg').textContent = '⚪ أوفلاين حالياً.';
+          stopGps();
+        }
+        if (d.bermanos) drawBermanos(d.bermanos, pin);
+        loadDash(pin);
+      } catch {
+        $('msg').textContent = 'تعذّر الاتصال بالخادم — جرّب بعد قليل.';
+      }
+    }
+
+    // ===== حسابي اليوم + طلبياتي =====
+    async function loadDash(pin) {
+      if (!pin) return;
+      try {
+        const r = await fetch('/api/driver/dashboard', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { $('dash').classList.add('hide'); return; }
+        $('dash').classList.remove('hide');
+        if (d.gps_frozen) setGpsAlert(true, GPS_ALERT);
+        $('d-done').textContent = d.summary.done_count;
+        $('d-earn').textContent = d.summary.earned_dzd + ' دج';
+        $('d-dues').textContent = d.summary.dues_dzd + ' دج';
+        $('d-rate').textContent = d.summary.rating ? `⭐ متوسط تقييمك: ${d.summary.rating} من 5` : '⭐ لا تقييمات بعد — أول تقييم يظهر هنا';
+        drawWallet(d.wallet, pin);
+        const box = $('d-orders'); box.textContent = '';
+        if (!d.active_orders.length) box.append(elO('div', 'ocard', 'لا طلبيات مسندة إليك حالياً — ستظهر هنا فور تحويل الإدارة طلبية لك.'));
+        d.active_orders.forEach((o) => {
+          const c = elO('div', 'ocard');
+          c.append(elO('b', '', `${o.code} — ${o.service === 'taxi' ? '🚖 تاكسي' : '🛵 توصيل'}`));
+          if (o.shop_name) c.append(elO('div', { style: 'color:#e9c86a;font-weight:700' }, `🏪 ${o.shop_name}${o.item_type ? ' — ' + o.item_type : ''}`));
+          if (o.drop) c.append(elO('div', '', `🏁 ${o.drop.label || 'وجهة على الخريطة'}`));
+          if (o.pickup && o.service !== 'delivery') c.append(elO('div', '', `📍 الاستلام: ${o.pickup.label || 'على الخريطة'}`));
+          if (o.customer_loc) c.append(elO('div', { style: 'color:#5fe08f;font-weight:700' }, `📍 الزبون شارك موقعه الدقيق (${o.customer_loc.lat.toFixed(5)}, ${o.customer_loc.lng.toFixed(5)})`));
+          if (o.note) c.append(elO('div', { style: 'color:#9fb0c7' }, '📝 ' + o.note));
+          c.append(elO('div', { style: 'margin-top:6px;color:#e9c86a;font-weight:800' }, `💰 نصيبك: ${o.share} دج (من ${o.fee} دج)`));
+          const acts = elO('div', 'acts');
+          if (o.pickup) { const a = elA('🏪 موقع المحل — استلام الطلب', gmaps(o.pickup)); a.style.background = '#8a6a1d'; acts.append(a); }
+          const dinfo = o.customer_loc || o.drop;
+          if (dinfo) { const a = elA('🗺️ موقع الزبون — التسليم', gmaps(dinfo)); a.style.background = '#1c6b45'; acts.append(a); }
+          acts.append(elB('✅ تم التسليم واستلام المبلغ', () => deliver(pin, o.code), '#1c6b45'));
+          c.append(acts); box.append(c);
+        });
+      } catch { }
+    }
+
+    async function deliver(pin, code) {
+      if (!confirm('تأكيد تسليم الطلب ' + code + ' واستلام المبلغ؟')) return;
+      try {
+        const r = await fetch('/api/driver/deliver', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin, code })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { alert('❌ ' + (d.error || 'خطأ')); return; }
+        alert('✅ تم تسجيل التسليم — شكراً لك!');
+        loadDash(pin);
+      } catch { alert('تعذّر الاتصال بالخادم'); }
+    }
+
+    // ===== 💼 محفظة السائق التجارية + 🤝 زرّ «سلفلي» =====
+    function drawWallet(w, pin) {
+      const box = $('d-wallet');
+      if (!w || !w.paid_mode) { box.classList.add('hide'); box.textContent = ''; return; }
+      box.classList.remove('hide'); box.textContent = '';
+      const bal = Number(w.balance_dzd) || 0, debt = Number(w.debt_dzd) || 0;
+      const head = elO('h2', '', '💼 محفظتي التجارية (C.Go)');
+      head.style.cssText = 'margin:0 0 6px;font-size:17px';
+      const info = elO('div', 'wallet', `💰 الرصيد الحالي: ${bal} دج\n🧾 عمولة كل طلبية: ${w.commission_dzd || 0} دج (تُخصم من المحفظة تلقائياً)` + (debt > 0 ? `\n📒 دين مستحق للمنصة (سلفلي غير مسدّد): ${debt} دج — يُسوّى في مقر Theniet Go (ماتن)` : ''));
+      box.append(head, info);
+      if (w.can_salefni && debt === 0) {
+        const b = elB('🤝 سلفلي (حتى ' + (w.salefni_dzd || 100) + ' دج)', () => doSalefni(pin), '#b8912a');
+        b.style.marginTop = '10px'; b.style.color = '#161206';
+        box.append(b);
+        const hint = elO('div', '', 'رصيدك منخفض أو فارغ — خذ سلفة فورية تُسجَّل ديناً عليك وتمكّنك من متابعة القبول.');
+        hint.style.cssText = 'font-size:12px;color:#c9a83e;margin-top:6px';
+        box.append(hint);
+      } else if (debt > 0) {
+        const hint = elO('div', '', '⚠️ لا يمكنك أخذ سلفة جديدة حتى تسدّد دينك السابق في مقر Theniet Go (ماتن).');
+        hint.style.cssText = 'font-size:12px;color:#e0a24b;margin-top:6px';
+        box.append(hint);
+      }
+    }
+    async function doSalefni(pin) {
+      if (!pin) { alert('أدخل كود السائق أولاً.'); return; }
+      if (!confirm('أخذ سلفة فورية (حتى 100 دج) تُسجَّل ديناً عليك لصالح إدارة Theniet Go؟\nلا يمكنك أخذ سلفة جديدة حتى تسدّد هذا الدين في المقر.')) return;
+      try {
+        const r = await fetch('/api/driver/salefni', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { alert('❌ ' + (d.error || 'خطأ')); return; }
+        alert(`🤝 تمّت إضافة سلفة ${d.amount_dzd} دج لرصيدك.\n📒 الدين المسجّل عليك: ${d.debt_dzd} دج — يُسوّى في مقر Theniet Go (ماتن).`);
+        loadDash(pin);
+      } catch { alert('تعذّر الاتصال بالخادم'); }
+    }
+
+    // ===== البرمانوس =====
+    function drawBermanos(b, pin) {
+      const box = $('bermanos'), info = $('bermanos-info'), btn = $('bermanos-join'), msg = $('bermanos-msg');
+      if (!b.active) { box.classList.add('hide'); return; }
+      box.classList.remove('hide');
+      if (b.joined) {
+        info.textContent = `✅ أنت ضمن قائمة برمانوس الليلة — أولوية توزيع مضاعفة (×2 طلبيات) طوال الليل.${b.orders_taken ? `\n⚡ نقاطك الآن: ${b.orders_taken} (${b.orders_taken / 2} طلبية ×2)` : ''}`;
+        btn.classList.add('hide'); msg.textContent = '';
+      } else if (b.remaining > 0) {
+        info.textContent = `المقاعد المتبقية: ${b.remaining} من 4 — الأوائل ينضمون ويحصلون على أولوية ×2 طوال الليل.`;
+        btn.classList.remove('hide');
+        btn.onclick = () => joinBermanos(pin);
+      } else {
+        info.textContent = 'اكتملت المقاعد (4/4) — حظاً موفقاً في الإعلان القادم.';
+        btn.classList.add('hide'); msg.textContent = '';
+      }
+    }
+    async function joinBermanos(pin) {
+      const btn = $('bermanos-join'), msg = $('bermanos-msg');
+      btn.disabled = true; msg.textContent = '⏳ جارٍ الانضمام...';
+      try {
+        const r = await fetch('/api/driver/bermanos', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { msg.textContent = '❌ ' + (d.error || `خطأ (${r.status})`); btn.disabled = false; return; }
+        if (d.already) { msg.textContent = '✅ أنت منضم من قبل — أولوية ×2 مفعّلة.'; btn.classList.add('hide'); return; }
+        msg.textContent = d.full
+          ? `🎉 مبروك! أنت السائق رقم ${d.position} — اكتملت القائمة (4/4) وأولويتك ×2 الليلة.`
+          : `🎉 تم الانضمام! أنت السائق رقم ${d.position} من 4 — المتبقي ${d.remaining} مقعد.`;
+        if (!d.full) { btn.disabled = false; }
+        else btn.classList.add('hide');
+      } catch {
+        msg.textContent = 'تعذّر الاتصال بالخادم — أعد المحاولة.';
+        btn.disabled = false;
+      }
+    }
+
+    // فحص دوري (كل 10 ثوانٍ): حالة + GPS + برمانوس + حسابي — وكشف التجميد التلقائي فوراً
+    let savedPin = '';
+    $('pin').addEventListener('input', () => { savedPin = $('pin').value.trim(); });
+    setInterval(async () => {
+      if (!savedPin) return;
+      try {
+        const r = await fetch('/api/driver/shift', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'status', pin: savedPin })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.gps_frozen) setGpsAlert(true, GPS_ALERT);
+        if (r.ok && d.is_online) startGpsWatch(savedPin);   // يضمن استمرار بثّ GPS طوال الأونلاين
+        if (r.ok && d.bermanos) drawBermanos(d.bermanos, savedPin);
+        loadDash(savedPin);
+      } catch { }
+    }, 10000);
+
+    // مساعدات بناء العناصر
+    function elO(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (typeof text === 'string') e.textContent = text;
+      else if (text) Object.assign(e, text);
+      return e;
+    }
+    function elB(text, onclick, color) {
+      const b = elO('button', '', text);
+      b.type = 'button'; b.style.background = color || '#1d4ed8'; b.style.color = '#fff'; b.onclick = onclick;
+      return b;
+    }
+    function elA(text, href) {
+      const a = elO('a', '', text);
+      a.href = href; a.target = '_blank'; a.rel = 'noopener';
+      a.style.background = '#0f766e'; a.style.color = '#fff';
+      return a;
+    }
+
+    document.querySelectorAll('button[data-act]').forEach((b) => { b.onclick = () => send(b.dataset.act); });
+
+    // ===== 🛡️ عامل المناوبة الليلية =====
+    const WK = { pin: '' };
+    async function wkCall(action) {
+      const pin = $('wkpin').value.trim();
+      if (!pin) { $('wk-msg').textContent = 'اكتب كود العامل أولاً.'; return; }
+      WK.pin = pin; $('wk-msg').textContent = 'جارٍ الإرسال...';
+      try {
+        const r = await fetch('/api/worker/shift', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, pin }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { $('wk-msg').textContent = d.error || ('خطأ (' + r.status + ')'); return; }
+        $('wk-msg').textContent = d.is_online
+          ? `🟢 ${d.name} — أنت أونلاين${d.is_on_duty ? ' (وأنت المناوب الليلة ✅)' : ' (لست المناوب الليلة)'}\nالعامل المناوب الليلة: ${d.on_duty ? d.on_duty.name : '—'}`
+          : `⚪ ${d.name} — أوفلاين. اضغط «بدء المناوبة» لاستقبال الطلبات.`;
+        wkLoad();
+      } catch { $('wk-msg').textContent = 'تعذّر الاتصال بالخادم.'; }
+    }
+    async function wkLoad() {
+      if (!WK.pin) return;
+      try {
+        const r = await fetch('/api/worker/dashboard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: WK.pin }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { $('wk-box').classList.add('hide'); return; }
+        $('wk-box').classList.remove('hide');
+        $('wk-head').textContent = `${d.is_on_duty ? '🌙 أنت المناوب الليلة ✅' : '⚠️ لست المناوب الليلة'} — العامل المناوب: ${d.on_duty ? d.on_duty.name : '—'}`;
+        const box = $('wk-orders'); box.textContent = '';
+        if (!d.orders.length) box.append(elO('div', 'ocard', 'لا طلبات محوَّلة إليك حالياً — ستظهر هنا فور انتهاء دقيقة أسبقية المدير العام.'));
+        d.orders.forEach((o) => {
+          const c = elO('div', 'ocard');
+          c.append(elO('b', '', `${o.code} — ${o.service_ar || o.service}`));
+          if (o.shop_name) c.append(elO('div', { style: 'color:#e9c86a;font-weight:700' }, `🏪 ${o.shop_name}${o.item_type ? ' — ' + o.item_type : ''}`));
+          c.append(elO('div', '', `👤 ${o.customer_name || ''}`));
+          const ph = elO('a', '', '📞 ' + (o.customer_phone || '')); ph.href = 'tel:' + (o.customer_phone || ''); ph.style.color = '#e9c86a';
+          c.append(ph);
+          if (o.pickup) c.append(elO('div', '', `📍 من: ${o.pickup.label || 'على الخريطة'}`));
+          if (o.drop) c.append(elO('div', '', `🏁 إلى: ${o.drop.label || 'على الخريطة'}`));
+          if (o.customer_loc) c.append(elO('div', { style: 'color:#5fe08f;font-weight:700' }, `📍 الزبون شارك موقعه الدقيق (${o.customer_loc.lat.toFixed(5)}, ${o.customer_loc.lng.toFixed(5)})`));
+          if (o.note) { const n = elO('div', '', '📝 ' + o.note); n.style.color = '#9fb0c7'; c.append(n); }
+          const tot = elO('div', '', `💰 الإجمالي: ${o.total} دج`); tot.style.cssText = 'margin-top:6px;color:#e9c86a;font-weight:800'; c.append(tot);
+          const acts = elO('div', 'acts');
+          if (o.pickup) { const a = elA('🏪 موقع المحل — استلام الطلب', gmaps(o.pickup)); a.style.background = '#8a6a1d'; acts.append(a); }
+          const dinfo = o.customer_loc || o.drop;
+          if (dinfo) acts.append(elA('🗺️ موقع الزبون — التسليم', gmaps(dinfo)));
+          if (d.online_drivers && d.online_drivers.length) {
+            const sel = elO('select'); sel.style.marginTop = '8px';
+            sel.innerHTML = '<option value="">— اختر سائقاً متصلاً (أونلاين) —</option>' +
+              d.online_drivers.map(x => `<option value="${x.id}">${x.name}${x.service ? ' — ' + x.service : ''}</option>`).join('');
+            const fb = elB('📤 تحويل الطلبية للسائق الأونلاين', async () => {
+              if (!sel.value) { alert('❌ اختر سائقاً أولاً'); return; }
+              fb.disabled = true;
+              try {
+                const rr = await fetch('/api/worker/assign', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: WK.pin, code: o.code, driver_id: Number(sel.value) }) });
+                const dd = await rr.json().catch(() => ({}));
+                if (!rr.ok) throw new Error(dd.error || 'خطأ');
+                alert(`✅ تم تحويل الطلبية ${o.code} للسائق ${dd.driver.name} — سيتواصل معك.`);
+                wkLoad();
+              } catch (e) { alert('❌ ' + e.message); fb.disabled = false; }
+            }, '#0f766e');
+            acts.append(sel, fb);
+          } else {
+            const w = elO('div', '', '⌛ لا يوجد سائق متصل الآن — سيظهر هنا فور دخول سائق أونلاين.'); w.style.cssText = 'font-size:13px;color:#e0a24b;margin-top:6px'; c.append(w);
+          }
+          c.append(acts); box.append(c);
+        });
+      } catch { }
+    }
+    $('wk-start').onclick = () => wkCall('start');
+    $('wk-status').onclick = () => wkCall('status');
+    $('wk-leave').onclick = () => wkCall('leave');
+    setInterval(() => { if (WK.pin) wkLoad(); }, 15000);
+  </script>
+  <script src="/js/install-bubble.js" defer></script>
+</body>
+</html>

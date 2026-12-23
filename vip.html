@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>حسابي VIP و go rasidi — Theniet Go</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0a0f0d">
+  <link rel="apple-touch-icon" href="/icons/icon.svg">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Theniet Go">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;padding:14px;background:#0b0f17;color:#eef2f8;font-family:system-ui,Tahoma,sans-serif;line-height:1.5}
+    .wrap{max-width:480px;margin:0 auto}
+    .card{background:#141b27;border:1px solid #253044;border-radius:18px;padding:15px;margin-bottom:14px}
+    .brand{text-align:center;margin-bottom:10px}
+    .brand img{width:76px;height:76px;object-fit:contain;border-radius:14px;background:#0b0f17;padding:5px;border:1px solid #253044}
+    h1{margin:6px 0 2px;font-size:19px;color:#e0b84a}
+    h2{margin:0 0 10px;font-size:16px;color:#e0b84a}
+    small{color:#8d9ab0;font-size:13px}
+    input,select,button{width:100%;margin-top:7px;padding:12px;border-radius:12px;font:inherit;font-size:15px}
+    input,select{background:#0b0f17;color:#fff;border:1px solid #253044}
+    .ltr{direction:ltr;text-align:left}
+    button{border:0;background:#e0b84a;color:#111;font-weight:800;cursor:pointer}
+    button.ghost{background:transparent;color:#eef2f8;border:1px solid #253044;width:auto;padding:7px 12px;font-size:13px}
+    button:disabled{opacity:.6;cursor:not-allowed}
+    .bal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-top:8px}
+    .bal div{background:#0b0f17;border:1px solid #253044;border-radius:12px;padding:8px 4px}
+    .bal b{display:block;font-size:16px;color:#e0b84a}
+    .item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #253044;font-size:14px}
+    .item:last-child{border-bottom:0}
+    .pill{padding:2px 8px;border-radius:20px;font-size:12px;font-weight:700}
+    .p-pending{background:#4a3a10;color:#f5d67a}.p-done{background:#10301a;color:#b8f5c4}.p-cancelled{background:#3a1010;color:#ffb4b4}
+    #msg{margin-top:10px;padding:10px;border-radius:12px;background:#0b0f17;border:1px solid #253044;font-size:14px;display:none}
+    #msg.ok{border-color:#2e7d32;color:#b8f5c4}#msg.err{border-color:#a33;color:#ffb4b4}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div id="loginCard" class="card">
+      <div class="brand">
+        <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+        <h1>حسابي VIP — go rasidi</h1>
+        <small>تعبئة فليكسي، ADSL، وباقات رقمية برصيدك</small>
+      </div>
+      <input id="phone" class="ltr" type="tel" inputmode="tel" placeholder="رقم هاتفك (05 / 06 / 07...)">
+      <input id="pin" class="ltr" type="password" placeholder="كود الحساب من محل Theniet Go">
+      <button id="btnIn" onclick="enter()">دخول للحساب</button>
+      <div id="msg"></div>
+    </div>
+
+    <div id="app" style="display:none">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><b id="uName">مرحباً</b><small id="uPhone" class="ltr"></small></div>
+          <div style="display:flex;gap:6px">
+            <button class="ghost" onclick="refreshMe()">تحديث</button>
+            <button class="ghost" onclick="exitAcc()">خروج</button>
+          </div>
+        </div>
+        <div class="bal">
+          <div><small>المتاح</small><b id="bAvail">0 دج</b></div>
+          <div><small>المحجوز</small><b id="bHeld">0 دج</b></div>
+          <div><small>الإجمالي</small><b id="bTotal">0 دج</b></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>طلب خدمة أو تعبئة</h2>
+        <select id="catSel" onchange="syncTargetHint()"></select>
+        <input id="target" class="ltr" placeholder="الرقم المراد تعبئته">
+        <input id="note" placeholder="ملاحظة (اختياري)">
+        <button id="btnOrder" onclick="sendOrder()">تأكيد الطلب</button>
+        <small style="margin-top:8px;display:block">أوقات التنفيذ: 08:00–22:00. للاستعجال اتصل بـ <a style="color:#e0b84a" href="tel:0774748484">0774748484</a></small>
+        <div id="orderMsg" style="margin-top:10px;padding:10px;border-radius:12px;background:#0b0f17;border:1px solid #253044;font-size:14px;display:none"></div>
+      </div>
+
+      <div class="card">
+        <h2>آخر طلباتي VIP</h2>
+        <div id="ordersList"><small>لا توجد طلبات</small></div>
+      </div>
+
+      <div class="card">
+        <h2>حركات رصيد go rasidi</h2>
+        <div id="ledgerList"><small>لا توجد حركات</small></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let me = null, catalog = [];
+
+    function showBox(el, txt, cls) {
+      el.className = cls || ''; el.textContent = txt; el.style.display = 'block';
+    }
+
+    async function loadCatalog() {
+      const r = await fetch('/api/vip/catalog');
+      const d = await r.json().catch(() => ({}));
+      catalog = d.items || [];
+      $('catSel').innerHTML = catalog.map(c =>
+        `<option value="${c.id}">${c.provider} — ${c.title} (${c.price_dzd} دج)</option>`
+      ).join('') || '<option value="">لا توجد خدمات متاحة حالياً</option>';
+      syncTargetHint();
+    }
+
+    function syncTargetHint() {
+      const item = catalog.find(x => String(x.id) === $('catSel').value);
+      if (!item) return;
+      $('target').placeholder = item.kind === 'topup'
+        ? 'رقم الهاتف المراد تعبئته (05/06/07...)'
+        : item.kind === 'internet'
+          ? 'رقم خط ADSL أو 4G'
+          : 'البريد الإلكتروني أو وسيلة التواصل';
+    }
+
+    async function enter() {
+      const phone = $('phone').value.trim(), pin = $('pin').value.trim();
+      if (!phone || !pin) return showBox($('msg'), 'أدخل رقم الهاتف والكود', 'err');
+      $('btnIn').disabled = true;
+      try {
+        const r = await fetch('/api/vip/me', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ phone, pin })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return showBox($('msg'), d.error || 'تعذّر الدخول', 'err');
+        me = { phone, pin };
+        sessionStorage.setItem('theniet_vip_me', JSON.stringify(me));
+        await loadCatalog();
+        renderMe(d);
+        $('loginCard').style.display = 'none';
+        $('app').style.display = 'block';
+      } catch {
+        showBox($('msg'), 'تعذّر الاتصال بالخادم', 'err');
+      } finally {
+        $('btnIn').disabled = false;
+      }
+    }
+
+    async function refreshMe() {
+      if (!me) return;
+      const r = await fetch('/api/vip/me', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(me)
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) renderMe(d);
+    }
+
+    function renderMe(d) {
+      $('uName').textContent = 'مرحباً ' + (d.name || '');
+      $('uPhone').textContent = me.phone;
+      $('bAvail').textContent = d.available_dzd + ' دج';
+      $('bHeld').textContent = d.held_dzd + ' دج';
+      $('bTotal').textContent = d.balance_dzd + ' دج';
+
+      $('ordersList').innerHTML = (d.orders || []).map(o => `
+        <div class="item">
+          <div><b>${o.provider || ''} — ${o.title || ''}</b><small class="ltr">${o.order_code} • ${o.target}</small></div>
+          <span class="pill p-${o.status}">${o.status === 'pending' ? 'قيد التنفيذ' : o.status === 'done' ? 'تمّ' : 'ملغى'}</span>
+        </div>`).join('') || '<small>لا توجد طلبات</small>';
+
+      $('ledgerList').innerHTML = (d.ledger || []).map(l => `
+        <div class="item">
+          <div>${l.reason}<small>${l.order_code || ''}</small></div>
+          <b style="color:${l.amount_dzd >= 0 ? '#8bd35f' : '#ffb4b4'}">${l.amount_dzd >= 0 ? '+' : ''}${l.amount_dzd} دج</b>
+        </div>`).join('') || '<small>لا توجد حركات</small>';
+    }
+
+    async function sendOrder() {
+      const catalog_id = Number($('catSel').value);
+      const item = catalog.find(x => x.id === catalog_id);
+      const target = $('target').value.trim();
+      if (!item || !target) return showBox($('orderMsg'), 'اختر الخدمة واكتب الهدف أولاً', 'err');
+      if (!confirm(`تأكيد طلب "${item.provider} — ${item.title}" بـ ${item.price_dzd} دج للهدف ${target}؟`)) return;
+
+      $('btnOrder').disabled = true;
+      try {
+        const r = await fetch('/api/vip/order', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ phone: me.phone, pin: me.pin, catalog_id, target, note: $('note').value })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return showBox($('orderMsg'), d.error || 'تعذّر إرسال الطلب', 'err');
+        showBox($('orderMsg'), `تم استلام طلبك (${d.order_code}) وحجز ${d.held_dzd} دج — انتظر قليلاً أو اتصل بـ 0774748484`, 'ok');
+        $('target').value = ''; $('note').value = '';
+        await refreshMe();
+      } catch {
+        showBox($('orderMsg'), 'تعذّر الاتصال بالخادم', 'err');
+      } finally {
+        $('btnOrder').disabled = false;
+      }
+    }
+
+    function exitAcc() {
+      me = null; sessionStorage.removeItem('theniet_vip_me');
+      $('app').style.display = 'none'; $('loginCard').style.display = 'block';
+    }
+
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('theniet_vip_me') || 'null');
+      if (saved && saved.phone && saved.pin) {
+        $('phone').value = saved.phone; $('pin').value = saved.pin; enter();
+      }
+    } catch {}
+  </script>
+  <script src="/js/install-bubble.js" defer></script>
+</body>
+</html>

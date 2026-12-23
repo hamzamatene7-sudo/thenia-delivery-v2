@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🚖 سيارات الأجرة عبر الولايات — Theniet Go</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0a0f0d; --card:rgba(255,255,255,.045); --line:rgba(212,175,55,.22); --gold:#d4af37; --gold2:#f5d76e; --txt:#f4f4f0; --mut:#9aa8a0; }
+  * { box-sizing: border-box; }
+  html { overflow-x: hidden; }
+  body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; overflow-x: hidden; max-width: 100%; }
+  header.top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(10,15,13,.82); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+  header.top b { color: var(--gold2); }
+  header.top a { color: var(--txt); text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  main { max-width: 520px; margin: 0 auto; padding: 16px 14px 40px; }
+  .page-head { text-align: center; margin: 18px 0 4px; }
+  .page-head .ico { font-size: 40px; }
+  h1.brand { margin: 6px 0 2px; font-size: 22px; font-weight: 900; }
+  .brand-sub { color: var(--mut); font-size: 13.5px; }
+  .card2 { border: 1px solid var(--line); border-radius: 16px; background: var(--card); backdrop-filter: blur(10px); padding: 16px; margin: 14px 0; }
+  .card2 h3 { margin: 0 0 10px; color: var(--gold2); font-size: 17px; }
+  input, select, textarea, button { font-family: inherit; font-size: 15px; }
+  .card2 input, .card2 select, .card2 textarea { width: 100%; padding: 11px 12px; margin-top: 7px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: var(--txt); }
+  .card2 label { display: block; margin-top: 10px; font-size: 13px; color: var(--mut); }
+  .btn-g { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 12px; font-weight: 800; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .btn-o { width: 100%; margin-top: 8px; padding: 11px; border: 1px solid var(--line); border-radius: 12px; font-weight: 700; cursor: pointer; background: transparent; color: var(--txt); }
+  .msg2 { margin-top: 10px; font-size: 13.5px; color: var(--mut); white-space: pre-line; }
+  .msg2.ok { color: #34d399; } .msg2.err { color: #f87171; }
+  .p-item { border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .p-item b { color: var(--gold2); }
+  .p-item .ref { font-size: 12px; color: var(--mut); direction: ltr; display: inline-block; }
+  .p-item .price { color: #34d399; font-weight: 800; }
+  .hidden { display: none !important; }
+  .opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+  .opts span { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; color: var(--gold2); }
+</style>
+</head>
+<body>
+<header class="top">
+  <b>🚖 سيارات الأجرة عبر الولايات</b>
+  <a href="/">🏠 الرئيسية</a>
+</header>
+<main>
+  <div class="page-head">
+    <div class="ico">🚖</div>
+    <h1 class="brand">🚖 سيارات الأجرة عبر الولايات</h1>
+    <div class="brand-sub">الولايات الـ 58 + الدوائر — اختر نوع الرحلة وسيارتك واحجز عبر إدارة Theniet Go</div>
+  </div>
+
+  <!-- 🚖 سيارات الأجرة عبر الولايات (قسم موحّد: ذهاب فقط | يوم كامل | توقف في ولاية أخرى) -->
+  <section id="p-taxi">
+    <div class="card2">
+      <h3>🚖 اختر الولاية والدائرة لتصفّح السيارات المتاحة</h3>
+      <div class="opts">
+        <span>🚖 ذهاب فقط</span><span>📅 يوم كامل</span><span>🛑 توقف في ولاية أخرى بالطريق</span>
+      </div>
+      <label>الولاية</label>
+      <select id="at-w"><option value="">— كل الولايات —</option></select>
+      <div class="msg2" style="margin-top:6px">📍 عند اختيار ولاية الوجهة تظهر لك فقط السيارات التي تخدم تلك الولاية أو التي تعمل على جميع الولايات الـ 58.</div>
+      <label>الدائرة / البلدية</label>
+      <input id="at-d" maxlength="60" placeholder="مثال: ثنية الحد">
+      <button class="btn-g" id="at-go" type="button">🔍 ابحث عن السيارات المتاحة</button>
+      <div class="msg2" id="at-msg"></div>
+    </div>
+    <div id="at-list"></div>
+    <div id="at-book"></div>
+  </section>
+</main>
+
+<script src="/js/common.js"></script>
+<script>
+const post = (p, j) => api(p, { json: j });
+
+// ===== 🚖 سيارات الأجرة عبر الولايات (58 ولاية + الدوائر) =====
+const TX_AR = { oneway: '🚖 ذهاب فقط', full_day: '📅 يوم كامل (مع السائق)', stopover: '🛑 توقف في ولاية أخرى بالطريق' };
+let AT_OFFERS = [];
+let AT_DEPOSIT = 0; // 💰 قيمة العربون المحفوظ في مقر Theniet Go (ماتن)
+const atCarTitle = o => [o.car_type, o.car_model].filter(Boolean).join(' ') || 'سيارة أجرة';
+const atCond = o => `🚬 ${o.smoking === 'yes' ? 'التدخين مسموح' : 'التدخين ممنوع'} · 🎵 ${o.music === 'calm' ? 'الموسيقى مسموحة' : 'بدون موسيقى'} · ❄️ ${o.ac ? 'مكيّف' : 'بدون مكيّف'}`;
+
+async function atLoad() {
+  const m = $('at-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ البحث…';
+  const q = new URLSearchParams();
+  if ($('at-w').value) q.set('wilaya', $('at-w').value);
+  if ($('at-d').value.trim()) q.set('daira', $('at-d').value.trim());
+  try {
+    const d = await api('vtc/offers' + (q.toString() ? '?' + q.toString() : ''));
+    AT_OFFERS = d.offers || [];
+    AT_DEPOSIT = Number(d.deposit_dzd) || 0;
+    m.className = 'msg2';
+    m.textContent = AT_OFFERS.length ? `✅ ${AT_OFFERS.length} سيارة متاحة` : 'لا سيارات متاحة لهذا الاختيار — جرّب ولاية أخرى.';
+    atRender();
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+}
+
+function atRender() {
+  const box = $('at-list'); box.textContent = '';
+  $('at-book').textContent = '';
+  if (!AT_OFFERS.length) { box.innerHTML = '<div class="card2"><div class="msg2">لا سيارات معروضة الآن — جرّب ولاية أخرى أو تحقّق لاحقاً.</div></div>'; return; }
+  AT_OFFERS.forEach(o => {
+    const c = document.createElement('div'); c.className = 'card2';
+    c.innerHTML = `<h3>🚖 ${o.wilaya}${o.daira ? ' — ' + o.daira : ''}${o.commune ? ' / ' + o.commune : ''}</h3>
+      <div class="p-item">
+      🚕 ${atCarTitle(o)}<br>
+      📍 الانطلاق: ${o.depart_place || 'ثنية الحد'}${o.depart_time ? ' — ⏰ ' + o.depart_time : ''}<br>
+      ${atCond(o)}<br>
+      💰 <span class="price">${o.price_dzd} دج</span><br>
+      👤 صاحب السيارة: ${o.owner_label}
+      </div>`;
+    const btn = document.createElement('button'); btn.className = 'btn-g'; btn.type = 'button'; btn.textContent = '📩 احجز مع هذه السيارة';
+    btn.onclick = () => atBook(o);
+    c.append(btn); box.append(c);
+  });
+}
+
+function atBook(o) {
+  const box = $('at-book'); box.textContent = '';
+  const depNote = AT_DEPOSIT > 0
+    ? `<div class="card2" style="border-color:#d4af37;background:#141007;margin:10px 0">
+        <div style="color:#e0b84a;font-weight:800">💰 عربون إجباري للرحلات البعيدة — ${AT_DEPOSIT} دج</div>
+        <div style="margin-top:6px;font-size:13.5px;line-height:1.7">
+        لتفعيل حجز وجهة بعيدة يُطلب عربون <b>${AT_DEPOSIT} دج</b> يُحفظ بأمان لدى مقر منصة Theniet Go (ماتن) لتأكيد جدّية الحجز:<br>
+        • 💳 تدفعه الآن عبر <b>رصيد Go</b> أو <b>BaridiMob</b>.<br>
+        • ✅ إذا حضرت للرحلة: يُخصم مبلغ العربون من سعر الرحلة الإجمالي وتدفع لصاحب السيارة <b>الباقي فقط</b>.<br>
+        • ❌ إذا لم تحضر وأخلفت الموعد: يُمنح العربون <b>تعويضاً لصاحب السيارة</b> ولا يُسترجع.
+        </div>
+      </div>` : '';
+  const c = document.createElement('div'); c.className = 'card2'; c.style.borderColor = '#d4af37';
+  const ruleNote = `<div class="card2" style="border-color:#253044;background:#0b0f17;margin:10px 0">
+      <div style="color:#e0b84a;font-weight:800">⏱ قاعدة الـ30 دقيقة — بحماية منصة Theniet Go</div>
+      <div style="margin-top:6px;font-size:13.5px;line-height:1.7">
+      حجزك عبر الولايات يصل <b>إدارة Theniet Go أولاً</b> مع عدّاد تنازلي <b>30:00</b> دقيقة.<br>
+      • ✋ إذا أكّدت الإدارة وأسندت الرحلة لسائق محدّد يدوياً خلال المهلة: يُسند الطلب فوراً.<br>
+      • 🔄 إذا انقضت الـ30 دقيقة دون تدخّل: يُحوَّل الطلب تلقائياً لأحد أصحاب سيارات الأجرة النشطين الذين يغطّون ولايتك.<br>
+      • 🛡️ أرقام الزبائن محمية لدى الإدارة، وتُكشف فقط للسائق المكلّف بعد تأكيد الحجز.
+      </div>
+    </div>`;
+  c.innerHTML = `<h3>📩 احجز مع هذه السيارة — ${o.wilaya}${o.daira ? ' — ' + o.daira : ''}</h3>
+    <div class="p-item">🚕 ${atCarTitle(o)}<br>${atCond(o)}<br>📍 ${o.depart_place || 'ثنية الحد'}${o.depart_time ? ' — ⏰ ' + o.depart_time : ''}<br>💰 <span class="price">${o.price_dzd} دج</span></div>
+    ${depNote}
+    ${ruleNote}
+    <label>نوع الرحلة</label>
+    <select id="ab-mode">
+      <option value="oneway">🚖 ذهاب فقط</option>
+      <option value="full_day">📅 يوم كامل (مع السائق)</option>
+      <option value="stopover">🛑 توقف في ولاية أخرى بالطريق</option>
+    </select>
+    <input id="ab-stop" class="hidden" maxlength="60" placeholder="اكتب اسم الولاية التي ستتوقف فيها…">
+    <label>الاسم واللقب</label><input id="ab-n" maxlength="60" placeholder="مثال: محمد بن علي">
+    <label>الهاتف</label><input id="ab-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+    <div class="msg2" id="ab-msg">🔒 المنصة وسيط: حجزك يصل الإدارة أولاً — دون كشف أي رقم — ثم تُبلَّغ سيارة الأجرة.</div>`;
+  const send = document.createElement('button'); send.className = 'btn-g'; send.type = 'button'; send.textContent = '📩 إرسال الحجز';
+  c.append(send); box.append(c);
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('ab-mode').onchange = () => $('ab-stop').classList.toggle('hidden', $('ab-mode').value !== 'stopover');
+  send.onclick = async () => {
+    const m = $('ab-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الإرسال…';
+    try {
+      const d = await api('vtc/offers/book', { json: {
+        offer_id: o.id, trip_mode: $('ab-mode').value,
+        stopover_wilaya: $('ab-mode').value === 'stopover' ? $('ab-stop').value : '',
+        name: $('ab-n').value, phone: $('ab-p').value
+      } });
+      const depLine = Number(d.deposit_dzd) > 0 ? `\n💰 عربون محفوظ في مقر Theniet Go (ماتن): ${d.deposit_dzd} دج` : '';
+      const dmin = d.dispatch_secs ? Math.round(Number(d.dispatch_secs) / 60) : 30;
+      m.className = 'msg2 ok';
+      m.textContent = `✅ تم إرسال حجزك للإدارة — رقم المتابعة: ${d.ref}\n💰 ${d.price_dzd} دج · ${d.trip_ar}${depLine}\n⏱ يصل طلبك الآن إلى إدارة Theniet Go مع عدّاد ${dmin}:00 دقيقة — إن لم تُسند الرحلة يدوياً خلالها تُحوَّل تلقائياً لأحد أصحاب سيارات الأجرة الذين يغطّون ولايتك.\n📩 ستُبلَّغ سيارة الأجرة بعد موافقة إدارة Theniet Go.`;
+    } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+  };
+}
+
+(async () => {
+  try {
+    const d = await api('taxi/wilayas');
+    const s = $('at-w');
+    (d.wilayas || []).forEach(w => s.append(new Option(w, w)));
+  } catch { }
+  atLoad();
+})();
+$('at-go').onclick = atLoad;
+$('at-d').addEventListener('keydown', e => { if (e.key === 'Enter') atLoad(); });
+</script>
+<script src="/js/install-bubble.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>اطلب الآن — التوصيل والطاكسي في ثنية الحد | Theniet Go</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0B0D12">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  /* ===== 🖤💛 Theniet Go — تصميم داكن ذهبي فاخر (Mobile-First Luxury) ===== */
+  body.lux{background:radial-gradient(1100px 560px at 50% -180px,rgba(212,175,55,.14),transparent 62%),#0B0D12;color:#eef2f8}
+  body.lux header.top{background:linear-gradient(135deg,#0B0D12,#161d2b);border-bottom:1px solid rgba(212,175,55,.35);box-shadow:0 8px 26px rgba(0,0,0,.55)}
+  body.lux header.top b{color:#D4AF37;letter-spacing:.3px}
+  body.lux header.top a{background:rgba(212,175,55,.14);color:#f0d98a;border:1px solid rgba(212,175,55,.3)}
+  body.lux main{max-width:560px;padding-bottom:34px}
+  body.lux .card{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012)),#131824;border:1px solid rgba(212,175,55,.22);border-radius:20px;box-shadow:0 16px 44px rgba(0,0,0,.5)}
+  body.lux .card h3,body.lux .card h4{color:#D4AF37}
+  body.lux label.l{color:#cfd8e6}
+  body.lux input,body.lux textarea,body.lux select{background:#0B0D12;border:1.5px solid #2a3346;border-radius:13px;color:#fff}
+  body.lux input::placeholder,body.lux textarea::placeholder{color:#6b7789}
+  body.lux input:focus,body.lux textarea:focus,body.lux select:focus{border-color:#D4AF37;background:#0B0D12;box-shadow:0 0 0 4px rgba(212,175,55,.16)}
+  body.lux .btn,body.lux button{background:linear-gradient(135deg,#f0d98a,#D4AF37);color:#161206;box-shadow:0 8px 20px rgba(212,175,55,.26)}
+  body.lux .btn.green,body.lux button.green{background:linear-gradient(135deg,#f0d98a,#D4AF37);color:#161206}
+  body.lux .btn.grey{background:#1b2231;color:#cfd8e6;box-shadow:none}
+  body.lux .btn.blue{background:#1f2b45;color:#dbe6ff;box-shadow:none}
+  body.lux .line{border-bottom:1px dashed rgba(212,175,55,.2);color:#e6ecf5}
+  body.lux .line.tot{color:#f0d98a}
+  body.lux .msg{color:#bcc8da}
+  body.lux .msg.err{color:#ff9ea1}
+  body.lux .msg.ok{color:#5fe08f}
+  body.lux .promo{background:linear-gradient(135deg,rgba(40,199,111,.22),rgba(40,199,111,.07));color:#8df3b4}
+  body.lux .tip{background:rgba(212,175,55,.13);color:#ecdca0}
+  body.lux .loc h4{color:#D4AF37}
+  body.lux .loc .hint{color:#cdbf94}
+  body.lux .loc .hint.ok{color:#5fe08f}
+  body.lux .loc .hint.warn{color:#e0a24b}
+  body.lux .pool{border:1.5px solid rgba(212,175,55,.25);border-radius:16px}
+  body.lux .pool .route{color:#D4AF37}
+  body.lux .zero-msg{background:rgba(212,175,55,.1);color:#ecdca0;border-radius:14px}
+  body.lux select.pulse{animation:pulse 1s 3;border-color:#D4AF37}
+
+  /* ===== 🛵🚖 التبويبان الكبيران ===== */
+  .bigsvc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px}
+  body.lux .bigtab{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;
+    padding:16px 8px;border-radius:18px;border:1.5px solid rgba(212,175,55,.32);
+    background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01));color:#d9cfae;
+    font-weight:800;font-size:14.5px;line-height:1.35;box-shadow:none;transition:.18s}
+  body.lux .bigtab .ic{font-size:32px;line-height:1}
+  body.lux .bigtab small{font-weight:600;font-size:11px;color:#96a1b4}
+  body.lux .bigtab.on{border-color:#D4AF37;color:#fff;background:linear-gradient(180deg,rgba(212,175,55,.3),rgba(212,175,55,.07));
+    box-shadow:0 12px 30px rgba(212,175,55,.3),inset 0 0 0 1px rgba(212,175,55,.45);transform:translateY(-1px)}
+  body.lux .bigtab.on small{color:#f4e6b8}
+  .svc-other{display:flex;gap:8px;justify-content:center;margin:-4px 12px 12px;flex-wrap:wrap}
+  body.lux .svc-other button{padding:8px 15px;border-radius:22px;border:1px solid rgba(212,175,55,.3);background:transparent;
+    color:#c9bd97;font-size:13px;font-weight:700;box-shadow:none}
+  body.lux .svc-other button.on{border-color:#D4AF37;background:rgba(212,175,55,.18);color:#fff}
+
+  /* ===== 📡 أزرار الوضع (رادار / يدوي) ===== */
+  .modeBtns{display:grid;grid-template-columns:1fr;gap:8px;margin:6px 0}
+  @media(min-width:480px){.modeBtns{grid-template-columns:1fr 1fr}}
+  body.lux .modeBtn{background:#0f1520;color:#cdbf94;border:1px solid rgba(212,175,55,.28);box-shadow:none;font-weight:800;padding:13px 8px;font-size:13.5px;border-radius:14px}
+  body.lux .modeBtn.on{background:linear-gradient(135deg,#f0d98a,#D4AF37);color:#161206;border-color:transparent;box-shadow:0 10px 24px rgba(212,175,55,.35)}
+
+  /* ===== 🛰️ الرادار الذكي الفاخر ===== */
+  .radar-box{position:relative;border:1px solid rgba(212,175,55,.55);border-radius:22px;padding:16px 12px 14px;
+    background:radial-gradient(circle at 50% 26%,rgba(212,175,55,.14),transparent 62%),linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.008));
+    box-shadow:0 0 0 1px rgba(212,175,55,.16),0 0 38px rgba(212,175,55,.2);backdrop-filter:blur(12px);margin-top:10px}
+  .radar-title{text-align:center;font-weight:900;color:#f0d98a;font-size:14.5px;margin-bottom:4px}
+  .radar-sub{text-align:center;color:#93a0b4;font-size:11.5px;margin-bottom:10px}
+  .radar{position:relative;width:min(248px,74vw);aspect-ratio:1/1;margin:4px auto 10px;border-radius:50%;overflow:hidden;
+    background:radial-gradient(circle,rgba(212,175,55,.17),rgba(212,175,55,.03) 66%,transparent 73%);
+    border:1px solid rgba(212,175,55,.5);box-shadow:0 0 30px rgba(212,175,55,.22),inset 0 0 30px rgba(212,175,55,.1)}
+  .radar::before{content:"";position:absolute;inset:15%;border-radius:50%;border:1px dashed rgba(212,175,55,.35)}
+  .radar::after{content:"";position:absolute;inset:32%;border-radius:50%;border:1px solid rgba(212,175,55,.22)}
+  .radar-cross::before,.radar-cross::after{content:"";position:absolute;background:rgba(212,175,55,.18)}
+  .radar-cross::before{left:50%;top:5%;bottom:5%;width:1px;transform:translateX(-50%)}
+  .radar-cross::after{top:50%;left:5%;right:5%;height:1px;transform:translateY(-50%)}
+  .radar-sweep{position:absolute;inset:0;border-radius:50%;
+    background:conic-gradient(from 0deg,rgba(212,175,55,0) 0deg,rgba(240,217,138,.5) 44deg,rgba(212,175,55,0) 62deg);
+    animation:radarspin 2.4s linear infinite}
+  @keyframes radarspin{to{transform:rotate(360deg)}}
+  .radar-ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(212,175,55,.5);animation:radarpulse 2.8s ease-out infinite}
+  .radar-ring.r2{animation-delay:.93s}.radar-ring.r3{animation-delay:1.86s}
+  @keyframes radarpulse{0%{transform:scale(.18);opacity:.92}100%{transform:scale(1);opacity:0}}
+  .radar-core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:38%;aspect-ratio:1/1;border-radius:50%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(circle,rgba(11,13,18,.94),rgba(11,13,18,.55));border:1px solid rgba(212,175,55,.55);
+    box-shadow:0 0 24px rgba(212,175,55,.38)}
+  .radar-logo{width:44%;height:44%;border-radius:10px;animation:logospin 7s linear infinite}
+  @keyframes logospin{to{transform:rotate(360deg)}}
+  .radar-dist{font-size:clamp(12px,3.5vw,15px);font-weight:900;color:#f5df9c;margin-top:3px;white-space:nowrap}
+  .radar-dist-l{font-size:9.5px;color:#8d9ab0;letter-spacing:.3px}
+  .radar-dots{position:absolute;inset:0}
+  .radar-dotp{position:absolute;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;
+    background:#f5df9c;box-shadow:0 0 13px #d4af37,0 0 0 5px rgba(212,175,55,.22);animation:dotpl 1.7s infinite}
+  @keyframes dotpl{50%{opacity:.4;transform:scale(.82)}}
+  .radar-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 14px;margin-top:9px;
+    border:1px solid rgba(212,175,55,.34);border-radius:15px;background:rgba(212,175,55,.06);cursor:pointer;
+    font-weight:800;color:#f0e6c8;font-size:15px;transition:.15s}
+  .radar-item:active{transform:scale(.985)}
+  .radar-item.sel{border-color:#D4AF37;background:rgba(212,175,55,.2);box-shadow:0 0 0 2px rgba(212,175,55,.42)}
+  .radar-item .dist{color:#f5df9c;white-space:nowrap;font-weight:900}
+  .radar-cta{display:block;width:100%;margin-top:12px;text-align:center}
+  body.lux .btn.big{padding:15px;font-size:17px;border-radius:15px}
+</style>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>window.API_BASE = '';  /* إذا كانت الواجهة على Pages ضع هنا رابط الـ Worker الكامل */</script>
+</head>
+<body class="lux">
+<header class="top"><b>🛵🚖 Theniet Go — التوصيل والطاكسي</b><a href="/track" id="lastLink" class="hide">تتبع طلبي</a></header>
+<main>
+<div id="done" class="card hide"></div>
+<div id="formBox">
+
+ <!-- ===== 🛵🚖 التبويبان الكبيران: توصيل / طاكسي ===== -->
+ <div class="bigsvc" id="svc"></div>
+ <div class="svc-other" id="svcOther"></div>
+
+ <div class="card" id="avail"></div>
+
+ <!-- ===== 📡 الرادار الذكي / ✍️ الطلب اليدوي ===== -->
+ <div class="card hide" id="modeBox">
+  <h3>🚦 كيف تحب أن تطلب؟</h3>
+  <div class="modeBtns">
+   <button type="button" class="btn modeBtn" data-mode="radar">📡 البحث الذكي عن الأقرب (رادار)</button>
+   <button type="button" class="btn modeBtn" data-mode="manual">✍️ الطلب اليدوي السريع</button>
+  </div>
+  <div class="msg" id="modeHint"></div>
+
+  <div class="hide" id="radarWrap">
+   <div class="radar-box">
+    <div class="radar-title">🛰️ رادار Theniet Go الذكي</div>
+    <div class="radar-sub">يبحث عن أقرب السائقين / الطاكسيات المتصلة حوْلك في شوارع ثنية الحد</div>
+    <div class="radar" aria-hidden="true">
+     <div class="radar-cross"></div>
+     <div class="radar-sweep"></div>
+     <div class="radar-ring r1"></div>
+     <div class="radar-ring r2"></div>
+     <div class="radar-ring r3"></div>
+     <div class="radar-dots" id="radarDots"></div>
+     <div class="radar-core">
+      <img class="radar-logo" src="/icons/icon.svg" alt="Theniet Go">
+      <div class="radar-dist" id="radarDist">—</div>
+      <div class="radar-dist-l">أقرب مسافة</div>
+     </div>
+    </div>
+    <div class="msg" id="radarMsg"></div>
+    <div id="radarList"></div>
+   </div>
+  </div>
+ </div>
+
+ <div class="card hide" id="nightBox"></div>
+
+ <div class="card">
+  <label class="l" for="phone">📞 رقم الهاتف</label>
+  <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="05XXXXXXXX">
+  <div class="msg" id="crm"></div>
+  <label class="l" for="name">👤 الاسم واللقب</label>
+  <input id="name" autocomplete="name" placeholder="الاسم واللقب">
+ </div>
+
+ <div class="card" id="pickupBox"></div>
+ <div class="card" id="dropBox"></div>
+
+ <div class="card">
+  <div id="shopRow"><label class="l" for="shop">🏪 من أين نجلب طلبك؟ (اسم المحل - اختياري)</label><input id="shop" maxlength="80" placeholder="مثال: صيدلية الأمل / مخبزة ..."></div>
+  <div id="itemsRow"><label class="l" for="items">🛍 قيمة مشترياتك التقريبية (دج)</label><input id="items" type="number" min="0" inputmode="numeric" placeholder="0"></div>
+  <div id="seatRow"><label class="l" for="seats" id="seatsL">💺 عدد المقاعد</label><select id="seats"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+  <label class="l" for="note" id="noteL">📝 ملاحظات / تفاصيل الطلب</label>
+  <textarea id="note" rows="3" maxlength="1000" placeholder="اكتب طلبك بالتفصيل..."></textarea>
+  <label class="l">📷 صورة (اختياري) — وصفة طبية، منتج مطلوب، طرد...</label>
+  <input id="pic" type="file" accept="image/*">
+  <img id="prev" class="photo-prev hide" alt="">
+  <button type="button" id="rmPic" class="btn grey sm hide">✖ إزالة الصورة</button>
+ </div>
+
+ <div class="card price" id="price"></div>
+ <div class="card">
+  <div class="msg err" id="err" role="alert"></div>
+  <button type="button" id="send" class="btn green big">✅ إرسال الطلب</button>
+ </div>
+</div>
+</main>
+<script src="/js/common.js"></script>
+<script src="/js/order.js"></script>
+<script src="/js/install-bubble.js" defer></script>
+</body>
+</html>

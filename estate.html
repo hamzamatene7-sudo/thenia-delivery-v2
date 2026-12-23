@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>العقارات والسيارات — Theniet Go</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --bg:#0a0f0d; --card:rgba(255,255,255,.045); --line:rgba(212,175,55,.22); --gold:#d4af37; --gold2:#f5d76e; --emerald:#10b981; --txt:#f4f4f0; --mut:#9aa8a0; }
+  * { box-sizing: border-box; }
+  .hide { display: none !important; }
+  html { overflow-x: hidden; }
+  body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; overflow-x: hidden; max-width: 100%; }
+  header.top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(10,15,13,.82); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+  header.top b { color: var(--gold2); }
+  header.top a { color: var(--txt); text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px 14px 60px; }
+  .page-head { text-align: center; margin: 18px 0 10px; }
+  .page-head .ico { font-size: 40px; }
+  h1.brand { margin: 6px 0 2px; font-size: 23px; font-weight: 900; }
+  .brand-sub { color: var(--mut); font-size: 14px; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 16px 0 8px; }
+  .fbtn { cursor: pointer; font-family: inherit; font-size: 13.5px; font-weight: 700; color: var(--mut); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 8px 15px; transition: .16s; }
+  .fbtn:hover { color: var(--txt); }
+  .fbtn.on { color: #161206; background: linear-gradient(135deg, var(--gold), #b8912a); border-color: var(--gold); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 16px; margin: 14px 0; }
+  .loading { grid-column: 1/-1; text-align: center; color: var(--mut); padding: 40px 0; }
+  .card3 { border: 1px solid var(--line); border-radius: 18px; background: var(--card); backdrop-filter: blur(10px); overflow: hidden; display: flex; flex-direction: column; }
+  .gallery { position: relative; aspect-ratio: 16/10; background: linear-gradient(160deg,#16221c,#0a0f0d); }
+  .g-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .g-ph { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 52px; opacity: .5; }
+  .g-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: rgba(10,15,13,.72); color: var(--gold2); font-size: 20px; line-height: 1; cursor: pointer; }
+  .g-prev { right: 8px; } .g-next { left: 8px; }
+  .g-count { position: absolute; bottom: 8px; left: 10px; font-size: 11.5px; background: rgba(10,15,13,.78); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; color: var(--txt); }
+  .kind-tag { position: absolute; top: 10px; right: 10px; font-size: 11.5px; font-weight: 700; background: rgba(10,15,13,.8); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; color: var(--gold2); }
+  .avail-tag { position: absolute; top: 10px; left: 10px; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 4px 11px; }
+  .avail-tag.on { background: rgba(16,185,129,.9); color: #052e1c; }
+  .avail-tag.off { background: rgba(225,29,72,.9); color: #fff; }
+  /* ⏳ العدّاد التنازلي الحيّ لعودة سيارة الكراء */
+  .cd { font-size: 12.5px; font-weight: 800; color: #fca5a5; background: rgba(225,29,72,.12); border: 1px solid rgba(225,29,72,.42); border-radius: 10px; padding: 9px 10px; text-align: center; line-height: 1.6; }
+  .cd.ready { color: #6ee7b7; background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.42); }
+  .body3 { padding: 14px; display: flex; flex-direction: column; gap: 9px; flex: 1; }
+  .top3 { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .top3 b { font-size: 15.5px; color: var(--gold2); }
+  .ref { font-size: 11.5px; color: var(--mut); direction: ltr; white-space: nowrap; }
+  .trust { font-size: 11.5px; color: #a7f3d0; background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.25); border-radius: 9px; padding: 6px 9px; line-height: 1.5; }
+  .specs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 11.5px; color: var(--txt); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 999px; padding: 3px 10px; }
+  .amen-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .amen { font-size: 11.5px; color: #a7f3d0; background: rgba(16,185,129,.12); border-radius: 8px; padding: 3px 9px; }
+  .loc { font-size: 12.5px; color: var(--mut); }
+  .price { font-size: 17px; font-weight: 900; color: #34d399; }
+  .price.talk { font-size: 14.5px; color: var(--gold2); }
+  .embed { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); height: 150px; }
+  .embed iframe { width: 100%; height: 100%; border: 0; filter: grayscale(.15); }
+  .map-btn { font-size: 12.5px; color: #7dd3fc; text-decoration: none; }
+  .map-btn:hover { text-decoration: underline; }
+  .req-btn { margin-top: auto; width: 100%; padding: 12px; border: 0; border-radius: 12px; font-weight: 800; font-size: 15px; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .req-btn:hover { filter: brightness(1.08); }
+  .req-btn:disabled { opacity: .55; cursor: not-allowed; filter: none; }
+  .details3 { font-size: 12.5px; color: var(--mut); line-height: 1.65; }
+  .owner-cta { display: block; width: 100%; margin: 26px 0 10px; padding: 16px; border: 1px dashed var(--line); border-radius: 16px; background: rgba(212,175,55,.06); color: var(--gold2); font-family: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .owner-cta:hover { background: rgba(212,175,55,.12); }
+  footer.foot { text-align: center; color: var(--mut); font-size: 12px; padding: 20px 14px 40px; }
+  .overlay { position: fixed; inset: 0; z-index: 90; background: rgba(3,6,5,.72); backdrop-filter: blur(4px); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 18px 12px 40px; }
+  .overlay.hide { display: none; }
+  .modal { position: relative; width: 100%; max-width: 520px; background: linear-gradient(180deg,#0f1714,#0a0f0d); border: 1px solid var(--line); border-radius: 18px; padding: 20px 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .modal h3 { margin: 0 0 8px; color: var(--gold2); font-size: 18px; }
+  .modal .x { position: absolute; top: 12px; left: 12px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--txt); font-size: 15px; cursor: pointer; }
+  .modal label { display: block; margin-top: 11px; font-size: 12.5px; color: var(--mut); }
+  .modal input, .modal select, .modal textarea { width: 100%; padding: 11px 12px; margin-top: 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: var(--txt); font-family: inherit; font-size: 15px; }
+  .modal textarea { min-height: 70px; resize: vertical; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .checks label { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--txt); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 7px 11px; cursor: pointer; }
+  .checks input { width: auto; margin: 0; }
+  .btn-g { width: 100%; margin-top: 14px; padding: 13px; border: 0; border-radius: 12px; font-weight: 800; font-size: 15px; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .btn-g:disabled { opacity: .6; cursor: progress; }
+  .msg2 { margin-top: 10px; font-size: 13.5px; color: var(--mut); white-space: pre-line; }
+  .msg2.ok { color: #34d399; } .msg2.err { color: #f87171; }
+  .privacy { margin-top: 12px; font-size: 12px; color: var(--mut); background: rgba(212,175,55,.07); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; line-height: 1.6; }
+  .req-info { font-size: 13px; color: var(--txt); background: rgba(255,255,255,.05); border-radius: 10px; padding: 10px 12px; margin-bottom: 4px; }
+  .req-info b { color: var(--gold2); }
+  #omap { height: 190px; border-radius: 12px; margin-top: 8px; border: 1px solid var(--line); }
+  .hint { font-size: 11.5px; color: var(--mut); margin-top: 5px; }
+  .upload { display: block; margin-top: 6px; border: 1.5px dashed var(--line); border-radius: 12px; background: rgba(212,175,55,.05); color: var(--gold2); font-weight: 800; font-size: 14px; text-align: center; padding: 13px; cursor: pointer; }
+  .upload:hover { background: rgba(212,175,55,.12); }
+  .prev { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .prev-item { position: relative; width: 70px; height: 70px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+  .prev-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .prev-item button { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border: 0; border-radius: 50%; background: rgba(225,29,72,.9); color: #fff; font-size: 11px; cursor: pointer; line-height: 1; }
+  /* 🔗 أزرار المشاركة الاجتماعية */
+  .share-row { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .share-btn { flex: 1 1 0; min-width: 46px; text-align: center; text-decoration: none; font-size: 11.5px; font-weight: 800; border-radius: 10px; padding: 7px 4px; border: 1px solid var(--line); color: var(--txt); background: rgba(255,255,255,.04); cursor: pointer; font-family: inherit; white-space: nowrap; }
+  .share-btn.ms { border-color: #0084ff66; color: #7cc4ff; }
+  .share-btn.fb { border-color: #1877f266; color: #8ab6ff; }
+  .share-btn.wa { border-color: #25d36666; color: #6ee7b7; }
+  .share-btn.cp { border-color: var(--line); color: var(--gold2); }
+  /* 📸 بطاقة طلب المصوّر المحترف + 🎁 شارة النشر المجاني */
+  .cam-ask { margin-top: 10px; border: 1px dashed var(--emerald); border-radius: 12px; padding: 10px 12px; background: rgba(16,185,129,.07); }
+  .cam-ask b { color: #34d399; font-size: 13.5px; }
+  .cam-note { font-size: 12px; color: var(--mut); margin-top: 4px; line-height: 1.6; }
+  .cam-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .cam-btn { flex: 1; min-width: 130px; text-align: center; text-decoration: none; font: inherit; font-size: 12.5px; font-weight: 800; border-radius: 10px; padding: 9px; border: 1px solid var(--line); color: var(--txt); background: transparent; cursor: pointer; }
+  .cam-btn.go { background: linear-gradient(135deg, var(--emerald), #059669); color: #04231a; border: 0; }
+  .free-badge { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--emerald); background: rgba(16,185,129,.12); color: #6ee7b7; border-radius: 12px; text-align: center; font-weight: 800; font-size: 13.5px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <b>🏠 العقارات والسيارات</b>
+  <a href="/">🏠 الرئيسية</a>
+</header>
+<main>
+  <div class="page-head">
+    <div class="ico">🏠</div>
+    <h1 class="brand">العقارات وكراء السيارات</h1>
+    <div class="brand-sub">وسيط حصري معتمد — منصة Theniet Go · ثنية الحد</div>
+  </div>
+
+  <!-- 🔍 محرك البحث الذكي الشامل عبر جميع الرواقات والأقسام -->
+  <div id="gsearch" data-scope="all"></div>
+
+  <div class="filters" id="filters"></div>
+  <div class="grid" id="grid"><div class="loading">⏳ جاري تحميل العروض…</div></div>
+
+  <button class="owner-cta" id="openOwner" type="button">➕ اعرض عقارك أو سيارتك معنا (وساطة محمية)</button>
+
+  <footer class="foot">© <span id="yr"></span> Theniet Go — خدمات إلكترونية ثنية الحد</footer>
+</main>
+
+<!-- نافذة طلب العرض (الزبون) -->
+<div class="overlay hide" id="mReq">
+  <div class="modal">
+    <button class="x" data-close type="button">✕</button>
+    <h3 id="reqTitle">📞 طلب هذا العرض</h3>
+    <div class="req-info" id="reqInfo"></div>
+    <label>الاسم</label><input id="rq-n" maxlength="60" placeholder="اسمك">
+    <label>الهاتف</label><input id="rq-p" type="tel" inputmode="numeric" maxlength="10" placeholder="05XXXXXXXX">
+    <div id="rq-car" class="hide">
+      <label>عدد أيام الكراء</label><input id="rq-days" type="number" min="1" max="60" placeholder="مثال: 3">
+      <label>📸 صورة رخصة السياقة</label>
+      <label class="upload" for="rq-lic">📷 تصوير / رفع رخصة السياقة</label>
+      <input id="rq-lic" type="file" accept="image/*" capture="environment" class="hide">
+      <div class="prev" id="rq-lic-prev"></div>
+    </div>
+    <label>ملاحظة (اختياري)</label><input id="rq-note" maxlength="300" placeholder="متى يناسبك موعد المعاينة؟">
+    <button class="btn-g" id="rq-go" type="button">📩 إرسال الطلب إلى الإدارة</button>
+    <div class="msg2" id="rq-msg"></div>
+    <div class="privacy">🔒 تعمل المنصة كوسيط حصري: بياناتك وأسماء وأرقام المُلّاك والزبائن محفوظة لدى <b>إدارة منصة Theniet Go</b> فقط ولا تُكشف لأي طرف آخر — تتولّى الإدارة التنسيق الكامل.</div>
+  </div>
+</div>
+
+<!-- نافذة عرض عقار/سيارة (المالك) -->
+<div class="overlay hide" id="mOwner">
+  <div class="modal">
+    <button class="x" data-close type="button">✕</button>
+    <h3>➕ اعرض عقارك أو سيارتك معنا</h3>
+    <div class="privacy">🛡️ وساطة محمية: يدفع المالك عمولة منصة متفق عليها عند إتمام الاتفاق، ويتولّى كامل التسويق والتنسيق مع الزبائن. اسمك ورقمك يبقيان سريّين لدى إدارة المنصة.</div>
+    <label>الفئة</label>
+    <select id="o-kind">
+      <option value="sale_home">🏠 بيع سكن</option>
+      <option value="rent_home">🔑 كراء سكن</option>
+      <option value="rent_shop">🏪 كراء محل</option>
+      <option value="car_rent">🚗 كراء سيارة</option>
+    </select>
+    <label>عنوان العرض</label><input id="o-title" maxlength="120" placeholder="مثال: شقة F3 حي 500 مسكن">
+    <label>التفاصيل</label><textarea id="o-details" maxlength="1200" placeholder="وصف كامل: الحالة، الاتجاه، ملاحظات…"></textarea>
+    <label>الموقع الدقيق في ثنية الحد</label><input id="o-loc" maxlength="120" placeholder="مثال: قرب ثانوية ثنية الحد">
+
+    <!-- سكن: بيع/كراء -->
+    <div data-g="sale_home rent_home">
+      <div class="row2">
+        <div><label>المساحة (م²)</label><input id="o-area" type="number" min="0" placeholder="مثال: 80"></div>
+        <div><label>عدد الغرف</label>
+          <select id="o-rooms">
+            <option value="">— اختر —</option>
+            <option value="F2">F2</option><option value="F3">F3</option><option value="F4">F4</option>
+            <option value="F5">F5</option><option value="فيلا">فيلا</option>
+          </select>
+        </div>
+      </div>
+      <label>الطابق</label><input id="o-floor" maxlength="20" placeholder="مثال: الطابق 2 / أرضي">
+    </div>
+
+    <!-- محل تجاري -->
+    <div data-g="rent_shop">
+      <div class="row2">
+        <div><label>المساحة (م²)</label><input id="o-shop-area" type="number" min="0" placeholder="مثال: 40"></div>
+        <div><label>طول الواجهة (م)</label><input id="o-front" type="number" min="0" step="any" placeholder="مثال: 6"></div>
+      </div>
+    </div>
+
+    <!-- التجهيزات / المرافق -->
+    <div data-g="sale_home rent_home rent_shop">
+      <label>المرافق والتجهيزات المتوفرة</label>
+      <div class="checks" id="o-amens"></div>
+    </div>
+
+    <!-- كراء سيارة -->
+    <div data-g="car_rent">
+      <div class="row2">
+        <div><label>نوع وطراز السيارة</label><input id="o-model" maxlength="80" placeholder="Renault Symbol / Clio 4 / Seat Ibiza"></div>
+        <div><label>سنة الصنع</label><input id="o-year" type="number" min="1980" max="2100" placeholder="مثال: 2019"></div>
+      </div>
+      <div class="row2">
+        <div><label>نوع الوقود</label>
+          <select id="o-fuel"><option value="petrol">بنزين</option><option value="diesel">مازوت</option></select>
+        </div>
+        <div><label>مكيّف</label>
+          <select id="o-ac"><option value="1">❄️ نعم</option><option value="0">لا</option></select>
+        </div>
+      </div>
+      <label>نظام الكيلومتراج المسموح</label>
+      <select id="o-mileage">
+        <option value="unlimited">كيلومتراج مفتوح (غير محدود)</option>
+        <option value="limited">محدود بـ عدد كم/يوم</option>
+      </select>
+      <div id="o-km-box" class="hide">
+        <label>عدد الكيلومترات في اليوم (كم/يوم)</label><input id="o-kmday" type="number" min="0" placeholder="مثال: 200">
+        <div class="hint">➕ سعر الكيلومتر الإضافي المعتمد من الإدارة: <b id="o-kmextra">—</b> دج/كم</div>
+      </div>
+      <div class="row2">
+        <div><label>السن الأدنى للسائق</label><input id="o-minage" type="number" min="18" max="80" placeholder="مثال: 25"></div>
+        <div><label>أقدمية رخصة السياقة (سنوات)</label><input id="o-minlic" type="number" min="0" max="40" placeholder="مثال: 2"></div>
+      </div>
+      <label>قيمة الضمان (Caution) دج</label><input id="o-caution" type="number" min="0" placeholder="مثال: 20000">
+    </div>
+
+    <label>📸 صور من الداخل والخارج (من 1 إلى 4 صور إجمالاً — ضغط تلقائي)</label>
+    <label class="upload" for="o-imgs-in">📷 رفع صور من الهاتف (الجزء الداخلي)</label>
+    <input id="o-imgs-in" type="file" accept="image/*" multiple class="hide">
+    <div class="prev" id="o-prev-in"></div>
+
+    <label>📸 صور إضافية</label>
+    <label class="upload" for="o-imgs-out">📷 رفع صور من الهاتف (الجزء الخارجي)</label>
+    <input id="o-imgs-out" type="file" accept="image/*" multiple class="hide">
+    <div class="prev" id="o-prev-out"></div>
+
+    <!-- 📸 ما عندكش صور احترافية؟ اطلب مصوّر Theniet Go -->
+    <div class="cam-ask">
+      <b>📸 ما عندكش صور احترافية؟</b>
+      <div class="cam-note">اطلب مصوّر Theniet Go يجيك يصورلك عقارك أو سيارتك احترافياً في عين المكان.</div>
+      <div class="cam-actions">
+        <a class="cam-btn" id="cam-call" href="#" style="display:none">📞 اتصال بالمصوّر</a>
+        <button class="cam-btn go" id="cam-req" type="button">📩 إرسال طلب تصوير فوري</button>
+      </div>
+    </div>
+
+    <label>الموقع على الخريطة</label>
+    <div class="hint">اضغط على الخريطة لتحديد موقع عقارك بدقة 👇</div>
+    <div id="omap"></div>
+    <div class="row2">
+      <div><label>خط العرض lat</label><input id="o-lat" readonly placeholder="من الخريطة"></div>
+      <div><label>خط الطول lng</label><input id="o-lng" readonly placeholder="من الخريطة"></div>
+    </div>
+    <label>رابط خريطة إضافي (اختياري)</label><input id="o-mapurl" style="direction:ltr" placeholder="https://maps.google.com/…">
+    <label id="o-price-lbl">السعر (دج)</label><input id="o-price" type="number" min="0" placeholder="مثال: 25000">
+    <label class="checks" style="background:none;border:0;padding:0;margin-top:8px"><input type="checkbox" id="o-talk">💬 السعر عند التحدث (اتركه إن لم تحدّد السعر)</label>
+    <label>اسمك الكامل</label><input id="o-name" maxlength="60" placeholder="اسم المالك">
+    <label>رقم هاتفك (سري — للإدارة فقط)</label><input id="o-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="05XXXXXXXX">
+    <button class="btn-g" id="o-go" type="button">📤 إرسال العرض للاعتماد</button>
+    <div class="msg2" id="o-msg"></div>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+const post = (p, j) => api(p, { json: j });
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const byId = id => PROPS.find(p => p.id === Number(id));
+
+// فئات العروض
+const KINDS = [
+  { k: '',          label: 'الكل' },
+  { k: 'sale_home', label: '🏠 بيع سكنات' },
+  { k: 'rent_home', label: '🔑 كراء سكنات' },
+  { k: 'rent_shop', label: '🏪 كراء محلات' },
+  { k: 'car_rent',  label: '🚗 كراء سيارات' }
+];
+const HOME_AMENS = [['water','💧 ماء'],['electricity','⚡ كهرباء'],['gas','🔥 غاز'],['furnished','🛋 مفروش'],['garage','🚗 مرآب'],['ac','❄️ مكيّف']];
+const SHOP_AMENS = [['electricity','⚡ كهرباء'],['water','💧 ماء'],['shutter','🛅 ستار حديدي']];
+const AMEN_ICON = { water:'💧', electricity:'⚡', gas:'🔥', furnished:'🛋', garage:'🚗', shutter:'🛅', ac:'❄️' };
+
+let PROPS = [], FILTER = '', KM_EXTRA = 0;
+document.getElementById('yr').textContent = new Date().getFullYear();
+
+// تقديم الصور: رابط مباشر أو file_id من مخزن تيليغرام
+const imgSrc = x => /^https?:/i.test(x) ? x : ('/api/photo-prop?fid=' + encodeURIComponent(x));
+
+// 🔗 أزرار المشاركة الاجتماعية الفورية + نسخ الرابط المباشر
+const absUrl = u => { try { return new URL(u, location.origin).href; } catch { return location.origin + u; } };
+function shareRowHTML(title, url) {
+  const full = absUrl(url), u = encodeURIComponent(full), t = encodeURIComponent(title + '\n' + full);
+  return `<div class="share-row">
+    <a class="share-btn ms" href="https://www.facebook.com/dialog/send?app_id=291494419107518&link=${u}&redirect_uri=${u}" target="_blank" rel="noopener">💬 ماسنجر</a>
+    <a class="share-btn fb" href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener">📘 فيسبوك</a>
+    <a class="share-btn wa" href="https://wa.me/?text=${t}" target="_blank" rel="noopener">📲 واتساب</a>
+    <button class="share-btn cp" type="button" data-copy="${esc(full)}">🔗 نسخ الرابط</button>
+  </div>`;
+}
+function bindShareCopy(root) {
+  root.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+    const u = b.dataset.copy;
+    const done = () => { b.textContent = '✅ تم النسخ'; setTimeout(() => { b.textContent = '🔗 نسخ الرابط'; }, 1500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(u).then(done, () => prompt('انسخ الرابط:', u));
+    else prompt('انسخ الرابط:', u);
+  });
+}
+
+// ---------- الفلترة ----------
+document.getElementById('filters').innerHTML = KINDS.map(x =>
+  `<button type="button" class="fbtn${x.k === FILTER ? ' on' : ''}" data-k="${x.k}">${x.label}</button>`).join('');
+document.getElementById('filters').addEventListener('click', e => {
+  const b = e.target.closest('.fbtn'); if (!b) return;
+  FILTER = b.dataset.k;
+  document.querySelectorAll('.fbtn').forEach(x => x.classList.toggle('on', x === b));
+  renderGrid();
+});
+
+// ---------- تحميل العروض ----------
+async function loadProps() {
+  const grid = document.getElementById('grid');
+  try {
+    const d = await api('properties');
+    PROPS = d.properties || []; KM_EXTRA = Number(d.km_extra_price || 0);
+    document.getElementById('o-kmextra').textContent = KM_EXTRA;
+    renderGrid();
+  } catch (e) { grid.innerHTML = `<div class="loading">❌ ${esc(e.message)}</div>`; }
+}
+
+function galleryHTML(p) {
+  const imgs = [...(p.images || []), ...(p.images_out || [])];
+  const av = p.kind === 'car_rent' ? `<span class="avail-tag ${p.available ? 'on' : 'off'}">${p.available ? '🟢 متاحة' : '🔴 مكريّة'}</span>` : '';
+  if (!imgs.length) return `<div class="gallery"><div class="g-ph">${p.kind === 'car_rent' ? '🚗' : '🏠'}</div><span class="kind-tag">${esc(p.kind_ar)}</span>${av}</div>`;
+  return `<div class="gallery" data-id="${p.id}" data-i="0">
+    <img class="g-img" src="${esc(imgSrc(imgs[0]))}" alt="${esc(p.title)}">
+    ${imgs.length > 1 ? `<button class="g-nav g-prev" type="button">‹</button><button class="g-nav g-next" type="button">›</button><div class="g-count"><span class="g-cur">1</span>/${imgs.length}</div>` : ''}
+    <span class="kind-tag">${esc(p.kind_ar)}</span>${av}
+  </div>`;
+}
+
+function specsHTML(p) {
+  const out = [], chip = t => `<span class="chip">${esc(t)}</span>`;
+  if (p.kind === 'car_rent') {
+    if (p.car_model) out.push(chip('🚗 ' + p.car_model + (p.car_year ? ' ' + p.car_year : '')));
+    if (p.fuel_ar) out.push(chip('⛽ ' + p.fuel_ar));
+    if (p.ac) out.push(chip('❄️ مكيّف'));
+    if (p.mileage_mode === 'limited' && p.km_per_day) out.push(chip('🛣️ ' + p.km_per_day + ' كم/يوم'));
+    else out.push(chip('🛣️ كيلومتراج مفتوح'));
+  } else {
+    if (p.area_m2) out.push(chip('📐 ' + p.area_m2 + ' م²'));
+    if (p.kind === 'rent_shop') { if (p.front_m) out.push(chip('📏 واجهة ' + p.front_m + ' م')); }
+    else { if (p.rooms) out.push(chip('🚪 ' + p.rooms)); if (p.floor) out.push(chip('🏢 ' + p.floor)); }
+  }
+  return out.length ? `<div class="specs">${out.join('')}</div>` : '';
+}
+
+function amenHTML(p) {
+  const keys = p.amenity_keys || [];
+  if (!keys.length) return '';
+  return `<div class="amen-row">${keys.map((k, i) => `<span class="amen">${AMEN_ICON[k] || '✔'} ${esc((p.amenities || [])[i] || k)}</span>`).join('')}</div>`;
+}
+
+function carCondHTML(p) {
+  if (p.kind !== 'car_rent') return '';
+  const L = [];
+  if (p.min_age) L.push('👤 السن الأدنى: ' + p.min_age + ' سنة');
+  if (p.min_license_years) L.push('🪪 أقدمية الرخصة: ' + p.min_license_years + ' سنة');
+  if (p.caution_dzd) L.push('💰 قيمة الضمان: ' + p.caution_dzd + ' دج');
+  if (p.mileage_mode === 'limited' && KM_EXTRA) L.push('➕ الكيلومتر الإضافي: ' + KM_EXTRA + ' دج/كم');
+  return L.length ? `<div class="details3">${L.map(esc).join('<br>')}</div>` : '';
+}
+
+function mapHTML(p) {
+  const hasC = p.map_lat != null && p.map_lng != null;
+  let out = '';
+  if (hasC) out += `<div class="embed"><iframe loading="lazy" src="https://maps.google.com/maps?q=${p.map_lat},${p.map_lng}&amp;z=16&amp;output=embed"></iframe></div>`;
+  const link = p.map_url || (hasC ? `https://www.google.com/maps/search/?api=1&query=${p.map_lat},${p.map_lng}` : null);
+  if (link) out += `<a class="map-btn" href="${esc(link)}" target="_blank" rel="noopener">📍 عرض الموقع على الخريطة</a>`;
+  return out;
+}
+
+// ⏳ تنسيق العدّاد التنازلي (يوم · ساعة · دقيقة · ثانية)
+function fmtCd(sec) {
+  if (sec <= 0) return '🟢 متاحة للكراء الآن';
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const parts = [];
+  if (d > 0) parts.push(d + ' يوم');
+  if (h > 0) parts.push(h + ' ساعة');
+  parts.push(m + ' دقيقة');
+  parts.push(s + ' ثانية');
+  return '⏳ تتوفر بعد: ' + parts.join(' و ');
+}
+function cdHTML(p) {
+  if (p.kind !== 'car_rent' || p.available || !p.return_at) return '';
+  return `<div class="cd" data-until="${Number(p.return_at)}">${fmtCd(Number(p.return_at) - Math.floor(Date.now() / 1000))}</div>`;
+}
+
+function cardHTML(p) {
+  const unit = p.kind === 'car_rent' ? ' / اليوم' : (p.kind === 'rent_home' || p.kind === 'rent_shop' ? ' / شهر' : '');
+  const price = (p.price_on_talk || !p.price)
+    ? `<div class="price talk">💬 السعر عند التحدث</div>`
+    : `<div class="price">${esc(p.price)} دج<span style="font-size:12px;font-weight:400;color:var(--mut)">${unit}</span></div>`;
+  const blocked = p.kind === 'car_rent' && !p.available;
+  const btn = blocked
+    ? `<button class="req-btn" type="button" disabled>🔴 غير متاحة (مكريّة حالياً)</button>`
+    : `<button class="req-btn" type="button" data-req="${p.id}">${p.kind === 'car_rent' ? '🚗 اطلب كراء هذه السيارة عبر المنصة' : '📞 اطلب هذا العرض'}</button>`;
+  return `<article class="card3" id="e-${p.id}">
+    ${galleryHTML(p)}
+    <div class="body3">
+      <div class="top3"><b>${esc(p.title)}</b><span class="ref">${esc(p.ref)}</span></div>
+      <div class="trust">🛡️ عرض معتمد ومضمون عبر منصة Theniet Go — الرقم المرجعي ${esc(p.ref)}</div>
+      ${specsHTML(p)}
+      ${amenHTML(p)}
+      ${carCondHTML(p)}
+      ${p.details ? `<div class="details3">${esc(p.details)}</div>` : ''}
+      ${p.location_label ? `<div class="loc">📍 ${esc(p.location_label)}</div>` : ''}
+      ${price}
+      ${shareRowHTML((p.kind === 'car_rent' ? '🚗 ' : '🏠 ') + p.title, '/estate#e-' + p.id)}
+      ${mapHTML(p)}
+      ${cdHTML(p)}
+      ${btn}
+    </div>
+  </article>`;
+}
+
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  const list = FILTER ? PROPS.filter(p => p.kind === FILTER) : PROPS;
+  if (!list.length) { grid.innerHTML = `<div class="loading">لا توجد عروض معتمدة في هذه الفئة حالياً.</div>`; return; }
+  grid.innerHTML = list.map(cardHTML).join('');
+  bindShareCopy(grid);
+  focusHash();
+}
+
+// 🎯 فتح العرض المشارَك مباشرة (من رابط المشاركة #e-ID)
+function focusHash() {
+  const m = /^#e-(\d+)$/.exec(location.hash || ''); if (!m) return;
+  const el = document.getElementById('e-' + m[1]); if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.style.transition = 'box-shadow .4s';
+  el.style.boxShadow = '0 0 0 3px var(--gold)';
+  setTimeout(() => { el.style.boxShadow = ''; }, 2400);
+}
+
+// ---------- معرض الصور (تنقّل) ----------
+document.getElementById('grid').addEventListener('click', e => {
+  const nav = e.target.closest('.g-nav');
+  if (nav) {
+    const g = nav.closest('.gallery'), p = byId(g.dataset.id); if (!p) return;
+    const all = [...(p.images || []), ...(p.images_out || [])]; const n = all.length; if (!n) return;
+    const i = (Number(g.dataset.i) + (nav.classList.contains('g-next') ? 1 : -1) + n) % n;
+    g.dataset.i = i; g.querySelector('.g-img').src = imgSrc(all[i]); g.querySelector('.g-cur').textContent = i + 1;
+    return;
+  }
+  const rb = e.target.closest('[data-req]');
+  if (rb) openReq(Number(rb.dataset.req));
+});
+
+// ---------- رفع الصور من الهاتف + ضغط + معاينة ----------
+const pendingLic = [];
+function renderPrev(prevId, store) {
+  const box = document.getElementById(prevId);
+  box.innerHTML = '';
+  store.forEach((b, i) => {
+    const item = document.createElement('div'); item.className = 'prev-item';
+    const img = document.createElement('img'); img.src = URL.createObjectURL(b);
+    const rm = document.createElement('button'); rm.type = 'button'; rm.textContent = '✕';
+    rm.onclick = () => { store.splice(i, 1); renderPrev(prevId, store); };
+    item.append(img, rm); box.append(item);
+  });
+}
+function bindPicker(inputId, prevId, store) {
+  const inp = document.getElementById(inputId);
+  inp.onchange = async () => {
+    for (const f of [...inp.files]) {
+      if (pendingIn.length + pendingOut.length >= 4) { alert('الحد الأقصى 4 صور لكل عرض (الداخل + الخارج).'); break; }
+      try { store.push(await compressImage(f)); } catch { }
+    }
+    inp.value = ''; renderPrev(prevId, store);
+  };
+}
+
+// ---------- نافذة طلب العرض ----------
+let reqPid = null, reqIsCar = false;
+function openReq(id) {
+  const p = byId(id); if (!p) return;
+  reqPid = id; reqIsCar = p.kind === 'car_rent';
+  document.getElementById('reqTitle').textContent = reqIsCar ? '🚗 طلب كراء هذه السيارة عبر المنصة' : '📞 طلب هذا العرض';
+  document.getElementById('reqInfo').innerHTML =
+    `<b>${esc(p.title)}</b> — <span class="ref">${esc(p.ref)}</span><br>${esc(p.kind_ar)}` +
+    (p.car_model ? ` · 🚗 ${esc(p.car_model)}${p.car_year ? ' ' + p.car_year : ''}` : '') +
+    (p.location_label ? ` · 📍 ${esc(p.location_label)}` : '') +
+    `<br>🛡️ عرض معتمد ومضمون عبر منصة Theniet Go`;
+  document.getElementById('rq-car').classList.toggle('hide', !reqIsCar);
+  pendingLic.length = 0; renderPrev('rq-lic-prev', pendingLic);
+  const m = document.getElementById('rq-msg'); m.className = 'msg2'; m.textContent = '';
+  document.getElementById('mReq').classList.remove('hide');
+}
+bindPicker('rq-lic', 'rq-lic-prev', pendingLic);
+document.getElementById('rq-go').onclick = async () => {
+  const m = document.getElementById('rq-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الإرسال…';
+  const btn = document.getElementById('rq-go'); btn.disabled = true;
+  try {
+    const fd = new FormData();
+    fd.append('property_id', reqPid);
+    fd.append('name', document.getElementById('rq-n').value);
+    fd.append('phone', document.getElementById('rq-p').value);
+    fd.append('note', document.getElementById('rq-note').value);
+    if (reqIsCar) {
+      fd.append('car_days', document.getElementById('rq-days').value || '1');
+      if (pendingLic[0]) fd.append('license', pendingLic[0], 'license.jpg');
+    }
+    const d = await api('properties/request', { body: fd });
+    m.className = 'msg2 ok';
+    m.textContent = reqIsCar
+      ? `✅ تم إرسال طلب كراء السيارة (${d.ref}) سريّاً إلى إدارة المنصة — ستتصل بك لتأكيد الموعد والتسليم.`
+      : `✅ تم إرسال طلبك على العرض ${d.ref} — ستتصل بك إدارة المنصة لتنسيق المعاينة.`;
+    document.getElementById('rq-n').value = ''; document.getElementById('rq-p').value = ''; document.getElementById('rq-note').value = ''; document.getElementById('rq-days').value = '';
+    pendingLic.length = 0; renderPrev('rq-lic-prev', pendingLic);
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+  btn.disabled = false;
+};
+
+// ---------- نافذة عرض المالك ----------
+let omap = null, omark = null;
+const pendingIn = [], pendingOut = [];
+bindPicker('o-imgs-in', 'o-prev-in', pendingIn);
+bindPicker('o-imgs-out', 'o-prev-out', pendingOut);
+
+function initOwnerMap() {
+  if (omap) { setTimeout(() => omap.invalidateSize(), 80); return; }
+  omap = L.map('omap').setView([35.8667, 2.0167], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(omap);
+  omap.on('click', ev => setOPt(ev.latlng.lat, ev.latlng.lng));
+  setTimeout(() => omap.invalidateSize(), 80);
+}
+function setOPt(lat, lng) {
+  document.getElementById('o-lat').value = lat.toFixed(6);
+  document.getElementById('o-lng').value = lng.toFixed(6);
+  if (omark) omark.setLatLng([lat, lng]); else omark = L.marker([lat, lng], { draggable: true }).addTo(omap);
+}
+
+// حقول ذكية حسب الفئة
+function syncKind() {
+  const k = document.getElementById('o-kind').value;
+  document.querySelectorAll('#mOwner [data-g]').forEach(g => {
+    g.classList.toggle('hide', !g.dataset.g.split(' ').includes(k));
+  });
+  // المرافق/التجهيزات
+  const amens = k === 'rent_shop' ? SHOP_AMENS : (k === 'car_rent' ? [] : HOME_AMENS);
+  document.getElementById('o-amens').innerHTML = amens.map(([v, l]) =>
+    `<label><input type="checkbox" class="am" value="${v}"> ${l}</label>`).join('');
+  // عنونة السعر
+  const lbl = k === 'car_rent' ? 'سعر الكراء اليومي (دج)'
+    : (k === 'rent_home' || k === 'rent_shop' ? 'سعر الكراء الشهري (دج)' : 'سعر البيع (دج)');
+  document.getElementById('o-price-lbl').textContent = lbl;
+  syncMileage();
+}
+function syncMileage() {
+  const lim = document.getElementById('o-mileage').value === 'limited';
+  document.getElementById('o-km-box').classList.toggle('hide', !lim);
+}
+document.getElementById('o-kind').onchange = syncKind;
+document.getElementById('o-mileage').onchange = syncMileage;
+
+document.getElementById('openOwner').onclick = () => {
+  const m = document.getElementById('o-msg'); m.className = 'msg2'; m.textContent = '';
+  syncKind();
+  document.getElementById('mOwner').classList.remove('hide');
+  initOwnerMap();
+};
+
+document.getElementById('o-go').onclick = async () => {
+  const m = document.getElementById('o-msg'); m.className = 'msg2';
+  const val = id => { const e = document.getElementById(id); return e ? e.value : ''; };
+  const k = val('o-kind'), talk = document.getElementById('o-talk').checked;
+  m.textContent = '⏳ جارٍ الإرسال…';
+  const btn = document.getElementById('o-go'); btn.disabled = true;
+  try {
+    const fd = new FormData();
+    fd.append('kind', k); fd.append('title', val('o-title')); fd.append('details', val('o-details')); fd.append('location_label', val('o-loc'));
+    if (k === 'sale_home' || k === 'rent_home') { fd.append('area_m2', val('o-area')); fd.append('rooms', val('o-rooms')); fd.append('floor', val('o-floor')); }
+    if (k === 'rent_shop') { fd.append('area_m2', val('o-shop-area')); fd.append('front_m', val('o-front')); }
+    if (k === 'car_rent') {
+      fd.append('car_model', val('o-model')); fd.append('car_year', val('o-year')); fd.append('fuel', val('o-fuel')); fd.append('ac', val('o-ac'));
+      fd.append('mileage_mode', val('o-mileage')); if (val('o-mileage') === 'limited') fd.append('km_per_day', val('o-kmday'));
+      fd.append('min_age', val('o-minage')); fd.append('min_license_years', val('o-minlic')); fd.append('caution_dzd', val('o-caution'));
+    } else {
+      document.querySelectorAll('#o-amens .am:checked').forEach(x => fd.append('amenities', x.value));
+    }
+    fd.append('map_lat', val('o-lat')); fd.append('map_lng', val('o-lng')); fd.append('map_url', val('o-mapurl'));
+    fd.append('price', val('o-price')); fd.append('price_on_talk', talk ? '1' : '0');
+    fd.append('owner_name', val('o-name')); fd.append('owner_phone', val('o-phone'));
+    pendingIn.forEach(b => fd.append('img_in', b, 'in.jpg'));
+    pendingOut.forEach(b => fd.append('img_out', b, 'out.jpg'));
+    const d = await api('properties/submit', { body: fd });
+    m.className = 'msg2 ok';
+    m.textContent = `✅ تم استلام عرضك برقم ${d.ref} — سيُراجع من طرف الإدارة ويُنشر بعد الاعتماد. سنتصل بك.` +
+      (d.gate && d.gate.mode === 'paid' ? ` (خُصم ${d.gate.charged_dzd} دج من رصيد Go)` : '') +
+      (d.gate && d.gate.mode === 'free' ? ` 🎁 النشر مجاني حالياً — لم يُخصم أي دينار من رصيدك (هدية من إدارة Theniet Go).` : '');
+    ['o-title','o-details','o-loc','o-area','o-rooms','o-floor','o-shop-area','o-front','o-model','o-year','o-kmday','o-minage','o-minlic','o-caution','o-lat','o-lng','o-mapurl','o-price','o-name','o-phone'].forEach(i => { const e = document.getElementById(i); if (e) e.value = ''; });
+    pendingIn.length = 0; pendingOut.length = 0; renderPrev('o-prev-in', pendingIn); renderPrev('o-prev-out', pendingOut);
+    document.getElementById('o-talk').checked = false;
+    if (omark) { omap.removeLayer(omark); omark = null; }
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+  btn.disabled = false;
+};
+
+// ---------- إغلاق النوافذ ----------
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.overlay').classList.add('hide'));
+document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.add('hide'); }));
+
+// ---------- 🎁 شارة النشر المجاني (من إعدادات الإدارة) ----------
+let FREE_MODE = 0, FREE_SECTIONS = 'all';
+const isFreeHere = s => FREE_MODE ? (!FREE_SECTIONS || FREE_SECTIONS === 'all' || String(FREE_SECTIONS).split(',').map(x => x.trim()).includes(s)) : false;
+(async () => {
+  try {
+    const d = await fetch('/api/config').then(r => r.json());
+    FREE_MODE = d.settings && d.settings.free_mode ? 1 : 0;
+    FREE_SECTIONS = (d.settings && d.settings.free_sections) || 'all';
+    if (isFreeHere('estate')) {
+      const b = document.createElement('div');
+      b.className = 'free-badge';
+      b.textContent = '🎁 النشر مجاني حالياً هدية من إدارة Theniet Go';
+      document.querySelector('main').insertBefore(b, document.querySelector('.page-head'));
+    }
+  } catch { }
+})();
+
+// ---------- 📸 طلب مصوّر محترف ----------
+async function askCameraman(source) {
+  let cam = null;
+  try { cam = (await fetch('/api/cameraman').then(r => r.json())).cameraman; } catch { }
+  if (!cam) { alert('⚠️ لا يوجد مصوّر معتمد حالياً — تواصل مع إدارة Theniet Go.'); return; }
+  if (!confirm(`📸 المصوّر المعتمد: ${cam.name}\n📞 ${cam.phone}\n\nإرسال طلب تصوير فوري؟ (يُرسل موقعك واسم الموقع ورقمك للمصوّر والإدارة)`)) return;
+  const street = document.getElementById('o-loc').value.trim() || prompt('اكتب موقع العقار/السيارة في ثنية الحد:') || '';
+  const phone = document.getElementById('o-phone').value.trim() || prompt('اكتب رقم هاتفك للتواصل:') || '';
+  if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, ''))) { alert('❌ رقم هاتف غير صالح'); return; }
+  const lat = Number(document.getElementById('o-lat').value), lng = Number(document.getElementById('o-lng').value);
+  const send = (la, ln) => fetch('/api/cameraman/request', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ merchant_phone: phone, street, lat: la, lng: ln, source })
+  }).then(async r => { const d = await r.json().catch(() => ({})); alert(r.ok ? '✅ تم إرسال طلب التصوير — سيتواصل معك المصوّر قريباً.' : '❌ ' + (d.error || 'خطأ')); })
+    .catch(() => alert('❌ تعذّر الاتصال بالخادم.'));
+  if (Number.isFinite(lat) && Number.isFinite(lng) && document.getElementById('o-lat').value) send(lat, lng);
+  else if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => send(p.coords.latitude, p.coords.longitude), () => send(null, null), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  else send(null, null);
+}
+document.getElementById('cam-req').onclick = () => askCameraman('estate');
+(async () => {
+  try {
+    const cam = (await fetch('/api/cameraman').then(r => r.json())).cameraman;
+    if (cam && cam.phone) { const a = document.getElementById('cam-call'); a.href = 'tel:' + cam.phone; a.textContent = '📞 اتصال بالمصوّر (' + cam.name + ')'; a.style.display = ''; }
+  } catch { }
+})();
+
+// ⏳ العدّاد الحيّ: يُحدّث كل ثانية، وعند انتهاء المدة تعود السيارة 🟢 متاحة تلقائياً
+const cdReady = new Set();
+setInterval(() => {
+  document.querySelectorAll('.cd[data-until]').forEach(el => {
+    const until = Number(el.dataset.until);
+    const left = until - Math.floor(Date.now() / 1000);
+    if (left > 0) { el.textContent = fmtCd(left); el.classList.remove('ready'); return; }
+    el.textContent = '🟢 متاحة للكراء الآن'; el.classList.add('ready');
+    const card = el.closest('.card3');
+    const m = card && /^e-(\d+)$/.exec(card.id);
+    if (m && !cdReady.has(m[1])) {
+      cdReady.add(m[1]);
+      const p = byId(m[1]);
+      if (p) { p.available = 1; p.return_at = null; renderGrid(); }
+    }
+  });
+}, 1000);
+
+loadProps();
+</script>
+<script src="/js/global-search.js" defer></script>
+<script src="/js/install-bubble.js" defer></script>
+</body>
+</html>
