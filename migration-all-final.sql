@@ -1321,3 +1321,21 @@ CREATE INDEX IF NOT EXISTS idx_page_views ON page_views(day);
 -- =====================================================================
 -- ALTER TABLE ps_bookings ADD COLUMN fulfillment TEXT NOT NULL DEFAULT 'in_place';
 -- ALTER TABLE ps_bookings ADD COLUMN address TEXT;
+
+-- =====================================================================
+--  🩸 20) نداءات التبرع بالدم في ثنية الحد (Blood Donation Calls — BLD-XXXX)
+--  ينشر الزائر نداءً عاجلاً (الفصيلة المطلوبة + هاتف التواصل + مكان اختياري)،
+--  ويبقى ظاهراً في الواجهة بحالة «open» حتى يُغلقه المدير العام من لوحة الإدارة
+--  بعد اكتمال التبرع (status = closed) أو يحذفه نهائياً.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS blood_requests (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref        TEXT    NOT NULL UNIQUE,            -- BLD-XXXX (مرجع النداء)
+  blood_type TEXT    NOT NULL,                   -- O+ | O- | A+ | A- | B+ | B- | AB+ | AB-
+  phone      TEXT    NOT NULL,                   -- هاتف التواصل الفوري مع العائلة
+  place      TEXT,                               -- المكان (مثال: مستشفى ثنية الحد)
+  status     TEXT    NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+  created_at INTEGER NOT NULL,
+  closed_at  INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_blood_requests ON blood_requests(status, created_at);

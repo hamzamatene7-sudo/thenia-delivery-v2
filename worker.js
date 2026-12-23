@@ -1012,7 +1012,8 @@ const REF = {
   mtn: () => 'MTN-' + (1000 + Math.floor(Math.random() * 9000)),
   go: () => 'GO-' + String(Math.floor(100000 + Math.random() * 900000)),
   mkt: () => 'MKT-' + randHex(3).toUpperCase(),
-  prm: () => 'PRM-' + randHex(3).toUpperCase()
+  prm: () => 'PRM-' + randHex(3).toUpperCase(),
+  blood: () => 'BLD-' + randHex(3).toUpperCase()
 };
 
 // ---------- 🎮 بلاي ستيشن ----------
@@ -2302,6 +2303,39 @@ async function medadPhoto(req, env, url) {
   const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
   if (!r.ok) throw bad('تعذر جلب الصورة', 502);
   return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(f.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=3600', ...CORS } });
+}
+
+// =====================================================================
+//  🩸 نداءات التبرع بالدم في ثنية الحد (BLD-XXXX)
+//  • ينشر بلا تسجيل دخول: الفصيلة المطلوبة + هاتف التواصل + مكان اختياري
+//  • يبقى ظاهراً في الواجهة حتى يغلقه المدير العام بعد اكتمال التبرع
+// =====================================================================
+const BLOOD_TYPES = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
+// القائمة العامة — النداءات المفتوحة فقط (الأحدث أولاً)
+async function bloodPublic(env) {
+  const rows = (await env.DB.prepare(
+    `SELECT id,ref,blood_type,phone,place,created_at FROM blood_requests WHERE status='open' ORDER BY id DESC LIMIT 60`
+  ).all()).results || [];
+  return json({ calls: rows, now: now() });
+}
+// نشر نداء تبرع جديد (زائر/عائلة — بلا كود)
+async function bloodCreate(req, env) {
+  if (!(await limit(env, 'bld:' + ipOf(req), 6, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const blood_type = String(b.blood_type || '').trim().toUpperCase();
+  if (!BLOOD_TYPES.includes(blood_type)) throw bad('اختر فصيلة الدم المطلوبة');
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم الهاتف غير صالح');
+  await blockGuard(env, phone); // 🚫 فحص الحظر الشامل قبل قبول النداء
+  const place = String(b.place || '').trim().slice(0, 120) || null;
+  const r = await env.DB.prepare(
+    `INSERT INTO blood_requests(ref,blood_type,phone,place,status,created_at) VALUES(?,?,?,?, 'open', ?)`
+  ).bind('TMP-' + randHex(6), blood_type, phone, place, now()).run();
+  const id = r.meta.last_row_id, ref = REF.blood();
+  await env.DB.prepare('UPDATE blood_requests SET ref=? WHERE id=?').bind(ref, id).run();
+  await botSend(env, 'admin',
+    `🩸 <b>نداء تبرع بالدم جديد (${esc(ref)})</b>\nالفصيلة المطلوبة: <b>${esc(blood_type)}</b>${place ? '\n📍 ' + esc(place) : ''}\n📞 ${intl(phone)}\nيظهر الآن في الواجهة الرئيسية — أوقفه من لوحة الإدارة بعد اكتمال التبرع.`);
+  return json({ ok: true, id, ref, blood_type, place, created_at: now() }, 201);
 }
 
 // صاحب محل غير مشترك يطلب الانضمام لباقة VIP (يُرسل للإدارة للتفعيل)
@@ -4405,6 +4439,25 @@ async function adminRoutes(req, env, url, path) {
   if (path === '/api/admin/news/publisher' && method === 'POST') return adminNewsPublisher(req, env);
   if (path === '/api/admin/news/moderate' && method === 'POST') return adminNewsModerate(req, env);
   if (path === '/api/admin/news/comment' && method === 'POST') return adminNewsComment(req, env);
+  // ---- 🩸 نداءات التبرع بالدم (إغلاق/إعادة فتح/حذف)
+  if (path === '/api/admin/blood' && method === 'GET') {
+    const calls = (await env.DB.prepare('SELECT * FROM blood_requests ORDER BY status=\'open\' DESC, id DESC LIMIT 250').all()).results || [];
+    return json({ calls });
+  }
+  if ((m = path.match(/^\/api\/admin\/blood\/(\d+)$/)) && (method === 'PATCH' || method === 'PUT')) {
+    const id = Number(m[1]);
+    const cur = await env.DB.prepare('SELECT id,status FROM blood_requests WHERE id=?').bind(id).first();
+    if (!cur) throw bad('النداء غير موجود', 404);
+    const { b } = await parseBody(req);
+    const status = ['open', 'closed'].includes(b.status) ? b.status : (cur.status === 'open' ? 'closed' : 'open');
+    await env.DB.prepare('UPDATE blood_requests SET status=?, closed_at=? WHERE id=?')
+      .bind(status, status === 'closed' ? now() : null, id).run();
+    return json({ ok: true, id, status });
+  }
+  if ((m = path.match(/^\/api\/admin\/blood\/(\d+)$/)) && method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM blood_requests WHERE id=?').bind(Number(m[1])).run();
+    return json({ ok: true });
+  }
   throw bad('مسار غير موجود', 404);
 }
 
@@ -7336,6 +7389,9 @@ export default {
         if (path === '/api/medad' && req.method === 'GET') return await medadPublic(req, env, url);
         if (path === '/api/medad/submit' && req.method === 'POST') return await medadSubmit(req, env);
         if (path === '/api/photo-medad' && req.method === 'GET') return await medadPhoto(req, env, url);
+        // 🩸 نداءات التبرع بالدم في ثنية الحد (BLD-XXXX)
+        if (path === '/api/blood' && req.method === 'GET') return await bloodPublic(env);
+        if (path === '/api/blood/create' && req.method === 'POST') return await bloodCreate(req, env);
         if (path === '/api/night-pools' && req.method === 'GET') return await nightPoolsPublic(env);
         { const nm = path.match(/^\/api\/night-pools\/(\d+)\/book$/); if (nm && req.method === 'POST') return await bookNightPool(req, env, Number(nm[1])); }
         // 📰 أخبار ثنية الحد وإعلانات الوفيات والدفن (تفاعل حيّ: مشاهدات/إعجاب/تعليق/مشاركة)
