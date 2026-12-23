@@ -98,6 +98,35 @@
     .join-res .go-now{display:block;margin-top:10px;padding:13px;border-radius:12px;text-decoration:none;font-weight:900;color:#111;background:linear-gradient(135deg,#e0b84a,#b8912a)}
     #jMsg{margin-top:10px;font-size:13px;color:#8d9ab0;white-space:pre-line}
     #jMsg.err{color:#ffb4b4}
+    /* 🏪 المتجر الشخصي + 🧾 الكاشير وإدارة المخزون والطلبيات (متجاوب: الهاتف داخل المحل + الحاسوب) */
+    .st-panel{margin-top:14px;padding:12px;border:1px solid #e0b84a;border-radius:16px;background:linear-gradient(160deg,rgba(224,184,74,.10),rgba(11,15,23,.5))}
+    .st-head{display:flex;gap:10px;align-items:center;border-bottom:1px dashed #253044;padding-bottom:10px}
+    .st-head img{width:64px;height:64px;flex:0 0 auto;object-fit:cover;border-radius:14px;border:1px solid #253044;background:#0b0f17}
+    .st-head .st-logo-def{object-fit:contain;padding:5px}
+    .st-logo-hint{margin-top:9px;padding:10px;border:1px dashed #e0b84a;border-radius:11px;background:rgba(224,184,74,.09);color:#f5d76e;font-size:12.5px;cursor:pointer;text-align:center;font-weight:800}
+    .st-loc-warn{margin-top:8px;padding:10px;border:1px solid #a33;border-radius:11px;background:rgba(163,51,51,.14);color:#ffb4b4;font-size:12.5px;font-weight:800;line-height:1.6}
+    .st-loc-ok{margin-top:8px;padding:9px 10px;border:1px solid #2e7d32;border-radius:11px;background:rgba(46,125,50,.12);color:#b8f5c4;font-size:12.5px}
+    .st-prod{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid #253044;border-radius:12px;background:#0e1520;margin-top:8px}
+    .st-prod>img{width:52px;height:52px;flex:0 0 auto;object-fit:cover;border-radius:10px;border:1px solid #253044}
+    .st-prod .info{flex:1;min-width:0}
+    .st-prod .nm{font-weight:800;color:#eef2f8;font-size:14px}
+    .st-prod .meta{color:#8d9ab0;font-size:12.5px;margin-top:2px}
+    .st-low{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#b91c1c;color:#fff;font-size:11.5px;font-weight:900}
+    .st-out{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#4b5563;color:#fff;font-size:11.5px;font-weight:900}
+    .st-sell{width:auto;margin:0;padding:9px 12px;border:0;border-radius:11px;background:linear-gradient(135deg,#25d366,#128c4a);color:#04231a;font-weight:900;font-size:14px;cursor:pointer}
+    .st-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    .st-mini{width:auto;margin:0;padding:8px 11px;font-size:12.5px;border-radius:10px;background:#253044;color:#eef2f8;font-weight:800;cursor:pointer}
+    .st-danger{background:#7f1d1d;color:#ffd7d9}
+    .st-sub{color:#8d9ab0;font-size:12.5px;line-height:1.6}
+    .st-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+    .st-sum .b{border:1px solid #253044;border-radius:12px;padding:10px;text-align:center;background:#0b0f17}
+    .st-sum .b b{display:block;color:#e0b84a;font-size:17px}
+    .st-sum .b span{color:#8d9ab0;font-size:12px}
+    .st-ord{margin-top:8px;padding:10px;border:1px solid #253044;border-radius:12px;background:#0e1520;font-size:13px;line-height:1.7;white-space:pre-line}
+    .st-tabbar{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+    .st-tab{flex:1 1 auto;margin:0;padding:9px;border:1px solid #253044;border-radius:11px;background:#0b0f17;color:#eef2f8;font-weight:800;font-size:13px;cursor:pointer}
+    .st-tab.on{border-color:#e0b84a;color:#e0b84a;background:rgba(224,184,74,.14)}
+    @media(min-width:760px){ .st-panel{padding:16px} .st-two{display:grid;grid-template-columns:1fr 1fr;gap:12px} }
   </style>
 </head>
 <body>
@@ -562,6 +591,8 @@
       card.innerHTML = `<b style="color:#e0b84a">${a.name}</b>\n🔑 كودك: ${a.code}\n🧩 النشاط: ${a.kind}${a.specialization ? '\n🏪 التخصص: ' + a.specialization : ''}\n📞 ${a.phone}${a.area ? '\n📍 ' + a.area : ''}${a.street ? ' — ' + a.street : ''}`;
       out.append(card);
       subsAppend(out, d.subs);
+      // 🏪 المتجر الشخصي + 🧾 الكاشير وإدارة المخزون (لكل بائع: صاحب محل SHP أو بائع رواق MKT)
+      if (a.prefix === 'MKT' || a.prefix === 'SHP') storeMount(out, a.code);
     }
     if ($('selfGo')) $('selfGo').onclick = async () => {
       const out = $('jOut'); out.textContent = '⏳ جارٍ التحقّق…';
@@ -1043,6 +1074,230 @@
       } catch { return file; }
     }
 
+    // ===== 🏪 المتجر الشخصي للبائع + 🧾 الكاشير وإدارة المخزون والطلبيات =====
+    //   يخدم كل بائع مسجّل: صاحب محل ثابت (SHP-XXXX) أو بائع رواق بدون محل (MKT-XXXX)
+    let ST_CODE = null, ST_TAB = 'stock';
+    const ST_LOW = 3;
+    const stEsc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const stEl = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
+    const stBtn = (txt, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; if (cls) b.className = cls; return b; };
+
+    function storeDefaultLogo() {
+      const im = document.createElement('img');
+      im.className = 'st-logo-def'; im.src = '/icons/icon.svg'; im.alt = 'Theniet Go';
+      im.onerror = () => { const w = stEl('div', 'width:64px;height:64px;flex:0 0 auto;border-radius:14px;border:1px solid #253044;background:linear-gradient(160deg,#16221c,#0a0f0d);display:flex;align-items:center;justify-content:center;font-size:30px'); w.textContent = '🏪'; im.replaceWith(w); };
+      return im;
+    }
+    function storeMount(out, code) {
+      document.querySelectorAll('#stPanel').forEach(x => x.remove());
+      ST_CODE = code; ST_TAB = 'stock';
+      const p = stEl('div'); p.className = 'st-panel'; p.id = 'stPanel';
+      p.innerHTML = '<div style="color:#e0b84a;font-weight:900;font-size:16px">🧾 الكاشير وإدارة المخزون والطلبيات</div>' +
+        '<div class="st-sub" style="margin-bottom:6px">متجرك الشخصي أمام الزوار: أضف منتجاتك بالكمية والسعر، بِع مباشرة من المحل، وتابع مبيعاتك اليومية وطلبيات المنصة.</div>' +
+        '<div id="stBody" class="st-sub">⏳ جارٍ التحميل…</div>';
+      out.append(p);
+      storeRefresh();
+    }
+    async function storeRefresh() {
+      const body = $('stBody'); if (!body || !ST_CODE) return;
+      body.style.color = ''; body.textContent = '⏳ جارٍ التحميل…';
+      try {
+        const r = await fetch('/api/partner/store', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'خطأ');
+        body.textContent = ''; storePaint(body, d);
+      } catch (e) { body.style.color = '#ffb4b4'; body.textContent = '❌ ' + e.message; }
+    }
+    function storePaint(body, d) {
+      const s = d.seller || {};
+      // ————— رأس المتجر: الشعار (افتراضي أو شخصي) + الاسم + الموقع
+      const head = stEl('div'); head.className = 'st-head';
+      const lw = stEl('div', 'flex:0 0 auto');
+      if (s.logo) { const im = document.createElement('img'); im.src = '/api/storefront-photo?fid=' + encodeURIComponent(s.logo); im.alt = s.name || ''; im.onerror = () => im.replaceWith(storeDefaultLogo()); lw.append(im); }
+      else lw.append(storeDefaultLogo());
+      const info = stEl('div', 'flex:1;min-width:0');
+      info.innerHTML = '<div style="font-weight:900;color:#e0b84a;font-size:15px">🏪 ' + stEsc(s.name || '') + '</div>' +
+        '<div class="st-sub">' + (s.kind === 'shop' ? 'صاحب محل ثابت' : 'بائع في الرواق') + ' · 🔑 ' + stEsc(s.code || '') + (s.specialization ? ' · ' + stEsc(s.specialization) : '') + '</div>';
+      head.append(lw, info); body.append(head);
+      if (!s.logo) { const h = stEl('div', '', '🎨 هذا شعار افتراضي مؤقت — اضغط هنا لرفع شعارك الخاص أو صورة محلك.'); h.className = 'st-logo-hint'; h.onclick = storeLogoPick; body.append(h); }
+      else { const c = stBtn('🎨 تغيير شعار متجري', 'st-mini'); c.style.marginTop = '8px'; c.onclick = storeLogoPick; body.append(c); }
+
+      // ————— 📍 إلزامية الموقع (GPS): يظهر للزوار بدقة
+      if (!d.location_set) {
+        const w = stEl('div', '', '⚠️ إلزامي: حدّد موقعك على الخريطة (GPS) — إن كان لك محل ثبّت موقع المحل، وإن لم يكن لك محل ثابت حدّد مكان تواجدك/حيّك، حتى يظهر متجرك للزوار بدقة.');
+        w.className = 'st-loc-warn';
+        const gb = stBtn('📍 تثبيت موقعي على الخريطة (GPS)'); gb.style.marginTop = '8px'; gb.onclick = () => storeLocate(gb);
+        body.append(w, gb);
+      } else {
+        const ok = stEl('div'); ok.className = 'st-loc-ok';
+        const map = (s.lat != null && s.lng != null) ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=driving` : '';
+        ok.innerHTML = '📍 موقعك مثبّت' + (s.area ? ' — ' + stEsc(s.area) : '') + (map ? ` · <a class="link-gold" href="${map}" target="_blank" rel="noopener">فتح على الخريطة</a>` : '');
+        const rb = stBtn('📍 تحديث موقعي', 'st-mini'); rb.style.marginTop = '6px'; rb.onclick = () => storeLocate(rb);
+        body.append(ok, rb);
+      }
+
+      // ————— التبويبات
+      const tabs = stEl('div'); tabs.className = 'st-tabbar';
+      const mk = (k, l) => { const b = stBtn(l, 'st-tab' + (ST_TAB === k ? ' on' : '')); b.onclick = () => { ST_TAB = k; storeRefresh(); }; return b; };
+      tabs.append(mk('stock', '🧾 المخزون والبيع'), mk('orders', '📦 الطلبيات' + ((d.orders || []).length ? ' (' + d.orders.length + ')' : '')), mk('money', '💰 الحسابات'), mk('code', '🔑 كودي'));
+      body.append(tabs);
+      const pane = stEl('div'); body.append(pane);
+      if (ST_TAB === 'orders') storeOrdersPane(pane, d);
+      else if (ST_TAB === 'money') storeMoneyPane(pane, d);
+      else if (ST_TAB === 'code') storeCodePane(pane, d);
+      else storeStockPane(pane, d);
+    }
+    function storeLogoPick() {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = async () => {
+        const f = (inp.files || [])[0]; if (!f) return;
+        try {
+          const fd = new FormData(); fd.append('code', ST_CODE); fd.append('logo', await compressImg(f, 800, 0.82), 'logo.jpg');
+          const r = await fetch('/api/partner/logo', { method: 'POST', body: fd });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          alert('✅ تم رفع شعارك — سيظهر لكل الزوار في متجرك وفي بطاقات منتجاتك.');
+          storeRefresh();
+        } catch (e) { alert('❌ ' + e.message); }
+      };
+      inp.click();
+    }
+    function storeLocate(btn) {
+      if (!navigator.geolocation) { alert('المتصفح لا يدعم GPS'); return; }
+      btn.disabled = true;
+      navigator.geolocation.getCurrentPosition(async p => {
+        try {
+          const r = await fetch('/api/partner/location', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE, lat: p.coords.latitude, lng: p.coords.longitude }) });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          alert('✅ تم تثبيت موقعك على الخريطة — سيظهر متجرك للزوار بدقة.'); storeRefresh();
+        } catch (e) { alert('❌ ' + e.message); btn.disabled = false; }
+      }, () => { alert('⚠️ تعذّر التقاط الموقع — شغّل GPS واسمح للمتصفح بالوصول للموقع.'); btn.disabled = false; },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    }
+    function storeStockPane(pane, d) {
+      const add = stEl('div', 'margin-top:10px;padding:10px;border:1px dashed #253044;border-radius:12px;background:#0e1520');
+      add.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:14px;margin-bottom:4px">➕ إضافة منتج للمخزون</div>';
+      const nm = stEl('input'); nm.placeholder = 'اسم المنتج'; nm.maxLength = 120;
+      const pr = stEl('input'); pr.type = 'number'; pr.min = '0'; pr.inputMode = 'numeric'; pr.placeholder = 'السعر (دج)';
+      const qt = stEl('input'); qt.type = 'number'; qt.min = '0'; qt.inputMode = 'numeric'; qt.placeholder = 'الكمية المتوفرة في المخزون';
+      const dt = stEl('input'); dt.placeholder = 'تفاصيل (اختياري)'; dt.maxLength = 600;
+      const fl = stEl('input'); fl.type = 'file'; fl.accept = 'image/*'; fl.multiple = true; fl.style.marginTop = '8px';
+      const hint = stEl('div', '', '📷 حتى 4 صور (ضغط تلقائي)'); hint.className = 'st-sub'; hint.style.marginTop = '4px';
+      const sb = stBtn('💾 حفظ المنتج'); sb.style.marginTop = '10px';
+      const msg = stEl('div'); msg.className = 'st-sub'; msg.style.marginTop = '6px';
+      sb.onclick = async () => {
+        if (!nm.value.trim() || nm.value.trim().length < 2) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ اكتب اسم المنتج'; return; }
+        sb.disabled = true; msg.style.color = '#8d9ab0'; msg.textContent = '⏳ جارٍ الحفظ…';
+        try {
+          const fd = new FormData();
+          fd.append('code', ST_CODE); fd.append('name', nm.value.trim()); fd.append('price', pr.value);
+          fd.append('stock', qt.value); if (dt.value.trim()) fd.append('details', dt.value.trim());
+          for (const f of [...(fl.files || [])].slice(0, 4)) fd.append('simgs', await compressImg(f, 1000, 0.75), 'product.jpg');
+          const r = await fetch('/api/partner/store/product', { method: 'POST', body: fd });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          nm.value = pr.value = qt.value = dt.value = ''; fl.value = ''; storeRefresh();
+        } catch (e) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ ' + e.message; sb.disabled = false; }
+      };
+      add.append(nm, pr, qt, dt, fl, hint, sb, msg); pane.append(add);
+      if (!(d.products || []).length) { const e = stEl('div', '', 'لا منتجات بعد — أضف أول منتج ليظهر متجرك للزوار في الرواق.'); e.className = 'st-sub'; e.style.marginTop = '10px'; pane.append(e); return; }
+      (d.products || []).forEach(p => pane.append(storeProdRow(p)));
+    }
+    function storeProdRow(p) {
+      const row = stEl('div'); row.className = 'st-prod';
+      if (p.images && p.images.length) { const im = document.createElement('img'); im.src = '/api/storefront-photo?fid=' + encodeURIComponent(p.images[0]); im.onerror = () => { im.style.display = 'none'; }; row.append(im); }
+      const info = stEl('div'); info.className = 'info';
+      const badge = p.sold_out ? '<span class="st-out">⛔ نفدت من المخزون</span>' : (p.low_stock ? `<span class="st-low">⚠️ بقي أقل من ${ST_LOW} قطع</span>` : '');
+      info.innerHTML = '<div class="nm">' + stEsc(p.name) + '</div><div class="meta">💰 ' + p.price + ' دج · 📦 المخزون: ' + p.stock_qty + '</div>' + badge;
+      row.append(info);
+      const acts = stEl('div'); acts.className = 'st-acts';
+      const sell = stBtn('➖ بيع قطعة', 'st-sell');
+      sell.onclick = async () => {
+        sell.disabled = true;
+        try {
+          const r = await fetch('/api/partner/pos/sale', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE, id: p.id, qty: 1 }) });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          storeRefresh();
+        } catch (e) { alert('❌ ' + e.message); sell.disabled = false; }
+      };
+      const del = stBtn('🗑', 'st-mini st-danger');
+      del.onclick = async () => {
+        if (!confirm('إخفاء هذا المنتج من متجرك؟')) return;
+        del.disabled = true;
+        try {
+          const r = await fetch('/api/partner/store/product/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE, id: p.id }) });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          storeRefresh();
+        } catch (e) { alert('❌ ' + e.message); del.disabled = false; }
+      };
+      acts.append(sell, del); row.append(acts);
+      return row;
+    }
+    function storeOrdersPane(pane, d) {
+      if (!(d.orders || []).length) { const e = stEl('div', '', 'لا طلبيات جديدة حالياً.'); e.className = 'st-sub'; e.style.marginTop = '10px'; pane.append(e); return; }
+      (d.orders || []).forEach(o => {
+        const c = stEl('div'); c.className = 'st-ord';
+        c.innerHTML = `<b style="color:#e0b84a">${stEsc(o.product_name || 'منتج')}</b> × ${o.qty} = ${o.amount_dzd} دج\n` +
+          `🔖 ${stEsc(o.ref)} · ${o.fulfillment === 'delivery' ? '🛵 توصيل للمنزل' : '🏪 استلام من المتجر'}\n` +
+          `👤 ${stEsc(o.customer_name)} — ${stEsc(o.phone)}` + (o.address ? '\n📍 ' + stEsc(o.address) : '') + (o.note ? '\n💬 ' + stEsc(o.note) : '') +
+          `\n${o.status === 'pending' ? '⏳ بانتظار تأكيدك (سيُخصم من المخزون عند التأكيد)' : '✅ مؤكّدة'}`;
+        if (o.status === 'pending') {
+          const acts = stEl('div'); acts.className = 'st-acts'; acts.style.marginTop = '8px';
+          const ok = stBtn('✅ تأكيد الطلبية', 'st-sell'); ok.onclick = () => storeOrderAct(o.id, 'confirm', ok);
+          const no = stBtn('🚫 رفض', 'st-mini st-danger'); no.onclick = () => storeOrderAct(o.id, 'reject', no);
+          acts.append(ok, no); c.append(acts);
+        }
+        pane.append(c);
+      });
+    }
+    async function storeOrderAct(id, action, btn) {
+      if (action === 'reject' && !confirm('رفض هذه الطلبية؟')) return;
+      btn.disabled = true;
+      try {
+        const r = await fetch('/api/partner/store/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE, order_id: id, action }) });
+        const dd = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(dd.error || 'خطأ');
+        storeRefresh();
+      } catch (e) { alert('❌ ' + e.message); btn.disabled = false; }
+    }
+    function storeMoneyPane(pane, d) {
+      const s = d.summary || {};
+      const sum = stEl('div'); sum.className = 'st-sum';
+      sum.innerHTML = `<div class="b"><b>${s.today_amount || 0} دج</b><span>مداخيل اليوم (${stEsc(s.today || '')})</span></div>` +
+        `<div class="b"><b>${s.today_count || 0}</b><span>عدد مبيعات اليوم</span></div>` +
+        `<div class="b"><b>${s.total_amount || 0} دج</b><span>إجمالي المداخيل</span></div>` +
+        `<div class="b"><b>${s.total_count || 0}</b><span>إجمالي المبيعات</span></div>`;
+      pane.append(sum);
+      const days = s.days || [];
+      if (!days.length) { const e = stEl('div', '', 'لا مبيعات مسجّلة بعد.'); e.className = 'st-sub'; e.style.marginTop = '10px'; pane.append(e); return; }
+      const h = stEl('div', '', '📅 سجلّ المبيعات حسب التاريخ'); h.style.cssText = 'color:#e0b84a;font-weight:800;margin-top:12px'; pane.append(h);
+      days.forEach(x => { const r = stEl('div'); r.className = 'st-ord'; r.innerHTML = `<b>${stEsc(x.day)}</b> — ${x.count} عملية · <span style="color:#b8f5c4;font-weight:800">${x.amount} دج</span>`; pane.append(r); });
+    }
+    function storeCodePane(pane, d) {
+      const box = stEl('div', 'margin-top:10px;padding:10px;border:1px dashed #253044;border-radius:12px;background:#0e1520');
+      box.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:14px;margin-bottom:4px">🔑 تغيير كود الدخول الخاص بي</div>' +
+        '<div class="st-sub">كودك الحالي: <b style="color:#e0b84a">' + stEsc((d.seller || {}).code || '') + '</b> — أدخل الكود الحالي ثم الكود الجديد الذي تختاره. يبقى كودك الجديد ظاهراً لمدير المنصة في لوحة الإدارة.</div>';
+      const cur = stEl('input'); cur.className = 'ltr'; cur.placeholder = 'الكود الحالي';
+      const nw = stEl('input'); nw.className = 'ltr'; nw.placeholder = 'الكود الجديد (مثال: SHP-1A2B)';
+      const b = stBtn('💾 حفظ الكود الجديد'); b.style.marginTop = '10px';
+      const msg = stEl('div'); msg.className = 'st-sub'; msg.style.marginTop = '6px';
+      b.onclick = async () => {
+        if (cur.value.trim().toUpperCase() !== String((d.seller || {}).code || '').toUpperCase()) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ الكود الحالي غير مطابق'; return; }
+        b.disabled = true; msg.style.color = '#8d9ab0'; msg.textContent = '⏳ جارٍ الحفظ…';
+        try {
+          const r = await fetch('/api/partner/change-code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE, new_code: nw.value.trim().toUpperCase() }) });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          ST_CODE = dd.code; if (typeof SHOP !== 'undefined' && SHOP && SHOP.ref) SHOP.ref = dd.code;
+          alert('✅ تم تغيير كودك إلى ' + dd.code + ' — احفظه جيداً.'); storeRefresh();
+        } catch (e) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ ' + e.message; b.disabled = false; }
+      };
+      box.append(cur, nw, b, msg); pane.append(box);
+    }
+
     // 📝 خطوة واحدة فقط: إكمال ملف صاحب المحل (اسم المحل · الاسم واللقب · الهاتف · الشارع · موقع GPS) — تُحفظ مرة واحدة في الحساب
     function shProfileForm(d) {
       const out = $('sh-out');
@@ -1247,6 +1502,9 @@
 
       // 💼 بطاقة محفظة التجار المغلقة «رصيد C.Go» (ذهبية) — منفصلة عن «رصيد Go»
       shCgoLoad(out);
+
+      // 🏪 المتجر الشخصي + 🧾 الكاشير وإدارة المخزون والطلبيات + 🎨 الشعار + 📍 الموقع + 🔑 كودي
+      storeMount(out, d.shop.ref);
 
       // 📝 خطوة إكمال الملف مرة واحدة فقط قبل فتح بقية الأقسام
       if (!d.shop.profile_set) { shProfileForm(d); return; }

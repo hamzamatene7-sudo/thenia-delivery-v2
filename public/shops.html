@@ -152,6 +152,47 @@
   .conf-btn.call { background: #10b981; color: #04241a; }
   .conf-btn.map { background: rgba(255,255,255,.08); color: var(--txt); border: 1px solid var(--line); }
   .conf-btn.home { background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; font-size: 15px; }
+
+  /* 🏪 واجهة المتجر الفردي للبائع (شعاره + اسمه + موقعه GPS + منتجاته + 🛒 كوموند) */
+  .store-chip { font-size: 11px; font-weight: 800; color: #04241a; background: linear-gradient(135deg, #10b981, #059669); border-radius: 999px; padding: 2px 9px; }
+  .st-modal { max-width: 560px; }
+  .st-head { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 16px; padding: 12px; background: linear-gradient(150deg, rgba(212,175,55,.12), transparent); }
+  .st-head .st-logo { width: 64px; height: 64px; flex: 0 0 64px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 30px; background: rgba(212,175,55,.1); }
+  .st-head .st-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .st-head .st-meta { flex: 1; min-width: 0; }
+  .st-head .st-name { font-weight: 900; font-size: 17px; color: var(--gold2); }
+  .st-head .st-loc { font-size: 12.5px; color: var(--mut); margin-top: 4px; }
+  .st-prods { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .st-prod { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 14px; padding: 10px; background: rgba(0,0,0,.22); }
+  .st-prod .st-pimg { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 26px; background: rgba(255,255,255,.04); }
+  .st-prod .st-pimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .st-prod .st-pinfo { flex: 1; min-width: 0; }
+  .st-prod .st-pname { font-weight: 800; font-size: 14.5px; }
+  .st-prod .st-pprice { color: #34d399; font-weight: 900; font-size: 15px; margin-top: 2px; }
+  .st-prod .st-pdet { color: var(--mut); font-size: 12px; margin-top: 3px; white-space: pre-line; }
+  .st-stock { font-size: 11.5px; font-weight: 800; border-radius: 999px; padding: 2px 9px; display: inline-block; margin-top: 4px; }
+  .st-stock.ok { color: #6ee7b7; background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.3); }
+  .st-stock.low { color: #fca5a5; background: rgba(239,68,68,.14); border: 1px solid rgba(239,68,68,.4); }
+  .st-stock.out { color: var(--mut); background: rgba(255,255,255,.05); border: 1px solid var(--line); }
+  .st-order { flex: 0 0 auto; }
+  .st-order button { border: 0; border-radius: 11px; font-weight: 800; font-size: 13px; padding: 9px 12px; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; white-space: nowrap; font-family: inherit; }
+  .st-order button:disabled { opacity: .5; cursor: not-allowed; }
+  .st-empty, .st-loading { text-align: center; color: var(--mut); padding: 26px 0; font-size: 13.5px; }
+  .st-form { margin-top: 14px; border: 1px solid var(--gold); border-radius: 16px; padding: 14px; background: linear-gradient(160deg, rgba(212,175,55,.12), rgba(10,15,13,.4)); }
+  .st-form h4 { margin: 0 0 6px; color: var(--gold2); font-size: 15px; }
+
+  /* 🏪 شبكة متاجر البائعين (محلات ثابتة + بائعون في الرواق) — كل بائع مسجّل له متجر */
+  .sellers-sec { margin: 18px 0; border: 1px solid var(--line); border-radius: 20px; padding: 16px; background: linear-gradient(150deg, rgba(16,185,129,.1), rgba(10,15,13,.4) 70%, transparent); }
+  .sellers-sec h2 { margin: 0; font-size: 19px; font-weight: 900; color: #6ee7b7; }
+  .sellers-sec .sub { color: var(--mut); font-size: 13px; margin-top: 5px; line-height: 1.7; }
+  .sellers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; margin-top: 12px; }
+  .seller-card { cursor: pointer; text-align: right; font-family: inherit; border: 1px solid var(--line); border-radius: 14px; background: rgba(0,0,0,.28); color: var(--txt); padding: 11px; display: flex; gap: 9px; align-items: center; }
+  .seller-card:hover { border-color: #10b981; }
+  .seller-card .sc-logo { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 11px; overflow: hidden; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 21px; background: rgba(16,185,129,.1); }
+  .seller-card .sc-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .seller-card .sc-info { flex: 1; min-width: 0; }
+  .seller-card .sc-name { font-weight: 800; font-size: 13.5px; color: var(--gold2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seller-card .sc-meta { font-size: 11.5px; color: var(--mut); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
 <body>
@@ -177,6 +218,13 @@
       <div class="t"><b id="td-title">—</b><span id="td-shop">—</span></div>
       <button class="go" type="button" id="td-go">🏆 أفضل فرصة</button>
     </div>
+  </section>
+
+  <!-- 🏪 متاجر البائعين — محلات ثابتة + بائعون في الرواق (اضغط على أي متجر لعرض منتجاته وموقعه وطلب مباشر) -->
+  <section class="sellers-sec" id="sellersSec">
+    <h2>🏪 متاجر البائعين</h2>
+    <div class="sub">تصفّح متاجر تجار ثنية الحد وبائعي الرواق — اضغط على أي متجر لعرض كل منتجاته بالكمية وأسعاره و📍 موقعه على الخريطة وطلب 🛒 كوموند مباشرة.</div>
+    <div class="sellers-grid" id="sellersGrid"><div class="find-empty">⏳ جاري تحميل المتاجر…</div></div>
   </section>
 
   <!-- 🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك! — يختار الزبون تخصص المحل فيصل طلبه (بعد موافقة المدير) للمحلات المسجّلة في نفس التخصص -->
@@ -224,6 +272,14 @@
 <!-- 🔍 تكبير الصورة -->
 <div class="overlay hide" id="mZoom">
   <div class="lt-box"><button class="x" data-close type="button" style="top:-6px;left:-6px;background:#0a0f0d">✕</button><img id="zoomImg" alt="صورة المنتج"></div>
+</div>
+
+<!-- 🏪 نافذة المتجر الفردي للبائع — شعاره + اسمه + 📍 موقعه GPS + كل منتجاته بالكمية + 🛒 كوموند (استلام/توصيل) -->
+<div class="overlay hide" id="mStore">
+  <div class="modal st-modal">
+    <button class="x" data-close type="button">✕</button>
+    <div id="stBody"><div class="st-loading">⏳ جارٍ تحميل المتجر…</div></div>
+  </div>
 </div>
 
 <!-- 🔍 نافذة «مالقيتش حاجتك؟ كوموندي ونجيبوهالك!» — طلب الزبون بالتفصيل حسب التخصص
@@ -378,6 +434,12 @@ function postHTML(p) {
   const cupBar = p.golden_cup
     ? `<div class="cup-bar">🏆 كأس ذهبية — سومة أقل بزاف ما تراطيش الفرصة!</div>` : '';
   const street = [p.shop_street, p.shop_area].filter(Boolean).join(' · ') || 'ثنية الحد';
+  // 🏪 المتجر الفردي: شعار البائع + اسمه قابلان للنقر لفتح متجره الكامل (شعاره + موقعه + منتجاته)
+  const storeAttr = p.shop_code ? ` data-store="${esc(p.shop_code)}" style="cursor:pointer" title="🛒 افتح متجر البائع"` : '';
+  const avInner = p.shop_logo
+    ? `<img src="${esc(stImgSrc(p.shop_logo))}" alt="" onerror="this.parentNode.textContent='🏪'" style="width:100%;height:100%;object-fit:cover;border-radius:11px">`
+    : '🏪';
+  const storeChip = p.shop_code ? `<span class="store-chip">🛒 المتجر</span>` : '';
   const priceHTML = p.discount_pct > 0
     ? `<div class="price-row">
          <span class="price-new">${esc(p.promo_price)} دج</span>
@@ -389,9 +451,9 @@ function postHTML(p) {
   return `<article class="post${p.golden_cup ? ' cup' : ''}${p.sold ? ' sold' : ''}" id="s-${p.id}">
     ${soldBand}
     <div class="post-head">
-      <div class="avatar">🏪</div>
-      <div class="who">
-        <div class="shop-name">${esc(p.shop_name || 'محل شريك')}${vip}</div>
+      <div class="avatar"${storeAttr}>${avInner}</div>
+      <div class="who"${storeAttr}>
+        <div class="shop-name">${esc(p.shop_name || 'محل شريك')}${vip}${storeChip}</div>
         <div class="shop-street">📍 ${esc(street)}</div>
       </div>
       ${gps}
@@ -437,6 +499,8 @@ document.getElementById('feed').addEventListener('click', e => {
   }
   const img = e.target.closest('.g-img');
   if (img && img.dataset.zoom) { openZoom(img.dataset.zoom); return; }
+  const st = e.target.closest('[data-store]');
+  if (st) { openStore(st.dataset.store); return; }
   const ob = e.target.closest('[data-order]');
   if (ob) openOrder(Number(ob.dataset.order));
 });
@@ -686,7 +750,134 @@ if (FQ('fSend')) FQ('fSend').onclick = findSend;
 if (FQ('fSpecSel')) FQ('fSpecSel').onchange = () => findApplySpec(FQ('fSpecSel').value);
 if (FQ('fImgs')) FQ('fImgs').onchange = e => { findImgAdd(e.target.files); e.target.value = ''; };
 
+// ============================================================
+//  🏪 واجهة المتجر الفردي للبائع أمام الزوار
+//  شعار البائع + اسمه + 📍 موقعه GPS + كل منتجاته بالكمية + 🛒 كوموند (استلام/توصيل)
+// ============================================================
+function stImgSrc(x) { return /^https?:/i.test(x) ? x : ('/api/storefront-photo?fid=' + encodeURIComponent(x)); }
+let STORE = null;
+// 🏪 شبكة متاجر كل البائعين المسجّلين (محلات ثابتة + بائعون في الرواق) — تظهر فقط من ثبّت موقع GPS
+async function loadSellers() {
+  const g = document.getElementById('sellersGrid'); if (!g) return;
+  try {
+    const d = await api('sellers');
+    const list = d.sellers || [];
+    if (!list.length) { g.innerHTML = '<div class="find-empty">لا توجد متاجر مفتوحة حالياً — كن أول بائع يعرض منتجاته في متجره!</div>'; return; }
+    g.innerHTML = list.map(s => {
+      const logo = s.logo
+        ? `<div class="sc-logo"><img src="${esc(stImgSrc(s.logo))}" alt="" onerror="this.parentNode.textContent='🏪'"></div>`
+        : `<div class="sc-logo">🏪</div>`;
+      const meta = [s.area, s.street].filter(Boolean).join(' · ') || 'ثنية الحد';
+      return `<button type="button" class="seller-card" data-store="${esc(s.code)}">${logo}<div class="sc-info"><div class="sc-name">${esc(s.name)}</div><div class="sc-meta">📍 ${esc(meta)} · ${s.available_count} منتج</div></div></button>`;
+    }).join('');
+  } catch (e) { g.innerHTML = '<div class="find-empty">⚠️ ' + esc(e.message) + '</div>'; }
+}
+document.getElementById('sellersGrid').addEventListener('click', e => {
+  const c = e.target.closest('[data-store]');
+  if (c) openStore(c.dataset.store);
+});
+function openStore(code) {
+  if (!code) return;
+  STORE = null;
+  document.getElementById('stBody').innerHTML = '<div class="st-loading">⏳ جارٍ تحميل المتجر…</div>';
+  document.getElementById('mStore').classList.remove('hide');
+  api('storefront?code=' + encodeURIComponent(code)).then(d => { STORE = d; drawStore(); })
+    .catch(e => { document.getElementById('stBody').innerHTML = `<div class="st-empty">❌ ${esc(e.message)}</div>`; });
+}
+function stProdRow(p) {
+  const img = (p.images && p.images.length)
+    ? `<img src="${esc(stImgSrc(p.images[0]))}" alt="" loading="lazy" onerror="this.parentNode.textContent='🛍️'">` : '🛍️';
+  const stock = p.sold_out ? `<span class="st-stock out">⚠️ نفدت الكمية</span>`
+    : (p.stock_qty <= 3 ? `<span class="st-stock low">⚠️ بقي ${p.stock_qty} قطع فقط</span>`
+                        : `<span class="st-stock ok">✅ متوفر ${p.stock_qty}</span>`);
+  return `<div class="st-prod">
+    <div class="st-pimg">${img}</div>
+    <div class="st-pinfo">
+      <div class="st-pname">${esc(p.name)}</div>
+      <div class="st-pprice">${esc(p.price)} دج</div>
+      ${p.details ? `<div class="st-pdet">${esc(p.details)}</div>` : ''}
+      ${stock}
+    </div>
+    <div class="st-order"><button type="button" data-buy="${p.id}"${p.sold_out ? ' disabled' : ''}>🛒 اطلب</button></div>
+  </div>`;
+}
+function drawStore() {
+  const box = document.getElementById('stBody'); if (!STORE) return;
+  const s = STORE.seller || {}, prods = STORE.products || [];
+  const hasGps = s.has_location && s.lat != null && s.lng != null;
+  const loc = [s.street, s.area].filter(Boolean).join(' · ') || 'ثنية الحد';
+  const logo = s.logo
+    ? `<div class="st-logo"><img src="${esc(stImgSrc(s.logo))}" alt="" onerror="this.parentNode.textContent='🏪'"></div>`
+    : `<div class="st-logo">🏪</div>`;
+  const head = `<div class="st-head">${logo}
+    <div class="st-meta"><div class="st-name">${esc(s.name || 'متجر شريك')}</div><div class="st-loc">📍 ${esc(loc)}</div></div>
+    ${hasGps ? `<a class="gps-btn" href="${esc(gmapsLink(s.lat, s.lng))}" target="_blank" rel="noopener">🧭 الموقع</a>` : ''}
+  </div>`;
+  const prodsHTML = prods.length
+    ? `<div class="st-prods">${prods.map(stProdRow).join('')}</div>`
+    : `<div class="st-empty">لا توجد منتجات معروضة حالياً.</div>`;
+  box.innerHTML = head + prodsHTML + `<div id="stForm"></div>`;
+  box.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => storeOrderForm(Number(b.dataset.buy)));
+}
+function storeOrderForm(pid) {
+  const prod = (STORE.products || []).find(p => p.id === pid); if (!prod) return;
+  const f = document.getElementById('stForm');
+  f.innerHTML = `<div class="st-form">
+    <h4>🛒 كوموند: ${esc(prod.name)} — ${esc(prod.price)} دج</h4>
+    <label>الكمية المطلوبة (المتوفر ${prod.stock_qty})</label>
+    <input id="so-q" type="number" min="1" max="${prod.stock_qty}" value="1">
+    <label>طريقة الاستلام</label>
+    <div class="fill-checks" id="so-fill">
+      <label class="on" data-v="pickup"><input type="radio" name="sofill" value="pickup" checked> 🏪 استلام من المتجر (0 دج)</label>
+      <label data-v="delivery"><input type="radio" name="sofill" value="delivery"> 🛵 توصيل للمنزل</label>
+    </div>
+    <label id="so-addr-l" class="hide">الحي / عنوان التوصيل</label>
+    <textarea id="so-addr" class="hide" maxlength="160" placeholder="مثال: حي 20 أوت — قرب المسجد…"></textarea>
+    <label>الاسم واللقب</label><input id="so-n" maxlength="60" placeholder="اسمك ولقبك">
+    <label>رقم الهاتف</label><input id="so-p" type="tel" inputmode="tel" maxlength="10" placeholder="05XXXXXXXX">
+    <label>ملاحظة (اختياري)</label><input id="so-note" maxlength="300" placeholder="أي تفاصيل إضافية">
+    <button class="btn-g" id="so-go" type="button">📩 إرسال الكوموند للبائع</button>
+    <div class="msg2" id="so-msg"></div>
+  </div>`;
+  f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  const fill = document.getElementById('so-fill');
+  const sync = () => {
+    fill.querySelectorAll('label').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    const del = (fill.querySelector('input:checked') || {}).value === 'delivery';
+    document.getElementById('so-addr-l').classList.toggle('hide', !del);
+    document.getElementById('so-addr').classList.toggle('hide', !del);
+  };
+  fill.addEventListener('change', sync); sync();
+  document.getElementById('so-go').onclick = () => storeSend(pid);
+}
+async function storeSend(pid) {
+  const m = document.getElementById('so-msg'); if (!m) return; m.className = 'msg2'; m.textContent = '';
+  const btn = document.getElementById('so-go');
+  const fill = document.getElementById('so-fill');
+  const fulfillment = (fill.querySelector('input:checked') || {}).value || 'pickup';
+  const prod = (STORE.products || []).find(p => p.id === pid);
+  const qty = Math.max(1, Math.min(prod ? prod.stock_qty : 99, Number(document.getElementById('so-q').value) || 1));
+  const name = document.getElementById('so-n').value.trim();
+  const phone = document.getElementById('so-p').value.trim();
+  const address = document.getElementById('so-addr').value.trim();
+  const note = document.getElementById('so-note').value.trim();
+  if (name.length < 2) { m.className = 'msg2 err'; m.textContent = '❌ اكتب اسمك ولقبك'; return; }
+  if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, ''))) { m.className = 'msg2 err'; m.textContent = '❌ رقم الهاتف غير صحيح (05XXXXXXXX)'; return; }
+  if (fulfillment === 'delivery' && address.length < 3) { m.className = 'msg2 err'; m.textContent = '❌ اكتب الحي/عنوان التوصيل'; return; }
+  btn.disabled = true; m.textContent = '⏳ جارٍ إرسال الكوموند…';
+  try {
+    const d = await api('storefront/order', { json: { code: STORE.seller.code, product_id: pid, qty, fulfillment, address, customer_name: name, name, phone, note } });
+    m.className = 'msg2 ok';
+    m.textContent = `✅ تم إرسال كوموندك (${d.ref}) إلى «${STORE.seller.name || 'المتجر'}» — ` +
+      (fulfillment === 'delivery' ? '🛵 توصيل للمنزل.' : '🏪 استلام من المتجر.') +
+      `\n💰 المبلغ: ${d.amount_dzd} دج — بانتظار تأكيد البائع.`;
+    ['so-n', 'so-p', 'so-addr', 'so-note'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
+    btn.disabled = false;
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; btn.disabled = false; }
+}
+
 loadShops();
+loadSellers();
 </script>
 <script src="/js/global-search.js" defer></script>
 <script src="/js/install-bubble.js" defer></script>

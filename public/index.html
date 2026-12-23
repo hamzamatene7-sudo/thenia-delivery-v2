@@ -37,6 +37,14 @@
   .logo-badge { margin-top: 14px; font-size: 13px; font-weight: 700; color: var(--gold2); border: 1px solid var(--line); background: rgba(212,175,55,.07); border-radius: 999px; padding: 7px 16px; }
   h1.brand { margin: 10px 0 2px; font-size: 24px; font-weight: 900; color: var(--txt); }
   .brand-sub { color: var(--mut); font-size: 14px; }
+  /* 📲 زرّ تثبيت المنصة الذكي على الهاتف (Smart PWA Install Button) */
+  .pwa-install { margin: 10px 0 2px; }
+  .pwa-btn { width: 100%; display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--gold); border-radius: 16px; padding: 12px 14px; background: linear-gradient(135deg, rgba(212,175,55,.2), rgba(212,175,55,.05)); color: var(--txt); font-family: inherit; cursor: pointer; text-align: start; box-shadow: 0 6px 20px rgba(212,175,55,.16); transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+  .pwa-btn:active { transform: scale(.99); }
+  .pwa-btn:hover { border-color: var(--gold2); box-shadow: 0 8px 26px rgba(212,175,55,.28); }
+  .pwa-ico { font-size: 26px; flex: 0 0 auto; }
+  .pwa-txt { font-size: 15px; font-weight: 900; color: var(--gold2); line-height: 1.4; }
+  .pwa-txt small { display: block; font-size: 11.5px; font-weight: 600; color: var(--mut); margin-top: 2px; }
   /* عناوين الأقسام */
   .sec-title { margin: 24px 2px 4px; font-size: 15px; font-weight: 800; color: var(--gold2); display: flex; align-items: center; gap: 8px; }
   .sec-title::after { content: ''; flex: 1; height: 1px; background: var(--line); }
@@ -53,10 +61,10 @@
   .wide .ico { font-size: 40px; }
   .wide b { font-size: 17px; }
   .wide.gold { border-color: var(--gold); background: linear-gradient(135deg, rgba(212,175,55,.16), rgba(212,175,55,.04)); }
-  /* شبكة مربعات الخدمات الكبيرة والبارزة تحت «خدماتنا» */
-  #grid { grid-template-columns: 1fr; }
-  #grid .svc-card { box-shadow: 0 6px 22px rgba(0,0,0,.28); border-width: 1.5px; }
-  #grid .svc-card:hover { border-color: var(--gold); box-shadow: 0 10px 30px rgba(212,175,55,.22); }
+  /* شبكة مربعات الخدمات الكبيرة والبارزة تحت «خدماتنا» — ظهور فوري إجباري في بطاقات أنيقة بإطار ذهبي */
+  #grid { display: grid !important; grid-template-columns: 1fr; opacity: 1 !important; transform: none !important; visibility: visible !important; }
+  #grid .svc-card { border-color: var(--gold); box-shadow: 0 6px 22px rgba(0,0,0,.28); border-width: 1.5px; }
+  #grid .svc-card:hover { border-color: var(--gold2); box-shadow: 0 10px 30px rgba(212,175,55,.22); }
   /* شريط البوابات الأربع */
   .gates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 4px; }
   .gate { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; text-decoration: none; color: var(--txt); border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 11px 6px; font-size: 11.5px; font-weight: 700; transition: transform .16s ease, border-color .16s ease; }
@@ -372,13 +380,13 @@
   .medad-card .medad-strip, .medad-card .mdad-trip { margin-top: 9px; }
   /* 4️⃣ بطاقة أخبار ثنية الحد وإعلانات الوفيات والدفن */
   .news-card { border-color: rgba(148,163,184,.45); background: linear-gradient(160deg, rgba(148,163,184,.16), rgba(10,15,13,.42)); }
-  /* 🎛️ صفّ الأزرار السريعة المضغوط للأقسام المجتمعية (مطوية افتراضياً) */
-  .hub-bar { display: flex; gap: 8px; overflow-x: auto; padding: 7px 2px; margin: 4px 0 2px; scrollbar-width: thin; }
-  .hub-btn { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 14px; padding: 9px 13px; background: rgba(255,255,255,.045); color: var(--gold2); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; transition: transform .15s ease, border-color .15s ease, background .15s ease; }
-  .hub-btn:hover { border-color: var(--gold); transform: translateY(-2px); }
-  .hub-btn .hb-ico { font-size: 17px; }
-  .hub-btn.open { border-color: var(--gold); background: rgba(212,175,55,.16); box-shadow: 0 0 14px rgba(212,175,55,.24); }
-  .hub-btn .hb-thumb { width: 26px; height: 26px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(16,185,129,.5); display: block; }
+  /* 🎛️ صفّ الأزرار السريعة المضغوط للأقسام المجتمعية (Compact Pills في صفّين — مطوية افتراضياً) */
+  .hub-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px 2px; margin: 4px 0 2px; }
+  .hub-btn { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; background: rgba(255,255,255,.045); color: var(--gold2); font-family: inherit; font-size: 0.76rem; font-weight: 800; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform .15s ease, border-color .15s ease, background .15s ease; }
+  .hub-btn:hover { border-color: var(--gold); transform: translateY(-1px); }
+  .hub-btn .hb-ico { font-size: 0.95rem; }
+  .hub-btn.open { border-color: var(--gold); background: rgba(212,175,55,.16); box-shadow: 0 0 12px rgba(212,175,55,.24); }
+  .hub-btn .hb-thumb { width: 18px; height: 18px; border-radius: 6px; object-fit: cover; border: 1px solid rgba(16,185,129,.5); display: block; flex: 0 0 auto; }
   /* زرّ التبرع بالدم — تمييز أحمر أنيق */
   .hub-btn.danger { color: #ffd7d7; border-color: rgba(225,29,72,.55); background: rgba(225,29,72,.14); }
   .hub-btn.danger:hover { border-color: #f43f5e; background: rgba(225,29,72,.22); }
@@ -426,6 +434,14 @@
 </header>
 
 <main>
+  <!-- 📲 زرّ تثبيت المنصة الذكي على الهاتف — يكتشف نوع الهاتف (أندرويد/آيفون) ويختفي إذا كان مثبّتاً -->
+  <section class="pwa-install" id="pwaInstall">
+    <button class="pwa-btn" type="button" id="pwaInstallBtn">
+      <span class="pwa-ico">📲</span>
+      <span class="pwa-txt">ثبّت منصة <b>Theniet Go</b> على هاتفك<small>استعملها كتطبيق حقيقي مباشرة من شاشتك — أسرع وأقرب لخدمات ثنية الحد</small></span>
+    </button>
+  </section>
+
   <!-- 🔥 العروض الخاصة والتخفيضات (PROMO) — عارض شرائح تلقائي يتبدّل كل 10 ثوانٍ + تقليب يدوي بالأسهم + توقّف عند اللمس -->
   <section class="vip-sec">
     <div class="vip-head">🔥 العروض الخاصة والتخفيضات (PROMO)</div>
@@ -1624,6 +1640,25 @@ document.querySelectorAll('.hub-btn[data-hub]').forEach(btn => {
     }
   });
 });
+
+// ============================================================
+//  📲 زرّ تثبيت المنصة الذكي على الهاتف (Smart PWA Install Button)
+//  • أندرويد/كروم: يفتح نافذة التثبيت المباشرة (beforeinstallprompt) بضغطة واحدة.
+//  • آيفون (iOS Safari): يفتح بطاقة إرشادية (مشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية»).
+//  • يختفي الزرّ تلقائياً إذا كان التطبيق مثبّتاً (display-mode: standalone).
+// ============================================================
+(function () {
+  var box = document.getElementById('pwaInstall');
+  var btn = document.getElementById('pwaInstallBtn');
+  if (!box || !btn) return;
+  var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  if (standalone) { box.classList.add('hide'); return; }
+  btn.addEventListener('click', function () {
+    if (typeof window.thDoInstall === 'function') window.thDoInstall();
+    else if (window.thInstallPrompt) window.thInstallPrompt();
+  });
+  window.addEventListener('appinstalled', function () { box.classList.add('hide'); });
+})();
 
 // ============================================================
 //  🩸 نداءات التبرع بالدم في ثنية الحد (BLD-XXXX)
