@@ -131,6 +131,7 @@
   <div id="gsearch" data-scope="all"></div>
 
   <div class="filters" id="filters"></div>
+  <div class="filters" id="hoodFilters"></div>
   <div class="grid" id="grid"><div class="loading">⏳ جاري تحميل العروض…</div></div>
 
   <button class="owner-cta" id="openOwner" type="button">➕ اعرض عقارك أو سيارتك معنا (وساطة محمية)</button>
@@ -291,7 +292,7 @@ const HOME_AMENS = [['water','💧 ماء'],['electricity','⚡ كهرباء'],[
 const SHOP_AMENS = [['electricity','⚡ كهرباء'],['water','💧 ماء'],['shutter','🛅 ستار حديدي']];
 const AMEN_ICON = { water:'💧', electricity:'⚡', gas:'🔥', furnished:'🛋', garage:'🚗', shutter:'🛅', ac:'❄️' };
 
-let PROPS = [], FILTER = '', KM_EXTRA = 0;
+let PROPS = [], FILTER = '', HOODS = [], HOOD = '', KM_EXTRA = 0;
 document.getElementById('yr').textContent = new Date().getFullYear();
 
 // تقديم الصور: رابط مباشر أو file_id من مخزن تيليغرام
@@ -323,7 +324,21 @@ document.getElementById('filters').innerHTML = KINDS.map(x =>
 document.getElementById('filters').addEventListener('click', e => {
   const b = e.target.closest('.fbtn'); if (!b) return;
   FILTER = b.dataset.k;
-  document.querySelectorAll('.fbtn').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('#filters .fbtn').forEach(x => x.classList.toggle('on', x === b));
+  renderGrid();
+});
+
+// 🏘️ فلترة حسب الحيّ (تُبنى من أحياء المنصة) — مع الفئة
+function buildHoodFilters() {
+  const box = document.getElementById('hoodFilters');
+  if (!HOODS.length) { box.innerHTML = ''; return; }
+  box.innerHTML = [`<button type="button" class="fbtn${HOOD === '' ? ' on' : ''}" data-h="">🏘️ كل الأحياء</button>`]
+    .concat(HOODS.map(h => `<button type="button" class="fbtn${HOOD === h ? ' on' : ''}" data-h="${esc(h)}">📍 ${esc(h)}</button>`)).join('');
+}
+document.getElementById('hoodFilters').addEventListener('click', e => {
+  const b = e.target.closest('.fbtn'); if (!b) return;
+  HOOD = b.dataset.h || '';
+  document.querySelectorAll('#hoodFilters .fbtn').forEach(x => x.classList.toggle('on', x === b));
   renderGrid();
 });
 
@@ -333,6 +348,7 @@ async function loadProps() {
   try {
     const d = await api('properties');
     PROPS = d.properties || []; KM_EXTRA = Number(d.km_extra_price || 0);
+    HOODS = d.hoods || []; buildHoodFilters();
     document.getElementById('o-kmextra').textContent = KM_EXTRA;
     renderGrid();
   } catch (e) { grid.innerHTML = `<div class="loading">❌ ${esc(e.message)}</div>`; }
@@ -436,8 +452,9 @@ function cardHTML(p) {
 
 function renderGrid() {
   const grid = document.getElementById('grid');
-  const list = FILTER ? PROPS.filter(p => p.kind === FILTER) : PROPS;
-  if (!list.length) { grid.innerHTML = `<div class="loading">لا توجد عروض معتمدة في هذه الفئة حالياً.</div>`; return; }
+  let list = FILTER ? PROPS.filter(p => p.kind === FILTER) : PROPS;
+  if (HOOD) list = list.filter(p => p.hood === HOOD);
+  if (!list.length) { grid.innerHTML = `<div class="loading">لا توجد عروض معتمدة في هذه الفئة${HOOD ? ' بهذا الحيّ' : ''} حالياً.</div>`; return; }
   grid.innerHTML = list.map(cardHTML).join('');
   bindShareCopy(grid);
   focusHash();

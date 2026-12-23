@@ -67,6 +67,15 @@
     <label>اللعبة المرغوبة (اختياري)</label><input id="ps-g" maxlength="60" placeholder="مثال: FIFA 25">
     <label>الاسم</label><input id="ps-n" maxlength="60" placeholder="اسمك">
     <label>الهاتف</label><input id="ps-p" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+    <label>طريقة الاستلام</label>
+    <div class="pill-row" id="ps-ful">
+      <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--txt)"><input type="radio" name="ps-ful" value="in_place" checked style="width:auto;margin:0"> 🏠 في المقر</label>
+      <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--txt)"><input type="radio" name="ps-ful" value="home" style="width:auto;margin:0"> 🚚 توصيل للمنزل</label>
+    </div>
+    <div id="ps-addr-box" class="hide">
+      <label>📍 عنوان التوصيل للمنزل</label>
+      <input id="ps-addr" maxlength="200" placeholder="الحي، الشارع، رقم البناية…">
+    </div>
     <div class="msg2" id="ps-price"></div>
     <button class="btn-g" id="ps-go" type="button">🎫 احجز الآن — وصل برقم تسلسلي</button>
     <div class="msg2" id="ps-msg"></div>
@@ -86,6 +95,12 @@
 <script src="/js/common.js"></script>
 <script>
 const post = (p, j) => api(p, { json: j });
+
+// 🚚 طريقة الاستلام: في المقر (افتراضي) أو توصيل للمنزل + العنوان
+const psFul = () => (document.querySelector('input[name="ps-ful"]:checked') || {}).value || 'in_place';
+document.querySelectorAll('input[name="ps-ful"]').forEach(r => r.onchange = () => {
+  $('ps-addr-box').classList.toggle('hide', psFul() !== 'home');
+});
 
 // ===== قائمة الأجهزة + التسعير =====
 async function loadPS() {
@@ -115,8 +130,10 @@ async function loadPS() {
 
 $('ps-go').onclick = async () => {
   const m = $('ps-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الحجز…';
+  const ful = psFul(), addr = $('ps-addr').value.trim();
+  if (ful === 'home' && addr.length < 4) { m.className = 'msg2 err'; m.textContent = '❌ اكتب عنوان التوصيل للمنزل.'; return; }
   try {
-    const d = await post('ps/book', { console_id: Number($('ps-sel').value), hours: Number($('ps-h').value) || 1, game: $('ps-g').value, name: $('ps-n').value, phone: $('ps-p').value });
+    const d = await post('ps/book', { console_id: Number($('ps-sel').value), hours: Number($('ps-h').value) || 1, game: $('ps-g').value, name: $('ps-n').value, phone: $('ps-p').value, fulfillment: ful, address: addr });
     m.className = 'msg2 ok'; m.textContent = '✅ تم الحجز! رقم الوصل: ' + d.ref;
     const r = d.receipt, box = $('ps-receipt'); box.textContent = '';
     box.className = 'card2'; box.style.borderColor = '#d4af37';
@@ -124,6 +141,7 @@ $('ps-go').onclick = async () => {
       <div class="p-item"><b>${r.device}</b><br>
       👤 ${r.name} — ${r.phone}<br>
       ⏱ ${r.hours} ساعة${r.game ? ' · 🎮 ' + r.game : ''}<br>
+      ${r.fulfillment === 'home' ? '🚚 التوصيل للمنزل: ' + r.address : '🏠 الاستلام في المقر'}<br>
       💰 <span class="price">${r.total} دج</span><br>
       🔢 الرقم التسلسلي: <span class="ref">${r.serial}</span></div>`;
     box.style.display = 'block';

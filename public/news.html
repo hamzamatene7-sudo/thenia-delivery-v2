@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📰 أخبار ثنية الحد وإعلانات الوفيات — Theniet Go</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --bg:#0a0f0d; --card:rgba(255,255,255,.045); --line:rgba(212,175,55,.22); --gold:#d4af37; --gold2:#f5d76e; --emerald:#10b981; --txt:#f4f4f0; --mut:#9aa8a0; }
+  * { box-sizing: border-box; }
+  .hide { display: none !important; }
+  html { overflow-x: hidden; }
+  body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; overflow-x: hidden; max-width: 100%; }
+  header.top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(10,15,13,.82); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+  header.top b { color: var(--gold2); }
+  header.top a { color: var(--txt); text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  main { max-width: 820px; margin: 0 auto; padding: 16px 14px 70px; }
+  .page-head { text-align: center; margin: 18px 0 6px; }
+  .page-head .ico { font-size: 44px; }
+  h1.brand { margin: 6px 0 2px; font-size: 23px; font-weight: 900; }
+  .brand-sub { color: var(--mut); font-size: 13.5px; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 16px 0 6px; }
+  .fbtn { cursor: pointer; font-family: inherit; font-size: 13.5px; font-weight: 700; color: var(--mut); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 8px 15px; transition: .16s; }
+  .fbtn:hover { color: var(--txt); }
+  .fbtn.on { color: #161206; background: linear-gradient(135deg, var(--gold), #b8912a); border-color: var(--gold); }
+  .publish-cta { display: block; width: 100%; margin: 12px 0 4px; padding: 14px; border: 1px dashed var(--line); border-radius: 16px; background: rgba(212,175,55,.06); color: var(--gold2); font-family: inherit; font-size: 15.5px; font-weight: 800; cursor: pointer; }
+  .publish-cta:hover { background: rgba(212,175,55,.12); }
+  .feed { display: flex; flex-direction: column; gap: 18px; margin: 16px 0; }
+  .loading { text-align: center; color: var(--mut); padding: 40px 0; }
+  .post { border: 1px solid var(--line); border-radius: 18px; background: var(--card); backdrop-filter: blur(10px); overflow: hidden; }
+  .post.ob { border-color: rgba(148,163,184,.3); background: linear-gradient(180deg, rgba(30,41,59,.55), rgba(10,15,13,.55)); }
+
+  /* 🕊️ إعلان وفاة — تصميم حداد وقور ومتقن */
+  .ob-banner { text-align: center; padding: 22px 16px 16px; background: radial-gradient(600px 200px at 50% 0%, rgba(148,163,184,.18), transparent 70%); border-bottom: 1px solid rgba(148,163,184,.2); }
+  .ob-banner .q { font-size: 15px; color: #cbd5e1; letter-spacing: .3px; margin-bottom: 10px; }
+  .ob-banner .dove { font-size: 34px; opacity: .9; }
+  .ob-name { font-size: 26px; font-weight: 900; color: #e5e7eb; margin: 8px 0 2px; line-height: 1.4; }
+  .ob-rip { font-size: 14px; color: #94a3b8; }
+  .ob-img { width: 100%; max-height: 420px; object-fit: cover; display: block; border-bottom: 1px solid rgba(148,163,184,.2); }
+  .ob-body { padding: 14px 16px; font-size: 15px; line-height: 1.95; color: #e2e8f0; white-space: pre-line; }
+  .ob-info { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 16px; }
+  .ob-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border: 1px solid rgba(148,163,184,.22); border-radius: 14px; padding: 12px 14px; background: rgba(15,23,42,.5); }
+  .ob-row .lbl { font-size: 14.5px; font-weight: 800; color: #e5e7eb; line-height: 1.6; }
+  .ob-row .lbl small { display: block; font-weight: 600; color: #94a3b8; font-size: 12.5px; margin-top: 2px; }
+  .bchip { display: inline-block; font-size: 12.5px; font-weight: 800; color: var(--gold2); background: rgba(212,175,55,.12); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  .gobtn { flex: 0 0 auto; text-decoration: none; font-size: 13px; font-weight: 800; border-radius: 12px; padding: 10px 14px; border: 0; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; white-space: nowrap; }
+
+  /* 📢 خبر */
+  .nw-img { width: 100%; max-height: 460px; object-fit: cover; display: block; }
+  .nw-body { padding: 16px; }
+  .nw-title { font-size: 19px; font-weight: 900; color: var(--gold2); margin: 0 0 8px; line-height: 1.5; }
+  .nw-text { font-size: 15px; line-height: 1.95; color: var(--txt); white-space: pre-line; }
+  .nw-body.below-img .nw-title { margin-top: 2px; }
+
+  /* 📊 التفاعل */
+  .stats { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--line); background: rgba(0,0,0,.18); }
+  .stat { font-size: 12.5px; color: var(--mut); font-weight: 700; }
+  .act { cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 800; border-radius: 10px; padding: 8px 12px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--txt); }
+  .act.like.on { border-color: rgba(244,63,94,.6); color: #fda4af; background: rgba(244,63,94,.12); }
+  .act.wide { flex: 1; text-align: center; }
+  .share-row { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; width: 100%; }
+  .share-btn { flex: 1 1 0; min-width: 46px; text-align: center; text-decoration: none; font-size: 11.5px; font-weight: 800; border-radius: 10px; padding: 8px 4px; border: 1px solid var(--line); color: var(--txt); background: rgba(255,255,255,.04); cursor: pointer; font-family: inherit; white-space: nowrap; }
+  .share-btn.fb { border-color: #1877f266; color: #8ab6ff; }
+  .share-btn.wa { border-color: #25d36666; color: #6ee7b7; }
+  .share-btn.cp { border-color: var(--line); color: var(--gold2); }
+
+  /* 💬 التعليقات */
+  .cmts { padding: 4px 16px 16px; border-top: 1px dashed var(--line); }
+  .cmt { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 10px; background: rgba(255,255,255,.03); }
+  .cmt b { color: var(--gold2); font-size: 14px; }
+  .cmt span { float: left; font-size: 11px; color: var(--mut); }
+  .cmt p { margin: 6px 0 0; font-size: 14.5px; line-height: 1.8; white-space: pre-line; }
+  .cmt-form { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .cmt-form input, .cmt-form textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: var(--txt); font-family: inherit; font-size: 15px; }
+  .cmt-form textarea { min-height: 64px; resize: vertical; }
+  .cmt-form button { padding: 12px; border: 0; border-radius: 12px; font-weight: 800; font-size: 15px; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+
+  footer.foot { text-align: center; color: var(--mut); font-size: 12px; padding: 24px 14px 50px; }
+
+  /* 🧠 نافذة النشر بالكود الخاص */
+  .overlay { position: fixed; inset: 0; z-index: 90; background: rgba(3,6,5,.74); backdrop-filter: blur(4px); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 18px 12px 40px; }
+  .overlay.hide { display: none; }
+  .modal { position: relative; width: 100%; max-width: 560px; background: linear-gradient(180deg,#0f1714,#0a0f0d); border: 1px solid var(--line); border-radius: 18px; padding: 20px 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .modal h3 { margin: 0 0 8px; color: var(--gold2); font-size: 18px; }
+  .modal .x { position: absolute; top: 12px; left: 12px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--txt); font-size: 15px; cursor: pointer; }
+  .modal label { display: block; margin-top: 11px; font-size: 12.5px; color: var(--mut); }
+  .modal input, .modal select, .modal textarea { width: 100%; padding: 11px 12px; margin-top: 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: var(--txt); font-family: inherit; font-size: 15px; }
+  .modal textarea { min-height: 80px; resize: vertical; }
+  .time-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .tbtn { cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; color: var(--txt); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 999px; padding: 8px 13px; }
+  .tbtn.on { color: #161206; background: linear-gradient(135deg, var(--gold), #b8912a); border-color: var(--gold); }
+  .mapbox { height: 210px; border-radius: 12px; margin-top: 8px; overflow: hidden; border: 1px solid var(--line); }
+  .map-hint { font-size: 12px; color: var(--mut); margin-top: 5px; }
+  .upload { display: block; margin-top: 6px; border: 1.5px dashed var(--line); border-radius: 12px; background: rgba(212,175,55,.05); color: var(--gold2); font-weight: 800; font-size: 14px; text-align: center; padding: 13px; cursor: pointer; }
+  .upload:hover { background: rgba(212,175,55,.12); }
+  .prev-img { display: none; margin-top: 8px; max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
+  .btn-g { width: 100%; margin-top: 14px; padding: 13px; border: 0; border-radius: 12px; font-weight: 800; font-size: 15px; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .btn-g:disabled { opacity: .6; cursor: progress; }
+  .msg2 { margin-top: 10px; font-size: 13.5px; color: var(--mut); white-space: pre-line; }
+  .msg2.ok { color: #34d399; } .msg2.err { color: #f87171; }
+  .privacy { margin-top: 12px; font-size: 12px; color: var(--mut); background: rgba(212,175,55,.07); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header class="top"><b>📰 أخبار ثنية الحد</b><a href="/">← الرئيسية</a></header>
+<main>
+  <div class="page-head">
+    <div class="ico">📰</div>
+    <h1 class="brand">أخبار ثنية الحد وإعلانات الوفيات</h1>
+    <div class="brand-sub">🕊️ إعلانات الوفاة والدفن والتعزية · 📢 أخبار ومستجدات البلدية — بنظام الكود الخاص للمنشرين المعتمدين</div>
+  </div>
+
+  <div class="filters" id="filters"></div>
+  <button class="publish-cta" type="button" id="openPub">✍️ ناشر معتمد؟ انشر إعلان وفاة أو خبراً بالكود الخاص (NWS-XXXX)</button>
+
+  <div class="feed" id="feed"><div class="loading">⏳ جاري تحميل الأخبار…</div></div>
+</main>
+<footer class="foot">© <span id="yr"></span> Theniet Go — خدمات إلكترونية ثنية الحد</footer>
+
+<!-- 🧠 نافذة النشر بالكود الخاص -->
+<div class="overlay hide" id="pubOv">
+ <div class="modal">
+  <button class="x" type="button" id="pubX">✕</button>
+  <h3>✍️ النشر بالكود الخاص (ناشر معتمد)</h3>
+  <div class="privacy">🔐 للناشرين المعتمدين من إدارة Theniet Go فقط. أدخل كودك NWS-XXXX الذي سلّمه لك المدير العام.</div>
+
+  <label for="nCode">كود الناشر المعتمد</label>
+  <input id="nCode" placeholder="NWS-XXXX" style="direction:ltr;text-transform:uppercase" autocomplete="off">
+
+  <label for="nKind">نوع المنشور</label>
+  <select id="nKind">
+    <option value="obituary">🕊️ إعلان وفاة وموعد الدفن ومكان التعزية</option>
+    <option value="news">📢 خبر ومستجدات ثنية الحد</option>
+  </select>
+
+  <!-- 🕊️ حقول إعلان الوفاة -->
+  <div id="obFields">
+    <label for="nDeceased">اسم الفقيد (رحمه الله)</label>
+    <input id="nDeceased" maxlength="60" placeholder="مثال: الحاج محمد بن عمر">
+
+    <label>⏱ وقت الدفن (اختر بضغطة زرّ)</label>
+    <div class="time-btns" id="timeBtns"></div>
+    <label for="nTimeExtra">وقت إضافي (اختياري)</label>
+    <input id="nTimeExtra" maxlength="40" placeholder="مثال: الساعة 15:30 أو بعد صلاة الجمعة">
+
+    <label>📍 موقع المقبرة على الخريطة (GPS)</label>
+    <div class="map-hint">اضغط على الخريطة لتحديد موقع المقبرة، ثم يظهر للزوّار زرّ 🧭 التوجه إلى المقبرة.</div>
+    <div class="mapbox" id="cemMap"></div>
+
+    <label>🏠 مكان التعزية (بيت العزاء) على الخريطة (GPS)</label>
+    <label for="nHood" style="margin-top:2px">اسم الحيّ / الحومة</label>
+    <input id="nHood" maxlength="60" placeholder="مثال: حي 500 مسكن">
+    <div class="map-hint">اضغط على الخريطة لتحديد موقع بيت العزاء، ثم يظهر اسم الحيّ وزرّ 🧭 التوجه إلى مكان التعزية.</div>
+    <div class="mapbox" id="conMap"></div>
+
+    <label for="nBodyOb">كلمة تعزية أو تفاصيل إضافية (اختياري)</label>
+    <textarea id="nBodyOb" maxlength="2000" placeholder="مثال: يُستقبل المعزّون ببيت العزاء بجوار مسجد ... — إنا لله وإنا إليه راجعون."></textarea>
+
+    <label>📸 قالب صورة حداد (اختياري)</label>
+    <label class="upload" for="nImg">📷 رفع صورة (تُضغط تلقائياً) — تُستعمل صورة الفقيد أو لافتة الحداد</label>
+  </div>
+
+  <!-- 📢 حقول الخبر -->
+  <div id="nwFields" class="hide">
+    <label for="nTitle">عنوان الخبر</label>
+    <input id="nTitle" maxlength="120" placeholder="مثال: انطلاق أشغال تعبيد الطريق الوطني">
+    <label for="nBody">نصّ الخبر</label>
+    <textarea id="nBody" maxlength="2000" placeholder="اكتب نصّ الخبر…"></textarea>
+    <label>📸 صورة الخبر (اختياري)</label>
+    <label class="upload" for="nImg">📷 رفع صورة (تُضغط تلقائياً) — يظهر النص فوق الصورة أو أسفلها بوضوح</label>
+  </div>
+
+  <input id="nImg" type="file" accept="image/*" class="hide">
+  <img class="prev-img" id="nPrev" alt="معاينة">
+
+  <button class="btn-g" type="button" id="pubSend">📤 نشر الآن</button>
+  <div class="msg2" id="pubMsg"></div>
+ </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+document.getElementById('yr').textContent = new Date().getFullYear();
+const escH = esc;
+const imgSrc = fid => API_ROOT + 'news-photo?fid=' + encodeURIComponent(fid);
+
+let POSTS = [], FILTER = '', BURIAL = [];
+const KINDS = [
+  { k: '', label: '📋 الكل' },
+  { k: 'obituary', label: '🕊️ إعلانات الوفيات' },
+  { k: 'news', label: '📢 أخبار ثنية الحد' }
+];
+const fmtTime = sec => sec ? new Date(sec * 1000).toLocaleString('ar-DZ', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+
+document.getElementById('filters').innerHTML = KINDS.map(x =>
+  `<button type="button" class="fbtn${x.k === FILTER ? ' on' : ''}" data-k="${x.k}">${x.label}</button>`).join('');
+document.getElementById('filters').addEventListener('click', e => {
+  const b = e.target.closest('.fbtn'); if (!b) return;
+  FILTER = b.dataset.k;
+  document.querySelectorAll('.fbtn').forEach(x => x.classList.toggle('on', x === b));
+  renderFeed();
+});
+
+function absUrl(u) { try { return new URL(u, location.origin).href; } catch { return location.origin + u; } }
+function shareHTML(title, url) {
+  const full = absUrl(url), u = encodeURIComponent(full), t = encodeURIComponent(title + '\n' + full);
+  return `<div class="share-row">
+    <a class="share-btn fb" href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener">📘 فيسبوك</a>
+    <a class="share-btn wa" href="https://wa.me/?text=${t}" target="_blank" rel="noopener">📲 واتساب</a>
+    <button class="share-btn cp" type="button" data-copy="${esc(full)}">🔗 نسخ الرابط</button>
+  </div>`;
+}
+function bindCopy(root) {
+  root.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+    const u = b.dataset.copy;
+    const done = () => { b.textContent = '✅ تم النسخ'; setTimeout(() => { b.textContent = '🔗 نسخ الرابط'; }, 1500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(u).then(done, () => prompt('انسخ الرابط:', u)); else prompt('انسخ الرابط:', u);
+  });
+}
+const gmap = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+
+// 🕊️ بطاقة إعلان وفاة — تصميم حداد وقور
+function obituaryHTML(p) {
+  const shareTitle = `🕊️ إعلان وفاة: ${p.deceased_name || ''} رحمه الله — ${p.burial_time || ''}`;
+  const cemBtn = p.cemetery ? `<a class="gobtn" href="${gmap(p.cemetery.lat, p.cemetery.lng)}" target="_blank" rel="noopener">🧭 التوجّه إلى المقبرة (GPS)</a>` : '';
+  const conBtn = p.condolence ? `<a class="gobtn" href="${gmap(p.condolence.lat, p.condolence.lng)}" target="_blank" rel="noopener">🧭 التوجّه إلى مكان التعزية (GPS)</a>` : '';
+  return `<article class="post ob" id="p${p.id}">
+    <div class="ob-banner">
+      <div class="q">إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ</div>
+      <div class="dove">🕊️</div>
+      <div class="ob-name">${esc(p.deceased_name || '')}</div>
+      <div class="ob-rip">رحمه الله — نسأل الله له الرحمة والمغفرة</div>
+    </div>
+    ${p.has_image ? `<img class="ob-img" src="${esc(imgSrc(p.image_fid))}" alt="${esc(p.deceased_name || '')}" loading="lazy">` : ''}
+    ${p.body ? `<div class="ob-body">${esc(p.body)}</div>` : ''}
+    <div class="ob-info">
+      <div class="ob-row">
+        <div class="lbl">⏱ وقت الدفن<small>${esc(p.burial_time || '—')}${p.burial_time_extra ? ' — ' + esc(p.burial_time_extra) : ''}</small></div>
+      </div>
+      <div class="ob-row">
+        <div class="lbl">📍 موقع المقبرة<small>${p.cemetery ? 'محدّد على الخريطة' : 'لم يُحدَّد'}</small></div>
+        ${cemBtn}
+      </div>
+      <div class="ob-row">
+        <div class="lbl">🏠 مكان التعزية (بيت العزاء)<small>${p.neighborhood ? 'الحي: ' + esc(p.neighborhood) : 'لم يُحدَّد الحيّ'}</small></div>
+        ${conBtn}
+      </div>
+    </div>
+    ${statsHTML(p, shareTitle)}
+    <div class="cmts hide" id="cm-${p.id}"></div>
+  </article>`;
+}
+
+// 📢 بطاقة خبر
+function newsHTML(p) {
+  const shareTitle = `📢 ${p.title || 'خبر'} — ثنية الحد`;
+  const img = p.has_image ? `<img class="nw-img" src="${esc(imgSrc(p.image_fid))}" alt="${esc(p.title || '')}" loading="lazy">` : '';
+  const head = (p.title ? `<h3 class="nw-title">${esc(p.title)}</h3>` : '') + (p.body ? `<div class="nw-text">${esc(p.body)}</div>` : '');
+  return `<article class="post" id="p${p.id}">
+    ${img}
+    <div class="nw-body${p.has_image ? ' below-img' : ''}">${head}</div>
+    ${statsHTML(p, shareTitle)}
+    <div class="cmts hide" id="cm-${p.id}"></div>
+  </article>`;
+}
+
+function statsHTML(p, shareTitle) {
+  return `<div class="stats">
+    <span class="stat">👁️ ${p.views || 0}</span>
+    <button class="act like${p.liked ? ' on' : ''}" type="button" data-like="${p.id}">❤️ <span>${p.likes || 0}</span></button>
+    <button class="act" type="button" data-cmt="${p.id}">💬 <span>${p.comments_count || 0}</span></button>
+    <button class="act" type="button" data-share="${p.id}">📤 بارطاجي</button>
+  </div>
+  <div class="share-row-wrap" id="sh-${p.id}"></div>`;
+}
+
+function renderFeed() {
+  const feed = document.getElementById('feed');
+  let list = POSTS;
+  if (FILTER) list = list.filter(p => p.kind === FILTER);
+  if (!list.length) { feed.innerHTML = '<div class="loading">لا توجد منشورات بعد — تابعنا قريباً 📭</div>'; return; }
+  feed.innerHTML = list.map(p => p.kind === 'obituary' ? obituaryHTML(p) : newsHTML(p)).join('');
+  // تفاعلات
+  feed.querySelectorAll('[data-like]').forEach(b => b.onclick = () => toggleLike(Number(b.dataset.like)));
+  feed.querySelectorAll('[data-cmt]').forEach(b => b.onclick = () => toggleComments(Number(b.dataset.cmt)));
+  feed.querySelectorAll('[data-share]').forEach(b => b.onclick = () => {
+    const id = Number(b.dataset.share), box = document.getElementById('sh-' + id);
+    const p = POSTS.find(x => x.id === id); if (!p) return;
+    if (box.dataset.open) { box.innerHTML = ''; box.dataset.open = ''; return; }
+    const title = p.kind === 'obituary' ? `🕊️ إعلان وفاة: ${p.deceased_name || ''} رحمه الله` : `📢 ${p.title || 'خبر'}`;
+    box.innerHTML = shareHTML(title, `/news#p${id}`);
+    bindCopy(box); box.dataset.open = '1';
+  });
+  // فتح المنشور المشار إليه بالرابط
+  const h = location.hash;
+  if (/^#p\d+$/.test(h)) { const e = document.getElementById(h.slice(1)); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+}
+
+async function toggleLike(id) {
+  try {
+    const r = await api('news/like', { json: { id } });
+    const p = POSTS.find(x => x.id === id); if (p) { p.likes = r.likes; p.liked = r.liked; }
+    const card = document.getElementById('p' + id);
+    if (card) { const b = card.querySelector('[data-like]'); if (b) { b.classList.toggle('on', r.liked); b.querySelector('span').textContent = r.likes; } }
+  } catch (e) { alert('❌ ' + e.message); }
+}
+
+async function toggleComments(id) {
+  const box = document.getElementById('cm-' + id);
+  if (!box.classList.contains('hide')) { box.classList.add('hide'); box.innerHTML = ''; return; }
+  box.classList.remove('hide');
+  box.innerHTML = '<div class="msg2">⏳ جاري تحميل التعليقات…</div>';
+  try {
+    const d = await api('news/post?id=' + id);
+    const p = POSTS.find(x => x.id === id);
+    if (p) { p.views = d.post.views; p.likes = d.post.likes; p.liked = d.post.liked; p.comments_count = d.post.comments_count; }
+    const card = document.getElementById('p' + id);
+    if (card) {
+      const s = card.querySelector('.stats');
+      if (s) {
+        const st = s.querySelector('.stat'); if (st) st.textContent = '👁️ ' + d.post.views;
+        const lb = s.querySelector('[data-like]'); if (lb) { lb.classList.toggle('on', d.post.liked); const sp = lb.querySelector('span'); if (sp) sp.textContent = d.post.likes; }
+        const cb = s.querySelector('[data-cmt] span'); if (cb) cb.textContent = d.post.comments_count;
+      }
+    }
+    const isOb = p && p.kind === 'obituary';
+    const hint = isOb ? '🕊️ شاركوا بالتعزية والدعاء للفقيد…' : '💬 شارك برأيك ونقاشك حول الخبر…';
+    box.innerHTML = `<div class="msg2" style="margin:0 0 4px">${hint}</div>` +
+      (d.comments.length ? d.comments.map(c => `<div class="cmt"><b>${esc(c.name)}</b><span>${fmtTime(c.created_at)}</span><p>${esc(c.text)}</p></div>`).join('') : '<div class="msg2">لا توجد تعليقات بعد — كن أول من يكتب.</div>') +
+      `<div class="cmt-form">
+        <input id="cn-${id}" maxlength="60" placeholder="اسمك">
+        <textarea id="ct-${id}" maxlength="500" placeholder="${isOb ? 'اكتب تعزيتك ودعاءك…' : 'اكتب تعليقك…'}"></textarea>
+        <button type="button" id="cs-${id}">💬 إرسال التعليق</button>
+        <div class="msg2" id="cm-msg-${id}"></div>
+      </div>`;
+    const send = async () => {
+      const name = document.getElementById('cn-' + id).value.trim();
+      const text = document.getElementById('ct-' + id).value.trim();
+      const m = document.getElementById('cm-msg-' + id);
+      if (name.length < 2) { m.className = 'msg2 err'; m.textContent = '❌ اكتب اسمك'; return; }
+      if (text.length < 2) { m.className = 'msg2 err'; m.textContent = '❌ اكتب تعليقك'; return; }
+      try { await api('news/comment', { json: { id, name, text } }); m.className = 'msg2 ok'; m.textContent = '✅ تم إرسال تعليقك — شكراً لك.'; document.getElementById('cm-' + id).classList.add('hide'); toggleComments(id); }
+      catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+    };
+    const btn = document.getElementById('cs-' + id); if (btn) btn.onclick = send;
+  } catch (e) { box.innerHTML = '<div class="msg2 err">❌ ' + esc(e.message) + '</div>'; }
+}
+
+async function loadFeed(silent) {
+  const feed = document.getElementById('feed');
+  try {
+    const d = await api('news');
+    POSTS = d.posts || [];
+    BURIAL = d.burial_times || [];
+    renderFeed();
+  } catch (e) { if (!silent) feed.innerHTML = `<div class="loading">❌ ${esc(e.message)}</div>`; }
+}
+loadFeed();
+setInterval(() => loadFeed(true), 30000); // 👁️ تحديث حيّ لعدّادات المشاهدات
+
+// ---------- ✍️ نافذة النشر بالكود الخاص ----------
+const pubOv = document.getElementById('pubOv');
+document.getElementById('openPub').onclick = () => { pubOv.classList.remove('hide'); initMaps(); };
+document.getElementById('pubX').onclick = () => pubOv.classList.add('hide');
+pubOv.addEventListener('click', e => { if (e.target === pubOv) pubOv.classList.add('hide'); });
+
+let PICKED_TIME = '';
+const timeBox = document.getElementById('timeBtns');
+timeBox.innerHTML = ['بعد صلاة الفجر', 'بعد صلاة الظهر', 'بعد صلاة العصر', 'بعد صلاة المغرب', 'بعد صلاة العشاء']
+  .map(t => `<button type="button" class="tbtn" data-t="${t}">${t}</button>`).join('');
+timeBox.addEventListener('click', e => {
+  const b = e.target.closest('.tbtn'); if (!b) return;
+  PICKED_TIME = b.dataset.t;
+  timeBox.querySelectorAll('.tbtn').forEach(x => x.classList.toggle('on', x === b));
+});
+
+document.getElementById('nKind').onchange = e => {
+  const ob = e.target.value === 'obituary';
+  document.getElementById('obFields').classList.toggle('hide', !ob);
+  document.getElementById('nwFields').classList.toggle('hide', ob);
+};
+
+let CEM = null, CON = null, cemMap = null, conMap = null, cemMk = null, conMk = null;
+function initMaps() {
+  if (cemMap) { setTimeout(() => { cemMap.invalidateSize(); conMap.invalidateSize(); }, 80); return; }
+  const c = [35.7486, 1.5489]; // مركز ثنية الحد الافتراضي
+  cemMap = L.map('cemMap').setView(c, 13);
+  conMap = L.map('conMap').setView(c, 13);
+  [cemMap, conMap].forEach(m => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(m));
+  cemMap.on('click', e => { CEM = e.latlng; if (!cemMk) cemMk = L.marker(e.latlng, { draggable: true }).addTo(cemMap); else cemMk.setLatLng(e.latlng); });
+  conMap.on('click', e => { CON = e.latlng; if (!conMk) conMk = L.marker(e.latlng, { draggable: true }).addTo(conMap); else conMk.setLatLng(e.latlng); });
+  setTimeout(() => { cemMap.invalidateSize(); conMap.invalidateSize(); }, 120);
+}
+
+let IMG_BLOB = null;
+document.getElementById('nImg').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const prev = document.getElementById('nPrev');
+  try { IMG_BLOB = await compressImage(f); prev.src = URL.createObjectURL(IMG_BLOB); prev.style.display = 'block'; }
+  catch { IMG_BLOB = f; prev.src = URL.createObjectURL(f); prev.style.display = 'block'; }
+};
+
+document.getElementById('pubSend').onclick = async () => {
+  const msg = document.getElementById('pubMsg'), btn = document.getElementById('pubSend');
+  msg.className = 'msg2'; msg.textContent = '';
+  const code = document.getElementById('nCode').value.trim().toUpperCase();
+  const kind = document.getElementById('nKind').value;
+  if (!/^NWS-[0-9A-F]{4}$/.test(code)) { msg.className = 'msg2 err'; msg.textContent = '❌ كود الناشر غير صالح (الشكل NWS-XXXX)'; return; }
+  const fd = new FormData();
+  fd.append('code', code); fd.append('kind', kind);
+  if (kind === 'obituary') {
+    const dec = document.getElementById('nDeceased').value.trim();
+    if (dec.length < 2) { msg.className = 'msg2 err'; msg.textContent = '❌ اكتب اسم الفقيد (رحمه الله)'; return; }
+    if (!PICKED_TIME) { msg.className = 'msg2 err'; msg.textContent = '❌ اختر وقت الدفن بضغطة زرّ'; return; }
+    fd.append('deceased_name', dec);
+    fd.append('burial_time', PICKED_TIME);
+    fd.append('burial_time_extra', document.getElementById('nTimeExtra').value.trim());
+    fd.append('neighborhood', document.getElementById('nHood').value.trim());
+    fd.append('body', document.getElementById('nBodyOb').value.trim());
+    if (CEM) { fd.append('cemetery_lat', CEM.lat); fd.append('cemetery_lng', CEM.lng); }
+    if (CON) { fd.append('condolence_lat', CON.lat); fd.append('condolence_lng', CON.lng); }
+  } else {
+    const title = document.getElementById('nTitle').value.trim();
+    const body = document.getElementById('nBody').value.trim();
+    if (!title && !body && !IMG_BLOB) { msg.className = 'msg2 err'; msg.textContent = '❌ اكتب عنوان الخبر أو نصّه أو أرفق صورة'; return; }
+    fd.append('title', title); fd.append('body', body);
+  }
+  if (IMG_BLOB) fd.append('img', IMG_BLOB, 'news.jpg');
+  btn.disabled = true; msg.textContent = '⏳ جاري النشر…';
+  try {
+    const r = await fetch(API_ROOT + 'news/publish', { method: 'POST', body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'تعذّر النشر');
+    msg.className = 'msg2 ok'; msg.textContent = '✅ تمّ النشر بنجاح! مرجع المنشور: ' + d.ref;
+    IMG_BLOB = null; document.getElementById('nPrev').style.display = 'none';
+    ['nCode','nDeceased','nTimeExtra','nHood','nBodyOb','nTitle','nBody'].forEach(id => document.getElementById(id).value = '');
+    PICKED_TIME = ''; timeBox.querySelectorAll('.tbtn').forEach(x => x.classList.remove('on'));
+    loadFeed();
+    setTimeout(() => pubOv.classList.add('hide'), 1400);
+  } catch (e) { msg.className = 'msg2 err'; msg.textContent = '❌ ' + e.message; }
+  btn.disabled = false;
+};
+</script>
+</body>
+</html>

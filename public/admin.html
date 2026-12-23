@@ -27,6 +27,11 @@
   .fin-total{margin-top:8px;padding:12px;border-radius:14px;background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;font-weight:800;text-align:center;font-size:16px}
   .dis-warn{background:#fff1f2;border:1px solid #fecdd3;border-radius:14px;padding:12px;margin-top:10px}
   .dis-warn b{color:var(--bad)}
+  .vz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}
+  .vz-card{background:linear-gradient(135deg,#eef6ff,#fff);border:1px solid #cfe0ff;border-radius:14px;padding:12px;text-align:center;box-shadow:0 6px 18px rgba(37,99,235,.08)}
+  .vz-card .vz-i{font-size:22px}
+  .vz-card .vz-l{font-size:13px;font-weight:800;color:#1e3a8a;margin:4px 0}
+  .vz-card .vz-a{font-size:26px;font-weight:900;color:var(--blue)}
 </style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>window.API_BASE = '';</script>
@@ -41,6 +46,7 @@
   <button class="btn big" id="lgo" type="button">دخول</button>
  </div>
  <div id="app" class="hide">
+  <div class="card" id="viewsBox"></div>
   <div class="card" id="onlineBox"></div>
   <div class="card hide" id="recovBox"></div>
   <div class="tabs" id="tabs"></div>
@@ -480,6 +486,26 @@
    <div class="card"><h3>💳 محافظ التجار</h3><table id="cgoTable"></table></div>
    <div class="card"><h3>📋 آخر حركات دفتر C.Go</h3><table id="cgoLedger"></table></div>
   </section>
+  <section id="t-news" class="hide">
+   <div class="card">
+    <h3>🔑 ناشرو الأخبار المعتمدون (NWS-XXXX)</h3>
+    <div class="sec-note">أنشئ ناشراً معتمداً فيُولّد النظام كوده NWS-XXXX تلقائياً — سلّمه له، فينشر إعلانات الوفيات وأخبار ثنية الحد من صفحة /news بالكود الخاص دون تدخّل منك.</div>
+    <div class="row"><input id="nwp-name" placeholder="اسم الناشر"><input id="nwp-phone" type="tel" inputmode="numeric" placeholder="هاتفه 05XXXXXXXX"></div>
+    <div class="msg err" id="nwp-err"></div>
+    <button class="btn green" id="nwp-add" type="button">➕ إنشاء ناشر معتمد</button>
+    <table id="nwp-table"></table>
+   </div>
+   <div class="card">
+    <h3>📰 المنشورات — إخفاء · نشر · حذف</h3>
+    <div class="sec-note">كل إعلان وفاة أو خبر يظهر مباشرة في صفحة «📰 أخبار ثنية الحد وإعلانات الوفيات» بالموقع. يمكنك إخفاء أي منشور مخالف أو حذفه نهائياً ببياناته وتعليقاته.</div>
+    <table id="nw-table"></table>
+   </div>
+   <div class="card">
+    <h3>💬 آخر التعليقات — حذف المسيء</h3>
+    <div class="sec-note">تعليقات التعزية والدعاء على منشورات الوفيات، ونقاش أخبار ثنية الحد. اضغط «🗑 حذف» لإخفاء أي تعليق مسيء عن الزوّار.</div>
+    <table id="nwc-table"></table>
+   </div>
+  </section>
   <section id="t-settings" class="hide"><div class="card" id="sbox"></div></section>
   <section id="t-finance" class="hide">
    <div class="card">
@@ -567,6 +593,7 @@ const ADMIN_TABS = [
   { t: 'ps',        icon: '🎮', label: 'بلاي ستيشن' },
   { t: 'props',     icon: '🏠', label: 'عقارات وسيارات' },
   { t: 'market',    icon: '🛍️', label: 'رواق المنشورات' },
+  { t: 'news',      icon: '📰', label: 'الأخبار وإعلانات الوفيات' },
   { t: 'medad',     icon: '🌲', label: 'صور المداد' },
   { t: 'mdad',      icon: '🚐', label: 'رحلات المداد بالدور' },
   { t: 'vtc',       icon: '🚖', label: 'سيارات الأجرة عبر الولايات' },

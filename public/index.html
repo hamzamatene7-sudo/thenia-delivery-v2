@@ -20,11 +20,17 @@
   * { box-sizing: border-box; }
   html { overflow-x: hidden; }
   body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; overflow-x: hidden; max-width: 100%; }
-  header.top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(10,15,13,.82); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
-  header.top b { color: var(--gold2); }
-  header.top .links { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-  header.top a { color: var(--txt); text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
-  header.top a.site-shop { color: #1a1200; font-weight: 800; border: 0; background: linear-gradient(135deg, var(--gold2), #b8912a); box-shadow: 0 2px 10px rgba(212,175,55,.35); }
+  /* 👑 الهيدر الرسمي: الشعار المصغّر + شريط البحث الذكي الشامل */
+  header.top { max-width: 520px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px;
+    border-bottom: 1px solid var(--line); background: rgba(10,15,13,.82); backdrop-filter: blur(14px); }
+  header.top .brand-mini { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; text-decoration: none; color: var(--gold2);
+    font-weight: 900; font-size: 16px; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; background: rgba(212,175,55,.08); white-space: nowrap; }
+  header.top .brand-mini .bm-logo { font-size: 19px; }
+  header.top #gsearch { flex: 1 1 280px; min-width: 0; margin: 0; }
+  header.top .duty-bar { flex: 1 1 100%; margin: 4px 0 0; }
+  /* 🌤️🌲 شريط القمة: الأحوال الجوية + الحظيرة الوطنية المداد */
+  .top-sky { max-width: 520px; margin: 0 auto; padding: 12px 14px 0; }
+  .top-sky .sky-duo { margin: 4px 0 0; }
   main { max-width: 520px; margin: 0 auto; padding: 18px 14px 8px; }
   /* الشعار الذهبي الدوّار */
   .logo-wrap { display: flex; flex-direction: column; align-items: center; margin: 24px 0 10px; text-align: center; }
@@ -46,9 +52,14 @@
   .svc-card span { display: block; margin-top: 3px; font-size: 12px; color: var(--mut); line-height: 1.6; }
   .svc-card .live { position: absolute; top: 12px; left: 12px; font-size: 11px; background: rgba(16,185,129,.15); color: #34d399; border-radius: 999px; padding: 2px 9px; font-weight: 700; }
   .svc-card .live.zero { background: rgba(239,68,68,.15); color: #f87171; }
-  .wide { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
-  .wide .ico { font-size: 34px; }
+  .wide { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 20px 16px; }
+  .wide .ico { font-size: 40px; }
+  .wide b { font-size: 17px; }
   .wide.gold { border-color: var(--gold); background: linear-gradient(135deg, rgba(212,175,55,.16), rgba(212,175,55,.04)); }
+  /* شبكة مربعات الخدمات الكبيرة والبارزة تحت «خدماتنا» */
+  #grid { grid-template-columns: 1fr; }
+  #grid .svc-card { box-shadow: 0 6px 22px rgba(0,0,0,.28); border-width: 1.5px; }
+  #grid .svc-card:hover { border-color: var(--gold); box-shadow: 0 10px 30px rgba(212,175,55,.22); }
   /* شريط البوابات الأربع */
   .gates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 4px; }
   .gate { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; text-decoration: none; color: var(--txt); border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 11px 6px; font-size: 11.5px; font-weight: 700; transition: transform .16s ease, border-color .16s ease; }
@@ -273,6 +284,13 @@
   .bus-live { margin-inline-start: auto; font-size: 11.5px; font-weight: 800; color: #34d399; background: rgba(16,185,129,.14); border: 1px solid rgba(16,185,129,.3); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
   .bus-empty { color: var(--mut); font-size: 12.5px; padding: 14px 12px; }
   footer.foot { text-align: center; color: var(--mut); font-size: 12px; padding: 22px 14px 44px; }
+  /* 🚪 البوابات الرسمية أسفل الصفحة */
+  .foot-gates { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px; max-width: 520px; margin: 0 auto 16px; text-align: start; }
+  .fgate { display: flex; flex-direction: column; gap: 3px; text-decoration: none; color: var(--txt); border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 12px 13px; font-size: 13.5px; font-weight: 800; transition: transform .16s ease, border-color .16s ease; }
+  .fgate span { font-size: 11px; color: var(--mut); font-weight: 600; line-height: 1.5; }
+  .fgate:hover { transform: translateY(-2px); border-color: var(--gold); }
+  .fgate.join { border-color: var(--gold); color: var(--gold2); background: linear-gradient(135deg, rgba(212,175,55,.16), rgba(212,175,55,.04)); }
+  .foot-copy { color: var(--mut); font-size: 12px; }
   /* 🤝 «ادخل معنا» — الزر البارز + النافذة الذكية */
   .join-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--gold); background: linear-gradient(135deg, rgba(212,175,55,.18), rgba(20,35,28,.35)); }
   .join-banner .jb-text { flex: 1; min-width: 200px; display: flex; flex-direction: column; }
@@ -317,31 +335,26 @@
   .srq-imgs .im button { position: absolute; top: 2px; left: 2px; width: 19px; height: 19px; border: 0; border-radius: 50%; background: rgba(225,29,72,.92); color: #fff; font-size: 11px; line-height: 1; cursor: pointer; padding: 0; }
   .srq-pay { margin-top: 10px; font-size: 12.5px; line-height: 1.7; border-radius: 10px; padding: 9px 11px; border: 1px solid var(--line); background: rgba(212,175,55,.07); color: var(--mut); }
   .srq-pay b { color: var(--gold2); }
+  /* 📰 قسم أخبار ثنية الحد وإعلانات الوفيات */
+  .news-sec { margin: 24px 0 10px; border: 2px solid #94a3b8; border-radius: 20px; padding: 16px 12px 12px; background: linear-gradient(160deg, rgba(148,163,184,.14), rgba(10,15,13,.55)); }
+  .news-head { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 16px; color: #e2e8f0; }
+  .news-head b { color: #e5e7eb; }
+  .news-head::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #94a3b8, transparent); }
+  .news-sub { font-size: 12px; color: var(--mut); margin: 5px 0 0; line-height: 1.6; }
+  .news-strip { display: flex; gap: 10px; overflow-x: auto; padding: 8px 2px; }
+  .news-mini { flex: 0 0 240px; text-decoration: none; color: var(--txt); border: 1px solid var(--line); border-radius: 14px; background: rgba(15,23,42,.5); overflow: hidden; display: flex; flex-direction: column; }
+  .news-mini .nm-top { padding: 12px; }
+  .news-mini .nm-kind { font-size: 11px; font-weight: 800; color: var(--gold2); }
+  .news-mini .nm-name { font-size: 16px; font-weight: 900; color: #e5e7eb; margin-top: 4px; line-height: 1.45; }
+  .news-mini .nm-time { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+  .news-mini.ob { border-color: rgba(148,163,184,.4); background: linear-gradient(180deg, rgba(30,41,59,.7), rgba(10,15,13,.6)); }
+  .news-mini img { width: 100%; height: 120px; object-fit: cover; display: block; }
+  .news-more { display: block; text-align: center; margin-top: 10px; padding: 12px; border-radius: 14px; text-decoration: none; font-weight: 800; font-size: 15px; color: #161206; background: linear-gradient(135deg, var(--gold), #b8912a); }
 </style>
 </head>
 <body>
-<header class="top">
-  <b>👑 Theniet Go</b>
-  <div class="links">
-    <a href="#" id="joinLink" title="سجّل حسابك واحصل على كودك فوراً">🤝 ادخل معنا</a>
-    <a href="/track" title="تتبع طلبية">📍 التتبع</a>
-    <a href="/driver" title="دخول السائقين">🔐 السائقون</a>
-    <a href="/partner#shop" class="site-shop" title="دخول أصحاب المحلات بالكود">🏪 بوابة أصحاب المحلات</a>
-    <a href="/admin">🔒 الإدارة</a>
-  </div>
-</header>
-<main>
-  <!-- 🤝 الزر البارز: ادخل معنا — أنشئ حسابك واحصل على كودك فوراً -->
-  <section class="join-banner">
-    <div class="jb-text">
-      <b>🤝 ادخل معنا — أنشئ حسابك واحصل على كودك فوراً</b>
-      <span>بائع الرواق · محل/بيتزيريا · توصيل · طاكسي ولايات · عقار · صيدلية · حافلة · وكالة سياحية · مصوّر — كود دخول فوري حسب نشاطك</span>
-    </div>
-    <button type="button" class="jb-btn" id="joinCta">🤝 ادخل معنا</button>
-  </section>
-  <!-- 🔍 محرك البحث الذكي الشامل عبر جميع الرواقات والأقسام -->
-  <div id="gsearch" data-scope="all"></div>
-  <!-- 🌤️🌲 البطاقة المزدوجة الفاخرة: شريط الأحوال الجوية الحية في ثنية الحد + بطاقة الحظيرة الوطنية المداد (عدسة الزوار) -->
+<!-- 🌤️🌲 قمة الصفحة: بطاقة الأحوال الجوية الحيّة + بطاقة الحظيرة الوطنية المداد -->
+<div class="top-sky">
   <section class="sky-duo">
     <div class="weather-panel" id="wxBar">
       <div class="wx-load">⏳ جاري جلب الأحوال الجوية في ثنية الحد…</div>
@@ -355,34 +368,16 @@
       <div class="medad-strip" id="medadStrip"><div class="medad-empty">⏳ جاري تحميل صور المداد…</div></div>
     </div>
   </section>
-  <!-- 💊 الصيدلية المناوبة الليلة في ثنية الحد (تظهر تلقائياً عند تفعيل الصيدلي مناوبته) -->
-  <section class="phm-card hide" id="phmCard"></section>
+</div>
 
-  <!-- 🚌 مواقيت انطلاق الحافلات وسيارات الأجرة بين الولايات (مباشر) -->
-  <div class="sec-title">🚌 مواقيت انطلاق الحافلات وسيارات الأجرة بين الولايات (مباشر)</div>
-  <section class="bus-board" id="busBoard"><div class="bus-empty">⏳ جاري تحميل رحلات الانطلاق…</div></section>
+<!-- 👑 الهيدر الرسمي: الشعار المصغّر + شريط البحث الذكي الشامل -->
+<header class="top">
+  <a class="brand-mini" href="/" title="Theniet Go — الرئيسية"><span class="bm-logo">👑</span><span>Theniet Go</span></a>
+  <div id="gsearch" data-scope="all"></div>
+  <div class="duty-bar" id="dutyBar"></div>
+</header>
 
-  <!-- ✈️ رواق عروض الوكالات السياحية المعتمدة -->
-  <div class="sec-title">✈️ عروض الوكالات السياحية</div>
-  <section class="agy-sec" id="agySec"><div class="agy-empty">⏳ جاري تحميل عروض الوكالات السياحية…</div></section>
-
-  <nav class="gates">
-    <a class="gate" href="/track"><span class="gi">👤</span><span>بوابة العملاء</span></a>
-    <a class="gate" href="/driver"><span class="gi">🛵</span><span>بوابة التوصيل والطاكسي</span></a>
-    <a class="gate" href="/partner"><span class="gi">🔑</span><span>بوابة أصحاب الكراء والعقارات</span></a>
-    <a class="gate" href="/admin"><span class="gi">🛡️</span><span>بوابة الإدارة</span></a>
-  </nav>
-  <div class="logo-wrap">
-    <div class="logo-ring"><div class="logo-inner">👑</div></div>
-    <h1 class="brand">Theniet Go</h1>
-    <div class="brand-sub">خدمات إلكترونية ثنية الحد</div>
-    <div class="logo-badge">✓ خدمات إلكترونية ثنية الحد — خدمة 24/24</div>
-    <div class="duty-bar" id="dutyBar"></div>
-  </div>
-
-  <div class="sec-title">🗂 خدماتنا</div>
-  <div class="grid" id="grid"></div>
-
+<main>
   <!-- 🔥 العروض الخاصة والتخفيضات (PROMO) — عارض شرائح تلقائي يتبدّل كل 10 ثوانٍ + تقليب يدوي بالأسهم + توقّف عند اللمس -->
   <section class="vip-sec">
     <div class="vip-head">🔥 العروض الخاصة والتخفيضات (PROMO)</div>
@@ -395,12 +390,17 @@
     </div>
   </section>
 
-  <div class="sec-title">🛍️ أحدث المنشورات في السوق</div>
-  <div class="strip" id="marketStrip"><div class="loading-mini">⏳ جاري تحميل أحدث المنشورات…</div></div>
+  <!-- 📰 أخبار ثنية الحد وإعلانات الوفيات — قسم بارز يفتح الصفحة المخصّصة /news -->
+  <section class="news-sec" id="newsSec">
+    <div class="news-head"><b>📰 أخبار ثنية الحد وإعلانات الوفيات</b></div>
+    <div class="news-sub">🕊️ إعلانات الوفاة وموعد الدفن ومكان التعزية (مع 🧭 التوجّه GPS) · 📢 أخبار ومستجدات البلدية — بنظام الكود الخاص للمنشرين المعتمدين.</div>
+    <div class="news-strip" id="newsStrip"><div class="loading-mini">⏳ جاري تحميل الأخبار…</div></div>
+    <a class="news-more" href="/news">👁️ عرض كل الأخبار وإعلانات الوفيات →</a>
+  </section>
 
-  <!-- 🏪 المحلات المتعاقدة: اسم الشارع + المسافة من موقع الزبون (الأقرب أولاً) + 🧭 خذني إلى المحل -->
-  <div class="sec-title">🏪 محلات ثنية الحد المتعاقدة</div>
-  <div class="shops-grid" id="shopsGrid"><div class="shop-empty">⏳ جاري تحميل المحلات…</div></div>
+  <!-- 🗂 خدماتنا — شبكة مربعات الخدمات الكبيرة والبارزة -->
+  <div class="sec-title">🗂 خدماتنا</div>
+  <div class="grid" id="grid"></div>
 
   <!-- 🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك! — يختار الزبون تخصص المحل فيصل طلبه للمحلات المسجّلة في نفس التخصص -->
   <section class="find-sec">
@@ -411,13 +411,42 @@
     <div class="find-grid" id="findGrid"><div class="find-empty">⏳ جاري تحميل التخصصات…</div></div>
   </section>
 
-  <div class="sec-title">⚡ إجراءات سريعة</div>
+  <!-- 📍 تتبع طلبيتك -->
   <div class="grid">
-    <a class="svc-card wide gold" href="/order"><div class="ico">🚀</div><div><b>اطلب توصيلك الآن</b><span>توصيل عادي · طرود · تاكسي · حجز مقعد — مع وصل قابل للطباعة ورابط تتبع</span></div></a>
-    <a class="svc-card wide" href="/track"><div class="ico">📍</div><div><b>تتبع طلبية</b><span>شاهد السائق على الخريطة حيّاً وقيّم الخدمة بعد التسليم</span></div></a>
+    <a class="svc-card wide" href="/track.html"><div class="ico">📍</div><div><b>تتبع طلبيتك</b><span>شاهد السائق على الخريطة حيّاً وقيّم الخدمة بعد التسليم</span></div></a>
   </div>
+
+  <!-- 💊 الصيدلية المناوبة الليلة في ثنية الحد (تظهر تلقائياً عند تفعيل الصيدلي مناوبته) -->
+  <section class="phm-card hide" id="phmCard"></section>
+
+  <!-- 🚌 مواقيت انطلاق الحافلات وسيارات الأجرة بين الولايات (مباشر) -->
+  <div class="sec-title">🚌 مواقيت انطلاق الحافلات وسيارات الأجرة بين الولايات (مباشر)</div>
+  <section class="bus-board" id="busBoard"><div class="bus-empty">⏳ جاري تحميل رحلات الانطلاق…</div></section>
+
+  <!-- ✈️ رواق عروض الوكالات السياحية المعتمدة -->
+  <div class="sec-title">✈️ عروض الوكالات السياحية</div>
+  <section class="agy-sec" id="agySec"><div class="agy-empty">⏳ جاري تحميل عروض الوكالات السياحية…</div></section>
+
+  <!-- 🛍️ أحدث المنشورات المعتمدة في السوق -->
+  <div class="sec-title">🛍️ أحدث المنشورات في السوق</div>
+  <div class="strip" id="marketStrip"><div class="loading-mini">⏳ جاري تحميل أحدث المنشورات…</div></div>
+
+  <!-- 🏪 المحلات المتعاقدة: اسم الشارع + المسافة من موقع الزبون (الأقرب أولاً) + 🧭 خذني إلى المحل -->
+  <div class="sec-title">🏪 محلات ثنية الحد المتعاقدة</div>
+  <div class="shops-grid" id="shopsGrid"><div class="shop-empty">⏳ جاري تحميل المحلات…</div></div>
 </main>
-<footer class="foot">© <span id="yr"></span> Theniet Go — خدمات إلكترونية ثنية الحد</footer>
+
+<!-- 🚪 البوابات الرسمية أسفل الصفحة -->
+<footer class="foot">
+  <nav class="foot-gates">
+    <a class="fgate join" href="#" id="joinLink" title="افتح حسابك واحصل على كودك فوراً">🤝 ادخل معنا<span>افتح حسابك واحصل على كودك فوراً</span></a>
+    <a class="fgate" href="/go.html" title="بوابة العملاء — رصيد Go">👤 بوابة العملاء (رصيد Go)<span>محفظة الزبائن والرصيد والخصومات</span></a>
+    <a class="fgate" href="/partner.html" title="بوابة أصحاب المحلات">🏪 بوابة أصحاب المحلات<span>دخول التجار والشركاء بالكود</span></a>
+    <a class="fgate" href="/driver.html" title="بوابة السائقين">🛵 بوابة السائقين<span>التوصيل والطاكسي — العمل المباشر</span></a>
+    <a class="fgate" href="/admin.html" title="بوابة الإدارة">🛡️ بوابة الإدارة<span>لوحة التحكم والإشراف</span></a>
+  </nav>
+  <div class="foot-copy">© <span id="yr"></span> Theniet Go — خدمات إلكترونية ثنية الحد</div>
+</footer>
 
 <!-- 🧠 نافذة الطلب الذكية: طريقة الاستلام + طريقة الدفع (رصيد Go أو نقداً بمهلة) -->
 <div id="vpModal" class="vp-modal hide">
@@ -587,14 +616,15 @@
 //  href: رابط الصفحة · live: (اختياري) إظهار عدّاد حيّ
 // ============================================================
 const SERVICES_LIST = [
-  { id: 'market', icon: '🛍️', title: 'رواق المنشورات والسوق',        desc: 'بيع وشراء بين السكان — اعرض غرضك للبيع مجاناً',   href: '/market', wide: true, gold: true },
-  { id: 'shops',  icon: '🏪',  title: 'رواق المحلات والتجار',          desc: 'تسوّق من محلات ثنية الحد واطلب لباب الدار',        href: '/shops',  wide: true, gold: true },
-  { id: 'ps',     icon: '🎮',  title: 'كراء البلاي ستيشن',            desc: 'PS4 / PS5 — عدّاد حيّ وحجز سريع',                href: '/ps',     live: true },
-  { id: 'agy',    icon: '✈️',  title: 'الوكالات السياحية والرحلات',    desc: 'رحلات منظّمة بأسعار الوكالات المعتمدة — احجز مقعدك', href: '#agySec' },
-  { id: 'dlv',    icon: '🛵',  title: 'التوصيل السريع 24/24',         desc: 'توصيل عادي · طرود — طلب بخطوتين وتتبع حيّ',        href: '/order' },
-  { id: 'vtc',    icon: '🚖',  title: 'سيارات الأجرة عبر الولايات',    desc: 'الولايات الـ58 + الدوائر — اختر سيارتك واحجز مقعدك', href: '/vtc' },
-  { id: 'estate', icon: '🏠',  title: 'العقارات والمحلات وكراء السيارات', desc: 'بيع وكراء السكنات والمحلات والسيارات',          href: '/estate' },
-  { id: 'go',     icon: '💳',  title: 'محفظة «رصيد Go» والمحلات',     desc: 'استعلام ورصيد ومحلات متعاقدة بخصومات',            href: '/go' }
+  { id: 'dlv',    icon: '🛵', title: 'التوصيل السريع وطاكسي ثنية الحد', desc: 'الرادار الذكي + الطلب اليدوي · توصيل عادي وطرود وتاكسي · حجز مقعد — طلب بخطوتين وتتبع حيّ', href: '/order.html', wide: true, gold: true },
+  { id: 'vtc',    icon: '🚖', title: 'سيارات الأجرة عبر الولايات (58 ولاية)', desc: 'نموذج الولايات الـ58 + العربون — اختر ولايتك وسيارتك واحجز مقعدك', href: '/vtc.html', wide: true },
+  { id: 'shops',  icon: '🏪', title: 'رواق المحلات والتجار (منشورات المحلات)', desc: 'منشورات المحلات + الكأس الذهبية + التوصيل لباب الدار', href: '/shops.html', wide: true },
+  { id: 'market', icon: '🛍️', title: 'رواق البيع والشراء والسوق', desc: 'الـ4 صور · بيع السيارات بالسومة · زر «تم البيع»', href: '/market.html', wide: true },
+  { id: 'estate', icon: '🏠', title: 'العقارات وكراء وبيع السيارات', desc: 'الحقول الذكية + عدّاد عودة السيارة بالدقيقة', href: '/estate.html', wide: true },
+  { id: 'ps',     icon: '🎮', title: 'كراء البلاي ستيشن (PS4 / PS5)', desc: 'حجز الساعات + التوصيل للمنزل', href: '/ps.html', wide: true, live: true },
+  { id: 'agy',    icon: '✈️', title: 'الوكالات السياحية والرحلات', desc: 'عروض الوكالات المعتمدة بالأسعار والوجبات — احجز مقعدك', href: '#agySec', wide: true },
+  { id: 'phm',    icon: '💊', title: 'الصيدلية المناوبة ومواقيت الحافلات والطاكسي', desc: 'الصيدلية المناوبة الليلة + مواقيت النقل الحيّة بين الولايات', href: '#phmCard', wide: true },
+  { id: 'go',     icon: '💳', title: 'محفظة «رصيد Go» والمحلات', desc: 'استعلام ورصيد ومحلات متعاقدة بخصومات', href: '/go', wide: true }
 ];
 
 const cardHTML = s => s.wide
@@ -603,6 +633,18 @@ const cardHTML = s => s.wide
 const liveHTML = s => s.live ? `<span class="live" id="live-${s.id}">…</span>` : '';
 
 document.getElementById('grid').innerHTML = SERVICES_LIST.map(cardHTML).join('');
+
+// روابط الأقسام الداخلية (تبدأ بـ #) → تمرير سلس، مع الرجوع لقسم المواقيت إن كانت الصيدلية المناوبة مخفية
+document.getElementById('grid').addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a) return;
+  const hash = a.getAttribute('href');
+  let t = document.querySelector(hash);
+  if (!t || t.classList.contains('hide')) t = document.getElementById('busBoard');
+  if (!t) return;
+  e.preventDefault();
+  t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 document.getElementById('yr').textContent = new Date().getFullYear();
 
 // ============================================================
@@ -830,6 +872,31 @@ const gmapLink = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destinati
       </a>`;
     }).join('');
   } catch { box.innerHTML = '<div class="loading-mini">تعذّر تحميل المنشورات</div>'; }
+})();
+
+// 📰 قسم أخبار ثنية الحد وإعلانات الوفيات (الصفحة الرئيسية) — أحدث المنشورات
+(async () => {
+  const box = document.getElementById('newsStrip');
+  if (!box) return;
+  try {
+    const d = await api('news');
+    const posts = (d.posts || []).slice(0, 8);
+    if (!posts.length) { box.innerHTML = '<div class="loading-mini">لا توجد أخبار أو إعلانات بعد 📭</div>'; return; }
+    box.innerHTML = posts.map(p => {
+      if (p.kind === 'obituary') {
+        return `<a class="news-mini ob" href="/news#p${p.id}">
+          <div class="nm-top"><span class="nm-kind">🕊️ إعلان وفاة</span>
+          <div class="nm-name">${escH(p.deceased_name || '')} رحمه الله</div>
+          <div class="nm-time">⏱ الدفن: ${escH(p.burial_time || '—')}${p.burial_time_extra ? ' — ' + escH(p.burial_time_extra) : ''}</div>
+          ${p.neighborhood ? `<div class="nm-time">🏠 التعزية: ${escH(p.neighborhood)}</div>` : ''}</div></a>`;
+      }
+      const img = (p.has_image && p.image_fid) ? `<img src="/api/news-photo?fid=${encodeURIComponent(p.image_fid)}" alt="${escH(p.title || '')}" loading="lazy">` : '';
+      return `<a class="news-mini" href="/news#p${p.id}">${img}
+        <div class="nm-top"><span class="nm-kind">📢 خبر ومستجدات</span>
+        <div class="nm-name">${escH(p.title || (p.body || '').slice(0, 70))}</div>
+        <div class="nm-time">👁️ ${p.views || 0} · ❤️ ${p.likes || 0}</div></div></a>`;
+    }).join('');
+  } catch { box.innerHTML = '<div class="loading-mini">تعذّر تحميل الأخبار</div>'; }
 })();
 
 // 🔥 العروض الخاصة والتخفيضات (PROMO) — من /api/promos · عارض شرائح تلقائي يتبدّل كل 10 ثوانٍ
