@@ -141,6 +141,8 @@
       <button type="button" class="uopt" data-kind="phm"><span class="ui">💊</span> صيدلية مناوبة</button>
       <button type="button" class="uopt" data-kind="agy"><span class="ui">✈️</span> وكالة سياحية</button>
       <button type="button" class="uopt" data-kind="agent"><span class="ui">💼</span> مندوب شحن رصيد Go</button>
+      <button type="button" class="uopt" data-kind="doctor"><span class="ui">🩺</span> طبيب / عيادة طبية</button>
+      <button type="button" class="uopt" data-kind="lab"><span class="ui">🧪</span> مخبر تحاليل طبية</button>
     </div>
     <input id="u-code" class="ltr" placeholder="اكتب كودك — مثال: SHP-1A2B" autocomplete="off">
     <button type="button" id="uGo">🚀 دخول لحسابي</button>
@@ -406,8 +408,18 @@
         <input id="jStreet" maxlength="160" placeholder="اسم الشارع">
 
         <div id="jSpecWrap" class="hide">
-          <label>تخصص المحل <span class="req">*</span></label>
+          <label id="jSpecLbl">تخصص المحل <span class="req">*</span></label>
           <select id="jSpec"></select>
+        </div>
+
+        <div id="jHoursWrap" class="hide">
+          <label>أوقات العمل الرسمية <span class="req">*</span></label>
+          <input id="jHours" maxlength="120" placeholder="مثال: السبت–الخميس 8:00–17:00">
+        </div>
+
+        <div id="jPriceWrap" class="hide">
+          <label>سعر الكشف / التحليل (اختياري)</label>
+          <input id="jPrice" class="ltr" type="number" min="0" step="50" placeholder="مثال: 1500">
         </div>
 
         <div id="jGpsWrap" class="hide">
@@ -501,10 +513,27 @@
     function joinKindChanged() {
       JOIN_ACT = (JOIN_OPTS ? JOIN_OPTS.activities.find(a => a.kind === JQ('jKind').value) : null) || null;
       JOIN_GPS = null;
+      const kind = JOIN_ACT ? JOIN_ACT.kind : '';
       const gps = !!(JOIN_ACT && JOIN_ACT.gps_required);
-      const isShop = !!(JOIN_ACT && JOIN_ACT.kind === 'shop');
+      const isShop = kind === 'shop';
+      const isDoc = kind === 'doctor';
+      const isLab = kind === 'lab';
+      const isMed = isDoc || isLab;
       JQ('jGpsWrap').classList.toggle('hide', !gps);
-      JQ('jSpecWrap').classList.toggle('hide', !isShop);
+      JQ('jSpecWrap').classList.toggle('hide', !(isShop || isMed));
+      JQ('jHoursWrap').classList.toggle('hide', !isMed);
+      JQ('jPriceWrap').classList.toggle('hide', !isMed);
+      // 🧩 قائمة التخصص حسب نوع النشاط (محل / طبيب / مخبر)
+      if (isShop) {
+        JQ('jSpecLbl').innerHTML = 'تخصص المحل <span class="req">*</span>';
+        JQ('jSpec').innerHTML = (JOIN_OPTS.specializations || []).map(s => `<option value="${s.key}">${s.label}</option>`).join('');
+      } else if (isDoc) {
+        JQ('jSpecLbl').innerHTML = 'التخصص الطبي <span class="req">*</span>';
+        JQ('jSpec').innerHTML = (JOIN_OPTS.med_specialties || []).map(s => `<option value="${s.key}">${s.label}</option>`).join('');
+      } else if (isLab) {
+        JQ('jSpecLbl').innerHTML = 'نوع التحاليل الطبية <span class="req">*</span>';
+        JQ('jSpec').innerHTML = (JOIN_OPTS.lab_tests || []).map(s => `<option value="${s.key}">${s.label}</option>`).join('');
+      }
       // 🏪 صاحب محل: اسم الشارع والحي إجباري (اسم ولقب + هاتف + شارع/حي + 📍 موقع GPS)
       JQ('jStreetLbl').innerHTML = isShop ? 'اسم الشارع والحي في ثنية الحد <span class="req">*</span>' : 'اسم الشارع (اختياري)';
       JQ('jStreet').placeholder = isShop ? 'مثال: شارع السوق — حي 20 أوت، ثنية الحد' : 'اسم الشارع';
@@ -523,20 +552,29 @@
       if (!JOIN_ACT) { m.className = 'err'; m.textContent = '❌ اختر نوع نشاطك'; return; }
       const name = JQ('jName').value.trim(), phone = JQ('jPhone').value.trim(), area = JQ('jArea').value.trim();
       const street = JQ('jStreet').value.trim();
+      const kind = JOIN_ACT.kind;
+      const isMed = kind === 'doctor' || kind === 'lab';
       if (name.length < 3) { m.className = 'err'; m.textContent = '❌ اكتب الاسم واللقب'; return; }
       if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, '').replace(/^213/, '0').replace(/^00213/, '0'))) { m.className = 'err'; m.textContent = '❌ رقم الهاتف غير صالح'; return; }
       if (area.length < 2) { m.className = 'err'; m.textContent = '❌ اكتب الحي أو المدينة'; return; }
       if (JOIN_ACT.gps_required && !JOIN_GPS) { m.className = 'err'; m.textContent = '❌ هذا النشاط ثابت — ثبّت موقعك على الخريطة (GPS) أولاً'; return; }
       // 🏪 صاحب محل/متجر: بيانات كاملة إجبارية (شارع/حي + 📍 موقع GPS) قبل حفظ الحساب
-      if (JOIN_ACT.kind === 'shop') {
+      if (kind === 'shop') {
         if (street.length < 3) { m.className = 'err'; m.textContent = '❌ اكتب اسم الشارع والحي في ثنية الحد — حقل إجباري'; return; }
         if (!JOIN_GPS) { m.className = 'err'; m.textContent = '📍 تحديد موقع المحل GPS إجباري — ثبّت موقع محلك على الخريطة'; return; }
+      }
+      // 🩺/🧪 الطبيب والمخبر: أوقات العمل إجبارية + 📍 موقع العيادة/المخبر GPS إجباري
+      if (isMed) {
+        if (JQ('jHours').value.trim().length < 3) { m.className = 'err'; m.textContent = '❌ اكتب أوقات العمل الرسمية للعيادة/المخبر — حقل إجباري'; return; }
+        if (!JOIN_GPS) { m.className = 'err'; m.textContent = '📍 تحديد موقع العيادة/المخبر على الخريطة (GPS) إجباري'; return; }
       }
       JQ('jSend').disabled = true; m.className = ''; m.textContent = '⏳ جارٍ إنشاء حسابك وإصدار كودك…';
       try {
         const r = await fetch('/api/onboard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
-          kind: JOIN_ACT.kind, name, phone, area, street: street,
-          specialization: JOIN_ACT.kind === 'shop' ? JQ('jSpec').value : '',
+          kind, name, phone, area, street: street,
+          specialization: (kind === 'shop' || isMed) ? JQ('jSpec').value : '',
+          hours: isMed ? JQ('jHours').value.trim() : '',
+          price: isMed ? JQ('jPrice').value.trim() : '',
           note: JQ('jNote').value.trim(), source: 'partner',
           lat: JOIN_GPS ? JOIN_GPS.lat : '', lng: JOIN_GPS ? JOIN_GPS.lng : ''
         }) });
@@ -545,7 +583,7 @@
         JQ('jForm').classList.add('hide'); JQ('jResult').classList.remove('hide');
         JQ('jCodeRes').textContent = d.code;
         JQ('jResInfo').textContent = `${d.icon} ${d.activity}`;
-        JQ('jEnter').href = d.kind === 'shop' ? '/partner#shop' : '/partner#self';
+        JQ('jEnter').href = kind === 'shop' ? '/partner#shop' : '/partner#self';
       } catch (e) { m.className = 'err'; m.textContent = '❌ ' + e.message; }
       JQ('jSend').disabled = false;
     }
@@ -582,7 +620,102 @@
       btn.disabled = false; JQ('rcRes').classList.remove('hide');
     };
 
-    // ===== 🔑 دخول الحساب الذاتي بالكود (MKT/SHP/DRV/TAX/EST/PHM/BUS/AGY/CAM) =====
+    // ===== 🩺/🧪 لوحة الطبيب/المخبر: تبديل 🟢/🔴 + 📢 نداء التالي + ⏭️ تخطّي متغيّب + تسجيل حضور بدون منصة + تذكرة QR =====
+    async function clinicPanelMount(out, code) {
+      const escP = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const KIND_AR = { doctor: '🩺 طبيب / عيادة طبية', lab: '🧪 مخبر تحاليل طبية' };
+      const ST = { waiting: '⏳ في الانتظار', serving: '📢 قيد الكشف الآن', done: '✅ تمّ', noshow: '⏭️ متغيّب', cancelled: '🏳️ متنازل', auto_skipped: '🚫 أُلغي تلقائياً (غادر الصفحة/انتهى العدّاد)' };
+      const DEP = { none: '—', held: '🔒 محجوز', settled_visit: '✅ تسوية كشف', forfeited: '⚠️ مصادَر', refunded: '↩️ مُرجَع', paid: '💰 مُسلّم' };
+      const box = document.createElement('div'); box.className = 'pcard';
+      box.innerHTML = '<b style="color:#e0b84a">🩺 لوحة العيادة/المخبر</b>\n⏳ جارٍ التحميل…';
+      out.append(box);
+      let walkHtml = '', notifyHtml = '';
+      const post = async (path, body) => {
+        const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, body || {})) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'خطأ');
+        return d;
+      };
+      const mini = 'style="padding:5px 9px;border:1px solid #253044;border-radius:9px;background:#0b0f17;color:#eef2f8;font-size:11.5px;font-weight:800;cursor:pointer;margin:2px 2px 0 0"';
+      const draw = (P) => {
+        const a = P.account || {}, rows = P.queue || [];
+        const rowsHtml = rows.length ? rows.map(r => `
+          <div style="display:flex;align-items:center;gap:8px;border-top:1px solid rgba(255,255,255,.06);padding:7px 0">
+            <div style="min-width:38px;text-align:center;font-weight:900;color:#e0b84a">#${r.ticket_no}</div>
+            <div style="flex:1;min-width:0"><b>${escP(r.name)}</b><div class="sub">${r.on_the_way ? '🚶 المريض في الطريق للعيادة الآن · ' : ''}${ST[r.status] || r.status}${r.phone ? ' · ' + escP(r.phone) : ''}${r.deposit_dzd ? ' · 💳 ' + r.deposit_dzd + ' دج (' + (DEP[r.deposit_status] || r.deposit_status) + ')' : ''}</div></div>
+            <div style="text-align:end">
+              ${(r.status === 'waiting' || r.status === 'serving') ? `<button ${mini} data-ns="${r.id}">⏭️ تخطّي</button>` : ''}
+              <button ${mini} data-nt="${r.id}">📲 رابط</button>
+            </div>
+          </div>`).join('') : '<div class="sub">لا يوجد مرضى في طابور اليوم بعد.</div>';
+        box.innerHTML = `
+          <b style="color:#e0b84a">🩺 لوحة العيادة/المخبر — ${escP(a.name)}</b>
+          <div class="sub">${KIND_AR[a.kind] || a.kind} · ${escP(a.specialty_label || '—')}</div>
+          <div class="row"><span>🕐 أوقات العمل</span><b>${escP(a.hours || '—')}</b></div>
+          <div class="row"><span>💰 سعر الكشف/التحليل</span><b>${a.price || 0} دج</b></div>
+          <div class="row"><span>🚦 الحالة</span><b>${a.open ? '🟢 مفتوح الآن' : '🔴 مغلق'}</b></div>
+          <div class="row"><span>🔢 الرقم الحالي</span><b>${P.now_no || '—'}</b></div>
+          <div class="row"><span>👥 في الانتظار</span><b>${P.total}</b></div>
+          ${(P.deposit && P.deposit.enabled) ? `<div class="sub">💳 ضمان العربون مُفعّل: ${P.deposit.dzd} دج (عمولة المنصة ${P.deposit.commission_pct}%).</div>` : '<div class="sub">🟢 الوضع المجاني — بلا عربون (حماية مجانية عبر الحظر التلقائي عند التغيّب مرتين).</div>'}
+          <button type="button" id="cpToggle">${a.open ? '🔴 إغلاق العيادة/المخبر' : '🟢 فتح العيادة/المخبر'}</button>
+          <button type="button" id="cpNext" class="btn2" style="background:#0b0f17;border:1px solid #253044;color:#eef2f8;margin-top:8px">📢 نداء المريض التالي</button>
+          <h4 style="margin:12px 0 4px">📋 طابور اليوم (${P.total})</h4>
+          <div>${rowsHtml}</div>
+          <h4 style="margin:12px 0 4px">➕ تسجيل مريض حضر للعيادة (بدون منصة)</h4>
+          <input id="cpWName" maxlength="60" placeholder="اسم المريض">
+          <input id="cpWPhone" class="ltr" type="tel" placeholder="رقم الهاتف (اختياري)">
+          <button type="button" id="cpWalkin">🎫 تسجيل وإصدار تذكرة QR</button>
+          <div id="cpWOut" class="sub" style="margin-top:6px;white-space:pre-line">${walkHtml}</div>
+          <div id="cpMsg" class="sub" style="margin-top:6px;color:#b8f5c4">${notifyHtml}</div>`;
+        bindPanel(P);
+      };
+      const bindPanel = (P) => {
+        const msg = t => { const m = JQ('cpMsg'); if (m) { m.textContent = t; m.style.color = '#8d9ab0'; } };
+        const tg = JQ('cpToggle');
+        if (tg) tg.onclick = async () => { msg('⏳ جارٍ التبديل…'); try { await post('/api/clinic/open', { open: P.account.open ? 0 : 1 }); await load(); } catch (e) { msg('❌ ' + e.message); } };
+        const nx = JQ('cpNext');
+        if (nx) nx.onclick = async () => { msg('⏳ جارٍ نداء المريض التالي…'); try { const r = await post('/api/clinic/next'); notifyHtml = r.serving ? ('📢 تم نداء الرقم #' + r.serving.ticket_no + ' — ' + r.serving.name) : 'لا يوجد مرضى في الانتظار حالياً.'; await load(); } catch (e) { msg('❌ ' + e.message); } };
+        box.querySelectorAll('[data-ns]').forEach(b => b.onclick = async () => {
+          if (!confirm('تأكيد تخطّي المريض (No-Show)؟ إن وُجد عربون يُصادَر تعويضاً للعيادة، ويُحظر الرقم تلقائياً عند تكرار الغياب.')) return;
+          msg('⏳ جارٍ التخطّي…'); try { await post('/api/clinic/noshow', { id: Number(b.getAttribute('data-ns')) }); notifyHtml = '⏭️ تم تخطّي المريض المتغيّب.'; await load(); } catch (e) { msg('❌ ' + e.message); }
+        });
+        box.querySelectorAll('[data-nt]').forEach(b => b.onclick = async () => {
+          msg('⏳ جارٍ تجهيز رابط متابعة الدور…');
+          try {
+            const d = await post('/api/clinic/notify', { id: Number(b.getAttribute('data-nt')) });
+            notifyHtml = '🔗 رابط المتابعة: ' + d.link + (d.wa ? ' · واتساب متاح 💬' : '') + (d.sms ? ' · SMS متاح 📱' : '');
+            const m = JQ('cpMsg'); if (m) m.innerHTML = `📲 <a href="${d.link}" target="_blank" rel="noopener" style="color:#e0b84a">رابط متابعة الدور</a>` + (d.wa ? ` · <a href="${d.wa}" target="_blank" rel="noopener" style="color:#25d366;font-weight:900">💬 واتساب</a>` : '') + (d.sms ? ` · <a href="${d.sms}" style="color:#7cc4ff;font-weight:900">📱 SMS</a>` : '');
+          } catch (e) { msg('❌ ' + e.message); }
+        });
+        const wk = JQ('cpWalkin');
+        if (wk) wk.onclick = async () => {
+          const name = JQ('cpWName').value.trim(), phone = JQ('cpWPhone').value.trim();
+          if (name.length < 2) { msg('❌ اكتب اسم المريض'); return; }
+          wk.disabled = true;
+          try {
+            const d = await post('/api/clinic/walkin', { name, phone });
+            const q = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(d.ticket.qr);
+            walkHtml = `✅ تمّ تسجيل ${escP(name)} — رقم الدور #${d.ticket.ticket_no}\n${d.ticket.qr}`;
+            JQ('cpWName').value = ''; JQ('cpWPhone').value = '';
+            await load();
+            const wo = JQ('cpWOut');
+            if (wo) wo.innerHTML = `<div>✅ تمّ تسجيل <b>${escP(name)}</b> — رقم الدور <b>#${d.ticket.ticket_no}</b></div><img src="${q}" alt="QR" style="width:160px;height:160px;background:#fff;border-radius:8px;padding:6px"><div>${escP(d.ticket.qr)}</div>`;
+          } catch (e) { msg('❌ ' + e.message); }
+          wk.disabled = false;
+        };
+      };
+      const load = async () => {
+        try {
+          const r = await fetch('/api/clinic/panel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || 'خطأ');
+          draw(d);
+        } catch (e) { box.innerHTML = `<b style="color:#e0b84a">🩺 لوحة العيادة/المخبر</b>\n❌ ${escP(e.message)}`; }
+      };
+      load();
+    }
+
+    // ===== 🔑 دخول الحساب الذاتي بالكود (MKT/SHP/DRV/TAX/EST/PHM/BUS/AGY/CAM/DOC/LAB) =====
     function selfDraw(d) {
       const out = $('jOut'); out.textContent = '';
       if (d.frozen) frozenBadge(out, d.account.frozen_reason);
@@ -593,6 +726,8 @@
       subsAppend(out, d.subs);
       // 🏪 المتجر الشخصي + 🧾 الكاشير وإدارة المخزون (لكل بائع: صاحب محل SHP أو بائع رواق MKT)
       if (a.prefix === 'MKT' || a.prefix === 'SHP') storeMount(out, a.code);
+      // 🩺/🧪 لوحة الطبيب/المخبر (نداء الأدوار + تبديل الحالة + تذاكر QR)
+      if (a.is_clinic) clinicPanelMount(out, a.code);
     }
     if ($('selfGo')) $('selfGo').onclick = async () => {
       const out = $('jOut'); out.textContent = '⏳ جارٍ التحقّق…';
@@ -641,7 +776,9 @@
       MKT: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' },
       DRV: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' },
       TAX: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' },
-      EST: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' }
+      EST: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' },
+      DOC: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' },
+      LAB: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' }
     };
     let UNI_KIND = '';
     const uniMsg = (t, err) => { const m = $('uMsg'); if (!m) return; m.style.color = err ? '#ffb4b4' : '#8d9ab0'; m.textContent = t; };
@@ -675,7 +812,7 @@
       $('uOpts').querySelectorAll('.uopt').forEach(x => x.classList.remove('on'));
       if (wasOn) { UNI_KIND = ''; return; }
       b.classList.add('on'); UNI_KIND = b.dataset.kind;
-      const hint = { shop: 'SHP-XXXX', car: 'CAR-XXXX', taxi: 'TAX-XXXX / BUS-XXXX', phm: 'PHM-XXXX', agy: 'AGY-XXXX', agent: 'AGT-XXXX' }[UNI_KIND] || '';
+      const hint = { shop: 'SHP-XXXX', car: 'CAR-XXXX', taxi: 'TAX-XXXX / BUS-XXXX', phm: 'PHM-XXXX', agy: 'AGY-XXXX', agent: 'AGT-XXXX', doctor: 'DOC-XXXX', lab: 'LAB-XXXX' }[UNI_KIND] || '';
       if (hint) $('u-code').placeholder = 'اكتب كودك — مثال: ' + hint;
       $('u-code').focus();
     });

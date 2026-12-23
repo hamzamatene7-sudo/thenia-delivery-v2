@@ -65,6 +65,12 @@
   #grid { display: grid !important; grid-template-columns: 1fr; opacity: 1 !important; transform: none !important; visibility: visible !important; }
   #grid .svc-card { border-color: var(--gold); box-shadow: 0 6px 22px rgba(0,0,0,.28); border-width: 1.5px; }
   #grid .svc-card:hover { border-color: var(--gold2); box-shadow: 0 10px 30px rgba(212,175,55,.22); }
+  /* 🗂 شبكة الرواقات والخدمات الثمانية — مكتوبة مباشرة تحت «خدماتنا» وظهور فوري إجباري */
+  .services-grid-8 { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 12px !important; opacity: 1 !important; visibility: visible !important; transform: none !important; margin: 4px 0 4px; }
+  .services-grid-8 .s8-card { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; text-decoration: none; color: var(--txt); border: 1.5px solid var(--gold); border-radius: 16px; background: var(--card); padding: 14px 8px; font-size: 12.5px; font-weight: 800; box-shadow: 0 6px 22px rgba(0,0,0,.28); transition: transform .16s ease, border-color .16s ease; cursor: pointer; }
+  .services-grid-8 .s8-card:hover { transform: translateY(-3px); border-color: var(--gold2); }
+  .services-grid-8 .s8-card .s8-ico { font-size: 26px; line-height: 1; }
+  .services-grid-8 .s8-card small { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 600; color: var(--mut); line-height: 1.5; }
   /* شريط البوابات الأربع */
   .gates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 4px; }
   .gate { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; text-decoration: none; color: var(--txt); border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 11px 6px; font-size: 11.5px; font-weight: 700; transition: transform .16s ease, border-color .16s ease; }
@@ -530,6 +536,18 @@
 
   <!-- 🗂 خدماتنا — شبكة مربعات الخدمات الكبيرة والبارزة -->
   <div class="sec-title">🗂 خدماتنا</div>
+  <!-- 🗂 شبكة الرواقات والخدمات الثمانية — مكتوبة مباشرة داخل الصفحة وظهور فوري إجباري -->
+  <div class="services-grid-8" id="servicesGrid8">
+    <a class="s8-card" href="/clinics.html" style="border-color:var(--gold2);background:linear-gradient(180deg,rgba(212,175,55,.14),rgba(255,255,255,.04))"><span class="s8-ico">🩺</span><b>الأطباء ومخابر التحاليل (رونديفو ذكي)</b><small>عيادات وأطباء ومخابر تحاليل — دورك ومتابعته حيّاً</small></a>
+    <a class="s8-card" href="/order.html"><span class="s8-ico">🛵</span><b>التوصيل وطاكسي ثنية الحد</b><small>اطلب توصيلاً أو طاكسي داخل البلدية</small></a>
+    <a class="s8-card" href="/vtc.html"><span class="s8-ico">🚖</span><b>سيارات الأجرة (58 ولاية)</b><small>رحلات بين الولايات بأسعار واضحة</small></a>
+    <a class="s8-card" href="/shops.html"><span class="s8-ico">🏪</span><b>رواق المحلات والتجار</b><small>محلات ثنية الحد ومنتجاتها ومتاجرها</small></a>
+    <a class="s8-card" href="/market.html"><span class="s8-ico">🛍️</span><b>رواق البيع والشراء والسوق</b><small>اعرض وابحث عن الجديد والمستعمل</small></a>
+    <a class="s8-card" href="/estate.html"><span class="s8-ico">🏠</span><b>العقارات وكراء السيارات</b><small>كراء وشِراء السكن والسيارات</small></a>
+    <a class="s8-card" href="/ps.html"><span class="s8-ico">🎮</span><b>كراء البلاي ستيشن (PS4/PS5)</b><small>احجز جلسة لعب قريبة منك</small></a>
+    <a class="s8-card" href="#agySec"><span class="s8-ico">✈️</span><b>الوكالات السياحية والرحلات</b><small>عروض السفر والرحلات المنظّمة</small></a>
+    <a class="s8-card" href="#busBoard"><span class="s8-ico">💊</span><b>الصيدلية المناوبة ومواقيت النقل</b><small>صيدلية الليلة ومواقيت الحافلات الحيّة</small></a>
+  </div>
   <div class="grid" id="grid"></div>
 
   <!-- 🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك! — يختار الزبون تخصص المحل فيصل طلبه للمحلات المسجّلة في نفس التخصص -->
@@ -747,6 +765,7 @@
 // ============================================================
 const SERVICES_LIST = [
   { id: 'dlv',    icon: '🛵', title: 'التوصيل وطاكسي ثنية الحد', desc: 'الرادار الذكي + الطلب اليدوي · توصيل عادي وطرود وتاكسي · حجز مقعد — طلب بخطوتين وتتبع حيّ', href: '/order.html', wide: true, gold: true },
+  { id: 'clinics', icon: '🩺', title: 'الأطباء ومخابر التحاليل (رونديفو ذكي)', desc: 'عيادات وأطباء خاصون + مخابر تحاليل · رقم دورك ومتابعته حيّاً + التنازل وتبديل الدور', href: '/clinics.html', wide: true, gold: true },
   { id: 'vtc',    icon: '🚖', title: 'سيارات الأجرة (58 ولاية)', desc: 'نموذج الولايات الـ58 + العربون — اختر ولايتك وسيارتك واحجز مقعدك', href: '/vtc.html', wide: true },
   { id: 'shops',  icon: '🏪', title: 'رواق المحلات والتجار', desc: 'منشورات المحلات + الكأس الذهبية + التوصيل لباب الدار', href: '/shops.html', wide: true },
   { id: 'market', icon: '🛍️', title: 'رواق البيع والشراء والسوق', desc: 'الـ4 صور · بيع السيارات بالسومة · زر «تم البيع»', href: '/market.html', wide: true },
@@ -1654,6 +1673,8 @@ document.querySelectorAll('.hub-btn[data-hub]').forEach(btn => {
   var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   if (standalone) { box.classList.add('hide'); return; }
   btn.addEventListener('click', function () {
+    // 📲 تسجيل نيّة/ضغطة التثبيت في عدّاد الإحصائيات (مرّة واحدة لكل فتح للصفحة)
+    if (window.thPingInstall) window.thPingInstall();
     if (typeof window.thDoInstall === 'function') window.thDoInstall();
     else if (window.thInstallPrompt) window.thInstallPrompt();
   });
@@ -1736,5 +1757,30 @@ document.getElementById('bloodPublish').onclick = async () => {
 </script>
 <script src="/js/global-search.js" defer></script>
 <script src="/js/install-bubble.js" defer></script>
+<script>
+// 👁️ عدّاد الزوار الحيّ (§2): طلب تلقائي واحد لتسجيل الزيارة عند فتح أي زائر للمنصة (page_views)
+(function () {
+  try {
+    var url = '/api/analytics/view';
+    if (navigator.sendBeacon && navigator.sendBeacon(url)) return;
+    fetch(url, { method: 'POST', keepalive: true }).catch(function () {});
+  } catch (e) {}
+})();
+// 📲 عدّاد تثبيت المنصة على الهواتف (§3): يُرسل طلباً تلقائياً عند الضغط على زرّ تثبيت التطبيق
+//  أو عند اكتمال التثبيت (حدث appinstalled) — مرّة واحدة فقط لكل فتح للصفحة لتفادي العدّ المزدوج.
+window.thPingInstall = window.thPingInstall || (function () {
+  var sent = false;
+  return function () {
+    if (sent) return; sent = true;
+    try {
+      var base = String(window.API_BASE || '').replace(/\/+$/, '');
+      var url = base + '/api/analytics/install';
+      if (navigator.sendBeacon && navigator.sendBeacon(url)) return;
+      fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', keepalive: true }).catch(function () {});
+    } catch (e) {}
+  };
+})();
+window.addEventListener('appinstalled', function () { try { window.thPingInstall(); } catch (e) {} });
+</script>
 </body>
 </html>

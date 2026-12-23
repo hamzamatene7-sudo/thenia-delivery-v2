@@ -32,6 +32,13 @@
   .vz-card .vz-i{font-size:22px}
   .vz-card .vz-l{font-size:13px;font-weight:800;color:#1e3a8a;margin:4px 0}
   .vz-card .vz-a{font-size:26px;font-weight:900;color:var(--blue)}
+  .an-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:6px 0}
+  .an-card{border-radius:16px;padding:14px;text-align:center;color:#fff;background:linear-gradient(135deg,var(--navy),var(--blue));box-shadow:0 8px 22px rgba(37,99,235,.18)}
+  .an-card.gold{background:linear-gradient(135deg,#7a5a00,#d4af37);box-shadow:0 8px 22px rgba(212,175,55,.22)}
+  .an-card .an-i{font-size:26px;line-height:1}
+  .an-card .an-l{font-size:13px;font-weight:800;opacity:.94;margin:6px 0}
+  .an-card .an-a{font-size:32px;font-weight:900;line-height:1.1}
+  .an-card .an-t{font-size:12.5px;font-weight:800;opacity:.92;margin-top:5px}
 </style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>window.API_BASE = '';</script>
@@ -46,6 +53,23 @@
   <button class="btn big" id="lgo" type="button">دخول</button>
  </div>
  <div id="app" class="hide">
+  <div class="card" id="analyticsBar">
+   <h3>📊 إحصائيات المنصة الحيّة</h3>
+   <div class="an-grid">
+    <div class="an-card">
+     <div class="an-i">👁️</div>
+     <div class="an-l">عدد زوار المنصة</div>
+     <div class="an-a" id="an-todayviews">—</div>
+     <div class="an-t" id="an-totalviews">إجمالي الزوار الكلي: —</div>
+    </div>
+    <div class="an-card gold">
+     <div class="an-i">📲</div>
+     <div class="an-l">تثبيتات المنصة على الهواتف</div>
+     <div class="an-a" id="an-totalinstalls">—</div>
+     <div class="an-t" id="an-todayinstalls">تثبيتات اليوم: —</div>
+    </div>
+   </div>
+  </div>
   <div class="card" id="viewsBox"></div>
   <div class="card" id="onlineBox"></div>
   <div class="card hide" id="recovBox"></div>
@@ -450,6 +474,47 @@
     <table id="bus-table"></table>
    </div>
   </section>
+  <section id="t-clinics" class="hide">
+   <div class="card">
+    <h3>🩺 إدارة الأطباء ومخابر التحاليل (رونديفو ذكي)</h3>
+    <div class="sec-note">زرّ التبديل الرئيسي لضمان العربون بـ رصيد Go للأطباء والمخابر. عند إغلاقه (الوضع الافتراضي) يحجز المرضى مجاناً بلا أي خصم، مع تفعيل الحماية المجانية عبر الحظر التلقائي لأي رقم هاتف يتغيّب مرتين دون تنازل مسبق. وعند تفعيله يُقتطع العربون من محفظة رصيد Go للمريض عند كل حجز، ويُسلّم للطبيب/المخبر نقداً من مقر Theniet Go (بعد خصم عمولة المنصة).</div>
+    <button class="btn" id="clinicEnabledBtn" type="button" style="width:100%;margin-bottom:12px">…</button>
+    <label class="l" for="clinicDeposit">💰 قيمة العربون (دج) — مثال: 100</label>
+    <input id="clinicDeposit" type="number" min="0" placeholder="مثال: 100">
+    <label class="l" for="clinicDepCommission">🏦 عمولة المنصة على العربون (%) — تُخصم قبل تسليم مستحقات الطبيب/المخبر في المقر</label>
+    <input id="clinicDepCommission" type="number" min="0" max="100" placeholder="مثال: 10">
+    <div class="msg err" id="clinicCfgErr"></div>
+    <button class="btn green" id="clinicCfgSave" type="button">💾 حفظ إعدادات العربون</button>
+   </div>
+   <div class="card">
+    <h3>➕ إضافة طبيب / مخبر تحاليل</h3>
+    <div class="sec-note">أضِف طبيباً أو مخبراً يدوياً واحصل على كوده (DOC-XXXX / LAB-XXXX). كما يمكن للأطباء والمخابر فتح حساب ذاتي فوري من بوابة /partner مع رقابتك.</div>
+    <div class="row">
+     <select id="clinic-kind" style="flex:1"><option value="doctor">🩺 طبيب / عيادة طبية</option><option value="lab">🧪 مخبر تحاليل طبية</option></select>
+     <input id="clinic-name" placeholder="الاسم (مثال: د. محمد بن علي)" style="flex:1">
+    </div>
+    <div class="row">
+     <input id="clinic-phone" type="tel" inputmode="numeric" placeholder="هاتف 05XXXXXXXX" style="flex:1">
+     <input id="clinic-hours" maxlength="120" placeholder="أوقات العمل (مثال: السبت–الخميس 8:00–17:00)" style="flex:1">
+    </div>
+    <div class="row">
+     <select id="clinic-spec" style="flex:1"></select>
+     <input id="clinic-price" type="number" min="0" placeholder="سعر الكشف/التحليل (دج)" style="flex:1">
+    </div>
+    <div class="row">
+     <input id="clinic-lat" style="flex:1;direction:ltr" placeholder="Latitude (اختياري)">
+     <input id="clinic-lng" style="flex:1;direction:ltr" placeholder="Longitude (اختياري)">
+    </div>
+    <div class="msg err" id="clinic-err"></div>
+    <button class="btn green" id="clinic-add" type="button">💾 إضافة</button>
+    <table id="clinic-table"></table>
+   </div>
+   <div class="card">
+    <h3>📋 طابور أدوار المرضى + تصفية العربون</h3>
+    <div class="sec-note">عند تسليم العربون نقداً للطبيب/المخبر في مقر Theniet Go (ماتن) اضغط «💵 تسليم العربون» لإغلاق التصفية المالية للتذكرة. تظهر هنا كل أدوار المرضى مع حالة العربون (محجوز / تسوية كشف / مصادَر / مُسلّم).</div>
+    <table id="clinic-queue-table"></table>
+   </div>
+  </section>
   <section id="t-sourcing" class="hide">
    <div class="card">
     <h3>⚙️ إعدادات خدمة التوريد «🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك!»</h3>
@@ -619,6 +684,7 @@ const ADMIN_TABS = [
   { t: 'cam',       icon: '📸', label: 'المصوّر' },
   { t: 'phm',       icon: '💊', label: 'الصيدليات' },
   { t: 'bus',       icon: '🚌', label: 'الحافلات' },
+  { t: 'clinics',   icon: '🩺', label: 'الأطباء ومخابر التحاليل' },
   { t: 'settings',  icon: '⚙️', label: 'الإعدادات' },
   { t: 'customers', icon: '👥', label: 'الزبائن' }
 ];

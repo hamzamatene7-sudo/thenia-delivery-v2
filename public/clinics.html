@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🩺 الأطباء ومخابر التحاليل (رونديفو ذكي) — Theniet Go</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0a0f0d; --card:rgba(255,255,255,.045); --line:rgba(212,175,55,.22); --gold:#d4af37; --gold2:#f5d76e; --txt:#f4f4f0; --mut:#9aa8a0; --green:#34d399; --red:#f87171; }
+  * { box-sizing: border-box; }
+  html { overflow-x: hidden; }
+  body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; overflow-x: hidden; max-width: 100%; }
+  header.top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(10,15,13,.82); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+  header.top b { color: var(--gold2); }
+  header.top a { color: var(--txt); text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px 14px 60px; }
+  .page-head { text-align: center; margin: 18px 0 4px; }
+  .page-head .ico { font-size: 42px; }
+  h1.brand { margin: 6px 0 2px; font-size: 21px; font-weight: 900; }
+  .brand-sub { color: var(--mut); font-size: 13px; }
+  .tabs { display: flex; gap: 8px; margin: 16px 0 6px; }
+  .tabs button { flex: 1; padding: 12px 8px; border: 1px solid var(--line); border-radius: 13px; background: var(--card); color: var(--txt); font-size: 14px; font-weight: 800; cursor: pointer; transition: .18s; }
+  .tabs button.on { background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; border-color: transparent; }
+  .card2 { border: 1px solid var(--line); border-radius: 16px; background: var(--card); backdrop-filter: blur(10px); padding: 16px; margin: 14px 0; }
+  .card2 h3 { margin: 0 0 10px; color: var(--gold2); font-size: 16.5px; }
+  input, select, textarea, button { font-family: inherit; font-size: 15px; }
+  .card2 input, .card2 select, .card2 textarea, .book input { width: 100%; padding: 11px 12px; margin-top: 7px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: var(--txt); }
+  .card2 label { display: block; margin-top: 10px; font-size: 13px; color: var(--mut); }
+  .btn-g { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 12px; font-weight: 800; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .btn-o { padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; font-weight: 700; cursor: pointer; background: transparent; color: var(--txt); }
+  .msg2 { margin-top: 10px; font-size: 13.5px; color: var(--mut); white-space: pre-line; }
+  .msg2.ok { color: var(--green); } .msg2.err { color: var(--red); }
+  .filter-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .doc-card { border: 1px solid rgba(255,255,255,.1); border-radius: 14px; padding: 13px; margin-top: 11px; background: rgba(0,0,0,.18); }
+  .doc-card .nm { font-weight: 900; color: var(--gold2); font-size: 15.5px; }
+  .doc-card .spec { color: var(--mut); font-size: 13px; margin-top: 3px; }
+  .doc-card .line { font-size: 13px; margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .badge { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 10px; }
+  .badge.open { background: rgba(52,211,153,.16); color: var(--green); }
+  .badge.closed { background: rgba(248,113,113,.16); color: var(--red); }
+  .price { color: var(--green); font-weight: 800; }
+  .actions { display: flex; gap: 7px; margin-top: 10px; flex-wrap: wrap; }
+  .actions .btn-o { flex: 1; min-width: 120px; font-size: 13px; }
+  .actions .btn-g { flex: 1; min-width: 120px; margin-top: 0; font-size: 13px; padding: 10px; }
+  .ticket { border: 1px solid var(--gold); border-radius: 16px; padding: 16px; background: rgba(212,175,55,.06); margin-top: 14px; text-align: center; }
+  .ticket .big { font-size: 46px; font-weight: 900; color: var(--gold2); line-height: 1.1; }
+  .ticket .sub { color: var(--mut); font-size: 13px; margin-top: 4px; }
+  .ticket .kv { display: flex; justify-content: space-between; font-size: 14px; padding: 7px 0; border-bottom: 1px dashed rgba(255,255,255,.1); }
+  .ticket .kv:last-child { border-bottom: 0; }
+  .qrbox { margin: 12px auto; width: 190px; background: #fff; border-radius: 12px; padding: 8px; }
+  .qrbox img { width: 100%; display: block; }
+  .install { border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(135deg, rgba(212,175,55,.14), rgba(255,255,255,.03)); padding: 16px; margin: 16px 0; text-align: center; }
+  .install b { color: var(--gold2); }
+  .hide { display: none !important; }
+  .modal { position: fixed; inset: 0; z-index: 9990; background: rgba(5,8,7,.86); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .modal .box { width: 100%; max-width: 440px; max-height: 92vh; overflow: auto; background: #141b27; border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .swap-in { border: 1px solid var(--green); border-radius: 12px; padding: 12px; margin-top: 12px; background: rgba(52,211,153,.08); font-size: 13.5px; }
+  .warn-box { border: 1px solid rgba(248,113,113,.55); background: rgba(248,113,113,.12); color: #ffd7d7; border-radius: 12px; padding: 11px 12px; font-size: 13px; line-height: 1.65; margin: 8px 0; }
+  .warn-box b { color: #ffb4b4; }
+  .count-box { border: 1px solid rgba(245,215,110,.7); background: linear-gradient(135deg, rgba(212,175,55,.18), rgba(248,113,113,.1)); border-radius: 14px; padding: 14px; margin-top: 12px; text-align: center; animation: pulsebox 1.4s ease-in-out infinite; }
+  .count-badge { font-size: 44px; font-weight: 900; color: var(--gold2); letter-spacing: 2px; margin: 6px 0; font-variant-numeric: tabular-nums; }
+  .count-btn { width: 100%; margin-top: 6px; padding: 15px 12px; border: 0; border-radius: 13px; font-weight: 900; font-size: 15px; cursor: pointer; background: linear-gradient(135deg, #f5d76e, #d4af37); color: #161206; box-shadow: 0 6px 18px rgba(212,175,55,.35); }
+  .count-btn:disabled { opacity: .6; cursor: wait; }
+  .ontheway-box { border: 1px solid var(--green); background: rgba(52,211,153,.1); border-radius: 12px; padding: 12px; margin-top: 12px; font-size: 13.5px; }
+  @keyframes pulsebox { 0%,100% { box-shadow: 0 0 0 0 rgba(248,113,113,0); } 50% { box-shadow: 0 0 0 4px rgba(248,113,113,.18); } }
+  .spin { display: inline-block; animation: sp 1s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header class="top">
+  <b>🩺 الأطباء ومخابر التحاليل</b>
+  <a href="/">🏠 الرئيسية</a>
+</header>
+<main>
+  <div class="page-head">
+    <div class="ico">🩺</div>
+    <h1 class="brand">الأطباء ومخابر التحاليل (رونديفو ذكي)</h1>
+    <div class="brand-sub">Theniet Go — احجز دورك وتابعه مباشرة من هاتفك</div>
+  </div>
+
+  <div class="tabs">
+    <button id="tab-doc" class="on" type="button">🩺 الأطباء والعيادات الخاصة</button>
+    <button id="tab-lab" type="button">🧪 مخابر التحاليل الطبية</button>
+  </div>
+
+  <!-- 🩺 تبويب الأطباء -->
+  <div id="pane-doc">
+    <div class="card2">
+      <h3>🩺 الأطباء والعيادات الخاصة</h3>
+      <label>🔎 فلترة حسب التخصص</label>
+      <select id="spec-filter"><option value="">— كل التخصصات —</option></select>
+      <div id="doc-list" class="msg2">⏳ جاري التحميل…</div>
+    </div>
+  </div>
+
+  <!-- 🧪 تبويب المخابر -->
+  <div id="pane-lab" class="hide">
+    <div class="card2">
+      <h3>🧪 مخابر التحاليل الطبية</h3>
+      <div id="lab-list" class="msg2">⏳ جاري التحميل…</div>
+    </div>
+  </div>
+
+  <!-- 🎫 منطقة التذكرة (تظهر عند الحجز أو عبر رابط المتابعة) -->
+  <div id="ticket-box" class="hide"></div>
+
+  <!-- 📲 بطاقة تشجيعية لتثبيت المنصة -->
+  <div class="install">
+    <div style="font-size:30px">📲</div>
+    <b>ثبّت منصة Theniet Go على هاتفك لتصلك تنبيهات اقتراب دورك تلقائياً!</b>
+    <div class="brand-sub" style="margin-top:6px">افتح الصفحة من هاتفك واضغط «إضافة إلى الشاشة الرئيسية» ليصلك نداء دورك فوراً.</div>
+    <button class="btn-g" id="install-btn" type="button">📲 تثبيت منصة Theniet Go على هاتفي</button>
+  </div>
+</main>
+
+<!-- نافذة الحجز -->
+<div id="book-modal" class="modal hide">
+  <div class="box">
+    <h3 style="color:var(--gold2);margin-top:0" id="bk-title">🎫 حجز دور</h3>
+    <div class="warn-box">🚨 <b>تنبيه هام:</b> لكي تحافظ على دورك عند الطبيب/المخبر، يجب أن تبقى داخل هذه الصفحة؛ إذا خرجت من الصفحة أو أغلقتها (لأكثر من 15 ثانية)، سيلغى حجزك تلقائياً وتذهب بلاصتك للمريض الذي بعدك!</div>
+    <div id="bk-dep-note" class="msg2"></div>
+    <label>اسم المريض ولقبه</label>
+    <input id="bk-name" maxlength="80" placeholder="مثال: محمد الأمين">
+    <label>رقم الهاتف</label>
+    <input id="bk-phone" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+    <div id="bk-msg" class="msg2"></div>
+    <button class="btn-g" id="bk-go" type="button">✅ تأكيد الحجز واحصل على تذكرة دورك</button>
+    <button class="btn-o" id="bk-cancel" type="button" style="width:100%;margin-top:8px">إغلاق</button>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+const post = (p, j) => api(p, { json: j });
+let CLINICS = { doctors: [], labs: [], specialties: [], lab_tests: [], deposit: { enabled: 0, dzd: 0 } };
+let CURRENT_TAB = 'doc';
+let BOOK_CODE = null, BOOK_LABEL = '';
+let TICKET_QR = null, TICKET_TIMER = null;
+
+const openBadge = o => o ? '<span class="badge open">🟢 مفتوح الآن</span>' : '<span class="badge closed">🔴 مغلق</span>';
+
+// ===== تبويبات =====
+function setTab(t) {
+  CURRENT_TAB = t;
+  $('tab-doc').classList.toggle('on', t === 'doc');
+  $('tab-lab').classList.toggle('on', t === 'lab');
+  $('pane-doc').classList.toggle('hide', t !== 'doc');
+  $('pane-lab').classList.toggle('hide', t !== 'lab');
+}
+$('tab-doc').onclick = () => setTab('doc');
+$('tab-lab').onclick = () => setTab('lab');
+$('spec-filter').onchange = renderDoctors;
+
+// ===== تحميل القوائم =====
+async function loadClinics() {
+  try {
+    const d = await api('clinics');
+    CLINICS = d;
+    const sf = $('spec-filter');
+    sf.innerHTML = '<option value="">— كل التخصصات —</option>' + (d.specialties || []).map(s => `<option value="${s.key}">${s.label}</option>`).join('');
+    renderDoctors();
+    renderLabs();
+  } catch (e) {
+    $('doc-list').textContent = '❌ ' + e.message;
+    $('lab-list').textContent = '❌ ' + e.message;
+  }
+}
+function cardHtml(c) {
+  const maps = c.maps ? `<a class="btn-o" style="flex:0;text-decoration:none;display:inline-block" href="${c.maps}" target="_blank" rel="noopener">📍 موقع العيادة على الخريطة</a>` : '<span class="mut" style="color:var(--mut);font-size:12px">📍 الموقع غير محدّد بعد</span>';
+  const priceTxt = c.price > 0 ? `<span class="price">${c.price} دج</span>` : '<span style="color:var(--mut)">السعر غير محدّد</span>';
+  return `<div class="doc-card">
+    <div class="nm">${c.name}</div>
+    <div class="spec">${c.specialty_label || ''}</div>
+    <div class="line">${openBadge(c.open)} <span>🕐 ${c.hours || 'أوقات العمل غير محدّدة'}</span></div>
+    <div class="line">💰 الكشف/التحليل: ${priceTxt}</div>
+    <div class="actions">
+      <button class="btn-g" type="button" onclick="openBook('${c.code}','${(c.name || '').replace(/'/g, "\\'")}')">🎫 احجز دورك</button>
+      ${maps}
+    </div>
+  </div>`;
+}
+function renderDoctors() {
+  const f = $('spec-filter').value;
+  const list = (CLINICS.doctors || []).filter(c => !f || c.specialty === f);
+  $('doc-list').innerHTML = list.length ? list.map(cardHtml).join('') : 'لا يوجد أطباء مطابقون حالياً — جرّب تخصصاً آخر أو قريباً جداً.';
+}
+function renderLabs() {
+  const list = CLINICS.labs || [];
+  $('lab-list').innerHTML = list.length ? list.map(cardHtml).join('') : 'لا توجد مخابر تحاليل مضافة بعد — قريباً جداً.';
+}
+
+// ===== نافذة الحجز =====
+function openBook(code, label) {
+  BOOK_CODE = code; BOOK_LABEL = label;
+  $('bk-title').textContent = '🎫 حجز دور — ' + label;
+  $('bk-msg').textContent = ''; $('bk-msg').className = 'msg2';
+  const dep = CLINICS.deposit || {};
+  $('bk-dep-note').innerHTML = (dep.enabled && dep.dzd > 0)
+    ? `💳 ضمان العربون مفعّل: سيُقتطع <b>${dep.dzd} دج</b> من محفظة «رصيد Go» لتأكيد موعدك، ويُرجَع تلقائياً عند تنازلك قبل الموعد.`
+    : '🟢 الوضع المجاني: الحجز بدون عربون.';
+  $('book-modal').classList.remove('hide');
+}
+$('bk-cancel').onclick = () => $('book-modal').classList.add('hide');
+$('bk-go').onclick = async () => {
+  const m = $('bk-msg'); m.className = 'msg2'; m.textContent = '⏳ جارٍ الحجز…';
+  try {
+    const d = await post('clinics/book', { code: BOOK_CODE, name: $('bk-name').value.trim(), phone: $('bk-phone').value.trim() });
+    $('book-modal').classList.add('hide');
+    showTicket(d.ticket, null, d.ticket.ahead, d.ticket.now_no);
+    location.hash = 't=' + encodeURIComponent(d.ticket.qr);
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+};
+
+// ===== شاشة التذكرة =====
+function swapHtml(t, incoming, outgoing) {
+  if (incoming) {
+    return `<div class="swap-in">🔄 <b>طلب تبديل دور من ${incoming.from_name || 'مريض'} (رقم ${incoming.from_ticket ?? '—'})</b>
+      <div style="margin-top:8px;display:flex;gap:7px">
+        <button class="btn-g" style="margin-top:0;flex:1" type="button" onclick="swapDecide('approve')">✅ موافق — بدّل الدور</button>
+        <button class="btn-o" style="flex:1" type="button" onclick="swapDecide('reject')">❌ رفض</button>
+      </div></div>`;
+  }
+  if (outgoing) return `<div class="msg2">🔄 طلب تبديل دورك مُرسَل — بانتظار موافقة المريض الذي قبلك.</div>`;
+  return '';
+}
+function showTicket(t, clinic, ahead, nowNo) {
+  TICKET_QR = t.qr;
+  const box = $('ticket-box'); box.classList.remove('hide');
+  const cl = clinic || (t.clinic || {});
+  CLINIC_NAME = cl.name || '';
+  const depositTxt = (t.deposit_dzd > 0)
+    ? `<div class="kv"><span>💰 العربون المحفوظ</span><b>${t.deposit_dzd} دج (${({held:'محفوظ ضماناً',refunded:'أُرجِع',settled_visit:'خُصم من السعر',forfeited:'مُصادَر — تغيّب'}[t.deposit_status]) || t.deposit_status})</b></div>` : '';
+  const statusTxt = statusLabel(t.status, cl);
+  const dep = CLINICS.deposit || {};
+  const remain = (dep.enabled && dep.dzd > 0 && t.deposit_dzd > 0) ? Math.max(0, (cl.price || 0) - t.deposit_dzd) : null;
+  box.innerHTML = `<div class="card2">
+    <h3>🎫 تذكرة دورك — ${cl.name || ''}</h3>
+    <div class="ticket">
+      <div class="big">${t.ticket_no}</div>
+      <div class="sub">رقم دورك ${cl.kind === 'lab' ? 'عند المخبر' : 'عند الطبيب'}</div>
+      <div class="qrbox"><img alt="QR" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(t.qr)}"></div>
+      <div class="sub" style="direction:ltr;font-size:11px">${t.qr}</div>
+      <div style="margin-top:12px;text-align:right">
+        <div class="kv"><span>📢 الرقم الحالي ${cl.kind === 'lab' ? 'عند المخبر' : 'عند الطبيب'}</span><b id="tk-now">${nowNo ?? 0}</b></div>
+        <div class="kv"><span>⏳ بقي قبلك</span><b id="tk-ahead">${ahead ?? 0} مريض</b></div>
+        <div class="kv"><span>الحالة</span><b id="tk-status">${statusTxt}</b></div>
+        ${cl.hours ? `<div class="kv"><span>🕐 أوقات العمل</span><b>${cl.hours}</b></div>` : ''}
+        ${remain != null ? `<div class="kv"><span>💵 الباقي تدفعه للعيادة نقداً بعد خصم العربون</span><b>${remain} دج</b></div>` : ''}
+        ${depositTxt}
+      </div>
+    </div>
+    <div class="warn-box">🚨 <b>تنبيه هام:</b> لكي تحافظ على دورك عند الطبيب/المخبر، يجب أن تبقى داخل هذه الصفحة؛ إذا خرجت من الصفحة أو أغلقتها (لأكثر من 15 ثانية)، سيلغى حجزك تلقائياً وتذهب بلاصتك للمريض الذي بعدك!</div>
+    <div id="tk-countdown"></div>
+    ${swapHtml(t, null, null)}
+    <div id="tk-swap-slot"></div>
+    <div id="tk-actions"></div>
+    <div id="tk-msg" class="msg2"></div>
+  </div>`;
+  renderTicketActions(t);
+  applyState({ status: t.status, ahead, now_no: nowNo, on_the_way: t.on_the_way, alert_deadline: 0, alert_window: 60 });
+  startTicketPoll();
+  startHeartbeat();
+}
+function renderTicketActions(t) {
+  const acts = $('tk-actions'); if (!acts) return;
+  acts.innerHTML = '';
+  const closed = ['done', 'noshow', 'cancelled', 'auto_skipped'].includes(t.status);
+  if (!closed) {
+    const b1 = el('button', { type: 'button', className: 'btn-o', textContent: '🏳️ أتنازل عن دوري', onclick: () => doCancel() });
+    const b2 = el('button', { type: 'button', className: 'btn-o', textContent: '🔄 طلب تبديل الدور مع المريض الذي قبلي', onclick: () => doSwap() });
+    b1.style.marginTop = '12px'; b2.style.marginTop = '12px';
+    acts.append(b1, ' ', b2);
+  } else {
+    acts.append(el('div', { className: 'msg2', textContent: '🔒 هذه التذكرة مغلقة.' }));
+  }
+}
+async function refreshTicket() {
+  if (!TICKET_QR) return;
+  try {
+    const d = await api('clinics/ticket?qr=' + encodeURIComponent(TICKET_QR));
+    const t = d.ticket;
+    const box = $('ticket-box'); if (!box || box.classList.contains('hide')) return;
+    if (d.clinic && d.clinic.name) CLINIC_NAME = d.clinic.name;
+    applyState({ status: t.status, ahead: d.ahead, now_no: d.now_no, on_the_way: d.on_the_way, alert_deadline: d.alert_deadline, alert_window: d.alert_window, server_now: d.server_now });
+    // منطقة التبديل
+    const slot = $('tk-swap-slot');
+    if (slot) {
+      slot.innerHTML = swapHtml(t, d.swap_incoming, d.swap_outgoing);
+      window.__SWAP_ACTION = null;
+    }
+    if (d.swap_incoming) window.__SWAP_INCOMING = 1; else window.__SWAP_INCOMING = 0;
+    if (['done', 'noshow', 'cancelled', 'auto_skipped'].includes(t.status)) { renderTicketActions(t); }
+  } catch { }
+}
+function startTicketPoll() {
+  clearInterval(TICKET_TIMER);
+  refreshTicket();
+  TICKET_TIMER = setInterval(refreshTicket, 15000);
+}
+
+// ===== 🎯 قاعدة مراقبة جدّية المريض: نبضة البقاء + المغادرة + عدّاد الدقيقة =====
+let HB_TIMER = null, COUNT_TIMER = null, ALERT_DEADLINE = 0, ALERT_WINDOW = 60, SERVER_SKEW = 0, ON_THE_WAY = false, LAST_STATUS = 'waiting', CLINIC_NAME = '';
+function statusLabel(st, cl) {
+  const name = (cl && cl.name) || CLINIC_NAME || 'الطبيب';
+  return ({
+    waiting: '⏳ في الانتظار',
+    serving: '📢 دورك الآن عند ' + name,
+    done: '✅ تمّ الكشف',
+    noshow: '⚠️ تغيّب',
+    cancelled: '❌ متنازل',
+    auto_skipped: '🚫 أُلغي دورك تلقائياً (مغادرة الصفحة أو انتهاء العدّاد)'
+  }[st]) || st;
+}
+function applyState(s) {
+  if (typeof s.server_now === 'number') SERVER_SKEW = s.server_now - Math.floor(Date.now() / 1000);
+  if (s.status) LAST_STATUS = s.status;
+  if (typeof s.on_the_way !== 'undefined' && s.on_the_way !== null) ON_THE_WAY = !!s.on_the_way;
+  if (s.alert_window) ALERT_WINDOW = s.alert_window;
+  if (typeof s.alert_deadline !== 'undefined' && s.alert_deadline !== null) ALERT_DEADLINE = s.alert_deadline || 0;
+  if (typeof s.now_no !== 'undefined' && s.now_no !== null && $('tk-now')) $('tk-now').textContent = s.now_no;
+  if (typeof s.ahead !== 'undefined' && s.ahead !== null && $('tk-ahead')) $('tk-ahead').textContent = s.ahead + ' مريض';
+  if (s.status && $('tk-status')) $('tk-status').textContent = statusLabel(s.status);
+  const closed = ['done', 'noshow', 'cancelled', 'auto_skipped'].includes(LAST_STATUS);
+  if (closed) { stopHeartbeat(); stopCountdownTick(); }
+  renderCountdown();
+}
+function renderCountdown() {
+  const slot = $('tk-countdown'); if (!slot) return;
+  const closed = ['done', 'noshow', 'cancelled', 'auto_skipped'].includes(LAST_STATUS);
+  if (closed) { slot.innerHTML = ''; stopCountdownTick(); return; }
+  if (ON_THE_WAY) {
+    stopCountdownTick();
+    slot.innerHTML = `<div class="ontheway-box">🚶 <b>أنت في الطريق للعيادة الآن.</b><br>ثُبّتت حالتك عند السكرتيرة والطبيب، وأنت معفى من شرط البقاء في الصفحة. لا تنسَ اصطحاب تذكرتك.</div>`;
+    return;
+  }
+  if (ALERT_DEADLINE > 0) {
+    slot.innerHTML = `<div class="count-box">
+      <div>⏰ <b>بقي قبلك مريض واحد فقط!</b> اضغط الزر قبل انتهاء العدّاد وإلا سيلغى دورك تلقائياً.</div>
+      <div class="count-badge" id="tk-count">01:00</div>
+      <button class="count-btn" id="tk-ontheway" type="button">🗺️ اضغط هنا الآن لبدء التحرك نحو العيادة (تأكيد GPS وفتح الخريطة)</button>
+      <div class="msg2" id="tk-count-msg"></div>
+    </div>`;
+    const b = $('tk-ontheway'); if (b) b.onclick = goOnTheWay;
+    startCountdownTick();
+  } else {
+    stopCountdownTick();
+    slot.innerHTML = '';
+  }
+}
+function startCountdownTick() { if (COUNT_TIMER) return; COUNT_TIMER = setInterval(tickCountdown, 1000); tickCountdown(); }
+function stopCountdownTick() { clearInterval(COUNT_TIMER); COUNT_TIMER = null; }
+function tickCountdown() {
+  const c = $('tk-count'); if (!c) { stopCountdownTick(); return; }
+  const nowS = Math.floor(Date.now() / 1000) + SERVER_SKEW;
+  const left = ALERT_DEADLINE - nowS;
+  if (left <= 0) {
+    c.textContent = '00:00';
+    stopCountdownTick();
+    // السيرفر هو المرجع: اطلب تحديثاً فورياً لتطبيق الإلغاء التلقائي
+    refreshTicket();
+    return;
+  }
+  c.textContent = String(Math.floor(Math.min(left, 3599) / 60)).padStart(2, '0') + ':' + String(Math.min(left, 3599) % 60).padStart(2, '0');
+}
+async function goOnTheWay() {
+  const btn = $('tk-ontheway'), m = $('tk-count-msg');
+  if (btn) btn.disabled = true;
+  if (m) { m.className = 'msg2'; m.textContent = '📍 جارٍ التقاط موقعك (GPS)…'; }
+  const finish = async (lat, lng) => {
+    try {
+      const d = await post('clinic/ontheway', { qr: TICKET_QR, lat, lng });
+      ON_THE_WAY = true; ALERT_DEADLINE = 0;
+      if (m) { m.className = 'msg2 ok'; m.textContent = '✅ تمّ تثبيت حالتك: في الطريق للعيادة الآن.'; }
+      renderCountdown();
+      if (d.maps) window.open(d.maps, '_blank', 'noopener');
+    } catch (e) {
+      if (m) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+      if (btn) btn.disabled = false;
+    }
+  };
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      p => finish(p.coords.latitude, p.coords.longitude),
+      () => finish(null, null),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+    );
+  } else finish(null, null);
+}
+function sendHeartbeat() {
+  if (!TICKET_QR) return;
+  fetch('/api/clinic/hb', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ qr: TICKET_QR }) })
+    .then(r => r.ok ? r.json() : null)
+    .then(d => { if (d) applyState({ status: d.status, ahead: d.ahead, now_no: d.now_no, on_the_way: d.on_the_way, alert_deadline: d.alert_deadline, alert_window: d.alert_window, server_now: d.server_now }); })
+    .catch(() => { });
+}
+function startHeartbeat() { clearInterval(HB_TIMER); sendHeartbeat(); HB_TIMER = setInterval(sendHeartbeat, 5000); }
+function stopHeartbeat() { clearInterval(HB_TIMER); HB_TIMER = null; }
+// 🚪 إشعار مغادرة فوري (عند إغلاق الصفحة أو الخروج منها) عبر sendBeacon
+function beaconLeft() {
+  if (!TICKET_QR || !navigator.sendBeacon) return;
+  try {
+    const blob = new Blob([JSON.stringify({ qr: TICKET_QR })], { type: 'application/json' });
+    navigator.sendBeacon('/api/clinic/left', blob);
+  } catch {
+    try { navigator.sendBeacon('/api/clinic/left', TICKET_QR); } catch { }
+  }
+}
+window.addEventListener('pagehide', () => { if (TICKET_QR) beaconLeft(); });
+document.addEventListener('visibilitychange', () => {
+  if (!TICKET_QR) return;
+  if (document.visibilityState === 'hidden') beaconLeft();
+  else { sendHeartbeat(); refreshTicket(); }
+});
+window.swapDecide = async (action) => {
+  const m = $('tk-msg');
+  try {
+    const d = await post('clinics/swap/decide', { qr: TICKET_QR, action });
+    if (m) { m.className = 'msg2 ok'; m.textContent = d.swapped ? '✅ تمّ تبديل الدور بنجاح.' : 'تم رفض التبديل.'; }
+    refreshTicket();
+  } catch (e) { if (m) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; } }
+};
+async function doCancel() {
+  if (!confirm('هل أنت متأكد من التنازل عن دورك؟ ' + ((CLINICS.deposit || {}).enabled ? 'سيُرجَع إليك العربون المحفوظ تلقائياً.' : ''))) return;
+  const m = $('tk-msg');
+  try {
+    const d = await post('clinics/cancel', { qr: TICKET_QR });
+    if (m) { m.className = 'msg2 ok'; m.textContent = '🏳️ تمّ التنازل عن دورك' + (d.refunded ? ' وأُرجِع إليك العربون (' + d.refunded + ' دج).' : '.'); }
+    clearInterval(TICKET_TIMER); stopHeartbeat(); stopCountdownTick(); TICKET_QR = null;
+  } catch (e) { if (m) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; } }
+}
+async function doSwap() {
+  const m = $('tk-msg');
+  try {
+    const d = await post('clinics/swap', { qr: TICKET_QR });
+    if (m) { m.className = 'msg2 ok'; m.textContent = '🔄 أُرسل طلب التبديل إلى ' + (d.target.name || 'المريض') + ' (رقم ' + d.target.ticket_no + ') — سيتم التبديل تلقائياً عند موافقته.'; }
+    refreshTicket();
+  } catch (e) { if (m) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; } }
+}
+
+// 📲 زرّ التثبيت
+$('install-btn').onclick = async () => {
+  if (window.thDoInstall && await window.thDoInstall()) return;
+  alert('إن لم تظهر نافذة التثبيت: افتح قائمة المتصفح واختر «إضافة إلى الشاشة الرئيسية».');
+};
+
+// ===== الإقلاع =====
+(async function init() {
+  await loadClinics();
+  // رابط متابعة مباشر: /clinics.html?t=QR  أو  #t=QR
+  const q = new URLSearchParams(location.search).get('t') || (/^#t=/.test(location.hash) ? decodeURIComponent(location.hash.slice(3)) : null);
+  if (q) {
+    try {
+      const d = await api('clinics/ticket?qr=' + encodeURIComponent(q));
+      const cl = d.clinic || {};
+      setTab(cl.kind === 'lab' ? 'lab' : 'doc');
+      showTicket(d.ticket, cl, d.ahead, d.now_no);
+      window.__SWAP_ACTIONS = d.swap_incoming ? 1 : 0;
+    } catch (e) { showToast('❌ ' + e.message); }
+  }
+})();
+function showToast(t) { const b = $('ticket-box'); if (b) { b.classList.remove('hide'); b.innerHTML = '<div class="card2 msg2 err">' + t + '</div>'; } }
+</script>
+<script src="/js/install-bubble.js" defer></script>
+</body>
+</html>
