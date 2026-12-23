@@ -28,9 +28,6 @@
   header.top .brand-mini .bm-logo { font-size: 19px; }
   header.top #gsearch { flex: 1 1 280px; min-width: 0; margin: 0; }
   header.top .duty-bar { flex: 1 1 100%; margin: 4px 0 0; }
-  /* 🌤️🌲 شريط القمة: الأحوال الجوية + الحظيرة الوطنية المداد */
-  .top-sky { max-width: 520px; margin: 0 auto; padding: 12px 14px 0; }
-  .top-sky .sky-duo { margin: 4px 0 0; }
   main { max-width: 520px; margin: 0 auto; padding: 18px 14px 8px; }
   /* الشعار الذهبي الدوّار */
   .logo-wrap { display: flex; flex-direction: column; align-items: center; margin: 24px 0 10px; text-align: center; }
@@ -224,18 +221,9 @@
   .agy-form input { width: 100%; margin-top: 6px; padding: 9px; border-radius: 10px; border: 1px solid var(--line); background: #0a0f0d; color: var(--txt); font: inherit; }
   .agy-form .msg { font-size: 11.5px; color: var(--mut); margin-top: 6px; white-space: pre-line; }
   .agy-form .msg.ok { color: #34d399; } .agy-form .msg.err { color: #f87171; }
-  .wx-main { display: flex; flex-direction: column; gap: 6px; }
-  .wx-mobile { display: none; }
-  /* 📱 تحسين صفحة الهاتف (<768px): شريط طقس رشيق في سطر واحد + بطاقة المداد بالعرض الكامل */
+  /* 📱 تحسين صفحة الهاتف (<768px): بطاقة المداد بالعرض الكامل وأزرار مضغوطة */
   @media (max-width: 768px) {
-    .sky-duo { grid-template-columns: 1fr; gap: 8px; padding: 10px; }
-    .weather-panel { flex-direction: row; align-items: center; gap: 8px; padding: 8px 11px; }
-    .wx-main { display: none; }
-    .wx-mobile { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow-x: auto;
-      font-size: 12.5px; font-weight: 800; color: var(--txt); }
-    .wx-pipe { color: var(--mut); opacity: .55; }
-    .medad-panel { width: 100%; }
-    .medad-head { flex-wrap: nowrap; font-size: 12px; gap: 6px; }
+    .medad-head { flex-wrap: nowrap; font-size: 13px; gap: 6px; }
     .medad-head > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .medad-add { font-size: 10.5px; padding: 5px 9px; }
   }
@@ -350,26 +338,86 @@
   .news-mini.ob { border-color: rgba(148,163,184,.4); background: linear-gradient(180deg, rgba(30,41,59,.7), rgba(10,15,13,.6)); }
   .news-mini img { width: 100%; height: 120px; object-fit: cover; display: block; }
   .news-more { display: block; text-align: center; margin-top: 10px; padding: 12px; border-radius: 14px; text-decoration: none; font-weight: 800; font-size: 15px; color: #161206; background: linear-gradient(135deg, var(--gold), #b8912a); }
+  /* 🏘️ الرواق المجتمعي لثنية الحد — 4 بطاقات منفصلة وأنيقة (Public Community Hub) */
+  .hub { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 8px 0 6px; }
+  .hub-card { border: 1px solid var(--line); border-radius: 18px; padding: 14px 13px; background: var(--card); backdrop-filter: blur(10px); box-shadow: 0 6px 20px rgba(0,0,0,.22); }
+  .hub-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 900; font-size: 15px; color: var(--gold2); line-height: 1.4; }
+  .hub-badge { margin-inline-start: auto; flex: 0 0 auto; font-size: 10.5px; font-weight: 800; color: var(--gold2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; background: rgba(212,175,55,.08); white-space: nowrap; }
+  .hub-sub { font-size: 11.5px; color: var(--mut); margin-top: 5px; line-height: 1.65; }
+  /* 1️⃣ بطاقة الطقس — أحوال طقس ثنية الحد (15 يوماً) */
+  .wx-card { border-color: rgba(56,189,248,.35); background: linear-gradient(160deg, rgba(56,189,248,.12), rgba(16,185,129,.06) 60%, rgba(10,15,13,.18)); }
+  .wx-card .weather-panel { margin-top: 10px; }
+  .wx-days { display: flex; gap: 8px; overflow-x: auto; padding: 9px 2px 2px; }
+  .wx-day { flex: 0 0 84px; border: 1px solid var(--line); border-radius: 12px; background: rgba(0,0,0,.26); padding: 8px 6px; text-align: center; display: flex; flex-direction: column; gap: 3px; }
+  .wx-day.today { border-color: var(--gold); background: rgba(212,175,55,.12); }
+  .wxd-lbl { font-size: 11.5px; font-weight: 800; color: var(--gold2); }
+  .wxd-date { font-size: 9.5px; color: var(--mut); }
+  .wxd-ico { font-size: 22px; line-height: 1.1; }
+  .wxd-t { font-size: 11.5px; font-weight: 800; direction: ltr; }
+  .wxd-hi { color: #fbbf24; } .wxd-lo { color: #7cc4ff; }
+  .wxd-meta { font-size: 9.5px; color: var(--mut); line-height: 1.5; }
+  /* 2️⃣ بطاقة أوقات الصلاة في ثنية الحد */
+  .pry-card { border-color: rgba(16,185,129,.4); background: linear-gradient(160deg, rgba(16,185,129,.14), rgba(10,15,13,.24)); }
+  .pry-next { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(52,211,153,.4); background: rgba(16,185,129,.12); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .pry-next b { color: #6ee7b7; font-size: 14px; }
+  .pry-next .cd { font-size: 15px; font-weight: 900; color: #fff; direction: ltr; letter-spacing: .5px; white-space: nowrap; }
+  .pry-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .pry-item { border: 1px solid var(--line); border-radius: 12px; background: rgba(0,0,0,.26); padding: 8px 6px; text-align: center; }
+  .pry-item.on { border-color: var(--gold); background: rgba(212,175,55,.14); box-shadow: 0 0 12px rgba(212,175,55,.18); }
+  .pi-name { font-size: 11.5px; font-weight: 800; color: var(--gold2); }
+  .pi-time { font-size: 13.5px; font-weight: 900; color: #fff; margin-top: 3px; direction: ltr; }
+  /* 3️⃣ بطاقة الحظيرة الوطنية المداد — تصميم أخضر طبيعي */
+  .medad-card { border-color: rgba(16,185,129,.5); background: linear-gradient(160deg, rgba(16,185,129,.2), rgba(5,150,105,.09) 60%, rgba(10,15,13,.24)); box-shadow: inset 0 0 0 1px rgba(52,211,153,.18), 0 8px 26px rgba(16,185,129,.12); }
+  .medad-card .medad-head { font-size: 15px; }
+  .medad-card .medad-strip, .medad-card .mdad-trip { margin-top: 9px; }
+  /* 4️⃣ بطاقة أخبار ثنية الحد وإعلانات الوفيات والدفن */
+  .news-card { border-color: rgba(148,163,184,.45); background: linear-gradient(160deg, rgba(148,163,184,.16), rgba(10,15,13,.42)); }
+  /* 🎛️ صفّ الأزرار السريعة المضغوط للأقسام المجتمعية (مطوية افتراضياً) */
+  .hub-bar { display: flex; gap: 8px; overflow-x: auto; padding: 7px 2px; margin: 4px 0 2px; scrollbar-width: thin; }
+  .hub-btn { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 14px; padding: 9px 13px; background: rgba(255,255,255,.045); color: var(--gold2); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; transition: transform .15s ease, border-color .15s ease, background .15s ease; }
+  .hub-btn:hover { border-color: var(--gold); transform: translateY(-2px); }
+  .hub-btn .hb-ico { font-size: 17px; }
+  .hub-btn.open { border-color: var(--gold); background: rgba(212,175,55,.16); box-shadow: 0 0 14px rgba(212,175,55,.24); }
+  .hub-btn .hb-thumb { width: 26px; height: 26px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(16,185,129,.5); display: block; }
+  /* زرّ التبرع بالدم — تمييز أحمر أنيق */
+  .hub-btn.danger { color: #ffd7d7; border-color: rgba(225,29,72,.55); background: rgba(225,29,72,.14); }
+  .hub-btn.danger:hover { border-color: #f43f5e; background: rgba(225,29,72,.22); }
+  .hub-btn.danger.open { border-color: #f43f5e; background: rgba(225,29,72,.28); box-shadow: 0 0 16px rgba(244,63,94,.38); }
+  /* 🌲 الصورة البانورامية للحظيرة الوطنية المداد */
+  .medad-pano { position: relative; margin: 10px 0 2px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(16,185,129,.5); }
+  .medad-pano img { width: 100%; height: 172px; object-fit: cover; display: block; }
+  .medad-pano .mp-cap { position: absolute; inset-inline: 0; bottom: 0; padding: 24px 12px 9px; font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(0deg, rgba(0,0,0,.78), transparent); }
+  /* 🩸 قسم نداءات التبرع بالدم */
+  .blood-card { border-color: rgba(244,63,94,.5); background: linear-gradient(160deg, rgba(225,29,72,.16), rgba(120,10,30,.14) 60%, rgba(10,15,13,.32)); box-shadow: inset 0 0 0 1px rgba(244,63,94,.2), 0 8px 26px rgba(225,29,72,.14); }
+  .blood-form { margin-top: 10px; }
+  .blood-types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
+  .blood-type { border: 1.5px solid rgba(244,63,94,.45); border-radius: 12px; padding: 10px 4px; background: rgba(0,0,0,.26); color: #ffd7d7; font-family: inherit; font-size: 15px; font-weight: 900; cursor: pointer; direction: ltr; transition: all .15s ease; }
+  .blood-type:hover { border-color: #f43f5e; }
+  .blood-type.on { border-color: #f43f5e; background: linear-gradient(135deg, #e11d48, #9f1239); color: #fff; box-shadow: 0 0 14px rgba(244,63,94,.5); }
+  .blood-form input { width: 100%; margin: 6px 0; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,.3); color: var(--txt); font-family: inherit; font-size: 14px; }
+  .blood-publish { display: block; width: 100%; margin-top: 10px; padding: 13px; border: 0; border-radius: 14px; font-family: inherit; font-size: 15px; font-weight: 900; color: #fff; background: linear-gradient(135deg, #e11d48, #be123c); cursor: pointer; box-shadow: 0 6px 18px rgba(225,29,72,.35); }
+  .blood-publish:active { transform: scale(.99); }
+  .blood-list { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+  .blood-item { border: 1.5px solid rgba(244,63,94,.45); border-radius: 16px; overflow: hidden; background: rgba(30,5,12,.55); }
+  /* 🚨 الشريط الأحمر النابض أعلى كل بطاقة نداء */
+  .blood-urgent { display: block; text-align: center; padding: 9px 10px; font-size: 12.5px; font-weight: 900; color: #fff; background: linear-gradient(90deg, #b91c1c, #ef4444, #b91c1c); background-size: 200% 100%; animation: bloodPulse 1.3s ease-in-out infinite, bloodSlide 3s linear infinite; }
+  @keyframes bloodPulse { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
+  @keyframes bloodSlide { 0% { background-position: 0% 0; } 100% { background-position: 200% 0; } }
+  .blood-body { padding: 12px 13px; }
+  .blood-type-big { font-size: 30px; font-weight: 900; color: #ff8fa3; direction: ltr; line-height: 1.1; }
+  .blood-meta { font-size: 12.5px; color: var(--mut); margin-top: 6px; line-height: 1.8; }
+  .blood-meta b { color: #ffd7d7; }
+  .blood-acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .blood-act { flex: 1 1 auto; text-align: center; text-decoration: none; border: 1px solid rgba(244,63,94,.45); border-radius: 12px; padding: 10px 12px; font-family: inherit; font-size: 12.5px; font-weight: 800; color: #ffd7d7; background: rgba(225,29,72,.12); cursor: pointer; white-space: nowrap; }
+  .blood-act:hover { border-color: #f43f5e; background: rgba(225,29,72,.22); }
+  .blood-act.wa { color: #d1fae5; border-color: rgba(37,211,102,.5); background: rgba(37,211,102,.14); }
+  .blood-act.fb { color: #dbeafe; border-color: rgba(59,130,246,.5); background: rgba(59,130,246,.14); }
+  .blood-empty { text-align: center; color: var(--mut); font-size: 13px; padding: 16px 8px; line-height: 1.7; }
+  .blood-form .msg { font-size: 12px; color: var(--mut); margin-top: 8px; white-space: pre-line; }
+  .blood-form .msg.ok { color: #34d399; } .blood-form .msg.err { color: #f87171; }
 </style>
 </head>
 <body>
-<!-- 🌤️🌲 قمة الصفحة: بطاقة الأحوال الجوية الحيّة + بطاقة الحظيرة الوطنية المداد -->
-<div class="top-sky">
-  <section class="sky-duo">
-    <div class="weather-panel" id="wxBar">
-      <div class="wx-load">⏳ جاري جلب الأحوال الجوية في ثنية الحد…</div>
-    </div>
-    <div class="medad-panel">
-      <div class="medad-head"><span>🌲 الحظيرة الوطنية المداد — أجمل صور الزوار</span>
-        <button class="medad-add" type="button" id="medadAdd">📸 أضف صورتك للمداد</button>
-      </div>
-      <div class="medad-sub">عدسة الزوار — صور معتمدة من الحظيرة الوطنية المداد 🏞️</div>
-      <div class="mdad-trip" id="mdadTripCard"><div class="medad-empty">⏳ جاري تحميل حالة رحلات المداد…</div></div>
-      <div class="medad-strip" id="medadStrip"><div class="medad-empty">⏳ جاري تحميل صور المداد…</div></div>
-    </div>
-  </section>
-</div>
-
 <!-- 👑 الهيدر الرسمي: الشعار المصغّر + شريط البحث الذكي الشامل -->
 <header class="top">
   <a class="brand-mini" href="/" title="Theniet Go — الرئيسية"><span class="bm-logo">👑</span><span>Theniet Go</span></a>
@@ -390,12 +438,78 @@
     </div>
   </section>
 
-  <!-- 📰 أخبار ثنية الحد وإعلانات الوفيات — قسم بارز يفتح الصفحة المخصّصة /news -->
-  <section class="news-sec" id="newsSec">
-    <div class="news-head"><b>📰 أخبار ثنية الحد وإعلانات الوفيات</b></div>
-    <div class="news-sub">🕊️ إعلانات الوفاة وموعد الدفن ومكان التعزية (مع 🧭 التوجّه GPS) · 📢 أخبار ومستجدات البلدية — بنظام الكود الخاص للمنشرين المعتمدين.</div>
-    <div class="news-strip" id="newsStrip"><div class="loading-mini">⏳ جاري تحميل الأخبار…</div></div>
-    <a class="news-more" href="/news">👁️ عرض كل الأخبار وإعلانات الوفيات →</a>
+  <!-- 🏘️ الرواق المجتمعي لثنية الحد — صفّ 5 أزرار سريعة مطوية افتراضياً (المحتوى يظهر عند الضغط فقط) -->
+  <div class="sec-title">🏘️ الرواق المجتمعي لثنية الحد</div>
+  <section class="hub">
+
+    <!-- 🎛️ الصفّ المضغوط للأزرار السريعة — الأقسام مغلقة افتراضياً ومربعات الخدمات تبقى الواجهة البارزة -->
+    <div class="hub-bar" id="hubBar">
+      <button class="hub-btn" type="button" data-hub="wx"><span class="hb-ico">🌤️</span><span class="hb-txt">طقس 15 يوم</span></button>
+      <button class="hub-btn" type="button" data-hub="pry"><span class="hb-ico">🕌</span><span class="hb-txt">أوقات الصلاة</span></button>
+      <button class="hub-btn" type="button" data-hub="medad"><img class="hb-thumb" src="https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Atlas%20cedar%20forest%20in%20Medad%20National%20Park%20Theniet%20El%20Had%20Algeria%2C%20green%20mountains%2C%20natural%20landscape%20photography&image_size=square" alt="المداد"><span class="hb-txt">المداد</span></button>
+      <button class="hub-btn" type="button" data-hub="news"><span class="hb-ico">📰</span><span class="hb-txt">أخبار ووفيات</span></button>
+      <button class="hub-btn danger" type="button" data-hub="blood"><span class="hb-ico">🩸</span><span class="hb-txt">تبرع بالدم</span></button>
+    </div>
+
+    <!-- 1️⃣ قسم الطقس: أحوال طقس ثنية الحد (15 يوماً) -->
+    <section class="hub-card wx-card hide" id="wxCard" data-hub-panel="wx">
+      <div class="hub-head">🌤️ أحوال طقس ثنية الحد <span class="hub-badge">توقعات 15 يوماً</span></div>
+      <div class="weather-panel" id="wxBar"><div class="wx-load">⏳ جاري جلب الأحوال الجوية…</div></div>
+      <div class="wx-days" id="wxDays"></div>
+    </section>
+
+    <!-- 2️⃣ قسم أوقات الصلاة في ثنية الحد (تحديث يومي تلقائي) -->
+    <section class="hub-card pry-card hide" id="pryCard" data-hub-panel="pry">
+      <div class="hub-head">🕌 أوقات الصلاة في ثنية الحد <span class="hub-badge">تحديث يومي تلقائي</span></div>
+      <div class="pry-next hide" id="pryNext"></div>
+      <div class="pry-grid" id="pryGrid"><div class="loading-mini">⏳ جاري جلب أوقات الصلاة…</div></div>
+    </section>
+
+    <!-- 3️⃣ قسم الحظيرة الوطنية المداد (بانوراما غابة الأرز + صور الزوار + رحلات المداد بالدور) -->
+    <section class="hub-card medad-card hide" id="medadCard" data-hub-panel="medad">
+      <div class="medad-head"><span>🌲 الحظيرة الوطنية المداد</span><button class="medad-add" id="medadAdd" type="button">📸 شارك صورتك</button></div>
+      <div class="medad-pano">
+        <img src="https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Panoramic%20wide%20view%20of%20Atlas%20cedar%20forest%20in%20Medad%20National%20Park%20Theniet%20El%20Had%20Algeria%2C%20lush%20green%20mountains%2C%20tall%20cedar%20trees%2C%20clear%20blue%20sky%2C%20high%20quality%20landscape%20photography&image_size=landscape_16_9" alt="الحظيرة الوطنية المداد — غابة الأرز الأطلسي بثنية الحد" loading="lazy">
+        <div class="mp-cap">🌲 غابة الأرز الأطلسي — الحظيرة الوطنية المداد · ثنية الحد</div>
+      </div>
+      <div class="medad-sub">عدسة زوّار الحظيرة الوطنية المداد + رحلات جبل المداد بالدور — شارك أجمل لحظاتك 🌲</div>
+      <div class="mdad-trip" id="mdadTripCard"><div class="mdad-l1">⏳ جاري تحميل حالة رحلات المداد…</div></div>
+      <div class="medad-strip" id="medadStrip"><div class="medad-empty">⏳ جاري تحميل صور المداد…</div></div>
+    </section>
+
+    <!-- 4️⃣ قسم أخبار ثنية الحد وإعلانات الوفيات والدفن (نشر سريع بالكود الخاص) -->
+    <section class="hub-card news-card hide" id="newsSec" data-hub-panel="news">
+      <div class="hub-head">📰 أخبار ثنية الحد وإعلانات الوفيات والدفن</div>
+      <div class="hub-sub">🕊️ إعلانات الوفاة وموعد الدفن والمقبرة ومكان التعزية (مع 🧭 التوجّه GPS) · 📢 أخبار ومستجدات البلدية — بنشر سريع بالكود الخاص للمنشرين المعتمدين.</div>
+      <div class="news-strip" id="newsStrip"><div class="loading-mini">⏳ جاري تحميل الأخبار…</div></div>
+      <a class="news-more" href="/news">👁️ عرض كل الأخبار وإعلانات الوفيات →</a>
+    </section>
+
+    <!-- 5️⃣ قسم 🩸 نداءات التبرع بالدم في ثنية الحد (🚨 حالة مستعجلة دائماً) -->
+    <section class="hub-card blood-card hide" id="bloodCard" data-hub-panel="blood">
+      <div class="hub-head">🩸 نداءات التبرع بالدم <span class="hub-badge" style="border-color:rgba(244,63,94,.55);color:#ff8fa3;background:rgba(225,29,72,.12)">🚨 حالة مستعجلة دائماً</span></div>
+      <div class="hub-sub">🩸 مطلوب متبرعون في ثنية الحد — اختر فصيلة الدم المطلوبة ورقم التواصل، وسيظهر نداؤك فوراً هنا ليصل لأكبر عدد من المتبرعين.</div>
+
+      <div class="blood-form">
+        <div class="blood-types" id="bloodTypes">
+          <button class="blood-type" type="button" data-bt="O+">O+</button>
+          <button class="blood-type" type="button" data-bt="O-">O-</button>
+          <button class="blood-type" type="button" data-bt="A+">A+</button>
+          <button class="blood-type" type="button" data-bt="A-">A-</button>
+          <button class="blood-type" type="button" data-bt="B+">B+</button>
+          <button class="blood-type" type="button" data-bt="B-">B-</button>
+          <button class="blood-type" type="button" data-bt="AB+">AB+</button>
+          <button class="blood-type" type="button" data-bt="AB-">AB-</button>
+        </div>
+        <input id="bloodPhone" type="tel" maxlength="10" inputmode="tel" placeholder="📞 رقم الهاتف للتواصل الفوري (05XXXXXXXX)">
+        <input id="bloodPlace" maxlength="120" placeholder="📍 المكان (اختياري) — مثال: مستشفى ثنية الحد">
+        <button class="blood-publish" type="button" id="bloodPublish">📢 نشر نداء التبرع الآن</button>
+        <div class="msg" id="bloodMsg"></div>
+      </div>
+
+      <div class="blood-list" id="bloodList"><div class="blood-empty">⏳ جاري تحميل نداءات التبرع…</div></div>
+    </section>
+
   </section>
 
   <!-- 🗂 خدماتنا — شبكة مربعات الخدمات الكبيرة والبارزة -->
@@ -439,7 +553,7 @@
 <!-- 🚪 البوابات الرسمية أسفل الصفحة -->
 <footer class="foot">
   <nav class="foot-gates">
-    <a class="fgate join" href="#" id="joinLink" title="افتح حسابك واحصل على كودك فوراً">🤝 ادخل معنا<span>افتح حسابك واحصل على كودك فوراً</span></a>
+    <a class="fgate join" href="/partner.html#register" id="joinLink" title="افتح حسابك واحصل على كودك فوراً">🤝 ادخل معنا<span>افتح حسابك واحصل على كودك فوراً</span></a>
     <a class="fgate" href="/go.html" title="بوابة العملاء — رصيد Go">👤 بوابة العملاء (رصيد Go)<span>محفظة الزبائن والرصيد والخصومات</span></a>
     <a class="fgate" href="/partner.html" title="بوابة أصحاب المحلات">🏪 بوابة أصحاب المحلات<span>دخول التجار والشركاء بالكود</span></a>
     <a class="fgate" href="/driver.html" title="بوابة السائقين">🛵 بوابة السائقين<span>التوصيل والطاكسي — العمل المباشر</span></a>
@@ -616,15 +730,14 @@
 //  href: رابط الصفحة · live: (اختياري) إظهار عدّاد حيّ
 // ============================================================
 const SERVICES_LIST = [
-  { id: 'dlv',    icon: '🛵', title: 'التوصيل السريع وطاكسي ثنية الحد', desc: 'الرادار الذكي + الطلب اليدوي · توصيل عادي وطرود وتاكسي · حجز مقعد — طلب بخطوتين وتتبع حيّ', href: '/order.html', wide: true, gold: true },
-  { id: 'vtc',    icon: '🚖', title: 'سيارات الأجرة عبر الولايات (58 ولاية)', desc: 'نموذج الولايات الـ58 + العربون — اختر ولايتك وسيارتك واحجز مقعدك', href: '/vtc.html', wide: true },
-  { id: 'shops',  icon: '🏪', title: 'رواق المحلات والتجار (منشورات المحلات)', desc: 'منشورات المحلات + الكأس الذهبية + التوصيل لباب الدار', href: '/shops.html', wide: true },
+  { id: 'dlv',    icon: '🛵', title: 'التوصيل وطاكسي ثنية الحد', desc: 'الرادار الذكي + الطلب اليدوي · توصيل عادي وطرود وتاكسي · حجز مقعد — طلب بخطوتين وتتبع حيّ', href: '/order.html', wide: true, gold: true },
+  { id: 'vtc',    icon: '🚖', title: 'سيارات الأجرة (58 ولاية)', desc: 'نموذج الولايات الـ58 + العربون — اختر ولايتك وسيارتك واحجز مقعدك', href: '/vtc.html', wide: true },
+  { id: 'shops',  icon: '🏪', title: 'رواق المحلات والتجار', desc: 'منشورات المحلات + الكأس الذهبية + التوصيل لباب الدار', href: '/shops.html', wide: true },
   { id: 'market', icon: '🛍️', title: 'رواق البيع والشراء والسوق', desc: 'الـ4 صور · بيع السيارات بالسومة · زر «تم البيع»', href: '/market.html', wide: true },
-  { id: 'estate', icon: '🏠', title: 'العقارات وكراء وبيع السيارات', desc: 'الحقول الذكية + عدّاد عودة السيارة بالدقيقة', href: '/estate.html', wide: true },
-  { id: 'ps',     icon: '🎮', title: 'كراء البلاي ستيشن (PS4 / PS5)', desc: 'حجز الساعات + التوصيل للمنزل', href: '/ps.html', wide: true, live: true },
+  { id: 'estate', icon: '🏠', title: 'العقارات وكراء السيارات', desc: 'الحقول الذكية + عدّاد عودة السيارة بالدقيقة', href: '/estate.html', wide: true },
+  { id: 'ps',     icon: '🎮', title: 'كراء البلاي ستيشن (PS4/PS5)', desc: 'حجز الساعات + التوصيل للمنزل', href: '/ps.html', wide: true, live: true },
   { id: 'agy',    icon: '✈️', title: 'الوكالات السياحية والرحلات', desc: 'عروض الوكالات المعتمدة بالأسعار والوجبات — احجز مقعدك', href: '#agySec', wide: true },
-  { id: 'phm',    icon: '💊', title: 'الصيدلية المناوبة ومواقيت الحافلات والطاكسي', desc: 'الصيدلية المناوبة الليلة + مواقيت النقل الحيّة بين الولايات', href: '#phmCard', wide: true },
-  { id: 'go',     icon: '💳', title: 'محفظة «رصيد Go» والمحلات', desc: 'استعلام ورصيد ومحلات متعاقدة بخصومات', href: '/go', wide: true }
+  { id: 'phm',    icon: '💊', title: 'الصيدلية المناوبة ومواقيت النقل', desc: 'الصيدلية المناوبة الليلة + مواقيت النقل الحيّة بين الولايات', href: '#phmCard', wide: true }
 ];
 
 const cardHTML = s => s.wide
@@ -711,7 +824,7 @@ async function joinSend() {
   JQ('jSend').disabled = false;
 }
 if (JQ('joinCta')) JQ('joinCta').onclick = joinOpen;
-if (JQ('joinLink')) JQ('joinLink').onclick = e => { e.preventDefault(); joinOpen(); };
+// 🔗 زر «🤝 ادخل معنا» ينقل مباشرة إلى صفحة/نموذج التسجيل الذاتي (partner.html#register) — لا نعطّل الرابط
 if (JQ('jClose')) JQ('jClose').onclick = () => JQ('joinModal').classList.add('hide');
 if (JQ('jKind')) JQ('jKind').onchange = joinKindChanged;
 if (JQ('jGpsBtn')) JQ('jGpsBtn').onclick = joinGps;
@@ -1153,7 +1266,7 @@ setInterval(loadBusLive, 60000);
 // ============================================================
 
 // ---------- الأحوال الجوية ----------
-const WX_KEY = 'theniet_wx_v1';
+const WX_KEY = 'theniet_wx_v2';
 // خريطة رموز الطقس (WMO) → [الأيقونة، الحالة بالعربية]
 const WMO = {
   0: ['☀️', 'صافٍ'], 1: ['⛅', 'غائم جزئياً'], 2: ['⛅', 'غائم جزئياً'], 3: ['⛅', 'غائم'],
@@ -1180,29 +1293,127 @@ function renderWeather(box, temp, code) {
   const m = WMO[code] || ['⛅', 'أجواء متغيّرة'];
   const t = Math.round(temp);
   box.innerHTML =
-    `<div class="wx-main">` +
-    `<div class="wx-top"><span class="wx-ico">${m[0]}</span><span class="wx-temp">${t}°C</span>` +
-    `<span><div class="wx-loc">📍 ثنية الحد</div><div class="wx-cond">${m[1]}</div></span></div>` +
-    `<div class="wx-tip">${wxTip(code)}</div></div>` +
-    `<div class="wx-mobile">📍 ثنية الحد <span class="wx-pipe">|</span> ${m[0]} ${t}°C ${m[1]}</div>`;
+    `<div class="wx-top"><span class="wx-ico">${m[0]}</span>` +
+    `<span><div class="wx-loc">📍 ثنية الحد</div><div class="wx-cond">${m[1]}</div></span>` +
+    `<span class="wx-temp" style="margin-inline-start:auto">${t}°C</span></div>` +
+    `<div class="wx-tip">${wxTip(code)}</div>`;
+}
+// توقعات الأيام الـ15: الصغرى/العظمى + الأمطار/الثلوج + سرعة الرياح
+const AR_WD = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+function wxDayHTML(d, i) {
+  const code = Number(d.weathercode);
+  const m = WMO[code] || ['⛅', '—'];
+  const dt = new Date(d.time + 'T00:00:00');
+  const label = i === 0 ? 'اليوم' : (i === 1 ? 'غداً' : (AR_WD[dt.getDay()] || ''));
+  const dd = String(dt.getDate()).padStart(2, '0') + '/' + String(dt.getMonth() + 1).padStart(2, '0');
+  const rain = Number(d.rain_sum) || 0, snow = Number(d.snowfall_sum) || 0;
+  const wind = Math.round(Number(d.windspeed_10m_max) || 0);
+  const hi = Math.round(Number(d.temperature_2m_max)), lo = Math.round(Number(d.temperature_2m_min));
+  const prec = rain > 0 ? `💧 ${rain.toFixed(1)}مم` : (snow > 0 ? `❄️ ${snow.toFixed(1)}مم` : '💧 0');
+  return `<div class="wx-day${i === 0 ? ' today' : ''}" title="${m[1]}">` +
+    `<div class="wxd-lbl">${label}</div><div class="wxd-date">${dd}</div>` +
+    `<div class="wxd-ico">${m[0]}</div>` +
+    `<div class="wxd-t"><span class="wxd-hi">${hi}°</span> / <span class="wxd-lo">${lo}°</span></div>` +
+    `<div class="wxd-meta">${prec}<br>💨 ${wind} كم/س</div></div>`;
+}
+function wxPaint(payload, box, daysBox) {
+  if (box) renderWeather(box, payload.temp, payload.code);
+  if (daysBox && payload.daily && payload.daily.time) {
+    const n = Math.min(15, payload.daily.time.length);
+    let html = '';
+    for (let i = 0; i < n; i++) {
+      html += wxDayHTML({
+        time: payload.daily.time[i],
+        weathercode: payload.daily.weathercode[i],
+        temperature_2m_max: payload.daily.temperature_2m_max[i],
+        temperature_2m_min: payload.daily.temperature_2m_min[i],
+        rain_sum: payload.daily.rain_sum[i],
+        snowfall_sum: payload.daily.snowfall_sum[i],
+        windspeed_10m_max: payload.daily.windspeed_10m_max[i]
+      }, i);
+    }
+    daysBox.innerHTML = html;
+  }
 }
 (async () => {
   const box = document.getElementById('wxBar');
-  if (!box) return;
+  const daysBox = document.getElementById('wxDays');
+  if (!box && !daysBox) return;
   // قراءة مخزّن مؤقت (sessionStorage) صالح لمدة 30 دقيقة
   let cached = null;
   try { cached = JSON.parse(sessionStorage.getItem(WX_KEY) || 'null'); } catch { }
-  if (cached && cached.t && (Date.now() - cached.t) < 30 * 60 * 1000) { renderWeather(box, cached.temp, cached.code); return; }
+  if (cached && cached.t && (Date.now() - cached.t) < 30 * 60 * 1000) { wxPaint(cached, box, daysBox); return; }
   try {
-    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=35.8711&longitude=2.0281&current_weather=true');
+    // 🌤️ Open-Meteo — إحداثيات ثنية الحد (35.8711, 1.9281) + توقعات 15 يوماً
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=35.8711&longitude=1.9281&current_weather=true' +
+      '&timezone=Africa%2FAlgiers&forecast_days=16' +
+      '&daily=weathercode,temperature_2m_max,temperature_2m_min,rain_sum,snowfall_sum,windspeed_10m_max';
+    const r = await fetch(url);
     const d = await r.json();
-    const cw = d && d.current_weather;
-    if (!cw || typeof cw.temperature !== 'number') throw new Error('no data');
-    const payload = { temp: cw.temperature, code: Number(cw.weathercode), t: Date.now() };
+    const cw = d && d.current_weather, daily = d && d.daily;
+    if (!cw || typeof cw.temperature !== 'number' || !daily || !daily.time) throw new Error('no data');
+    const payload = { temp: cw.temperature, code: Number(cw.weathercode), daily, t: Date.now() };
     try { sessionStorage.setItem(WX_KEY, JSON.stringify(payload)); } catch { }
-    renderWeather(box, payload.temp, payload.code);
+    wxPaint(payload, box, daysBox);
   } catch {
-    box.innerHTML = '<div class="wx-loc">📍 ثنية الحد</div><div class="wx-tip">تعذّر جلب الأحوال الجوية الآن — خدمة 24/24 في خدمتك 🌤️</div>';
+    if (box) box.innerHTML = '<div class="wx-loc">📍 ثنية الحد</div><div class="wx-tip">تعذّر جلب الأحوال الجوية الآن — خدمة 24/24 في خدمتك 🌤️</div>';
+    if (daysBox) daysBox.innerHTML = '';
+  }
+})();
+
+// ---------- 🕌 أوقات الصلاة في ثنية الحد (Aladhan API — تحديث يومي تلقائي) ----------
+// [المفتاح، الاسم بالعربية، الأيقونة، هل هي صلاة (1) أم شروق (0)]
+const PRY_ORDER = [
+  ['Fajr', 'الفجر', '🌅', 1], ['Sunrise', 'الشروق', '🌄', 0], ['Dhuhr', 'الظهر', '☀️', 1],
+  ['Asr', 'العصر', '🌤️', 1], ['Maghrib', 'المغرب', '🌇', 1], ['Isha', 'العشاء', '🌙', 1]
+];
+const PRY_NAME = Object.fromEntries(PRY_ORDER.map(x => [x[0], x[1]]));
+let PRY_TIMES = null, PRY_TICK = null;
+const hhmm = s => String(s || '').replace(/\s*\(.*\)\s*$/, '').trim().slice(0, 5);
+const toMin = t => { const [h, m] = String(t).split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+// الوقت الحالي في توقيت الجزائر (Africa/Algiers) بالثواني
+function pryNowSec() {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Algiers', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const o = {}; p.forEach(x => o[x.type] = x.value);
+  return (Number(o.hour) || 0) * 3600 + (Number(o.minute) || 0) * 60 + (Number(o.second) || 0);
+}
+function pryTick() {
+  if (!PRY_TIMES) return;
+  const nowS = pryNowSec();
+  let nextKey = null, nextSec = Infinity;
+  PRY_ORDER.forEach(([k, , , isPrayer]) => {
+    if (!isPrayer) return;
+    const s = toMin(PRY_TIMES[k]) * 60;
+    if (s > nowS && s < nextSec) { nextSec = s; nextKey = k; }
+  });
+  if (!nextKey) { nextKey = 'Fajr'; nextSec = 86400 + toMin(PRY_TIMES.Fajr) * 60; } // بعد العشاء → فجر الغد
+  const diff = Math.max(0, nextSec - nowS);
+  const hh = String(Math.floor(diff / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+  const ss = String(diff % 60).padStart(2, '0');
+  const nb = document.getElementById('pryNext');
+  if (nb) { nb.classList.remove('hide'); nb.innerHTML = `<b>🕌 الصلاة القادمة: ${PRY_NAME[nextKey]}</b><span class="cd">⏳ ${hh}:${mm}:${ss}</span>`; }
+  const grid = document.getElementById('pryGrid');
+  if (grid) grid.querySelectorAll('.pry-item').forEach(el => el.classList.toggle('on', el.dataset.k === nextKey));
+}
+(async () => {
+  const grid = document.getElementById('pryGrid');
+  if (!grid) return;
+  try {
+    // 🕌 Aladhan — ثنية الحد، الجزائر (35.8711, 1.9281) بالطريقة 19 (الجزائر)
+    const r = await fetch('https://api.aladhan.com/v1/timings?latitude=35.8711&longitude=1.9281&method=19');
+    const d = await r.json();
+    const t = d && d.data && d.data.timings;
+    if (!t) throw new Error('no data');
+    PRY_TIMES = {};
+    PRY_ORDER.forEach(([k]) => { PRY_TIMES[k] = hhmm(t[k]); });
+    grid.innerHTML = PRY_ORDER.map(([k, name, ic]) =>
+      `<div class="pry-item" data-k="${k}"><div class="pi-name">${ic} ${name}</div><div class="pi-time">${PRY_TIMES[k]}</div></div>`).join('');
+    pryTick();
+    if (PRY_TICK) clearInterval(PRY_TICK);
+    PRY_TICK = setInterval(pryTick, 1000);
+  } catch {
+    grid.innerHTML = '<div class="loading-mini">تعذّر جلب أوقات الصلاة الآن</div>';
   }
 })();
 
@@ -1389,6 +1600,101 @@ document.getElementById('mdSend').onclick = async () => {
     m.className = 'msg ok'; m.textContent = `✅ تم استلام صورتك برقم ${d.ref} — ستراجعها الإدارة وتُنشر بعد الاعتماد 🌲`;
     if (window.thInstallPrompt) window.thInstallPrompt();
     MD_IMG = null; mdRenderPrev(); mdBox('mdName').value = ''; mdBox('mdCaption').value = '';
+  } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+  btn.disabled = false;
+};
+
+// ============================================================
+//  🎛️ صفّ الأزرار السريعة للأقسام المجتمعية — فتح/إغلاق (مطوية افتراضياً)
+//  لا يظهر محتوى أي قسم إلا بالضغط على زرّه، والضغط مرة أخرى يُغلقه.
+// ============================================================
+document.querySelectorAll('.hub-btn[data-hub]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.hub;
+    const wasOpen = btn.classList.contains('open');
+    document.querySelectorAll('.hub-btn[data-hub]').forEach(b => b.classList.remove('open'));
+    document.querySelectorAll('[data-hub-panel]').forEach(p => p.classList.add('hide'));
+    if (!wasOpen) {
+      btn.classList.add('open');
+      const panel = document.querySelector('[data-hub-panel="' + key + '"]');
+      if (panel) {
+        panel.classList.remove('hide');
+        try { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch { }
+      }
+    }
+  });
+});
+
+// ============================================================
+//  🩸 نداءات التبرع بالدم في ثنية الحد (BLD-XXXX)
+//  🚨 حالة مستعجلة دائماً — نشر + اتصال + مشاركة (واتساب/فيسبوك/نسخ)
+// ============================================================
+let BLOOD_CALLS = [];
+let BLOOD_TYPE = '';
+const bloodShareText = c =>
+  `🚨 حالة مستعجلة للتبرع بالدم في ثنية الحد 🩸 مطلوب متبرعون بفصيلة الدم ${c.blood_type} في ${c.place || 'ثنية الحد'}. للتواصل الفوري مع العائلة: ${c.phone} — عبر منصة Theniet Go\n🔗 ${location.origin}/`;
+function bloodItemHTML(c, i) {
+  const tel = 'tel:' + String(c.phone || '').replace(/\s/g, '');
+  const when = c.created_at ? new Date(c.created_at * 1000).toLocaleString('ar-DZ') : '';
+  return `<div class="blood-item">
+    <div class="blood-urgent">🚨 حالة مستعجلة — نداء عاجل للتبرع بالدم</div>
+    <div class="blood-body">
+      <div class="blood-type-big">🩸 ${escH(c.blood_type)}</div>
+      <div class="blood-meta">📍 <b>${escH(c.place || 'ثنية الحد')}</b><br>📞 <b style="direction:ltr">${escH(c.phone)}</b><br>🕒 ${escH(when)}${c.ref ? ' · 🔖 ' + escH(c.ref) : ''}</div>
+      <div class="blood-acts">
+        <a class="blood-act" href="${tel}">📞 اتصال مباشر</a>
+        <button class="blood-act wa" type="button" data-bact="wa" data-idx="${i}">📤 واتساب</button>
+        <button class="blood-act fb" type="button" data-bact="fb" data-idx="${i}">📘 فيسبوك</button>
+        <button class="blood-act" type="button" data-bact="copy" data-idx="${i}">🔗 نسخ النداء</button>
+      </div>
+    </div>
+  </div>`;
+}
+function bloodRender(list) {
+  BLOOD_CALLS = list || [];
+  const box = document.getElementById('bloodList'); if (!box) return;
+  if (!BLOOD_CALLS.length) { box.innerHTML = '<div class="blood-empty">🩸 لا توجد نداءات تبرع نشطة حالياً في ثنية الحد — إن احتجت، انشر نداءك بالأعلى.</div>'; return; }
+  box.innerHTML = BLOOD_CALLS.map(bloodItemHTML).join('');
+  box.querySelectorAll('[data-bact]').forEach(b => {
+    b.onclick = () => {
+      const c = BLOOD_CALLS[Number(b.dataset.idx)]; if (!c) return;
+      const txt = bloodShareText(c), act = b.dataset.bact;
+      if (act === 'wa') window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+      else if (act === 'fb') window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(location.origin + '/') + '&quote=' + encodeURIComponent(txt), '_blank');
+      else if (act === 'copy') {
+        if (navigator.share) { navigator.share({ title: '🩸 نداء تبرع بالدم', text: txt }).catch(() => { }); return; }
+        if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => alert('✅ تم نسخ نص النداء — بارطاجي مع أصحابك 🩸')).catch(() => prompt('انسخ نص النداء:', txt));
+        else prompt('انسخ نص النداء:', txt);
+      }
+    };
+  });
+}
+async function loadBlood() {
+  const box = document.getElementById('bloodList'); if (!box) return;
+  try { bloodRender((await api('blood')).calls || []); }
+  catch { box.innerHTML = '<div class="blood-empty">تعذّر تحميل نداءات التبرع الآن</div>'; }
+}
+if (document.getElementById('bloodList')) { loadBlood(); setInterval(loadBlood, 60000); }
+document.querySelectorAll('#bloodTypes .blood-type').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('#bloodTypes .blood-type').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); BLOOD_TYPE = b.dataset.bt;
+  };
+});
+document.getElementById('bloodPublish').onclick = async () => {
+  const m = document.getElementById('bloodMsg');
+  if (!BLOOD_TYPE) { m.className = 'msg err'; m.textContent = '🩸 اختر فصيلة الدم المطلوبة أولاً'; return; }
+  const phone = document.getElementById('bloodPhone').value.trim();
+  if (!phone) { m.className = 'msg err'; m.textContent = '📞 اكتب رقم الهاتف للتواصل الفوري'; return; }
+  const btn = document.getElementById('bloodPublish'); btn.disabled = true;
+  m.className = 'msg'; m.textContent = '⏳ جارٍ نشر النداء…';
+  try {
+    const d = await api('blood/create', { json: { blood_type: BLOOD_TYPE, phone, place: document.getElementById('bloodPlace').value.trim() } });
+    m.className = 'msg ok'; m.textContent = `✅ تم نشر نداء التبرع برقم ${d.ref} — سيظهر الآن لكل زوّار منصة Theniet Go 🩸`;
+    document.getElementById('bloodPhone').value = ''; document.getElementById('bloodPlace').value = '';
+    document.querySelectorAll('#bloodTypes .blood-type').forEach(x => x.classList.remove('on')); BLOOD_TYPE = '';
+    if (window.thInstallPrompt) window.thInstallPrompt();
+    loadBlood();
   } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
   btn.disabled = false;
 };

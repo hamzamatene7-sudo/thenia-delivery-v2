@@ -1366,6 +1366,10 @@
       const sc = $('selfCard');
       if (sc) setTimeout(() => { sc.scrollIntoView({ behavior: 'smooth', block: 'start' }); const c = $('jCodeIn'); if (c) c.focus(); }, 200);
     }
+    // 🤝 فتح نموذج التسجيل الذاتي والحصول على الكود فوراً عبر رابط /partner#register (من زرّ «ادخل معنا» في الواجهة الرئيسية)
+    if (location.hash === '#register') {
+      setTimeout(() => { joinOpen(); }, 200);
+    }
 
     // ===== 🧑💼 مندوب «رصيد Go» والتحصيل الأسبوعي =====
     let AG_CODE = '';
