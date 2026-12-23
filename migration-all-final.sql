@@ -451,6 +451,7 @@ CREATE TABLE IF NOT EXISTS go_partners (
   frozen INTEGER NOT NULL DEFAULT 0,            -- ❄️ 1 = حساب مجمّد (منع الدخول والنشر)
   frozen_reason TEXT,                           -- سبب التجميد (يُعرض لصاحب الحساب)
   profile_set INTEGER NOT NULL DEFAULT 0,       -- 1 = أكمل ملفه (يُطلب مرة واحدة فقط)
+  logo_file_id TEXT,                            -- 🎨 شعار المحل الذي رفعه البائع (Telegram file_id) — بديل الشعار الافتراضي المؤقت
   weekly_due_dzd INTEGER NOT NULL DEFAULT 0,    -- المستحق الأسبوعي على المحل
   last_collected_at INTEGER,                    -- آخر تحصيل أسبوعي مؤكد
   hold_minutes INTEGER NOT NULL DEFAULT 30,     -- ⏱ مهلة الحجز العادي (دقائق) يحدّدها صاحب المحل للطلبات النقدية
@@ -480,6 +481,7 @@ CREATE TABLE IF NOT EXISTS partner_signups (
   lat REAL,                                     -- إحداثيات GPS (إجبارية للأنشطة الثابتة فقط)
   lng REAL,
   specialization TEXT,                          -- تخصص المحل (لنشاط «صاحب محل / بيتزيريا»)
+  logo_file_id TEXT,                            -- 🎨 شعار البائع/المحل (Telegram file_id) — بديل الشعار الافتراضي المؤقت
   note TEXT,
   source TEXT,                                  -- مصدر التسجيل (index/partner/market)
   frozen INTEGER NOT NULL DEFAULT 0,            -- ❄️ 1 = حساب مجمّد
@@ -1339,3 +1341,90 @@ CREATE TABLE IF NOT EXISTS blood_requests (
   closed_at  INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_blood_requests ON blood_requests(status, created_at);
+
+-- =====================================================================
+--  📲 21) عدّاد تثبيت التطبيق على الهواتف (App Installs) — يُسجَّل عند نجاح
+--  التثبيت من المتصفح (حدث appinstalled) عبر مسار POST /api/app-install
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS app_installs (
+  day        TEXT    PRIMARY KEY,                 -- YYYY-MM-DD بتوقيت الجزائر
+  installs   INTEGER NOT NULL DEFAULT 0,          -- عدد التثبيتات الناجحة لهذا اليوم
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_app_installs ON app_installs(day);
+
+-- =====================================================================
+--  🏪 22) المتجر الشخصي وإدارة المنتجات والمخزون (Seller Products & Stock)
+--  لكل بائع مسجّل (صاحب محل ثابت SHP-XXXX أو بائع الرواق بدون محل MKT-XXXX) متجر شخصي
+--  خاص به يعرض فيه منتجاته مع السعر والكمية المتوفرة (stock_qty) — ويظهر للزوار
+--  في رواق البيع (shops.html / market.html) مع شعاره واسمه وموقعه على الخريطة (GPS).
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS seller_products (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  seller_code TEXT    NOT NULL,                  -- كود البائع (SHP-XXXX / MKT-XXXX / ...)
+  seller_kind TEXT    NOT NULL DEFAULT 'shop',   -- shop = صاحب محل ثابت · signup = بائع بدون محل ثابت
+  name        TEXT    NOT NULL,                  -- اسم المنتج / السلعة
+  price_dzd   INTEGER NOT NULL DEFAULT 0,        -- سعر البيع (دج)
+  stock_qty   INTEGER NOT NULL DEFAULT 0,        -- الكمية المتوفرة في المخزون (0 = نفدت وتختفي تلقائياً)
+  details     TEXT,                              -- وصف / تفاصيل اختيارية
+  images      TEXT,                              -- صور المنتج JSON (Telegram file_id) حتى 4 صور
+  active      INTEGER NOT NULL DEFAULT 1,        -- 1 = ظاهر للزوار
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_seller_products_code ON seller_products(seller_code, active, id);
+
+-- =====================================================================
+--  🧾 23) الكاشير وحسابات المبيعات اليومية (POS Sales) — منظّمة بالتاريخ
+--  source = pos    : بيع مباشر داخل المحل (زرّ ➖ بيع قطعة في الكاشير السريع)
+--  source = online : طلبية عن بعد من المنصة أكّدها البائع (كوموند أونلاين)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS pos_sales (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  seller_code  TEXT    NOT NULL,                 -- كود البائع
+  product_id   INTEGER,                          -- seller_products.id (قد يكون NULL لبضاعة حرة)
+  product_name TEXT,                             -- اسم المنتج وقت البيع
+  qty          INTEGER NOT NULL DEFAULT 1,       -- الكمية المبيعة
+  unit_price   INTEGER NOT NULL DEFAULT 0,       -- سعر الوحدة (دج)
+  amount_dzd   INTEGER NOT NULL DEFAULT 0,       -- الإجمالي (qty × unit_price)
+  source       TEXT    NOT NULL DEFAULT 'pos',   -- pos | online
+  day          TEXT    NOT NULL,                 -- YYYY-MM-DD بتوقيت الجزائر (تُنظّم الحسابات بالتاريخ)
+  note         TEXT,
+  created_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pos_sales_code_day ON pos_sales(seller_code, day, id);
+
+-- =====================================================================
+--  🛒 24) طلبيات واجهة المتجر الفردي للزوار (Storefront Orders)
+--  يختار الزائر منتجاً من متجر بائع ثم يرسل كوموند (🏪 استلام من المحل أو 🛵 توصيل للمنزل).
+--  عند تأكيد البائع للطلبية: تُخصم الكمية تلقائياً من مخزونه (seller_products.stock_qty)
+--  وتُضاف قيمة البيع إلى حساباته (pos_sales.source = online).
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS storefront_orders (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref           TEXT    NOT NULL UNIQUE,         -- STO-XXXX (مرجع الطلبية)
+  seller_code   TEXT    NOT NULL,                -- كود البائع
+  seller_kind   TEXT    NOT NULL DEFAULT 'shop', -- shop | signup
+  product_id    INTEGER,                         -- seller_products.id
+  product_name  TEXT    NOT NULL,
+  qty           INTEGER NOT NULL DEFAULT 1,
+  unit_price    INTEGER NOT NULL DEFAULT 0,      -- سعر الوحدة وقت الطلب
+  amount_dzd    INTEGER NOT NULL DEFAULT 0,      -- الإجمالي
+  fulfillment   TEXT    NOT NULL DEFAULT 'pickup' CHECK (fulfillment IN ('pickup','delivery')),
+  customer_name TEXT    NOT NULL,
+  phone         TEXT    NOT NULL,
+  address       TEXT,
+  note          TEXT,
+  status        TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','rejected','delivered','cancelled')),
+  day           TEXT    NOT NULL,                -- YYYY-MM-DD بتوقيت الجزائر
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_storefront_orders ON storefront_orders(seller_code, status, id);
+
+-- =====================================================================
+--  🎨 ترقية قاعدة قائمة: عمود شعار البائع (logo_file_id)
+--  نفّذ كل أمر مرة واحدة فقط (سيتوقف إذا كان العمود موجوداً بالفعل — وهذا طبيعي).
+-- =====================================================================
+-- ALTER TABLE go_partners ADD COLUMN logo_file_id TEXT;
+-- ALTER TABLE partner_signups ADD COLUMN logo_file_id TEXT;

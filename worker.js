@@ -1083,10 +1083,10 @@ async function parseBody(req) {
   const ct = req.headers.get('content-type') || '';
   if (!ct.includes('multipart/form-data')) {
     const b = await req.json().catch(() => ({}));
-    return { b, files: { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [] } };
+    return { b, files: { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [] } };
   }
   const fd = await req.formData();
-  const b = {}, files = { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [] }, amens = [];
+  const b = {}, files = { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [] }, amens = [];
   for (const [k, v] of fd.entries()) {
     if (typeof v === 'string') {
       if (k === 'amenities') amens.push(v);
@@ -1101,6 +1101,8 @@ async function parseBody(req) {
     else if (k === 'cam') files.cam.push(v);
     else if (k === 'cy') files.cy.push(v);
     else if (k === 'srq') files.srq.push(v);
+    else if (k === 'logo') files.logo.push(v);
+    else if (k === 'simgs') files.simgs.push(v);
   }
   if (amens.length) b.amenities = amens;
   return { b, files };
@@ -1399,6 +1401,7 @@ function publicMarketView(p) {
     bike_size: p.bike_size, bike_type: p.bike_type,
     asking_prev: p.asking_prev || 0,
     sold: p.sold ? 1 : 0,
+    seller_code: p.seller_code || null, seller_logo: p.seller_logo || null,
     images: JSON_ARR(p.images), created_at: p.created_at
   };
 }
@@ -1407,9 +1410,12 @@ function publicMarketView(p) {
 async function marketPublic(req, env, url) {
   const limit = Math.min(200, Math.max(1, Math.floor(num(url.searchParams.get('limit'), 200))));
   const rows = (await env.DB.prepare(
-    `SELECT id,ref,category,title,details,item_condition,price,price_on_talk,images,created_at,
-            sub_kind,car_year,fuel,mileage_km,body_state,bike_size,bike_type,asking_prev,sold
-     FROM market_posts WHERE active=1 AND status='approved' ORDER BY id DESC LIMIT ?`).bind(limit).all()).results || [];
+    `SELECT m.id,m.ref,m.category,m.title,m.details,m.item_condition,m.price,m.price_on_talk,m.images,m.created_at,
+            m.sub_kind,m.car_year,m.fuel,m.mileage_km,m.body_state,m.bike_size,m.bike_type,m.asking_prev,m.sold,
+            ps.code AS seller_code, ps.logo_file_id AS seller_logo
+     FROM market_posts m
+     LEFT JOIN partner_signups ps ON ps.phone = m.seller_phone AND ps.active=1
+     WHERE m.active=1 AND m.status='approved' ORDER BY m.id DESC LIMIT ?`).bind(limit).all()).results || [];
   return json({ posts: rows.map(publicMarketView), categories: Object.entries(MKT_CAT).map(([k, label]) => ({ k, label })) });
 }
 
@@ -1717,6 +1723,7 @@ async function frozenShopMsg(env, code) {
 function publicPromoView(p, freeMode) {
   const v = {
     id: p.id, ref: p.ref, shop_id: p.shop_id,
+    shop_code: p.shop_code || null, shop_logo: p.shop_logo || null,
     shop_name: p.shop_name || 'محل شريك', shop_area: p.shop_area || null,
     shop_street: p.shop_street || null, shop_lat: (p.shop_lat != null ? p.shop_lat : null), shop_lng: (p.shop_lng != null ? p.shop_lng : null),
     shop_vip: p.shop_is_vip != null ? (p.shop_is_vip ? 1 : 0) : (p.shop_vip ? 1 : 0),
@@ -1740,7 +1747,8 @@ async function promosPublic(req, env, url) {
   const rows = (await env.DB.prepare(
     `SELECT p.*, s.name AS shop_name, s.area AS shop_area, s.street AS shop_street,
             s.shop_lat AS shop_lat, s.shop_lng AS shop_lng, s.is_vip AS shop_is_vip,
-            s.phone AS shop_phone, s.owner_name AS shop_owner
+            s.phone AS shop_phone, s.owner_name AS shop_owner,
+            s.ref AS shop_code, s.logo_file_id AS shop_logo
      FROM shop_promos p JOIN go_partners s ON s.id = p.shop_id
      WHERE p.active=1 AND p.status='approved' AND s.is_vip=1 AND s.active=1
      ORDER BY p.golden_cup DESC, p.id DESC LIMIT ?`).bind(lim).all()).results || [];
@@ -1756,7 +1764,8 @@ async function shopsPromosPublic(req, env, url) {
   const rows = (await env.DB.prepare(
     `SELECT p.*, s.name AS shop_name, s.area AS shop_area, s.street AS shop_street,
             s.shop_lat AS shop_lat, s.shop_lng AS shop_lng, s.is_vip AS shop_is_vip,
-            s.phone AS shop_phone, s.owner_name AS shop_owner
+            s.phone AS shop_phone, s.owner_name AS shop_owner,
+            s.ref AS shop_code, s.logo_file_id AS shop_logo
      FROM shop_promos p JOIN go_partners s ON s.id = p.shop_id
      WHERE p.active=1 AND p.status='approved' AND s.active=1
      ORDER BY p.golden_cup DESC, p.id DESC LIMIT ?`).bind(lim).all()).results || [];
@@ -3752,6 +3761,335 @@ async function adminDebtSettle(req, env) {
     .bind(kind, accountId, name, ph || null, amount, String(b.note || '').trim().slice(0, 200) || null, 'admin', ts).run();
   try { await botSend(env, 'admin', `✅ <b>تسوية دين/مستحقات</b>\n🧾 النوع: ${esc(kind)}\n👤 ${esc(name || '—')}${ph ? ' — ' + intl(ph) : ''}\n💰 المبلغ المسدَّد: ${money(amount)}\n📒 صُفّر الدين بالكامل.`); } catch { }
   return json({ ok: true, kind, id: accountId, name, phone: ph || null, settled_dzd: amount });
+}
+
+// =====================================================================
+//  🏪 المتجر الشخصي للبائع + الكاشير وإدارة المخزون (Seller Storefront & POS)
+//  يشمل: كل بائع مسجّل (صاحب محل ثابت SHP-XXXX أو بائع رواق بدون محل MKT-XXXX)
+//  · إدارة المنتجات والمخزون (stock_qty) + شارة «⚠️ بقي أقل من 3 قطع»
+//  · كاشير سريع (بيع قطعة داخل المحل) + حساب المبيعات اليومية منظّماً بالتاريخ
+//  · ربط طلبيات المنصة بالمخزون (خصم تلقائي عند تأكيد البائع)
+//  · الشعار الشخصي + إلزامية الموقع (GPS) + تغيير كود الدخول
+// =====================================================================
+const STORE_LOW_STOCK = 3;                 // ⚠️ شارة التنبيه عند اقتراب نفاد السلعة
+const CODE_CHANGE_RE = /^[A-Z]{2,4}-[0-9A-F]{4}$/;
+
+// 🇩🇿 مفتاح اليوم بتوقيت الجزائر (YYYY-MM-DD) — تُنظَّم به حسابات المبيعات
+const dayKey = (t = now()) => algiers(t).date;
+
+// تحديد هوية البائع من كوده: صاحب محل ثابت (go_partners) أو بائع مسجّل (partner_signups)
+async function sellerResolve(env, code) {
+  const c = String(code || '').trim().toUpperCase();
+  if (!c) return null;
+  const shop = await env.DB.prepare(
+    'SELECT id,ref,name,area,street,shop_lat,shop_lng,phone,owner_name,specialization,logo_file_id,frozen,active FROM go_partners WHERE ref=?').bind(c).first();
+  if (shop) return {
+    table: 'go_partners', id: shop.id, code: shop.ref, kind: 'shop', name: shop.name,
+    phone: shop.phone || null, area: shop.area || null, street: shop.street || null,
+    lat: shop.shop_lat, lng: shop.shop_lng, specialization: shop.specialization || null,
+    logo_file_id: shop.logo_file_id || null, frozen: shop.frozen ? 1 : 0, active: shop.active ? 1 : 0,
+    owner_name: shop.owner_name || null
+  };
+  const su = await env.DB.prepare(
+    'SELECT id,code,kind,prefix,name,phone,area,street,lat,lng,specialization,logo_file_id,frozen,active FROM partner_signups WHERE code=?').bind(c).first();
+  if (su) return {
+    table: 'partner_signups', id: su.id, code: su.code, kind: su.kind, prefix: su.prefix, name: su.name,
+    phone: su.phone || null, area: su.area || null, street: su.street || null,
+    lat: su.lat, lng: su.lng, specialization: su.specialization || null,
+    logo_file_id: su.logo_file_id || null, frozen: su.frozen ? 1 : 0, active: su.active ? 1 : 0
+  };
+  return null;
+}
+
+// عرض عام لهوية البائع (بلا أي بيانات خاصة) — يُستعمل في واجهة الزوار
+function sellerPublicView(s) {
+  return {
+    code: s.code, kind: s.kind, name: s.name,
+    area: s.area || null, street: s.street || null,
+    lat: (s.lat != null ? s.lat : null), lng: (s.lng != null ? s.lng : null),
+    has_location: (s.lat != null && s.lng != null),
+    logo: s.logo_file_id || null, logo_set: s.logo_file_id ? 1 : 0,
+    specialization: s.specialization || null
+  };
+}
+
+// عرض عام لمنتج: السعر + الكمية المتوفرة + شارة نفاد المخزون
+function productPublicView(p) {
+  return {
+    id: p.id, name: p.name, price: p.price_dzd, stock_qty: p.stock_qty,
+    details: p.details || null, images: JSON_ARR(p.images),
+    low_stock: (p.stock_qty > 0 && p.stock_qty < STORE_LOW_STOCK) ? 1 : 0,
+    sold_out: p.stock_qty <= 0 ? 1 : 0
+  };
+}
+
+// 🛡️ التحقّق من حساب البائع (نشط + غير مجمّد) — كلمة المرور هي الكود نفسه
+async function sellerAuth(env, code) {
+  const s = await sellerResolve(env, code);
+  if (!s) throw bad('كود البائع غير صالح — تواصل مع إدارة Theniet Go', 404);
+  if (!s.active) throw bad('الحساب غير مفعّل', 403);
+  if (s.frozen) throw bad('❄️ حسابك مجمّد من إدارة Theniet Go. تواصل مع إدارة المنصة لإعادة تفعيله.', 403);
+  return s;
+}
+
+// 🧾 ملخّص حسابات المبيعات: اليوم + الإجمالي + الأيام (منظّمة بالتاريخ)
+async function posSummary(env, code) {
+  const day = dayKey();
+  const today = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount_dzd),0) AS amt FROM pos_sales WHERE seller_code=? AND day=?").bind(code, day).first();
+  const tot = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount_dzd),0) AS amt FROM pos_sales WHERE seller_code=?").bind(code).first();
+  const days = (await env.DB.prepare("SELECT day, COUNT(*) AS n, COALESCE(SUM(amount_dzd),0) AS amt FROM pos_sales WHERE seller_code=? GROUP BY day ORDER BY day DESC LIMIT 30").bind(code).all()).results || [];
+  return {
+    today: day, today_count: today ? today.n : 0, today_amount: today ? today.amt : 0,
+    total_count: tot ? tot.n : 0, total_amount: tot ? tot.amt : 0,
+    days: days.map(d => ({ day: d.day, count: d.n, amount: d.amt }))
+  };
+}
+
+// 🧾 تسجيل عملية بيع في الكاشير (source = pos بيع في المحل · online كوموند من المنصة)
+async function posRecord(env, code, p, qty, source, note) {
+  const q = Math.max(1, Math.floor(qty || 1));
+  const price = Math.max(0, Math.floor(num(p.price_dzd, 0)));
+  const amount = price * q;
+  await env.DB.prepare('INSERT INTO pos_sales(seller_code,product_id,product_name,qty,unit_price,amount_dzd,source,day,note,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .bind(code, p.id || null, p.name || null, q, price, amount, source, dayKey(), note || null, now()).run();
+  return amount;
+}
+
+// 🧾 لوحة الكاشير والمخزون والطلبيات للبائع (تُغذّي تبويب partner.html)
+async function partnerStore(req, env) {
+  if (!(await limit(env, 'pst:' + ipOf(req), 90, 300))) throw bad('محاولات كثيرة، انتظر قليلاً', 429);
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const products = (await env.DB.prepare('SELECT * FROM seller_products WHERE seller_code=? AND active=1 ORDER BY id DESC LIMIT 300').bind(s.code).all()).results || [];
+  const orders = (await env.DB.prepare("SELECT * FROM storefront_orders WHERE seller_code=? AND status IN ('pending','confirmed') ORDER BY (status='pending') DESC, id DESC LIMIT 100").bind(s.code).all()).results || [];
+  const summary = await posSummary(env, s.code);
+  return json({
+    seller: sellerPublicView(s),
+    location_set: (s.lat != null && s.lng != null),
+    low_stock_threshold: STORE_LOW_STOCK,
+    products: products.map(productPublicView),
+    orders: orders.map(o => ({
+      id: o.id, ref: o.ref, product_name: o.product_name, qty: o.qty, amount_dzd: o.amount_dzd,
+      fulfillment: o.fulfillment, customer_name: o.customer_name, phone: o.phone, address: o.address,
+      note: o.note, status: o.status, day: o.day, created_at: o.created_at
+    })),
+    summary
+  });
+}
+
+// ➕ إضافة / ✏️ تعديل منتج في مخزون البائع
+async function partnerStoreProductSave(req, env) {
+  if (!(await limit(env, 'psp:' + ipOf(req), 80, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const { b, files } = await parseBody(req);
+  const s = await sellerAuth(env, b.code);
+  const name = String(b.name || '').trim().slice(0, 120);
+  if (name.length < 2) throw bad('اكتب اسم المنتج');
+  const price = Math.max(0, Math.floor(num(b.price, 0)));
+  const stock = Math.max(0, Math.floor(num(b.stock, 0)));
+  const details = String(b.details || '').trim().slice(0, 600) || null;
+  const imgs = [...cleanImgList(b.images), ...(await uploadMany(env, files.simgs, 'product.jpg'))].slice(0, 4);
+  const t = now();
+  const id = Number(b.id);
+  if (id) {
+    const old = await env.DB.prepare('SELECT * FROM seller_products WHERE id=? AND seller_code=?').bind(id, s.code).first();
+    if (!old) throw bad('المنتج غير موجود', 404);
+    const images = imgs.length ? JSON.stringify(imgs) : old.images;
+    await env.DB.prepare('UPDATE seller_products SET name=?, price_dzd=?, stock_qty=?, details=?, images=?, updated_at=? WHERE id=?')
+      .bind(name, price, stock, details, images, t, id).run();
+    return json({ ok: true, id });
+  }
+  const r = await env.DB.prepare('INSERT INTO seller_products(seller_code,seller_kind,name,price_dzd,stock_qty,details,images,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,1,?,?)')
+    .bind(s.code, s.kind, name, price, stock, details, imgs.length ? JSON.stringify(imgs) : null, t, t).run();
+  return json({ ok: true, id: r.meta.last_row_id }, 201);
+}
+
+// 🗑️ إخفاء منتج من متجر البائع
+async function partnerStoreProductDelete(req, env) {
+  if (!(await limit(env, 'psd:' + ipOf(req), 80, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const id = Number(b.id);
+  if (!id) throw bad('حدّد المنتج', 400);
+  await env.DB.prepare('UPDATE seller_products SET active=0, updated_at=? WHERE id=? AND seller_code=?').bind(now(), id, s.code).run();
+  return json({ ok: true });
+}
+
+// 🧾➖ الكاشير السريع: بيع قطعة داخل المحل — ينقص المخزون ويُضاف لحساب المبيعات اليومية
+async function partnerPosSale(req, env) {
+  if (!(await limit(env, 'pos:' + ipOf(req), 200, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const id = Number(b.id), qty = Math.max(1, Math.min(999, Math.floor(num(b.qty, 1))));
+  if (!id) throw bad('حدّد المنتج', 400);
+  const p = await env.DB.prepare('SELECT * FROM seller_products WHERE id=? AND seller_code=?').bind(id, s.code).first();
+  if (!p) throw bad('المنتج غير موجود', 404);
+  if (p.stock_qty < qty) throw bad(`⚠️ المخزون لا يكفي — المتوفر ${p.stock_qty} قطعة فقط`, 409);
+  const t = now();
+  const upd = await env.DB.prepare('UPDATE seller_products SET stock_qty=stock_qty-?, updated_at=? WHERE id=? AND stock_qty>=?').bind(qty, t, id, qty).run();
+  if (!upd.meta.changes) throw bad('تغيّر المخزون — حدّث الصفحة وحاول مجدداً', 409);
+  const amount = await posRecord(env, s.code, p, qty, 'pos', 'بيع مباشر في المحل');
+  const after = p.stock_qty - qty;
+  return json({ ok: true, stock_qty: after, amount_dzd: amount, low_stock: (after > 0 && after < STORE_LOW_STOCK) ? 1 : 0, sold_out: after <= 0 ? 1 : 0 });
+}
+
+// 🛒 تأكيد/رفض طلبية زائر من متجر البائع — التأكيد يخصم المخزون ويُضاف لحساب المبيعات
+async function partnerStoreOrder(req, env) {
+  if (!(await limit(env, 'stoc:' + ipOf(req), 90, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const id = Number(b.order_id);
+  if (!id) throw bad('حدّد الطلبية', 400);
+  const o = await env.DB.prepare('SELECT * FROM storefront_orders WHERE id=? AND seller_code=?').bind(id, s.code).first();
+  if (!o) throw bad('الطلبية غير موجودة', 404);
+  if (b.action === 'reject') {
+    if (o.status === 'pending') await env.DB.prepare("UPDATE storefront_orders SET status='rejected', updated_at=? WHERE id=?").bind(now(), id).run();
+    return json({ ok: true, status: 'rejected' });
+  }
+  if (o.status !== 'pending') throw bad('الطلبية مُعالجة مسبقاً', 409);
+  if (!o.product_id) throw bad('المنتج غير مرتبط بالمخزون', 409);
+  const p = await env.DB.prepare('SELECT * FROM seller_products WHERE id=? AND seller_code=?').bind(o.product_id, s.code).first();
+  if (!p) throw bad('المنتج غير موجود في متجرك', 404);
+  if (p.stock_qty < o.qty) throw bad(`⚠️ المخزون لا يكفي لتأكيد هذه الطلبية — المتوفر ${p.stock_qty} قطعة فقط. حدّث المخزون أولاً.`, 409);
+  const t = now();
+  const upd = await env.DB.prepare('UPDATE seller_products SET stock_qty=stock_qty-?, updated_at=? WHERE id=? AND stock_qty>=?').bind(o.qty, t, p.id, o.qty).run();
+  if (!upd.meta.changes) throw bad('تغيّر المخزون — حدّث الصفحة وحاول مجدداً', 409);
+  await env.DB.prepare("UPDATE storefront_orders SET status='confirmed', updated_at=? WHERE id=?").bind(t, id).run();
+  await posRecord(env, s.code, p, o.qty, 'online', 'كوموند أونلاين ' + o.ref);
+  const after = p.stock_qty - o.qty;
+  try { await botSend(env, 'admin', `✅ <b>أكّد البائع طلبية متجره — ${esc(o.ref)}</b>\n🏪 ${esc(s.name)} (${esc(s.code)})\n🏷 ${esc(p.name)} × ${o.qty} = ${money(o.amount_dzd)}\n📦 ${o.fulfillment === 'delivery' ? '🛵 توصيل لباب الدار' : '🏪 استلام من المتجر'}\n👤 ${esc(o.customer_name)} — ${intl(o.phone)}\n📉 المخزون المتبقّي: ${after}`); } catch { }
+  return json({ ok: true, status: 'confirmed', stock_qty: after, low_stock: (after > 0 && after < STORE_LOW_STOCK) ? 1 : 0, sold_out: after <= 0 ? 1 : 0 });
+}
+
+// 🎨 رفع الشعار الخاص للبائع (يُستبدل به الشعار الافتراضي المؤقت Theniet Go)
+async function partnerLogoUpload(req, env) {
+  if (!(await limit(env, 'logo:' + ipOf(req), 30, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const { b, files } = await parseBody(req);
+  const s = await sellerAuth(env, b.code);
+  const f = (files.logo || [])[0];
+  if (!f) throw bad('اختر صورة الشعار أولاً');
+  const fid = await uploadToTg(env, f, 'logo.jpg');
+  if (!fid) throw bad('تعذّر رفع الشعار — حاول مجدداً', 502);
+  const tbl = s.table === 'go_partners' ? 'go_partners' : 'partner_signups';
+  await env.DB.prepare(`UPDATE ${tbl} SET logo_file_id=? WHERE id=?`).bind(fid, s.id).run();
+  try { await botSend(env, 'admin', `🎨 <b>رفع بائع شعاره الخاص</b>\n🏪 ${esc(s.name)} (${esc(s.code)})\n✅ سيظهر شعاره لكل الزوار في واجهة متجره وبطاقات منتجاته.`); } catch { }
+  return json({ ok: true, logo: fid });
+}
+
+// 🔑 تغيير كود الدخول الخاص بالبائع (يُدخل الكود الحالي ثم الجديد) — يبقى ظاهراً للمدير
+async function partnerChangeCode(req, env) {
+  if (!(await limit(env, 'chc:' + ipOf(req), 12, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const nc = String(b.new_code || '').trim().toUpperCase();
+  if (!CODE_CHANGE_RE.test(nc)) throw bad('الكود الجديد غير صالح — اكتبه بالشكل PREFIX-XXXX (مثال: SHP-1A2B أو MKT-9F3C)');
+  if (nc === s.code) throw bad('الكود الجديد مطابق للكود الحالي');
+  const prefix = String(s.code.split('-')[0] || '');
+  if (prefix && nc.split('-')[0] !== prefix) throw bad(`يجب أن يبدأ الكود الجديد بنفس البادئة «${prefix}-»`);
+  const clash1 = await env.DB.prepare('SELECT 1 AS x FROM go_partners WHERE ref=? AND ref<>?').bind(nc, s.code).first();
+  const clash2 = await env.DB.prepare('SELECT 1 AS x FROM partner_signups WHERE code=? AND code<>?').bind(nc, s.code).first();
+  if (clash1 || clash2) throw bad('هذا الكود مستعمل من طرف حساب آخر — اختر كوداً مختلفاً', 409);
+  const old = s.code, t = now();
+  if (s.table === 'go_partners') {
+    await env.DB.prepare('UPDATE go_partners SET ref=? WHERE id=?').bind(nc, s.id).run();
+    await env.DB.prepare('UPDATE partner_signups SET code=? WHERE code=?').bind(nc, old).run();
+  } else {
+    await env.DB.prepare('UPDATE partner_signups SET code=? WHERE id=?').bind(nc, s.id).run();
+  }
+  // نقل بيانات المتجر ومحفظة C.Go إلى الكود الجديد
+  await env.DB.prepare('UPDATE seller_products SET seller_code=?, updated_at=? WHERE seller_code=?').bind(nc, t, old).run();
+  await env.DB.prepare('UPDATE pos_sales SET seller_code=? WHERE seller_code=?').bind(nc, old).run();
+  await env.DB.prepare('UPDATE storefront_orders SET seller_code=? WHERE seller_code=?').bind(nc, old).run();
+  await env.DB.prepare('UPDATE cgo_wallets SET shop_ref=? WHERE shop_ref=?').bind(nc, old).run().catch(() => { });
+  try { await botSend(env, 'admin', `🔑 <b>تغيير كود دخول شريك</b>\n👤 ${esc(s.name)}\nالقديم: <b>${esc(old)}</b>\nالجديد: <b>${esc(nc)}</b>\n✅ الكود الجديد ظاهر ومسجّل عند الإدارة.`); } catch { }
+  return json({ ok: true, code: nc, old_code: old });
+}
+
+// 📍 تثبيت موقع البائع على الخريطة (إلزامي للظهور للزوار — للبائع بدون محل ثابت)
+async function partnerLocationSave(req, env) {
+  if (!(await limit(env, 'sloc:' + ipOf(req), 30, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const lat = Number(b.lat), lng = Number(b.lng);
+  if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) throw bad('لم يُلتقط موقعك — اضغط زرّ 📍 واسمح للمتصفح بالوصول للموقع');
+  const area = String(b.area || '').trim().slice(0, 80) || s.area || null;
+  const street = String(b.street || '').trim().slice(0, 160) || s.street || null;
+  if (s.table === 'go_partners') {
+    await env.DB.prepare('UPDATE go_partners SET shop_lat=?, shop_lng=?, area=?, street=? WHERE id=?').bind(lat, lng, area, street, s.id).run();
+  } else {
+    await env.DB.prepare('UPDATE partner_signups SET lat=?, lng=?, area=?, street=? WHERE id=?').bind(lat, lng, area, street, s.id).run();
+  }
+  return json({ ok: true, lat, lng, area, street });
+}
+
+// 🏪 قائمة المتاجر العامة (البائعون الذين يملكون منتجات + موقع GPS + منتج متوفر)
+async function sellersPublic(req, env, url) {
+  if (!(await limit(env, 'sellers:' + ipOf(req), 150, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const kind = url.searchParams.get('kind');
+  const rows = (await env.DB.prepare(
+    `SELECT seller_code AS code, COUNT(*) AS n, SUM(CASE WHEN stock_qty>0 THEN 1 ELSE 0 END) AS avail
+       FROM seller_products WHERE active=1 GROUP BY seller_code ORDER BY n DESC LIMIT 150`).all()).results || [];
+  const out = [];
+  for (const r of rows) {
+    if (!r.avail) continue;                                   // لا منتجات متوفرة
+    const s = await sellerResolve(env, r.code);
+    if (!s || !s.active || s.frozen) continue;
+    if (s.lat == null || s.lng == null) continue;             // 📍 إلزامية الموقع: لا يظهر للزوار بلا موقع
+    if (kind === 'shop' && s.kind !== 'shop') continue;
+    if (kind === 'signup' && s.kind === 'shop') continue;
+    out.push({ ...sellerPublicView(s), product_count: r.n, available_count: r.avail });
+  }
+  return json({ sellers: out, count: out.length });
+}
+
+// 🏪 واجهة المتجر الفردي للزوار: شعار البائع + اسمه + موقعه + كل منتجاته بالكمية
+async function sellerStorefront(req, env, url) {
+  if (!(await limit(env, 'store:' + ipOf(req), 300, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const s = await sellerResolve(env, url.searchParams.get('code'));
+  if (!s || !s.active || s.frozen) throw bad('هذا المتجر غير متوفر حالياً', 404);
+  const products = (await env.DB.prepare('SELECT * FROM seller_products WHERE seller_code=? AND active=1 ORDER BY (stock_qty>0) DESC, id DESC LIMIT 200').bind(s.code).all()).results || [];
+  return json({ seller: sellerPublicView(s), products: products.map(productPublicView) });
+}
+
+// 🛒 كوموند زائر من متجر بائع (🏪 استلام من المتجر أو 🛵 توصيل للمنزل)
+async function storefrontOrder(req, env) {
+  if (!(await limit(env, 'sto:' + ipOf(req), 15, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const { b } = await parseBody(req);
+  const s = await sellerResolve(env, b.code);
+  if (!s || !s.active || s.frozen) throw bad('هذا المتجر غير متوفر حالياً', 404);
+  const name = String(b.customer_name || b.name || '').trim().slice(0, 60);
+  const phone = normPhone(b.phone);
+  if (name.length < 2 || !phone) throw bad('اكتب اسمك ورقم هاتفك');
+  await blockGuard(env, phone);   // 🚫 فحص الحظر الشامل قبل قبول الطلب
+  const pid = Number(b.product_id), qty = Math.max(1, Math.min(99, Math.floor(num(b.qty, 1))));
+  const p = await env.DB.prepare('SELECT * FROM seller_products WHERE id=? AND seller_code=? AND active=1').bind(pid, s.code).first();
+  if (!p) throw bad('المنتج غير متوفر', 404);
+  if (p.stock_qty <= 0) throw bad('⚠️ نفدت هذه السلعة من المخزون', 409);
+  if (p.stock_qty < qty) throw bad(`⚠️ الكمية المطلوبة غير متوفرة — المتوفر ${p.stock_qty} قطعة فقط`, 409);
+  const fulfillment = b.fulfillment === 'delivery' ? 'delivery' : 'pickup';
+  const address = String(b.address || '').trim().slice(0, 160) || null;
+  if (fulfillment === 'delivery' && (!address || address.length < 3)) throw bad('اكتب الحي / عنوان التوصيل');
+  const note = String(b.note || '').trim().slice(0, 300) || null;
+  const amount = Math.max(0, Math.floor(num(p.price_dzd, 0))) * qty;
+  const ref = 'STO-' + randHex(4).toUpperCase(), ts = now();
+  await env.DB.prepare('INSERT INTO storefront_orders(ref,seller_code,seller_kind,product_id,product_name,qty,unit_price,amount_dzd,fulfillment,customer_name,phone,address,note,status,day,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,\'pending\',?,?,?)')
+    .bind(ref, s.code, s.kind, p.id, p.name, qty, p.price_dzd, amount, fulfillment, name, phone, address, note, dayKey(ts), ts, ts).run();
+  try { await botSend(env, 'admin', `🛒 <b>كوموند جديد من متجر ${esc(s.name)} — ${esc(ref)}</b>\n🏷 ${esc(p.name)} × ${qty} = ${money(amount)}\n📦 ${fulfillment === 'delivery' ? '🛵 توصيل لباب الدار' : '🏪 استلام من المتجر'}\n👤 ${esc(name)} — ${intl(phone)}${address ? '\n📍 ' + esc(address) : ''}${note ? '\n💬 ' + esc(note) : ''}\n🛡️ بانتظار تأكيد البائع من تبويب الكاشير.`); } catch { }
+  return json({ ok: true, ref, seller: sellerPublicView(s), product: p.name, qty, amount_dzd: amount, fulfillment, has_location: (s.lat != null && s.lng != null) }, 201);
+}
+
+// 🖼 تقديم صور منتجات المتجر وشعارات البائعين (عامة — الشعار ظاهر للزوار)
+async function storefrontPhoto(req, env, url) {
+  if (!(await limit(env, 'stph:' + ipOf(req), 600, 300))) throw bad('محاولات كثيرة', 429);
+  const fid = String(url.searchParams.get('fid') || '');
+  if (!fid || fid.length > 400) throw bad('لا توجد صورة', 404);
+  const p = await env.DB.prepare('SELECT 1 AS x FROM seller_products WHERE images LIKE ? LIMIT 1').bind('%' + fid + '%').first();
+  const s1 = p ? null : await env.DB.prepare('SELECT 1 AS x FROM go_partners WHERE logo_file_id=?').bind(fid).first();
+  const s2 = (p || s1) ? null : await env.DB.prepare('SELECT 1 AS x FROM partner_signups WHERE logo_file_id=?').bind(fid).first();
+  if (!p && !s1 && !s2) throw bad('لا توجد صورة', 404);
+  const f = await tg(env, 'getFile', { file_id: fid });
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+  if (!r.ok) throw bad('تعذّر جلب الصورة', 502);
+  return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(f.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=3600', ...CORS } });
 }
 
 async function adminRoutes(req, env, url, path) {
@@ -6585,7 +6923,7 @@ async function subsPublic(req, env) {
 // 🛡️ قائمة «الشركاء والحسابات المسجّلة» (لوحة الإدارة): التسجيلات الذاتية + محلات SHP
 async function adminSignups(env) {
   const signups = (await env.DB.prepare('SELECT * FROM partner_signups ORDER BY id DESC LIMIT 400').all()).results || [];
-  const shops = (await env.DB.prepare('SELECT id,ref,name,area,owner_name,phone,specialization,frozen,frozen_reason,active,is_vip FROM go_partners ORDER BY id DESC LIMIT 300').all()).results || [];
+  const shops = (await env.DB.prepare('SELECT id,ref,name,area,owner_name,phone,specialization,frozen,frozen_reason,active,is_vip,logo_file_id,shop_lat,shop_lng FROM go_partners ORDER BY id DESC LIMIT 300').all()).results || [];
   const S = await getSettings(env);
   return json({ signups, shops, specializations: SHOP_SPECIALIZATIONS, subs: subsPayload(S) });
 }
@@ -7087,12 +7425,31 @@ async function recordPageView(env, path) {
        ON CONFLICT(day) DO UPDATE SET views=views+1, updated_at=excluded.updated_at`).bind(day, now()).run();
   } catch (e) { /* الجدول غير مهيّأ بعد */ }
 }
+// 📲 عدّاد تثبيت التطبيق: يُسجَّل عند نجاح التثبيت (حدث appinstalled في المتصفح)
+async function recordAppInstall(req, env) {
+  try {
+    if (!(await limit(env, 'appi:' + ipOf(req), 20, 3600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+    const day = algiers(now()).date;
+    await env.DB.prepare(
+      `INSERT INTO app_installs(day,installs,updated_at) VALUES(?,1,?)
+       ON CONFLICT(day) DO UPDATE SET installs=installs+1, updated_at=excluded.updated_at`).bind(day, now()).run();
+  } catch (e) { if (e instanceof HttpError) throw e; /* الجدول غير مهيّأ بعد */ }
+  return json({ ok: true });
+}
 async function adminViews(env) {
   const t = now(), today = algiers(t).date;
   const row = await env.DB.prepare('SELECT views FROM page_views WHERE day=?').bind(today).first();
   const tot = await env.DB.prepare('SELECT COALESCE(SUM(views),0) AS n FROM page_views').first();
   const days = (await env.DB.prepare('SELECT day,views FROM page_views ORDER BY day DESC LIMIT 7').all()).results || [];
-  return json({ ok: true, date: today, today: row ? row.views : 0, total: tot ? tot.n : 0, days });
+  // 📲 إحصاء تثبيتات التطبيق (مرن: لا يفشل إن لم يُهيّأ الجدول بعد)
+  let insToday = 0, insTotal = 0;
+  try {
+    const it = await env.DB.prepare('SELECT installs FROM app_installs WHERE day=?').bind(today).first();
+    const iT = await env.DB.prepare('SELECT COALESCE(SUM(installs),0) AS n FROM app_installs').first();
+    insToday = it ? it.installs : 0;
+    insTotal = iT ? iT.n : 0;
+  } catch (e) { /* الجدول غير مهيّأ بعد */ }
+  return json({ ok: true, date: today, today: row ? row.views : 0, total: tot ? tot.n : 0, days, installs_today: insToday, installs_total: insTotal });
 }
 
 // عرض عام لمنشور (أخبار/وفيات) — بلا أي بيانات خاصة
@@ -7401,6 +7758,8 @@ export default {
         if (path === '/api/news/comment' && req.method === 'POST') return await newsComment(req, env);
         if (path === '/api/news/publish' && req.method === 'POST') return await newsPublish(req, env);
         if (path === '/api/news-photo' && req.method === 'GET') return await newsPhoto(req, env, url);
+        // 📲 تسجيل تثبيت التطبيق على الهاتف (حدث appinstalled)
+        if (path === '/api/app-install' && req.method === 'POST') return await recordAppInstall(req, env);
       if (path === '/api/partner/topup' && req.method === 'POST') return await partnerGoRasidiTopup(req, env);
       if (path === '/api/partner/car' && req.method === 'POST') return await carPartner(req, env);
       if (path === '/api/partner/car/toggle' && req.method === 'POST') return await carPartnerToggle(req, env);
@@ -7439,6 +7798,21 @@ export default {
       if (path === '/api/partner/shop/requests' && req.method === 'POST') return await partnerShopRequests(req, env);
       if (path === '/api/partner/shop/requests/accept' && req.method === 'POST') return await partnerShopAccept(req, env);
       if (path === '/api/shop-request-photo' && req.method === 'GET') return await shopRequestPhoto(req, env, url);
+      // 🏪 المتجر الشخصي للبائع + 🧾 الكاشير وإدارة المخزون والطلبيات (لكل بائع: SHP-XXXX أو بائع رواق MKT-XXXX)
+      if (path === '/api/partner/store' && req.method === 'POST') return await partnerStore(req, env);
+      if (path === '/api/partner/store/product' && req.method === 'POST') return await partnerStoreProductSave(req, env);
+      if (path === '/api/partner/store/product/delete' && req.method === 'POST') return await partnerStoreProductDelete(req, env);
+      if (path === '/api/partner/pos/sale' && req.method === 'POST') return await partnerPosSale(req, env);
+      if (path === '/api/partner/store/order' && req.method === 'POST') return await partnerStoreOrder(req, env);
+      // 🎨 الشعار الشخصي + 🔑 تغيير كود الدخول + 📍 إلزامية الموقع (GPS)
+      if (path === '/api/partner/logo' && req.method === 'POST') return await partnerLogoUpload(req, env);
+      if (path === '/api/partner/change-code' && req.method === 'POST') return await partnerChangeCode(req, env);
+      if (path === '/api/partner/location' && req.method === 'POST') return await partnerLocationSave(req, env);
+      // 🏪 واجهة المتاجر العامة للزوار + المتجر الفردي + 🛒 كوموند الزائر
+      if (path === '/api/sellers' && req.method === 'GET') return await sellersPublic(req, env, url);
+      if (path === '/api/storefront' && req.method === 'GET') return await sellerStorefront(req, env, url);
+      if (path === '/api/storefront/order' && req.method === 'POST') return await storefrontOrder(req, env);
+      if (path === '/api/storefront-photo' && req.method === 'GET') return await storefrontPhoto(req, env, url);
       // 💼 محفظة التجار C.Go (يدخل صاحب المحل بكود SHP-XXXX أو CGO-XXXX)
       if (path === '/api/partner/cgo' && req.method === 'POST') return await cgoPartner(req, env);
       // 💰 مندوب «رصيد Go» والتحصيل الأسبوعي
