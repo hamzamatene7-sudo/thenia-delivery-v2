@@ -186,6 +186,8 @@ CREATE TABLE IF NOT EXISTS ps_bookings (
   console_id INTEGER REFERENCES ps_consoles(id) ON DELETE SET NULL,
   customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL,
   game TEXT, hours INTEGER NOT NULL DEFAULT 1, total INTEGER NOT NULL DEFAULT 0,
+  fulfillment TEXT NOT NULL DEFAULT 'in_place',  -- in_place = في المحل · home = توصيل للمنزل
+  address TEXT,                                  -- عنوان التوصيل للمنزل (إلزامي عند home)
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','done','cancelled')),
   created_at INTEGER NOT NULL
 );
@@ -1232,3 +1234,73 @@ CREATE TABLE IF NOT EXISTS cgo_ledger (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_cgo_ledger ON cgo_ledger(code, created_at);
+
+-- =====================================================================
+--  📰 18) أخبار ثنية الحد وإعلانات الوفيات والدفن (النشر بالكود الخاص)
+--  ناشرون معتمدون يُنشئهم المدير العام (كود NWS-XXXX) ينشرون:
+--   • 🕊️ إعلان وفاة: اسم الفقيد + وقت الدفن + موقع المقبرة GPS + مكان التعزية GPS + اسم الحيّ
+--   • 📢 خبر ومستجدات: صورة + نصّ الخبر
+--  تفاعل حيّ: 👁️ مشاهدات · ❤️ إعجاب · 💬 تعليقات (يحذف المسيء المدير العام) · 📤 مشاركة
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS news_publishers (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  code       TEXT    NOT NULL UNIQUE,             -- NWS-XXXX (كود الناشر المعتمد)
+  name       TEXT    NOT NULL,                    -- اسم الناشر
+  phone      TEXT,                                -- هاتفه
+  active     INTEGER NOT NULL DEFAULT 1,          -- 🟢 معتمد · ❄️ موقوف
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_news_publishers ON news_publishers(code, active);
+
+CREATE TABLE IF NOT EXISTS news_posts (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref                TEXT    NOT NULL UNIQUE,     -- PST-XXXX (مرجع المنشور)
+  kind               TEXT    NOT NULL DEFAULT 'news' CHECK (kind IN ('obituary','news')),
+  publisher_name     TEXT,                        -- اسم الناشر وقت النشر
+  publisher_code     TEXT,                        -- كود الناشر المعتمد NWS-XXXX
+  -- 🕊️ حقول إعلان الوفاة
+  deceased_name      TEXT,                        -- اسم الفقيد (رحمه الله)
+  burial_time        TEXT,                        -- وقت الدفن (بعد صلاة الفجر/الظهر/العصر/المغرب/العشاء)
+  burial_time_extra  TEXT,                        -- وقت إضافي اختياري (مثال: الساعة 15:30)
+  cemetery_lat       REAL, cemetery_lng REAL,     -- 📍 موقع المقبرة (GPS)
+  condolence_lat     REAL, condolence_lng REAL,   -- 🏠 موقع مكان التعزية (GPS)
+  neighborhood       TEXT,                        -- اسم الحيّ / الحومة (مكان التعزية)
+  -- 📢 حقول الخبر
+  title              TEXT,                        -- عنوان الخبر
+  body               TEXT,                        -- نصّ الخبر / كلمة التعزية
+  image_file_id      TEXT,                        -- صورة (Telegram file_id)
+  status             TEXT    NOT NULL DEFAULT 'published' CHECK (status IN ('published','hidden')),
+  views              INTEGER NOT NULL DEFAULT 0,  -- 👁️ عدّاد المشاهدات الحيّ
+  created_at         INTEGER NOT NULL,
+  updated_at         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_news_posts ON news_posts(status, kind, created_at);
+
+CREATE TABLE IF NOT EXISTS news_likes (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_id    INTEGER NOT NULL,                    -- news_posts.id
+  ip         TEXT    NOT NULL,                    -- بصمة المزوّد (لمنع التكرار بلا تسجيل دخول)
+  created_at INTEGER NOT NULL,
+  UNIQUE (post_id, ip)
+);
+CREATE INDEX IF NOT EXISTS idx_news_likes ON news_likes(post_id);
+
+CREATE TABLE IF NOT EXISTS news_comments (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_id    INTEGER NOT NULL,                    -- news_posts.id
+  name       TEXT    NOT NULL,                    -- اسم المعلّق
+  text       TEXT    NOT NULL,                    -- التعزية/الدعاء أو النقاش
+  status     TEXT    NOT NULL DEFAULT 'visible' CHECK (status IN ('visible','deleted')),
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_news_comments ON news_comments(post_id, status);
+
+-- =====================================================================
+--  👁️ 19) عدّاد الزوار الحيّ (Page Views) — يُسجَّل كل دخول لصفحة HTML تلقائياً
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS page_views (
+  day        TEXT    PRIMARY KEY,                 -- YYYY-MM-DD بتوقيت الجزائر
+  views      INTEGER NOT NULL DEFAULT 0,          -- عدد زيارات اليوم
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_page_views ON page_views(day);

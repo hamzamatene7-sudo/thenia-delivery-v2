@@ -1036,20 +1036,24 @@ async function psBook(req, env) {
   await blockGuard(env, phone); // 🚫 فحص الحظر الشامل قبل قبول حجز البلاي ستيشن
   const hours = Math.min(6, Math.max(1, Math.floor(num(b.hours, 1))));
   const game = String(b.game || '').trim().slice(0, 60) || null;
+  // 🚚 خيار التوصيل: داخل المقر (افتراضي) أو التوصيل للمنزل + العنوان
+  const fulfillment = b.fulfillment === 'home' ? 'home' : 'in_place';
+  const address = fulfillment === 'home' ? String(b.address || '').trim().slice(0, 200) : null;
+  if (fulfillment === 'home' && address.length < 4) throw bad('اكتب عنوان التوصيل للمنزل');
   const c = await env.DB.prepare('SELECT * FROM ps_consoles WHERE id=? AND status=\'available\'').bind(Number(b.console_id)).first();
   if (!c) throw bad('اختر جهازاً متوفراً', 409);
   const total = c.price_hour * hours;
   const ref = REF.ps();
   const r = await env.DB.prepare(
-    `INSERT INTO ps_bookings(ref,console_id,customer_name,customer_phone,game,hours,total,created_at) VALUES(?,?,?,?,?,?,?,?)`)
-    .bind(ref, c.id, name, phone, game, hours, total, now()).run();
+    `INSERT INTO ps_bookings(ref,console_id,customer_name,customer_phone,game,hours,total,fulfillment,address,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`)
+    .bind(ref, c.id, name, phone, game, hours, total, fulfillment, address, now()).run();
   await env.DB.prepare(`UPDATE ps_consoles SET status='busy' WHERE id=?`).bind(c.id).run();
   if (await tgConfigured(env)) {
-    await botSend(env, 'ps', `🎮 <b>حجز بلاي ستيشن ${esc(ref)}</b>\n🕹 الجهاز: ${esc(c.label)}\n👤 ${esc(name)} — ${intl(phone)}\n⏱ ${hours} سا — 💰 ${money(total)}${game ? '\n🎮 اللعبة: ' + esc(game) : ''}`);
+    await botSend(env, 'ps', `🎮 <b>حجز بلاي ستيشن ${esc(ref)}</b>\n🕹 الجهاز: ${esc(c.label)}\n👤 ${esc(name)} — ${intl(phone)}\n⏱ ${hours} سا — 💰 ${money(total)}${fulfillment === 'home' ? '\n🚚 التوصيل للمنزل: ' + esc(address) : '\n🏠 الاستلام في المقر'}${game ? '\n🎮 اللعبة: ' + esc(game) : ''}`);
   }
   return json({
-    ok: true, ref, total, hours, console: c.label, game,
-    receipt: { ref, name, phone, device: c.label, hours, total, game, serial: 'MTN-PS-' + r.meta.last_row_id, created_at: now() }
+    ok: true, ref, total, hours, console: c.label, game, fulfillment, address,
+    receipt: { ref, name, phone, device: c.label, hours, total, game, fulfillment, address, serial: 'MTN-PS-' + r.meta.last_row_id, created_at: now() }
   }, 201);
 }
 
@@ -1125,6 +1129,7 @@ function publicPropView(p) {
   return {
     id: p.id, ref: p.ref, kind: p.kind, kind_ar: PROP_KIND[p.kind] || p.kind,
     title: p.title, details: p.details, location_label: p.location_label,
+    hood: p.hood || null,                         // 🏘️ الحي (للفلترة في estate.html)
     area_m2: p.area_m2, rooms: p.rooms, floor: p.floor, front_m: p.front_m,
     amenity_keys: JSON_ARR(p.amenities), amenities: JSON_ARR(p.amenities).map(k => AMENITY_AR[k] || k),
     images: JSON_ARR(p.images), images_out: JSON_ARR(p.images_out),
@@ -1202,7 +1207,20 @@ async function propPublic(env) {
     `SELECT id,ref,kind,title,details,location_label,area_m2,rooms,floor,front_m,amenities,images,images_out,map_lat,map_lng,map_url,
             car_model,car_year,fuel,ac,mileage_mode,km_per_day,min_age,min_license_years,caution_dzd,available,return_at,price,price_on_talk,created_at
      FROM properties WHERE active=1 AND status='approved' ORDER BY id DESC LIMIT 200`).all()).results || [];
-  return json({ km_extra_price: num(S.km_extra_price, 0), properties: rows.map(publicPropView) });
+  // 🏘️ تحديد الحي لكل عقار (فلترة حسب الحيّ): أولاً مطابقة نص الموقع/العنوان، ثم أقرب حيّ بالإحداثيات
+  const hoods = (await loadHoods(env)).filter(h => h.lat != null && h.lng != null);
+  const hoodName = p => {
+    const txt = ((p.location_label || '') + ' ' + (p.title || ''));
+    for (const h of hoods) if (h.name && txt.includes(h.name)) return h.name;
+    if (p.map_lat != null && p.map_lng != null) {
+      let best = null, bd = Infinity;
+      for (const h of hoods) { const d = km({ lat: p.map_lat, lng: p.map_lng }, { lat: h.lat, lng: h.lng }, S); if (d < bd) { bd = d; best = h.name; } }
+      return best;
+    }
+    return null;
+  };
+  const props = rows.map(r => publicPropView({ ...r, hood: hoodName(r) }));
+  return json({ km_extra_price: num(S.km_extra_price, 0), hoods: hoods.map(h => h.name), properties: props });
 }
 
 // زبون يطلب عرضاً محدّداً — يُرسل للإدارة فقط، ورقمه لا يُكشف للمالك إطلاقاً
@@ -4380,6 +4398,13 @@ async function adminRoutes(req, env, url, path) {
   // ---- 📒 سجل الديون والمستحقات (شحال نسال لكل محل وحساب) + ✅ تأكيد التسديد
   if (path === '/api/admin/debts' && method === 'GET') return adminDebts(env);
   if (path === '/api/admin/debt/settle' && method === 'POST') return adminDebtSettle(req, env);
+  // ---- 👁️ عدّاد الزوار الحيّ (Page Views)
+  if (path === '/api/admin/views' && method === 'GET') return adminViews(env);
+  // ---- 📰 أخبار ثنية الحد وإعلانات الوفيات (النشر بالكود الخاص + الإشراف)
+  if (path === '/api/admin/news' && method === 'GET') return adminNews(env);
+  if (path === '/api/admin/news/publisher' && method === 'POST') return adminNewsPublisher(req, env);
+  if (path === '/api/admin/news/moderate' && method === 'POST') return adminNewsModerate(req, env);
+  if (path === '/api/admin/news/comment' && method === 'POST') return adminNewsComment(req, env);
   throw bad('مسار غير موجود', 404);
 }
 
@@ -6990,10 +7015,227 @@ async function adminCgoAdjust(req, env) {
   return json({ ok: true, code: w.code, balance_dzd: bal, sub_plan: subPlan, sub_expires_at: subExpires });
 }
 
+// =====================================================================
+//  📰 أخبار ثنية الحد وإعلانات الوفيات والدفن  +  👁️ عدّاد الزوار (Page Views)
+// =====================================================================
+const NEWS_KIND = { obituary: '🕊️ إعلان وفاة', news: '📢 خبر ومستجدات' };
+const NEWS_CODE = /^NWS-[0-9A-F]{4}$/;                       // كود الناشر المعتمد (يُنشئه المدير العام)
+const BURIAL_TIMES = ['بعد صلاة الفجر', 'بعد صلاة الظهر', 'بعد صلاة العصر', 'بعد صلاة المغرب', 'بعد صلاة العشاء'];
+const newsCode = () => 'NWS-' + randHex(2).toUpperCase();
+const newsPostRef = () => 'PST-' + randHex(4).toUpperCase();
+const numOrNull = v => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+
+// 👁️ العدّاد الحيّ: يُسجَّل كل دخول لصفحة HTML تلقائياً (بلا ملفات الأصول)
+async function recordPageView(env, path) {
+  try {
+    const day = algiers(now()).date;
+    await env.DB.prepare(
+      `INSERT INTO page_views(day,views,updated_at) VALUES(?,1,?)
+       ON CONFLICT(day) DO UPDATE SET views=views+1, updated_at=excluded.updated_at`).bind(day, now()).run();
+  } catch (e) { /* الجدول غير مهيّأ بعد */ }
+}
+async function adminViews(env) {
+  const t = now(), today = algiers(t).date;
+  const row = await env.DB.prepare('SELECT views FROM page_views WHERE day=?').bind(today).first();
+  const tot = await env.DB.prepare('SELECT COALESCE(SUM(views),0) AS n FROM page_views').first();
+  const days = (await env.DB.prepare('SELECT day,views FROM page_views ORDER BY day DESC LIMIT 7').all()).results || [];
+  return json({ ok: true, date: today, today: row ? row.views : 0, total: tot ? tot.n : 0, days });
+}
+
+// عرض عام لمنشور (أخبار/وفيات) — بلا أي بيانات خاصة
+function publicNewsView(p, liked, commentsCount) {
+  return {
+    id: p.id, ref: p.ref, kind: p.kind, kind_ar: NEWS_KIND[p.kind] || p.kind,
+    deceased_name: p.deceased_name || null,
+    burial_time: p.burial_time || null, burial_time_extra: p.burial_time_extra || null,
+    cemetery: (p.cemetery_lat != null && p.cemetery_lng != null) ? { lat: p.cemetery_lat, lng: p.cemetery_lng } : null,
+    condolence: (p.condolence_lat != null && p.condolence_lng != null) ? { lat: p.condolence_lat, lng: p.condolence_lng } : null,
+    neighborhood: p.neighborhood || null,
+    publisher: p.publisher_name || null,
+    title: p.title || null, body: p.body || null,
+    has_image: !!p.image_file_id, image_fid: p.image_file_id || null,
+    views: p.views || 0, likes: p.likes_count || 0, liked: !!liked,
+    comments_count: commentsCount == null ? (p.comments_count || 0) : commentsCount,
+    created_at: p.created_at
+  };
+}
+
+// 📰 القائمة العامة (يُمكن تصفيتها بالنوع: obituary | news)
+async function newsPublic(req, env, url) {
+  const kind = url.searchParams.get('kind');
+  const where = kind === 'obituary' || kind === 'news' ? `AND n.kind='${kind}'` : '';
+  const posts = (await env.DB.prepare(
+    `SELECT n.*,
+       (SELECT COUNT(*) FROM news_likes l WHERE l.post_id=n.id) AS likes_count,
+       (SELECT COUNT(*) FROM news_comments c WHERE c.post_id=n.id AND c.status='visible') AS comments_count
+     FROM news_posts n WHERE n.status='published' ${where} ORDER BY n.id DESC LIMIT 60`).all()).results || [];
+  const liked = (await env.DB.prepare('SELECT post_id FROM news_likes WHERE ip=?').bind(ipOf(req)).all()).results || [];
+  const likedSet = new Set(liked.map(x => x.post_id));
+  return json({ ok: true, posts: posts.map(p => publicNewsView(p, likedSet.has(p.id))), burial_times: BURIAL_TIMES });
+}
+
+// 📰 منشور واحد + تعليقاته + زيادة العدّاد (المشاهدات) تلقائياً
+async function newsOne(req, env, url) {
+  const id = Number(url.searchParams.get('id'));
+  const p = await env.DB.prepare(`SELECT * FROM news_posts WHERE id=? AND status='published'`).bind(id).first();
+  if (!p) throw bad('المنشور غير موجود', 404);
+  await env.DB.prepare('UPDATE news_posts SET views=views+1 WHERE id=?').bind(id).run();
+  p.views = (p.views || 0) + 1;
+  const comments = (await env.DB.prepare(
+    `SELECT id,name,text,created_at FROM news_comments WHERE post_id=? AND status='visible' ORDER BY id DESC LIMIT 200`).bind(id).all()).results || [];
+  const likes = (await env.DB.prepare('SELECT COUNT(*) AS n FROM news_likes WHERE post_id=?').bind(id).first()).n;
+  const liked = await env.DB.prepare('SELECT 1 AS x FROM news_likes WHERE post_id=? AND ip=?').bind(id, ipOf(req)).first();
+  const v = publicNewsView({ ...p, likes_count: likes }, liked, comments.length);
+  return json({ ok: true, post: v, comments });
+}
+
+// ❤️ إعجاب/إلغاء إعجاب (قلب) — مزوّد بعدّاد الإعجابات الحيّ
+async function newsLike(req, env) {
+  if (!(await limit(env, 'nlk:' + ipOf(req), 120, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id);
+  const p = await env.DB.prepare(`SELECT id FROM news_posts WHERE id=? AND status='published'`).bind(id).first();
+  if (!p) throw bad('المنشور غير موجود', 404);
+  const ip = ipOf(req);
+  const has = await env.DB.prepare('SELECT 1 AS x FROM news_likes WHERE post_id=? AND ip=?').bind(id, ip).first();
+  if (has) await env.DB.prepare('DELETE FROM news_likes WHERE post_id=? AND ip=?').bind(id, ip).run();
+  else await env.DB.prepare('INSERT INTO news_likes(post_id,ip,created_at) VALUES(?,?,?)').bind(id, ip, now()).run();
+  const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM news_likes WHERE post_id=?').bind(id).first()).n;
+  return json({ ok: true, likes: n, liked: !has });
+}
+
+// 💬 تعليق (تعزية/دعاء في الوفيات أو نقاش في الأخبار)
+async function newsComment(req, env) {
+  if (!(await limit(env, 'ncm:' + ipOf(req), 20, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id), name = String(b.name || '').trim().slice(0, 60), text = String(b.text || '').trim().slice(0, 500);
+  if (name.length < 2) throw bad('اكتب اسمك');
+  if (text.length < 2) throw bad('اكتب تعليقك');
+  const p = await env.DB.prepare(`SELECT id FROM news_posts WHERE id=? AND status='published'`).bind(id).first();
+  if (!p) throw bad('المنشور غير موجود', 404);
+  await env.DB.prepare('INSERT INTO news_comments(post_id,name,text,status,created_at) VALUES(?,?,?,?,?)').bind(id, name, text, 'visible', now()).run();
+  return json({ ok: true });
+}
+
+// ✍️ النشر بالكود الخاص: ناشر معتمد (NWS-XXXX) ينشر إعلان وفاة أو خبراً
+async function newsPublish(req, env) {
+  if (!(await limit(env, 'npb:' + ipOf(req), 8, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, file = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'img' || k === 'image') && v && v.size) file = v;
+    }
+  } else b = await req.json().catch(() => ({}));
+  const code = String(b.code || '').trim().toUpperCase();
+  if (!NEWS_CODE.test(code)) throw bad('كود الناشر غير صالح (الشكل NWS-XXXX)');
+  const pub = await env.DB.prepare('SELECT * FROM news_publishers WHERE code=? AND active=1').bind(code).first();
+  if (!pub) throw bad('كود الناشر غير معتمد — تواصل مع إدارة Theniet Go', 403);
+  const kind = b.kind === 'obituary' ? 'obituary' : 'news';
+  const image_file_id = file ? await uploadToTg(env, file, 'news.jpg') : null;
+  const title = String(b.title || '').trim().slice(0, 120) || null;
+  const body = String(b.body || '').trim().slice(0, 2000) || null;
+  const ref = newsPostRef();
+  if (kind === 'obituary') {
+    const deceased = String(b.deceased_name || '').trim().slice(0, 60);
+    if (deceased.length < 2) throw bad('اكتب اسم الفقيد (رحمه الله)');
+    const burial = String(b.burial_time || '').trim().slice(0, 40);
+    if (!burial) throw bad('اختر وقت الدفن');
+    const extra = String(b.burial_time_extra || '').trim().slice(0, 40) || null;
+    const cemLat = numOrNull(b.cemetery_lat), cemLng = numOrNull(b.cemetery_lng);
+    const condLat = numOrNull(b.condolence_lat), condLng = numOrNull(b.condolence_lng);
+    const hood = String(b.neighborhood || '').trim().slice(0, 60) || null;
+    await env.DB.prepare(
+      `INSERT INTO news_posts(ref,kind,publisher_name,publisher_code,deceased_name,burial_time,burial_time_extra,
+         cemetery_lat,cemetery_lng,condolence_lat,condolence_lng,neighborhood,title,body,image_file_id,status,views,created_at,updated_at)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)`
+    ).bind(ref, kind, pub.name, code, deceased, burial, extra, cemLat, cemLng, condLat, condLng, hood, title, body, image_file_id, 'published', now(), now()).run();
+    try { await botSend(env, 'admin', `🕊️ <b>إعلان وفاة جديد</b> (${esc(pub.name)})\n${esc(deceased)} رحمه الله\n⏱ وقت الدفن: ${esc(burial)}${extra ? ' — ' + esc(extra) : ''}${hood ? '\n🏠 التعزية: ' + esc(hood) : ''}\n🆔 ${esc(ref)}`); } catch { }
+    return json({ ok: true, ref, kind }, 201);
+  }
+  if (!body && !image_file_id) throw bad('اكتب نصّ الخبر أو أرفق صورة');
+  await env.DB.prepare(
+    `INSERT INTO news_posts(ref,kind,publisher_name,publisher_code,title,body,image_file_id,status,views,created_at,updated_at)
+     VALUES(?,?,?,?,?,?,?,?,0,?,?)`
+  ).bind(ref, kind, pub.name, code, title, body, image_file_id, 'published', now(), now()).run();
+  try { await botSend(env, 'admin', `📢 <b>خبر جديد</b> (${esc(pub.name)})\n${esc(title || (body || '').slice(0, 60))}\n🆔 ${esc(ref)}`); } catch { }
+  return json({ ok: true, ref, kind }, 201);
+}
+
+// 🖼️ خدمة صورة منشور (من مخزن تيليغرام) — فقط صور المنشورات المنشورة
+async function newsPhoto(req, env, url) {
+  if (!(await limit(env, 'nph:' + ipOf(req), 300, 300))) throw bad('محاولات كثيرة', 429);
+  const fid = String(url.searchParams.get('fid') || '');
+  if (!fid || fid.length > 400) throw bad('لا توجد صورة', 404);
+  const own = await env.DB.prepare('SELECT 1 AS x FROM news_posts WHERE image_file_id=? LIMIT 1').bind(fid).first();
+  if (!own) throw bad('لا توجد صورة', 404);
+  const f = await tg(env, 'getFile', { file_id: fid });
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+  if (!r.ok) throw bad('تعذر جلب الصورة', 502);
+  return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(f.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=3600', ...CORS } });
+}
+
+// 🛡️ لوحة الإدارة: كل المنشورات + الناشرون + التعليقات
+async function adminNews(env) {
+  const posts = (await env.DB.prepare(
+    `SELECT n.*,
+       (SELECT COUNT(*) FROM news_likes l WHERE l.post_id=n.id) AS likes_count,
+       (SELECT COUNT(*) FROM news_comments c WHERE c.post_id=n.id AND c.status='visible') AS comments_count
+     FROM news_posts n ORDER BY n.id DESC LIMIT 200`).all()).results || [];
+  const publishers = (await env.DB.prepare('SELECT * FROM news_publishers ORDER BY id DESC LIMIT 200').all()).results || [];
+  const comments = (await env.DB.prepare(
+    `SELECT c.*, n.ref AS post_ref FROM news_comments c LEFT JOIN news_posts n ON n.id=c.post_id
+     WHERE c.status='visible' ORDER BY c.id DESC LIMIT 120`).all()).results || [];
+  return json({ ok: true, posts, publishers, comments, kinds: NEWS_KIND, burial_times: BURIAL_TIMES });
+}
+// 🛡️ إنشاء/تجمد/حذف ناشر معتمد — يُرسل الكود للمدير العام لينسخه ويسلّمه للناشر
+async function adminNewsPublisher(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (b.id && b.action) {
+    const id = Number(b.id);
+    if (b.action === 'toggle') { await env.DB.prepare('UPDATE news_publishers SET active=CASE WHEN active=1 THEN 0 ELSE 1 END WHERE id=?').bind(id).run(); return json({ ok: true }); }
+    if (b.action === 'delete') { await env.DB.prepare('DELETE FROM news_publishers WHERE id=?').bind(id).run(); return json({ ok: true }); }
+    throw bad('إجراء غير معروف');
+  }
+  const name = String(b.name || '').trim().slice(0, 60);
+  const phone = normPhone(b.phone);
+  if (name.length < 2 || !phone) throw bad('اكتب اسم الناشر ورقم هاتفه');
+  const code = newsCode();
+  const r = await env.DB.prepare('INSERT INTO news_publishers(code,name,phone,active,created_at) VALUES(?,?,?,1,?)').bind(code, name, phone, now()).run();
+  return json({ ok: true, id: r.meta.last_row_id, code, name, phone });
+}
+// 🛡️ تعديل حالة المنشور (إخفاء/نشر/حذف)
+async function adminNewsModerate(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id);
+  if (!id) throw bad('حدّد المنشور');
+  if (b.action === 'hide') { await env.DB.prepare("UPDATE news_posts SET status='hidden', updated_at=? WHERE id=?").bind(now(), id).run(); return json({ ok: true, status: 'hidden' }); }
+  if (b.action === 'publish') { await env.DB.prepare("UPDATE news_posts SET status='published', updated_at=? WHERE id=?").bind(now(), id).run(); return json({ ok: true, status: 'published' }); }
+  if (b.action === 'delete') {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM news_comments WHERE post_id=?').bind(id),
+      env.DB.prepare('DELETE FROM news_likes WHERE post_id=?').bind(id),
+      env.DB.prepare('DELETE FROM news_posts WHERE id=?').bind(id)
+    ]);
+    return json({ ok: true, deleted: true });
+  }
+  throw bad('إجراء غير معروف');
+}
+// 🛡️ حذف أي تعليق مسيء (من المدير العام)
+async function adminNewsComment(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id);
+  if (!id) throw bad('حدّد التعليق');
+  if (b.action === 'delete') { await env.DB.prepare("UPDATE news_comments SET status='deleted' WHERE id=?").bind(id).run(); return json({ ok: true }); }
+  throw bad('إجراء غير معروف');
+}
+
 const PAGES = {
   '/': '/index.html', '/track': '/track.html', '/admin': '/admin.html', '/order': '/order.html', '/driver': '/driver.html',
   '/ps': '/ps.html', '/vtc': '/vtc.html', '/estate': '/estate.html', '/go': '/go.html', '/partner': '/partner.html',
-  '/market': '/market.html', '/shops': '/shops.html'
+  '/market': '/market.html', '/shops': '/shops.html', '/news': '/news.html'
 };
 
 export default {
@@ -7096,6 +7338,13 @@ export default {
         if (path === '/api/photo-medad' && req.method === 'GET') return await medadPhoto(req, env, url);
         if (path === '/api/night-pools' && req.method === 'GET') return await nightPoolsPublic(env);
         { const nm = path.match(/^\/api\/night-pools\/(\d+)\/book$/); if (nm && req.method === 'POST') return await bookNightPool(req, env, Number(nm[1])); }
+        // 📰 أخبار ثنية الحد وإعلانات الوفيات والدفن (تفاعل حيّ: مشاهدات/إعجاب/تعليق/مشاركة)
+        if (path === '/api/news' && req.method === 'GET') return await newsPublic(req, env, url);
+        if (path === '/api/news/post' && req.method === 'GET') return await newsOne(req, env, url);
+        if (path === '/api/news/like' && req.method === 'POST') return await newsLike(req, env);
+        if (path === '/api/news/comment' && req.method === 'POST') return await newsComment(req, env);
+        if (path === '/api/news/publish' && req.method === 'POST') return await newsPublish(req, env);
+        if (path === '/api/news-photo' && req.method === 'GET') return await newsPhoto(req, env, url);
       if (path === '/api/partner/topup' && req.method === 'POST') return await partnerGoRasidiTopup(req, env);
       if (path === '/api/partner/car' && req.method === 'POST') return await carPartner(req, env);
       if (path === '/api/partner/car/toggle' && req.method === 'POST') return await carPartnerToggle(req, env);
@@ -7184,6 +7433,10 @@ export default {
 
     
       // الواجهة الثابتة
+      // 👁️ عدّاد الزوار الحيّ: يُسجَّل كل دخول لصفحة HTML تلقائياً (بلا ملفات الأصول)
+      if (req.method === 'GET' && !path.startsWith('/api/') && (req.headers.get('accept') || '').includes('text/html')) {
+        ctx.waitUntil(recordPageView(env, path));
+      }
       const target = PAGES[path] ? new URL(PAGES[path], url) : url;
       return await env.ASSETS.fetch(new Request(target, req));
     } catch (e) {
