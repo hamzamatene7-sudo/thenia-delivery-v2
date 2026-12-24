@@ -172,7 +172,7 @@ $('hcancel').onclick = hoodReset;
 function ensureHmap() {
   if (hmap) return;
   hmap = L.map('hmap').setView([35.8667, 2.0167], 14);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(hmap);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 19 }).addTo(hmap);
   hmap.on('click', e => setHpt(e.latlng.lat, e.latlng.lng));
 }
 function setHpt(lat, lng) { $('hlat').value = lat.toFixed(6); $('hlng').value = lng.toFixed(6); if (hmark) hmark.setLatLng([lat, lng]); else hmark = L.marker([lat, lng]).addTo(hmap); }
@@ -416,7 +416,7 @@ $('apMileage').onchange = apSyncMileage;
 function apEnsureMap() {
   if (apMap) return;
   apMap = L.map('apMap').setView([35.8667, 2.0167], 14);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(apMap);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 19 }).addTo(apMap);
   apMap.on('click', e => apSetPt(e.latlng.lat, e.latlng.lng));
 }
 function apSetPt(lat, lng) { $('apLat').value = Number(lat).toFixed(6); $('apLng').value = Number(lng).toFixed(6); if (apMark) apMark.setLatLng([lat, lng]); else apMark = L.marker([lat, lng], { draggable: true }).addTo(apMap); }

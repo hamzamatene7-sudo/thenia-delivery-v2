@@ -101,7 +101,7 @@ function draw(o) {
   const pts = [o.pickup, o.drop].filter(Boolean);
   if (pts.length || o.driver_loc) {
     $('mapCard').classList.remove('hide');
-    if (!tmap) { tmap = L.map('tmap'); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(tmap); }
+    if (!tmap) { tmap = L.map('tmap'); L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 19 }).addTo(tmap); }
     if (tlayer) tmap.removeLayer(tlayer);
     tlayer = L.featureGroup(pts.map((p, i) => L.marker([p.lat, p.lng]).bindTooltip(pts.length === 2 ? (i === 0 ? '1 — الاستلام' : '2 — التسليم') : 'موقعك'))).addTo(tmap);
     if (o.driver_loc) {
