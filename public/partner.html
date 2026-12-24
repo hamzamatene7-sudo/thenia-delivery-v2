@@ -6,7 +6,8 @@
   <title>نقطة شحن go rasidi — Theniet Go</title>
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0a0f0d">
-  <link rel="apple-touch-icon" href="/icons/icon.svg">
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1265,7 +1266,7 @@
 
     function storeDefaultLogo() {
       const im = document.createElement('img');
-      im.className = 'st-logo-def'; im.src = '/icons/icon.svg'; im.alt = 'Theniet Go';
+      im.className = 'st-logo-def'; im.src = '/logo.png'; im.alt = 'Theniet Go';
       im.onerror = () => { const w = stEl('div', 'width:64px;height:64px;flex:0 0 auto;border-radius:14px;border:1px solid #253044;background:linear-gradient(160deg,#16221c,#0a0f0d);display:flex;align-items:center;justify-content:center;font-size:30px'); w.textContent = '🏪'; im.replaceWith(w); };
       return im;
     }

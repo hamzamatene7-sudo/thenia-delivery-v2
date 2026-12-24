@@ -5,8 +5,8 @@
    - عند انقطاع الإنترنت: نُقدّم نسخة مخزّنة، أو صفحة البداية كبديل.
    - لا نتدخّل في مسارات الـ API (/api/...) ولا في الموارد الخارجية.
    ===================================================================== */
-const CACHE = 'thenia-go-shell-v2';
-const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/icons/icon.svg'];
+const CACHE = 'thenia-go-shell-v3';
+const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/logo.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

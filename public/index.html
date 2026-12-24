@@ -6,7 +6,8 @@
 <title>Theniet Go — خدمات إلكترونية ثنية الحد</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0a0f0d">
-<link rel="apple-touch-icon" href="/icons/icon.svg">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <!-- 📲 تسجيل الـ Service Worker (يدعم تثبيت PWA والعمل دون اتصال) -->
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
 <meta name="mobile-web-app-capable" content="yes">
@@ -60,6 +61,36 @@
   .thi-guide-steps li { display: flex; align-items: flex-start; gap: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(212,175,55,.22); border-radius: 14px; padding: 11px 12px; color: var(--txt); font-size: 13px; line-height: 1.7; }
   .thi-guide-steps .n { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, var(--gold2), #b8912a); color: #161206; font-weight: 900; display: flex; align-items: center; justify-content: center; font-size: 13px; }
   .thi-guide-ok { width: 100%; margin-top: 16px; border: 0; border-radius: 14px; padding: 13px; font-family: inherit; font-size: 15px; font-weight: 900; color: #161206; background: linear-gradient(135deg, var(--gold2), var(--gold)); cursor: pointer; }
+  /* 📥 زرّ تحميل التطبيق الرسمي على أندرويد (بارز ذهبي متوهّج) + زرّ آيفون الصغير */
+  .pwa-btn.dload { border: 0; background: linear-gradient(135deg, var(--gold2), var(--gold)); color: #161206; box-shadow: 0 8px 26px rgba(212,175,55,.4); }
+  .pwa-btn.dload .pwa-txt { color: #161206; }
+  .pwa-btn.dload .pwa-txt small { color: #4a3c0c; }
+  .pwa-ios-btn { margin-top: 8px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--line); border-radius: 14px; padding: 10px; background: rgba(255,255,255,.04); color: var(--gold2); font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; }
+  .pwa-ios-btn:active { transform: scale(.99); }
+  /* 🎉 نافذة الترحيب والتحميل الذكية (Smart 10s Welcome Modal) */
+  .thw-ov { position: fixed; inset: 0; z-index: 2147483400; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(3,6,5,.82); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); opacity: 0; transition: opacity .35s ease; direction: rtl; font-family: inherit; }
+  .thw-ov.show { opacity: 1; }
+  .thw-card { position: relative; width: 100%; max-width: 380px; max-height: 92vh; overflow: auto; background: linear-gradient(165deg, #16261e, #080d0a 70%); border: 1px solid rgba(212,175,55,.55); border-radius: 24px; padding: 22px 18px 18px; box-shadow: 0 26px 70px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.03); transform: translateY(16px) scale(.96); transition: transform .35s cubic-bezier(.2,.8,.2,1); text-align: center; }
+  .thw-ov.show .thw-card { transform: translateY(0) scale(1); }
+  .thw-x { position: absolute; top: 12px; left: 12px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(212,175,55,.45); background: rgba(255,255,255,.06); color: var(--gold2); font-size: 17px; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1; padding: 0; }
+  .thw-logo { width: 96px; height: 96px; border-radius: 22px; margin: 4px auto 10px; display: block; box-shadow: 0 10px 30px rgba(212,175,55,.3); border: 1px solid rgba(212,175,55,.4); }
+  .thw-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 800; color: #ffe9a8; background: rgba(212,175,55,.14); border: 1px solid rgba(212,175,55,.45); border-radius: 999px; padding: 6px 12px; animation: thwPulse 1.7s ease-in-out infinite; }
+  @keyframes thwPulse { 0%,100%{ box-shadow: 0 0 0 0 rgba(212,175,55,.45); } 50%{ box-shadow: 0 0 0 8px rgba(212,175,55,0); } }
+  .thw-h { margin: 12px 2px 4px; font-size: 18px; font-weight: 900; color: var(--gold2); line-height: 1.5; }
+  .thw-sub { margin: 0 0 12px; font-size: 12.5px; color: var(--mut); line-height: 1.7; }
+  .thw-bar { height: 4px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; margin: 0 0 12px; }
+  .thw-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold2), var(--gold)); border-radius: 999px; transition: width 10s linear; }
+  .thw-slides { position: relative; min-height: 92px; display: flex; align-items: center; justify-content: center; }
+  .thw-slide { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; opacity: 0; transform: translateY(8px); transition: opacity .4s ease, transform .4s ease; padding: 8px; }
+  .thw-slide.on { opacity: 1; transform: translateY(0); }
+  .thw-slide .ico { font-size: 34px; line-height: 1; }
+  .thw-slide .tx { font-size: 13.5px; font-weight: 800; color: #eef2f8; line-height: 1.6; }
+  .thw-dots { display: flex; gap: 6px; justify-content: center; margin: 10px 0 14px; }
+  .thw-dots span { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.22); transition: background .3s, transform .3s; }
+  .thw-dots span.on { background: var(--gold2); transform: scale(1.25); }
+  .thw-dl { width: 100%; border: 0; border-radius: 16px; padding: 15px; font-family: inherit; font-size: 16px; font-weight: 900; color: #161206; background: linear-gradient(135deg, var(--gold2), var(--gold)); box-shadow: 0 10px 30px rgba(212,175,55,.42); cursor: pointer; animation: thwGlow 2.2s ease-in-out infinite; }
+  @keyframes thwGlow { 0%,100%{ box-shadow: 0 10px 30px rgba(212,175,55,.35); } 50%{ box-shadow: 0 12px 40px rgba(212,175,55,.7); } }
+  .thw-skip { display: block; width: 100%; margin-top: 9px; background: none; border: 0; color: var(--mut); font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; text-decoration: underline; }
   /* 🔍 ضمان ظهور قسم «مالقيتش حاجتك؟ كوموندي ونجيبوهالك!» دائماً أسفل مربّعات الخدمات */
   .find-sec { display: block !important; opacity: 1 !important; visibility: visible !important; }
   /* عناوين الأقسام */
@@ -477,11 +508,14 @@
 </header>
 
 <main>
-  <!-- 📲 زرّ تثبيت المنصة الذكي على الهاتف — يكتشف نوع الهاتف (أندرويد/آيفون) ويختفي إذا كان مثبّتاً -->
+  <!-- 📥 زرّ تحميل تطبيقنا الرسمي على أندرويد + تثبيت سريع لآيفون -->
   <section class="pwa-install" id="pwaInstall">
-    <button class="pwa-btn" type="button" id="pwaInstallBtn" onclick="installThenietGoApp()">
-      <span class="pwa-ico">📲</span>
-      <span class="pwa-txt">ثبّت منصة <b>Theniet Go</b> على هاتفك<small>استعملها كتطبيق حقيقي مباشرة من شاشتك — أسرع وأقرب لخدمات ثنية الحد</small></span>
+    <button class="pwa-btn dload" type="button" id="pwaDownloadBtn" onclick="downloadThenietGoApk()">
+      <span class="pwa-ico">📥</span>
+      <span class="pwa-txt">حمّل تطبيقنا على أندرويد<small>تطبيق Theniet Go الرسمي (APK) — مجاناً وبضغطة واحدة لكل خدمات ثنية الحد</small></span>
+    </button>
+    <button class="pwa-ios-btn" type="button" id="pwaIosBtn" onclick="installThenietGoApp()">
+      <span>📲</span> تثبيت سريع على آيفون (iOS)
     </button>
   </section>
 
@@ -1871,14 +1905,24 @@ window.installThenietGoApp = function () {
   // ج) احتياطي مضمون داخل الصفحة: نافذة إرشادية أنيقة (آيفون/متصفح مدمج/بلا شروط PWA)
   thInstallGuideModal();
 };
+// 📥 زرّ تحميل التطبيق الرسمي على أندرويد — يُسجّل التحميل في لوحة الإدارة ثم يُحمّل /ThenietGo.apk مباشرة
+window.downloadThenietGoApk = function () {
+  try { if (window.thPingInstall) window.thPingInstall(); } catch (e) { }
+  try {
+    var a = document.createElement('a');
+    a.href = '/ThenietGo.apk'; a.download = 'ThenietGo.apk'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+  } catch (e) { window.location.href = '/ThenietGo.apk'; }
+};
 (function () {
   var box = document.getElementById('pwaInstall');
-  var btn = document.getElementById('pwaInstallBtn');
-  if (!box || !btn) return;
+  if (!box) return;
   var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   if (standalone) { box.classList.add('hide'); return; }
-  // ربط إضافي احتياطي (الزرّ مربوط أصلاً عبر onclick="installThenietGoApp()" — والحماية من التنفيذ المزدوج بالأعلى)
-  btn.addEventListener('click', function () { window.installThenietGoApp(); });
+  // ربط احتياطي لزرّ آيفون (مربوط أصلاً عبر onclick — والحماية من التنفيذ المزدوج داخل الدالة)
+  var iosBtn = document.getElementById('pwaIosBtn');
+  if (iosBtn) iosBtn.addEventListener('click', function () { window.installThenietGoApp(); });
   window.addEventListener('appinstalled', function () { box.classList.add('hide'); });
 })();
 
@@ -1982,6 +2026,73 @@ window.thPingInstall = window.thPingInstall || (function () {
   };
 })();
 window.addEventListener('appinstalled', function () { try { window.thPingInstall(); } catch (e) {} });
+
+// ============================================================
+//  🎉 نافذة الترحيب والتحميل الذكية (Smart 10s Welcome & Download Modal)
+//  • تظهر مرّة واحدة في الجلسة (sessionStorage) لكل زائر جديد يدخل المنصة.
+//  • شريط خدمة تفاعلي مدّته 10 ثوانٍ يستعرض أبرز الخدمات، ثم تُغلق تلقائياً.
+//  • زرّ تحميل APK بارز (يُسجّل في لوحة الإدارة) + زرّ تخطٍّ أنيق للتصفّح مباشرة.
+// ============================================================
+(function () {
+  try { if (sessionStorage.getItem('th_welcome_shown') === '1') return; sessionStorage.setItem('th_welcome_shown', '1'); } catch (e) { }
+  var SLIDES = [
+    { i: '🗺️', t: 'توصيل سريع بالخريطة (GPS) إلى باب منزلك' },
+    { i: '🚖', t: 'أقرب طاكسي إليك بالرادار الذكي 360°' },
+    { i: '🌙', t: 'معرفة الصيدلية المناوبة المفتوحة ليلاً بنقرة واحدة' },
+    { i: '🚗', t: 'كراء السيارات • 🚘 بيع وشراء السيارات' },
+    { i: '🏠', t: 'كراء وبيع المنازل والعقارات • 🏪 كراء المحلات' },
+    { i: '🎮', t: 'كراء البلاي ستيشن • 🩺 مواعيد الأطباء ومخابر التحاليل' }
+  ];
+  function build() {
+    if (document.getElementById('thWelcome')) return;
+    var ov = document.createElement('div');
+    ov.className = 'thw-ov'; ov.id = 'thWelcome';
+    var ua = navigator.userAgent || '';
+    var isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var slides = SLIDES.map(function (s, k) {
+      return '<div class="thw-slide' + (k === 0 ? ' on' : '') + '"><div class="ico">' + s.i + '</div><div class="tx">' + s.t + '</div></div>';
+    }).join('');
+    var dots = SLIDES.map(function (s, k) { return '<span class="' + (k === 0 ? 'on' : '') + '"></span>'; }).join('');
+    ov.innerHTML = '<div class="thw-card">' +
+      '<button type="button" class="thw-x" id="thwX" aria-label="تخطّي والدخول للمنصة">✕</button>' +
+      '<img class="thw-logo" src="/logo.png" alt="Theniet Go" onerror="this.onerror=null;this.src=\'/icon-192.png\';">' +
+      '<div class="thw-badge">⏰ خدمات إلكترونية ذكية متوفرة 24/24 ساعة في ثنية الحد</div>' +
+      '<div class="thw-h">كل ما تحتاجه في ثنية الحد في هاتفك — حمّل تطبيقنا الآن، ستحتاجه كل يوم!</div>' +
+      '<div class="thw-sub">تطبيق Theniet Go الرسمي: أسرع وأقرب لكل خدماتك اليومية في ثنية الحد.</div>' +
+      '<div class="thw-bar"><i id="thwBar"></i></div>' +
+      '<div class="thw-slides">' + slides + '</div>' +
+      '<div class="thw-dots" id="thwDots">' + dots + '</div>' +
+      '<button type="button" class="thw-dl" id="thwDl">📥 حمّل تطبيقنا على أندرويد (مجاناً)</button>' +
+      (isIOS ? '<button type="button" class="thw-skip" id="thwIos">🍏 على آيفون؟ ثبّت التطبيق من Safari بخطوتين</button>' : '') +
+      '<button type="button" class="thw-skip" id="thwSkip">تخطّي والدخول للمنصة ✕</button>' +
+      '</div>';
+    (document.body || document.documentElement).appendChild(ov);
+    requestAnimationFrame(function () { ov.classList.add('show'); });
+    var bar = ov.querySelector('#thwBar');
+    requestAnimationFrame(function () { if (bar) bar.style.width = '100%'; });
+    // تدوير شرائح الخدمات طوال العشر ثوانٍ
+    var idx = 0, sl = ov.querySelectorAll('.thw-slide'), dt = ov.querySelectorAll('#thwDots span');
+    var rot = setInterval(function () {
+      idx = (idx + 1) % SLIDES.length;
+      for (var i = 0; i < sl.length; i++) { sl[i].classList.toggle('on', i === idx); if (dt[i]) dt[i].classList.toggle('on', i === idx); }
+    }, Math.round(10000 / SLIDES.length));
+    var closed = false;
+    function close() {
+      if (closed) return; closed = true;
+      clearInterval(rot); clearTimeout(auto);
+      ov.classList.remove('show');
+      setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 380);
+    }
+    var auto = setTimeout(close, 10000);   // إغلاق تلقائي بعد 10 ثوانٍ
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    var x = ov.querySelector('#thwX'); if (x) x.addEventListener('click', close);
+    var sk = ov.querySelector('#thwSkip'); if (sk) sk.addEventListener('click', close);
+    var dl = ov.querySelector('#thwDl'); if (dl) dl.addEventListener('click', function () { try { window.downloadThenietGoApk(); } catch (e) { } close(); });
+    var io = ov.querySelector('#thwIos'); if (io) io.addEventListener('click', function () { try { window.installThenietGoApp(); } catch (e) { } close(); });
+  }
+  if (document.readyState === 'complete' || document.readyState === 'interactive') { setTimeout(build, 700); }
+  else { window.addEventListener('load', function () { setTimeout(build, 700); }); }
+})();
 </script>
 <script>
 /* 🛡️ منظومة «تقديم شكوى وحماية الزبون» — واجهة الزبون (index.html) */
