@@ -12,12 +12,43 @@ async function load(phone) {
     $('verify').classList.add('hide'); $('err').classList.add('hide'); $('view').classList.remove('hide');
     if (d.order.rated) $('rateCard').classList.add('hide');
     draw(d.order);
+    drawLoc(d.order);
   } catch (e) {
     if (!K || e.status === 403 || e.status === 404) { if (!$('view').classList.contains('hide') && K) return; K = ''; $('view').classList.add('hide'); $('verify').classList.remove('hide'); $('vid').value = ID; }
     $('err').textContent = e.message; $('err').classList.remove('hide');
   }
 }
 $('vgo').onclick = () => { ID = $('vid').value.trim().toUpperCase(); if (ID) load($('vph').value); };
+
+// ===== 📍 مشاركة موقع الزبون الدقيق مع السائق (يظهر فوراً في لوحة السائق) =====
+let locBusy = false;
+function drawLoc(o) {
+  const m = $('locMsg'); if (!m) return;
+  if (o && o.customer_loc) {
+    m.style.color = '#059669';
+    m.textContent = `✔ تم مشاركة موقعك الدقيق مع السائق — آخر تحديث ${new Date(o.customer_loc.at * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. يمكنك تحديثه في أي وقت.`;
+    $('locBtn').textContent = '📍 تحديث موقعك الدقيق للسائق (GPS)';
+  }
+}
+$('locBtn').onclick = () => {
+  if (locBusy) return;
+  const m = $('locMsg'), btn = $('locBtn');
+  if (!navigator.geolocation) { m.style.color = '#dc2626'; m.textContent = '⚠️ المتصفح لا يدعم تحديد الموقع (GPS)'; return; }
+  locBusy = true; btn.disabled = true; m.style.color = ''; m.textContent = '⏳ جارٍ التقاط موقعك الدقيق…';
+  navigator.geolocation.getCurrentPosition(async p => {
+    try {
+      await api('track/locate', { json: { id: ID, k: K, lat: p.coords.latitude, lng: p.coords.longitude } });
+      m.style.color = '#059669';
+      m.textContent = `✔ تم إرسال موقعك الدقيق للسائق (${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}) — سيصلك لباب الدار.`;
+      btn.textContent = '📍 تحديث موقعك الدقيق للسائق (GPS)';
+      lastSig = ''; load();
+    } catch (e) { m.style.color = '#dc2626'; m.textContent = '❌ ' + e.message; }
+    btn.disabled = false; locBusy = false;
+  }, () => {
+    m.style.color = '#dc2626'; m.textContent = '⚠️ تعذّر التقاط الموقع — شغّل GPS واسمح للمتصفح بالوصول للموقع.';
+    btn.disabled = false; locBusy = false;
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+};
 
 function line(a, b, cls = '') { return el('div', { className: 'line ' + cls }, el('span', { textContent: a }), el('span', { textContent: b })); }
 

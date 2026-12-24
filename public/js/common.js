@@ -17,8 +17,57 @@ async function api(path, o = {}) {
   try { r = await fetch(API_ROOT + path, { method: o.method || (body ? 'POST' : 'GET'), headers: h, body }); }
   catch { throw new Error('تعذّر الاتصال بالخادم، تحقق من الإنترنت'); }
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(d.error || 'حدث خطأ'); e.status = r.status; throw e; }
+  if (!r.ok) {
+    const e = new Error(d.error || 'حدث خطأ'); e.status = r.status; e.data = d;
+    if (d.blocked) { try { showBlockModal(d.reason || '', sectionFromPath(path)); } catch { } }
+    throw e;
+  }
   return d;
+}
+// ===== 🚫 الحظر الشامل (إخلاف الوعد): نافذة التوضيح / طلب إعادة القبول =====
+function sectionFromPath(p) {
+  const s = String(p || '');
+  if (/vtc|taxi|iw\//.test(s)) return 'taxi';
+  if (/ps\//.test(s)) return 'ps';
+  if (/propert|prop/.test(s)) return 'estate';
+  if (/market|promo/.test(s)) return 'market';
+  if (/order/.test(s)) return 'delivery';
+  return 'other';
+}
+function showBlockModal(reason, section) {
+  if (document.getElementById('blk-ov')) return;
+  const escH = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const ipt = 'width:100%;margin-top:7px;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:#f4f4f0;font-family:inherit;font-size:15px;box-sizing:border-box';
+  const ov = el('div', { id: 'blk-ov' });
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(5,8,7,.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px;font-family:Cairo,system-ui,sans-serif;direction:rtl';
+  const card = el('div');
+  card.style.cssText = 'width:100%;max-width:440px;max-height:92vh;overflow:auto;background:#141b27;border:1px solid #a33;border-radius:18px;padding:18px;color:#f4f4f0;box-shadow:0 18px 60px rgba(0,0,0,.5)';
+  card.innerHTML =
+    '<div style="font-size:19px;font-weight:900;color:#f87171;line-height:1.5">⛔ تم تقييد رقمك من الحجز في منصة Theniet Go</div>' +
+    (reason ? '<div style="margin-top:10px;font-size:14px;color:#9aa8a0">سبب الحظر المسجّل من الإدارة: <b style="color:#f5d76e">' + escH(reason) + '</b></div>' : '') +
+    '<div style="margin-top:16px;font-weight:800;color:#f5d76e">✍️ إرسال توضيح / طلب إعادة القبول للإدارة</div>' +
+    '<input id="blk-phone" type="tel" inputmode="tel" placeholder="رقم هاتفك 05XXXXXXXX" style="' + ipt + ';direction:ltr;text-align:center">' +
+    '<textarea id="blk-why" rows="3" placeholder="اكتب توضيحك للإدارة ليُعاد النظر في تقييد رقمك…" style="' + ipt + ';resize:vertical"></textarea>' +
+    '<div id="blk-msg" style="font-size:13px;color:#9aa8a0;margin-top:8px;min-height:18px"></div>' +
+    '<button id="blk-send" type="button" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:12px;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206">📨 إرسال التوضيح للإدارة</button>' +
+    '<button id="blk-close" type="button" style="width:100%;margin-top:8px;padding:11px;border:1px solid rgba(212,175,55,.3);border-radius:12px;font-weight:700;cursor:pointer;background:transparent;color:#f4f4f0">إغلاق</button>';
+  ov.append(card); document.body.append(ov);
+  const tel = document.querySelector('input[type=tel]');
+  if (tel && tel.value) $('blk-phone').value = tel.value;
+  $('blk-close').onclick = () => ov.remove();
+  const msg = $('blk-msg');
+  $('blk-send').onclick = async () => {
+    const phone = $('blk-phone').value.trim(), why = $('blk-why').value.trim();
+    if (!phone) { msg.style.color = '#f87171'; msg.textContent = '❌ اكتب رقم هاتفك'; return; }
+    if (why.length < 5) { msg.style.color = '#f87171'; msg.textContent = '❌ اكتب توضيحك (5 أحرف على الأقل)'; return; }
+    const btn = $('blk-send'); btn.disabled = true;
+    msg.style.color = '#9aa8a0'; msg.textContent = '⏳ جارٍ الإرسال…';
+    try {
+      await api('appeals', { json: { phone, reason_text: why, section: section || 'other' } });
+      msg.style.color = '#34d399'; msg.textContent = '✅ تم إرسال توضيحك للإدارة — سيراجعه المدير ويردّ على حالتك.';
+      $('blk-why').value = '';
+    } catch (e2) { msg.style.color = '#f87171'; msg.textContent = '❌ ' + e2.message; btn.disabled = false; }
+  };
 }
 function normPhone(p) {
   let d = String(p || '').replace(/\D/g, '');
