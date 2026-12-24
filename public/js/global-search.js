@@ -52,7 +52,16 @@
     '#gsearch .gs-price.talk{font-size:12.5px;color:#f5d76e}',
     '#gsearch .gs-ref{font-size:10.5px;color:#9aa8a0;direction:ltr;white-space:nowrap}',
     '#gsearch.gs-home{margin:6px 0 14px}',
-    '@media(max-width:430px){#gsearch{padding:11px}#gsearch .gs-max{flex:1 1 100%;width:100%}#gsearch .gs-head{font-size:14px}}'
+    // 🔽 الوضع المضغوط (المستخدم في الهيدر الرئيسي): سطر واحد صغير يتوسّع عند الضغط فقط
+    '#gsearch.gs-compact{margin:5px 0 8px;padding:6px;border-radius:14px}',
+    '#gsearch.gs-compact .gs-head,#gsearch.gs-compact .gs-scopes{max-height:0;opacity:0;overflow:hidden;margin:0;transition:max-height .28s ease,opacity .2s ease,margin .28s ease;pointer-events:none}',
+    '#gsearch.gs-compact.open .gs-head{max-height:48px;opacity:1;margin-bottom:9px;pointer-events:auto}',
+    '#gsearch.gs-compact.open .gs-scopes{max-height:130px;opacity:1;margin-bottom:9px;pointer-events:auto}',
+    '#gsearch.gs-compact .gs-q{padding:10px 13px;font-size:14px}',
+    '#gsearch.gs-compact .gs-max{flex:0 0 0;width:0;min-width:0;padding:0;border-width:0;opacity:0;transition:flex-basis .28s ease,width .28s ease,opacity .2s ease,padding .28s ease}',
+    '#gsearch.gs-compact.open .gs-max{flex:0 0 150px;width:150px;padding:12px;border-width:1px;opacity:1}',
+    '@media(max-width:430px){#gsearch{padding:11px}#gsearch .gs-max{flex:1 1 100%;width:100%}#gsearch .gs-head{font-size:14px}}',
+    '@media(max-width:430px){#gsearch.gs-compact.open .gs-max{flex:1 1 100%;width:100%}}'
   ].join('');
 
   function styleOnce() {
@@ -64,6 +73,8 @@
   function mount(box) {
     var scope = box.getAttribute('data-scope') || 'all';
     if (box.getAttribute('data-scope') === null && box.dataset.scope) scope = box.dataset.scope;
+    var compact = box.getAttribute('data-compact') === '1';
+    if (compact) box.classList.add('gs-compact');
     var timer = null, lastReq = 0;
 
     box.innerHTML =
@@ -79,6 +90,16 @@
 
     var qEl = box.querySelector('.gs-q'), maxEl = box.querySelector('.gs-max'), res = box.querySelector('.gs-res');
     var scopesEl = box.querySelector('.gs-scopes');
+
+    // ✅ الوضع المضغوط: سطر واحد يتوسّع عند الضغط (onfocus/onclick) ويُطوى عند الضغط خارج البحث
+    if (compact) {
+      qEl.placeholder = '🔍 ابحث في كل رواقات ثنية الحد…';
+      var openBox = function () { box.classList.add('open'); };
+      qEl.addEventListener('focus', openBox);
+      qEl.addEventListener('click', openBox);
+      box.addEventListener('focusin', openBox);
+      document.addEventListener('click', function (e) { if (!box.contains(e.target)) box.classList.remove('open'); });
+    }
 
     scopesEl.addEventListener('click', function (e) {
       var b = e.target.closest('.gs-scope'); if (!b) return;

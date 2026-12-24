@@ -123,7 +123,7 @@ class LocPicker {
     this.mapEl = el('div', { className: 'mapbox' });
     box.append(this.title, this.gps, this.sel, this.hint, this.mapEl);
     this.map = L.map(this.mapEl).setView([center.lat, center.lng], 14);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 19 }).addTo(this.map);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: '&copy; Esri &mdash; OpenStreetMap', maxZoom: 19 }).addTo(this.map);
     this.map.on('click', e => this.apply(e.latlng.lat, e.latlng.lng, 'pin'));
     this.mk = null;
   }
