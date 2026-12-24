@@ -29,6 +29,7 @@ const SETTING_KEYS = ['free_delivery_threshold', 'center_lat', 'center_lng', 'ba
   'taxi58_deposit_enabled', 'taxi58_deposit_dzd', 'taxi58_deposit_commission_pct',
   'taxi_dispatch_secs', 'taxi_charge_secs', 'taxi_commission_pct',
   'driver_commission_dzd', 'salefni_amount_dzd',
+  'local_fee_dzd', 'far_fee_dzd',
   'promo_delivery_fee', 'promo_hold_minutes',
   'clinic_deposit_enabled', 'clinic_deposit_dzd', 'clinic_deposit_commission_pct'];
 const MAX_PHOTO = 6 * 1024 * 1024;
@@ -139,6 +140,9 @@ async function getSettings(env) {
   // 💼 عمولة ثابتة على كل طلبية توصيل/طاكسي محلي في الوضع المدفوع + 🤝 قيمة سلفلي
   if (!('driver_commission_dzd' in S)) out.driver_commission_dzd = 20;   // عمولة الطلبية (دج)
   if (!('salefni_amount_dzd' in S)) out.salefni_amount_dzd = 100;        // سلفة سلفلي القصوى (دج)
+  // 🛵🚖 تسعيرة التوصيل/الطاكسي الموحّدة القابلة للتحكم من الإدارة (بدل حساب المسافة المعقّد)
+  if (!('local_fee_dzd' in S)) out.local_fee_dzd = 100;                  // داخل ثنية الحد (حي إلى حي)
+  if (!('far_fee_dzd' in S)) out.far_fee_dzd = 200;                      // المناطق / المسافات البعيدة
   // 🧠 نافذة الطلب الذكية: رسوم التوصيل لباب المنزل + المهلة الافتراضية للحجز العادي
   if (!('promo_delivery_fee' in S)) out.promo_delivery_fee = 100;        // رسوم التوصيل (دج)
   if (!('promo_hold_minutes' in S)) out.promo_hold_minutes = 30;         // مهلة الحجز العادي (دقائق)
@@ -483,7 +487,13 @@ async function createOrder(req, env, url) {
   const pickup = resolvePoint(data.pickup, hoods, two, 'نقطة الاستلام / الانطلاق');
   const pickupLabel = two ? pickup.label : String(data.pickup_label || '').trim().slice(0, 80) || null;
 
-  const fee_base = baseFee(S, service, pickup, drop, seats);
+  // 🛵🚖 تسعيرة موحّدة قابلة للتحكم من الإدارة: داخل المدينة (local) أو منطقة/مسافة بعيدة (far)
+  //    يُلغي حساب المسافة المعقّد في التوصيل/الطاكسي/الطرود، ويُرجع السعر الثابت الذي يختاره الزبون بوضوح.
+  const zone = (service === 'delivery' || service === 'parcel' || service === 'taxi') && (data.zone === 'far' || data.zone === 'local')
+    ? data.zone : null;
+  const fee_base = zone
+    ? Math.max(0, Math.floor(num(zone === 'far' ? S.far_fee_dzd : S.local_fee_dzd, zone === 'far' ? 200 : 100)))
+    : baseFee(S, service, pickup, drop, seats);
   const o0 = { service, items_total: itemsIn, fee_base, fee_override: null };
   const t = totals(o0, S);
   const ts = now();
