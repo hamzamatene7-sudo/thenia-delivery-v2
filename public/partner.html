@@ -8,6 +8,8 @@
   <meta name="theme-color" content="#0a0f0d">
   <link rel="icon" type="image/png" href="/icon-192.png">
   <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -112,7 +114,8 @@
     .gps-ok .gps-coord{display:block;margin-top:3px;font-size:12.5px;font-weight:700;color:#9fe8b4}
     .gps-warn{margin-top:8px;padding:10px;border:1px solid #a33;border-radius:12px;background:rgba(163,51,51,.14);color:#ffb4b4;font-size:13px;font-weight:800;line-height:1.7}
     .gps-warn .gps-sub{display:block;font-weight:600;color:#f0c9c9;font-size:12px;margin:3px 0 6px}
-    .gps-map{width:100%;height:170px;border:1px solid #2e7d32;border-radius:12px;margin-top:8px;display:block;background:#0b0f17}
+    .gps-map{width:100%;height:190px;border:1px solid #2e7d32;border-radius:12px;margin-top:8px;display:block;background:#0b0f17;position:relative;z-index:0}
+    .gps-map-hint{display:block;margin-top:5px;font-size:11.5px;font-weight:600;color:#9fe8b4;text-align:center}
     .gps-man{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
     .gps-man input{margin-top:0;padding:10px;font-size:14px}
     .gps-man-ok{width:100%;margin-top:6px;background:linear-gradient(135deg,#25d366,#128c4a);color:#04231a;border:0;font-weight:900}
@@ -1230,15 +1233,30 @@
     //  التقاط فوري عبر navigator.geolocation.getCurrentPosition + تأكيد أخضر واضح
     //  + خريطة مصغّرة تفاعلية، وبديل تحديد يدوي إذا رُفض الإذن — حتى لا يتوقّف الزرّ أبداً.
     const GPS_TOWN_LAT = 35.8711, GPS_TOWN_LNG = 1.9281; // مركز ثنية الحد (قيمة افتراضية للتحديد اليدوي)
-    function gpsMiniMap(lat, lng) {
-      const d = 0.005;
-      const bbox = `${(lng - d).toFixed(6)},${(lat - d).toFixed(6)},${(lng + d).toFixed(6)},${(lat + d).toFixed(6)}`;
-      const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat.toFixed(6)},${lng.toFixed(6)}`;
-      return `<iframe class="gps-map" loading="lazy" referrerpolicy="no-referrer" title="🗺️ خريطة موقع محلك" src="${src}"></iframe>`;
+    // 🗺️ خريطة تفاعلية (Leaflet + ArcGIS World Street Map) — تعمل داخل تطبيق الأندرويد (APK) وفي المتصفح معاً بلا أي مفتاح API
+    function gpsMiniMap(lat, lng, onPick) {
+      const id = 'gpsMap' + Math.random().toString(36).slice(2, 8);
+      setTimeout(() => {
+        const el = document.getElementById(id);
+        if (!el || !window.L) return;
+        const map = L.map(el, { zoomControl: true }).setView([lat, lng], 16);
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: '&copy; Esri &mdash; OpenStreetMap', maxZoom: 19 }).addTo(map);
+        const mk = L.marker([lat, lng], { draggable: true }).addTo(map);
+        const set = (a, o) => {
+          mk.setLatLng([a, o]);
+          const coord = el.parentElement && el.parentElement.querySelector('.gps-coord');
+          if (coord) coord.textContent = '📍 ' + a.toFixed(5) + ', ' + o.toFixed(5);
+          if (typeof onPick === 'function') onPick(a, o);
+        };
+        mk.on('dragend', () => { const p = mk.getLatLng(); set(p.lat, p.lng); });
+        map.on('click', e => set(e.latlng.lat, e.latlng.lng));
+        setTimeout(() => map.invalidateSize(), 120);
+      }, 40);
+      return '<div class="gps-map" id="' + id + '"></div><div class="gps-map-hint">🖐️ اضغط على الخريطة أو اسحب الدبوس لتعديل موقعك بدقة.</div>';
     }
-    function gpsSuccess(el, lat, lng) {
+    function gpsSuccess(el, lat, lng, onPick) {
       el.className = 'gps-ok';
-      el.innerHTML = `<b>✅ تم التقاط موقع محلك بنجاح!</b><span class="gps-coord" dir="ltr">📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}</span>${gpsMiniMap(lat, lng)}`;
+      el.innerHTML = `<b>✅ تم التقاط موقع محلك بنجاح!</b><span class="gps-coord" dir="ltr">📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}</span>${gpsMiniMap(lat, lng, onPick)}`;
     }
     function gpsManual(el, onPick) {
       el.className = 'gps-warn';
@@ -1252,14 +1270,15 @@
       el.querySelector('.gps-man-ok').onclick = () => {
         const a = Number(la.value), o = Number(ln.value);
         if (!Number.isFinite(a) || !Number.isFinite(o) || Math.abs(a) > 90 || Math.abs(o) > 180) { alert('❌ إحداثيات غير صحيحة — تحقّق من خط العرض وخط الطول'); return; }
-        onPick(a, o); gpsSuccess(el, a, o);
+        if (typeof onPick === 'function') onPick(a, o);
+        gpsSuccess(el, a, o, onPick);
       };
     }
     function gpsLocate(btn, el, onPick) {
       if (!navigator.geolocation) { gpsManual(el, onPick); return; }
       btn.disabled = true; el.className = 'gps-warn'; el.textContent = '⏳ جارٍ التقاط موقع محلك…';
       navigator.geolocation.getCurrentPosition(
-        p => { btn.disabled = false; onPick(p.coords.latitude, p.coords.longitude); gpsSuccess(el, p.coords.latitude, p.coords.longitude); },
+        p => { btn.disabled = false; onPick(p.coords.latitude, p.coords.longitude); gpsSuccess(el, p.coords.latitude, p.coords.longitude, onPick); },
         () => { btn.disabled = false; gpsManual(el, onPick); },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
     }
@@ -1494,7 +1513,7 @@
       const gps = document.createElement('button'); gps.type = 'button'; gps.textContent = '📍 تثبيت موقع المحل على الخريطة (GPS)';
       const st = document.createElement('div'); st.className = 'sub'; st.style.marginTop = '8px';
       let coords = (d.shop.lat != null && d.shop.lng != null) ? { lat: +d.shop.lat, lng: +d.shop.lng } : null;
-      if (coords) gpsSuccess(st, coords.lat, coords.lng);
+      if (coords) gpsSuccess(st, coords.lat, coords.lng, (la, ln) => { coords = { lat: la, lng: ln }; });
       else st.textContent = 'لم يُلتقط الموقع بعد — اضغط زرّ 📍 من داخل المحل.';
       const save = document.createElement('button'); save.type = 'button'; save.textContent = '💾 حفظ ملف المحل'; save.style.marginTop = '10px';
       // 📍 التقاط فوري (GPS) + تأكيد أخضر واضح + خريطة مصغّرة + تحديد يدوي احتياطي — لا يتوقّف الزرّ أبداً

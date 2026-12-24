@@ -29,7 +29,7 @@
   header.top .brand-mini { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; text-decoration: none; color: var(--gold2);
     font-weight: 900; font-size: 16px; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; background: rgba(212,175,55,.08); white-space: nowrap; }
   header.top .brand-mini .bm-logo { font-size: 19px; }
-  header.top #gsearch { flex: 1 1 280px; min-width: 0; margin: 0; }
+  header.top #gsearch { flex: 1 1 100%; min-width: 0; margin: 0; }
   header.top .duty-bar { flex: 1 1 100%; margin: 4px 0 0; }
   main { max-width: 520px; margin: 0 auto; padding: 18px 14px 8px; }
   /* الشعار الذهبي الدوّار */
@@ -505,34 +505,11 @@
 <!-- 👑 الهيدر الرسمي: الشعار المصغّر + شريط البحث الذكي الشامل -->
 <header class="top">
   <a class="brand-mini" href="/" title="Theniet Go — الرئيسية"><span class="bm-logo">👑</span><span>Theniet Go</span></a>
-  <div id="gsearch" data-scope="all"></div>
+  <div id="gsearch" data-scope="all" data-compact="1"></div>
   <div class="duty-bar" id="dutyBar"></div>
 </header>
 
 <main>
-  <!-- 📥 زرّ تحميل تطبيقنا الرسمي على أندرويد + تثبيت سريع لآيفون -->
-  <section class="pwa-install" id="pwaInstall">
-    <button class="pwa-btn dload" type="button" id="pwaDownloadBtn" onclick="downloadThenietGoApk()">
-      <span class="pwa-ico">📥</span>
-      <span class="pwa-txt">حمّل تطبيقنا على أندرويد<small>تطبيق Theniet Go الرسمي (APK) — مجاناً وبضغطة واحدة لكل خدمات ثنية الحد</small></span>
-    </button>
-    <button class="pwa-ios-btn" type="button" id="pwaIosBtn" onclick="installThenietGoApp()">
-      <span>📲</span> تثبيت سريع على آيفون (iOS)
-    </button>
-  </section>
-
-  <!-- 🔥 العروض الخاصة والتخفيضات (PROMO) — عارض شرائح تلقائي يتبدّل كل 10 ثوانٍ + تقليب يدوي بالأسهم + توقّف عند اللمس -->
-  <section class="vip-sec">
-    <div class="vip-head">🔥 العروض الخاصة والتخفيضات (PROMO)</div>
-    <div class="vip-sub">عروض حصرية من المحلات المتعاقدة — تتبدّل تلقائياً كل 10 ثوانٍ 🎞️ (قلّب بالأسهم، ويتوقّف التبديل مؤقتاً عند لمسك للعرض)</div>
-    <div class="vip-carousel" id="vipCarousel">
-      <button class="vip-arrow vip-prev" id="vipPrev" type="button" aria-label="العرض السابق">›</button>
-      <div class="vip-viewport"><div class="vip-track" id="vipGrid"><div class="vip-empty">⏳ جاري تحميل العروض…</div></div></div>
-      <button class="vip-arrow vip-next" id="vipNext" type="button" aria-label="العرض التالي">‹</button>
-      <div class="vip-dots" id="vipDots"></div>
-    </div>
-  </section>
-
   <!-- 🏘️ الرواق المجتمعي لثنية الحد — صفّ 5 أزرار سريعة مطوية افتراضياً (المحتوى يظهر عند الضغط فقط) -->
   <div class="sec-title">🏘️ الرواق المجتمعي لثنية الحد</div>
   <section class="hub">
@@ -605,6 +582,29 @@
       <div class="blood-list" id="bloodList"><div class="blood-empty">⏳ جاري تحميل نداءات التبرع…</div></div>
     </section>
 
+  </section>
+
+  <!-- 📥 زرّ تحميل تطبيقنا الرسمي على أندرويد + تثبيت سريع لآيفون -->
+  <section class="pwa-install" id="pwaInstall">
+    <button class="pwa-btn dload" type="button" id="pwaDownloadBtn" onclick="downloadThenietGoApk()">
+      <span class="pwa-ico">📥</span>
+      <span class="pwa-txt">حمّل تطبيقنا على أندرويد<small>تطبيق Theniet Go الرسمي (APK) — مجاناً وبضغطة واحدة لكل خدمات ثنية الحد</small></span>
+    </button>
+    <button class="pwa-ios-btn" type="button" id="pwaIosBtn" onclick="installThenietGoApp()">
+      <span>📲</span> تثبيت سريع على آيفون (iOS)
+    </button>
+  </section>
+
+  <!-- 🔥 العروض الخاصة والتخفيضات (PROMO) — عارض شرائح تلقائي يتبدّل كل 10 ثوانٍ + تقليب يدوي بالأسهم + توقّف عند اللمس -->
+  <section class="vip-sec">
+    <div class="vip-head">🔥 العروض الخاصة والتخفيضات (PROMO)</div>
+    <div class="vip-sub">عروض حصرية من المحلات المتعاقدة — تتبدّل تلقائياً كل 10 ثوانٍ 🎞️ (قلّب بالأسهم، ويتوقّف التبديل مؤقتاً عند لمسك للعرض)</div>
+    <div class="vip-carousel" id="vipCarousel">
+      <button class="vip-arrow vip-prev" id="vipPrev" type="button" aria-label="العرض السابق">›</button>
+      <div class="vip-viewport"><div class="vip-track" id="vipGrid"><div class="vip-empty">⏳ جاري تحميل العروض…</div></div></div>
+      <button class="vip-arrow vip-next" id="vipNext" type="button" aria-label="العرض التالي">‹</button>
+      <div class="vip-dots" id="vipDots"></div>
+    </div>
   </section>
 
   <!-- 🗂 خدماتنا — شبكة مربعات الخدمات الكبيرة والبارزة -->
@@ -2006,7 +2006,7 @@ document.getElementById('bloodPublish').onclick = async () => {
   btn.disabled = false;
 };
 </script>
-<script src="/js/global-search.js" defer></script>
+<script src="/js/global-search.js?v=20261225" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 <script>
 // 👁️ عدّاد الزوار الحيّ (§2): طلب تلقائي واحد لتسجيل الزيارة عند فتح أي زائر للمنصة (page_views)
