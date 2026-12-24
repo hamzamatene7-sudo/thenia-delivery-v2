@@ -314,6 +314,21 @@ async function botSend(env, name, text, opts = {}) {
     return true;
   } catch (e) { console.log('botSend[' + name + ']', e.message); return false; }
 }
+// إرسال صورة عبر بوت محدّد (يُستعمل لصورة المكان التي يقف فيها الزبون مع إحداثياته)
+async function botSendPhoto(env, name, photo, caption, opts = {}) {
+  try {
+    const b = await bot(env, name);
+    if (!b) return false;
+    const fd = new FormData();
+    fd.append('chat_id', b.chat);
+    fd.append('caption', String(caption || '').slice(0, 1024));
+    fd.append('parse_mode', 'HTML');
+    if (opts.reply_markup) fd.append('reply_markup', JSON.stringify(opts.reply_markup));
+    fd.append('photo', photo, 'place.jpg');
+    await tg(env, 'sendPhoto', fd);
+    return true;
+  } catch (e) { console.log('botSendPhoto[' + name + ']', e.message); return false; }
+}
 // الطلبات التجارية للسائقين: أرقام الزبائن مقنّعة 06••••••90
 const driversText = t => String(t || '').replace(/0\d{8,9}/g, m => maskDz(m));
 
@@ -427,7 +442,7 @@ async function loadHoods(env, activeOnly = true) {
 
 async function createOrder(req, env, url) {
   if (!(await limit(env, 'order:' + ipOf(req), 8, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
-  let data, photo = null;
+  let data, photo = null, placePhoto = null;
   const ct = req.headers.get('content-type') || '';
   try {
     if (ct.includes('multipart/form-data')) {
@@ -435,11 +450,17 @@ async function createOrder(req, env, url) {
       data = JSON.parse(fd.get('data') || '{}');
       const f = fd.get('photo');
       if (f && typeof f === 'object' && f.size) photo = f;
+      const fp = fd.get('place_photo');
+      if (fp && typeof fp === 'object' && fp.size) placePhoto = fp;
     } else data = await req.json();
   } catch { throw bad('بيانات غير صالحة'); }
   if (photo) {
     if (!String(photo.type).startsWith('image/')) throw bad('الملف المرفق ليس صورة');
     if (photo.size > MAX_PHOTO) throw bad('الصورة كبيرة جداً');
+  }
+  if (placePhoto) {
+    if (!String(placePhoto.type).startsWith('image/')) throw bad('صورة المكان ليست صورة صالحة');
+    if (placePhoto.size > MAX_PHOTO) throw bad('صورة المكان كبيرة جداً');
   }
 
   const service = data.service;
@@ -544,6 +565,18 @@ async function createOrder(req, env, url) {
       `📡 <b>طلب رادار ${esc(code)}</b> — ${SERVICES[service]}\n🛡️ أسبقيتك: الطلب أُرسل مباشرة للسائق الذي اختاره الزبون من دائرة البحث الذكي.\n` +
       `👤 ${esc(name)} — ${intl(phone)}\n🚗 السائق المختار: ${esc(radarDriver.name)}\n💰 الإجمالي: ${money(t.total)}\n📍 ${esc(drop.label || 'ثنية الحد')}\n🔗 ${trackUrl(base, o)}`).catch(() => {});
     await botSend(env, 'drivers', `📡 <b>طلبية رادار ${esc(code)}</b> — ${SERVICES[service]}\n✅ أُسندت مباشرة للسائق: ${esc(radarDriver.name)}\n📍 ${esc(drop.label || 'ثنية الحد')}\n💰 الأجرة: ${money(t.fee)}`).catch(() => {});
+  }
+  // 📷 صورة المكان التي يقف فيها الزبون (مع إحداثيات GPS) → تُرسل للإدارة والسائقين لتسهيل الوصول
+  if (placePhoto && (await tgConfigured(env))) {
+    const pt = service === 'delivery' ? drop : pickup;
+    const cap =
+      `📷 <b>صورة المكان التي يقف فيها الزبون</b> — ${esc(code)}\n` +
+      `👤 ${esc(name)} — ${intl(phone)}\n` +
+      `📍 ${esc((pt && pt.label) || drop.label || 'ثنية الحد')}` +
+      ((pt && pt.lat != null && pt.lng != null) ? `\n🗺 <a href="${gmaps(pt.lat, pt.lng)}">فتح موقع الزبون على الخريطة (GPS)</a>` : '') +
+      `\n🔗 ${trackUrl(base, o)}`;
+    try { await botSendPhoto(env, 'admin', placePhoto, cap); } catch (e) { console.log('placePhoto admin', e.message); }
+    try { await botSendPhoto(env, 'drivers', placePhoto, cap); } catch (e) { console.log('placePhoto drivers', e.message); }
   }
   return json({ ok: true, code, k: o.track_token, track_url: trackUrl(base, o), total: t.total, fee: t.fee, free_delivery: !!t.free_delivery, radar: radarDriver ? 1 : 0, telegram: tgOk });
 }
@@ -6805,16 +6838,17 @@ async function adminAgencyBookingStatus(req, env, id) {
 // =====================================================================
 
 // أنواع الأنشطة المتاحة للتسجيل الذاتي — لكل نشاط بادئة كود ومتطلّب GPS
-//   gps: true ⇒ GPS إجباري (الأنشطة الثابتة: محل/بيتزيريا · صيدلية · وكالة سياحية)
-//   gps: false ⇒ GPS اختياري تماماً (بائع الرواق · التوصيل · الطاكسي · العقار · الحافلة · المصوّر)
+//   gps: true ⇒ تحديد موقع المحل على الخريطة (GPS) إجباري 100% لكل الأنشطة والمحلات
+//   (أغذية/ملابس/مطاعم · صيدليات · أطباء · مخابر تحاليل · وكالات · كراء سيارات · وكل الأنشطة)
+//   ⇒ يرفض النظام إتمام التسجيل بدون تحديد الموقع على الخريطة.
 const ONBOARD_ACTIVITIES = [
-  { kind: 'market_seller', prefix: 'MKT', icon: '🛍️', label: 'بائع في رواق السلع المستعملة/الجديدة', gps: false },
+  { kind: 'market_seller', prefix: 'MKT', icon: '🛍️', label: 'بائع في رواق السلع المستعملة/الجديدة', gps: true },
   { kind: 'shop',          prefix: 'SHP', icon: '🏪', label: 'صاحب محل / بيتزيريا',                 gps: true },
-  { kind: 'delivery',      prefix: 'DRV', icon: '🛵', label: 'سائق توصيل',                          gps: false },
-  { kind: 'taxi',          prefix: 'TAX', icon: '🚕', label: 'صاحب سيارة أجرة ولايات',              gps: false },
-  { kind: 'estate',        prefix: 'EST', icon: '🏠', label: 'صاحب عقار / كراء سيارات',             gps: false },
+  { kind: 'delivery',      prefix: 'DRV', icon: '🛵', label: 'سائق توصيل',                          gps: true },
+  { kind: 'taxi',          prefix: 'TAX', icon: '🚕', label: 'صاحب سيارة أجرة ولايات',              gps: true },
+  { kind: 'estate',        prefix: 'EST', icon: '🏠', label: 'صاحب عقار / كراء سيارات',             gps: true },
   { kind: 'pharmacy',      prefix: 'PHM', icon: '💊', label: 'صيدلية',                              gps: true },
-  { kind: 'bus',           prefix: 'BUS', icon: '🚌', label: 'حافلة نقل',                           gps: false },
+  { kind: 'bus',           prefix: 'BUS', icon: '🚌', label: 'حافلة نقل',                           gps: true },
   { kind: 'agency',        prefix: 'AGY', icon: '✈️', label: 'وكالة سياحية',                        gps: true },
   // 🩺 المنظومة الطبية: طبيب/عيادة طبية ومخبر تحاليل (موقع GPS إجباري — نشاط ثابت)
   { kind: 'doctor',        prefix: 'DOC', icon: '🩺', label: 'طبيب / عيادة طبية',                     gps: true, spec: 'doctor' },
