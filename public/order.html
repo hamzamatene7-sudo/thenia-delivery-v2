@@ -171,16 +171,22 @@
  <div class="card" id="pickupBox"></div>
  <div class="card" id="dropBox"></div>
 
+ <div id="locPinned" class="hide" style="margin:10px 0;padding:14px;border-radius:14px;text-align:center;font-weight:800;font-size:15px;line-height:1.6;color:#062b1b;background:linear-gradient(135deg,#34d399,#059669);box-shadow:0 8px 20px rgba(5,150,105,.28)">📍 تم تثبيت موقعك بنجاح! من فضلك ابقَ في مكانك ولا تتحرك حتى يصلك السائق.</div>
+
  <div class="card">
   <div id="shopRow"><label class="l" for="shop">🏪 من أين نجلب طلبك؟ (اسم المحل - اختياري)</label><input id="shop" maxlength="80" placeholder="مثال: صيدلية الأمل / مخبزة ..."></div>
   <div id="itemsRow"><label class="l" for="items">🛍 قيمة مشترياتك التقريبية (دج)</label><input id="items" type="number" min="0" inputmode="numeric" placeholder="0"></div>
   <div id="seatRow"><label class="l" for="seats" id="seatsL">💺 عدد المقاعد</label><select id="seats"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
   <label class="l" for="note" id="noteL">📝 ملاحظات / تفاصيل الطلب</label>
   <textarea id="note" rows="3" maxlength="1000" placeholder="اكتب طلبك بالتفصيل..."></textarea>
-  <label class="l">📷 صورة (اختياري) — وصفة طبية، منتج مطلوب، طرد...</label>
-  <input id="pic" type="file" accept="image/*">
+  <label class="l">📸 تصوير الوصفة الطبية (Ordonnance)</label>
+  <input id="pic" type="file" accept="image/*" capture="environment">
   <img id="prev" class="photo-prev hide" alt="">
   <button type="button" id="rmPic" class="btn grey sm hide">✖ إزالة الصورة</button>
+  <label class="l">📷 صوّر المكان الذي تتواجد فيه (لنسهل على السائق معرفتك فوراً)</label>
+  <input id="placePic" type="file" accept="image/*" capture="environment">
+  <img id="placePrev" class="photo-prev hide" alt="">
+  <button type="button" id="rmPlacePic" class="btn grey sm hide">✖ إزالة صورة المكان</button>
  </div>
 
  <div class="card price" id="price"></div>

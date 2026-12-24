@@ -106,6 +106,16 @@
     .st-logo-hint{margin-top:9px;padding:10px;border:1px dashed #e0b84a;border-radius:11px;background:rgba(224,184,74,.09);color:#f5d76e;font-size:12.5px;cursor:pointer;text-align:center;font-weight:800}
     .st-loc-warn{margin-top:8px;padding:10px;border:1px solid #a33;border-radius:11px;background:rgba(163,51,51,.14);color:#ffb4b4;font-size:12.5px;font-weight:800;line-height:1.6}
     .st-loc-ok{margin-top:8px;padding:9px 10px;border:1px solid #2e7d32;border-radius:11px;background:rgba(46,125,50,.12);color:#b8f5c4;font-size:12.5px}
+    /* 🗺️ تحديد موقع المحل (GPS): تأكيد أخضر واضح + خريطة مصغّرة تفاعلية + تحديد يدوي احتياطي (لا يتوقّف الزرّ أبداً) */
+    .gps-ok{margin-top:8px;padding:10px;border:1px solid #2e7d32;border-radius:12px;background:rgba(46,125,50,.12);color:#b8f5c4;font-size:13px;font-weight:800;line-height:1.7}
+    .gps-ok .gps-coord{display:block;margin-top:3px;font-size:12.5px;font-weight:700;color:#9fe8b4}
+    .gps-warn{margin-top:8px;padding:10px;border:1px solid #a33;border-radius:12px;background:rgba(163,51,51,.14);color:#ffb4b4;font-size:13px;font-weight:800;line-height:1.7}
+    .gps-warn .gps-sub{display:block;font-weight:600;color:#f0c9c9;font-size:12px;margin:3px 0 6px}
+    .gps-map{width:100%;height:170px;border:1px solid #2e7d32;border-radius:12px;margin-top:8px;display:block;background:#0b0f17}
+    .gps-man{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+    .gps-man input{margin-top:0;padding:10px;font-size:14px}
+    .gps-man-ok{width:100%;margin-top:6px;background:linear-gradient(135deg,#25d366,#128c4a);color:#04231a;border:0;font-weight:900}
+    .gps-man-help{display:block;margin-top:6px;font-size:12px;text-align:center;color:#9fd6ff;text-decoration:underline}
     .st-prod{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid #253044;border-radius:12px;background:#0e1520;margin-top:8px}
     .st-prod>img{width:52px;height:52px;flex:0 0 auto;object-fit:cover;border-radius:10px;border:1px solid #253044}
     .st-prod .info{flex:1;min-width:0}
@@ -537,15 +547,11 @@
       // 🏪 صاحب محل: اسم الشارع والحي إجباري (اسم ولقب + هاتف + شارع/حي + 📍 موقع GPS)
       JQ('jStreetLbl').innerHTML = isShop ? 'اسم الشارع والحي في ثنية الحد <span class="req">*</span>' : 'اسم الشارع (اختياري)';
       JQ('jStreet').placeholder = isShop ? 'مثال: شارع السوق — حي 20 أوت، ثنية الحد' : 'اسم الشارع';
-      JQ('jGpsState').textContent = 'لم يُلتقط الموقع بعد.';
+      JQ('jGpsState').className = 'sub'; JQ('jGpsState').style.color = ''; JQ('jGpsState').textContent = 'لم يُلتقط الموقع بعد.';
     }
     function joinGps() {
-      if (!navigator.geolocation) { JQ('jGpsState').textContent = 'المتصفح لا يدعم GPS'; return; }
-      JQ('jGpsState').textContent = '⏳ جارٍ التقاط الموقع…'; JQ('jGpsBtn').disabled = true;
-      navigator.geolocation.getCurrentPosition(p => {
-        JQ('jGpsBtn').disabled = false; JOIN_GPS = { lat: p.coords.latitude, lng: p.coords.longitude };
-        JQ('jGpsState').textContent = `✔ تم التقاط الموقع (${JOIN_GPS.lat.toFixed(5)}, ${JOIN_GPS.lng.toFixed(5)})`;
-      }, () => { JQ('jGpsBtn').disabled = false; JQ('jGpsState').textContent = '⚠️ تعذّر التقاط الموقع — شغّل GPS واسمح بالوصول.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+      // 📍 تحديد موقع المحل (GPS): التقاط فوري + تأكيد أخضر + خريطة مصغّرة + تحديد يدوي احتياطي
+      gpsLocate(JQ('jGpsBtn'), JQ('jGpsState'), (lat, lng) => { JOIN_GPS = { lat, lng }; });
     }
     async function joinSend() {
       const m = JQ('jMsg');
@@ -1219,6 +1225,44 @@
     const stEl = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
     const stBtn = (txt, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; if (cls) b.className = cls; return b; };
 
+    // ===== 🗺️ مساعد تحديد موقع المحل (GPS) =====
+    //  التقاط فوري عبر navigator.geolocation.getCurrentPosition + تأكيد أخضر واضح
+    //  + خريطة مصغّرة تفاعلية، وبديل تحديد يدوي إذا رُفض الإذن — حتى لا يتوقّف الزرّ أبداً.
+    const GPS_TOWN_LAT = 35.8711, GPS_TOWN_LNG = 1.9281; // مركز ثنية الحد (قيمة افتراضية للتحديد اليدوي)
+    function gpsMiniMap(lat, lng) {
+      const d = 0.005;
+      const bbox = `${(lng - d).toFixed(6)},${(lat - d).toFixed(6)},${(lng + d).toFixed(6)},${(lat + d).toFixed(6)}`;
+      const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat.toFixed(6)},${lng.toFixed(6)}`;
+      return `<iframe class="gps-map" loading="lazy" referrerpolicy="no-referrer" title="🗺️ خريطة موقع محلك" src="${src}"></iframe>`;
+    }
+    function gpsSuccess(el, lat, lng) {
+      el.className = 'gps-ok';
+      el.innerHTML = `<b>✅ تم التقاط موقع محلك بنجاح!</b><span class="gps-coord" dir="ltr">📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}</span>${gpsMiniMap(lat, lng)}`;
+    }
+    function gpsManual(el, onPick) {
+      el.className = 'gps-warn';
+      el.innerHTML = '<b>⚠️ تعذّر التقاط الموقع تلقائياً</b>'
+        + '<span class="gps-sub">اسمح للمتصفح بالوصول للموقع ثم أعد المحاولة، أو حدّد موقع محلك يدوياً بالأسفل:</span>'
+        + '<div class="gps-man"><input class="gps-lat" dir="ltr" type="number" step="0.00001" inputmode="decimal" placeholder="Lat خط العرض"><input class="gps-lng" dir="ltr" type="number" step="0.00001" inputmode="decimal" placeholder="Lng خط الطول"></div>'
+        + '<button type="button" class="gps-man-ok">✅ تأكيد الموقع اليدوي</button>'
+        + '<a class="gps-man-help" target="_blank" rel="noopener" href="https://www.google.com/maps/@' + GPS_TOWN_LAT + ',' + GPS_TOWN_LNG + ',16z">🗺️ افتح الخريطة لمعرفة إحداثيات محلك</a>';
+      const la = el.querySelector('.gps-lat'), ln = el.querySelector('.gps-lng');
+      la.value = GPS_TOWN_LAT; ln.value = GPS_TOWN_LNG;
+      el.querySelector('.gps-man-ok').onclick = () => {
+        const a = Number(la.value), o = Number(ln.value);
+        if (!Number.isFinite(a) || !Number.isFinite(o) || Math.abs(a) > 90 || Math.abs(o) > 180) { alert('❌ إحداثيات غير صحيحة — تحقّق من خط العرض وخط الطول'); return; }
+        onPick(a, o); gpsSuccess(el, a, o);
+      };
+    }
+    function gpsLocate(btn, el, onPick) {
+      if (!navigator.geolocation) { gpsManual(el, onPick); return; }
+      btn.disabled = true; el.className = 'gps-warn'; el.textContent = '⏳ جارٍ التقاط موقع محلك…';
+      navigator.geolocation.getCurrentPosition(
+        p => { btn.disabled = false; onPick(p.coords.latitude, p.coords.longitude); gpsSuccess(el, p.coords.latitude, p.coords.longitude); },
+        () => { btn.disabled = false; gpsManual(el, onPick); },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    }
+
     function storeDefaultLogo() {
       const im = document.createElement('img');
       im.className = 'st-logo-def'; im.src = '/icons/icon.svg'; im.alt = 'Theniet Go';
@@ -1300,17 +1344,19 @@
       inp.click();
     }
     function storeLocate(btn) {
-      if (!navigator.geolocation) { alert('المتصفح لا يدعم GPS'); return; }
-      btn.disabled = true;
-      navigator.geolocation.getCurrentPosition(async p => {
+      // 📍 تحديد موقع المتجر (GPS): التقاط فوري + تأكيد أخضر واضح + خريطة مصغّرة + تحديد يدوي احتياطي
+      let el = btn.nextElementSibling;
+      if (!el || !el.classList || !(el.classList.contains('gps-ok') || el.classList.contains('gps-warn'))) {
+        el = document.createElement('div'); btn.insertAdjacentElement('afterend', el);
+      }
+      gpsLocate(btn, el, async (lat, lng) => {
         try {
-          const r = await fetch('/api/partner/location', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE, lat: p.coords.latitude, lng: p.coords.longitude }) });
+          const r = await fetch('/api/partner/location', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE, lat, lng }) });
           const dd = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error(dd.error || 'خطأ');
-          alert('✅ تم تثبيت موقعك على الخريطة — سيظهر متجرك للزوار بدقة.'); storeRefresh();
-        } catch (e) { alert('❌ ' + e.message); btn.disabled = false; }
-      }, () => { alert('⚠️ تعذّر التقاط الموقع — شغّل GPS واسمح للمتصفح بالوصول للموقع.'); btn.disabled = false; },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+          setTimeout(storeRefresh, 1600);
+        } catch (e) { alert('❌ ' + e.message); }
+      });
     }
     function storeStockPane(pane, d) {
       const add = stEl('div', 'margin-top:10px;padding:10px;border:1px dashed #253044;border-radius:12px;background:#0e1520');
@@ -1445,18 +1491,13 @@
       const phone = document.createElement('input'); phone.className = 'ltr'; phone.type = 'tel'; phone.inputMode = 'tel'; phone.placeholder = 'رقم الهاتف 05XXXXXXXX'; if (d.shop.phone) phone.value = d.shop.phone;
       const street = document.createElement('input'); street.maxLength = 160; street.placeholder = 'اسم الشارع والحي في ثنية الحد'; if (d.shop.street) street.value = d.shop.street;
       const gps = document.createElement('button'); gps.type = 'button'; gps.textContent = '📍 تثبيت موقع المحل على الخريطة (GPS)';
-      const st = document.createElement('div'); st.style.cssText = 'margin-top:8px;font-size:13px;color:#8d9ab0';
+      const st = document.createElement('div'); st.className = 'sub'; st.style.marginTop = '8px';
       let coords = (d.shop.lat != null && d.shop.lng != null) ? { lat: +d.shop.lat, lng: +d.shop.lng } : null;
-      st.textContent = coords ? `✔ موقع محلك محفوظ (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})` : 'لم يُلتقط الموقع بعد — اضغط زرّ 📍 من داخل المحل.';
+      if (coords) gpsSuccess(st, coords.lat, coords.lng);
+      else st.textContent = 'لم يُلتقط الموقع بعد — اضغط زرّ 📍 من داخل المحل.';
       const save = document.createElement('button'); save.type = 'button'; save.textContent = '💾 حفظ ملف المحل'; save.style.marginTop = '10px';
-      gps.onclick = () => {
-        if (!navigator.geolocation) { st.style.color = '#ffb4b4'; st.textContent = 'المتصفح لا يدعم GPS'; return; }
-        st.style.color = '#8d9ab0'; st.textContent = '⏳ جارٍ التقاط الموقع…'; gps.disabled = true;
-        navigator.geolocation.getCurrentPosition(p => {
-          gps.disabled = false; coords = { lat: p.coords.latitude, lng: p.coords.longitude };
-          st.style.color = '#b8f5c4'; st.textContent = `✔ تم التقاط موقع المحل (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})`;
-        }, () => { gps.disabled = false; st.style.color = '#ffb4b4'; st.textContent = '⚠️ تعذّر التقاط الموقع — شغّل GPS واسمح للمتصفح بالوصول للموقع.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
-      };
+      // 📍 التقاط فوري (GPS) + تأكيد أخضر واضح + خريطة مصغّرة + تحديد يدوي احتياطي — لا يتوقّف الزرّ أبداً
+      gps.onclick = () => gpsLocate(gps, st, (lat, lng) => { coords = { lat, lng }; });
       save.onclick = async () => {
         if (!name.value.trim() || name.value.trim().length < 2) { alert('❌ اكتب اسم المحل'); return; }
         if (!owner.value.trim() || owner.value.trim().length < 3) { alert('❌ اكتب الاسم واللقب'); return; }
@@ -1885,15 +1926,11 @@
         box.innerHTML = '<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">📍 خطوة إجبارية مرة واحدة: ثبّت موقع صيدليتك</div><div style="color:#8d9ab0;font-size:13px">اكتب اسم الشارع والحي، ثم التقط الموقع من داخل الصيدلية، ثم احفظ.</div>';
         const street = document.createElement('input'); street.placeholder = 'اسم الشارع والحي في ثنية الحد';
         const gps = document.createElement('button'); gps.type = 'button'; gps.textContent = '📍 التقاط موقع الصيدلية (GPS)';
-        const st = document.createElement('div'); st.style.cssText = 'margin-top:8px;font-size:13px;color:#8d9ab0'; st.textContent = 'لم يُلتقط الموقع بعد.';
+        const st = document.createElement('div'); st.className = 'sub'; st.style.marginTop = '8px'; st.textContent = 'لم يُلتقط الموقع بعد.';
         const save = document.createElement('button'); save.type = 'button'; save.textContent = '💾 حفظ موقع الصيدلية'; save.disabled = true;
         let coords = null;
-        gps.onclick = () => {
-          if (!navigator.geolocation) { st.style.color = '#ffb4b4'; st.textContent = 'المتصفح لا يدعم GPS'; return; }
-          gps.disabled = true; st.style.color = '#8d9ab0'; st.textContent = '⏳ جارٍ التقاط الموقع…';
-          navigator.geolocation.getCurrentPosition(pp => { gps.disabled = false; coords = { lat: pp.coords.latitude, lng: pp.coords.longitude }; st.style.color = '#b8f5c4'; st.textContent = `✔ تم التقاط الموقع (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})`; save.disabled = false; },
-            () => { gps.disabled = false; st.style.color = '#ffb4b4'; st.textContent = '⚠️ تعذّر التقاط الموقع — شغّل GPS واسمح للمتصفح.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
-        };
+        // 📍 التقاط فوري (GPS) + تأكيد أخضر واضح + خريطة مصغّرة + تحديد يدوي احتياطي — لا يتوقّف الزرّ أبداً
+        gps.onclick = () => gpsLocate(gps, st, (lat, lng) => { coords = { lat, lng }; save.disabled = false; });
         save.onclick = async () => {
           if (!street.value.trim() || street.value.trim().length < 3) { alert('❌ اكتب اسم الشارع (3 أحرف على الأقل)'); return; }
           if (!coords) { alert('❌ التقط الموقع أولاً'); return; }
