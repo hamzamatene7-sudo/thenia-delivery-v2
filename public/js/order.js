@@ -1,5 +1,10 @@
 // ===== صفحة الطلب =====
 let CFGD = null, service = 'delivery', pickupP, dropP, photoBlob = null, placeBlob = null, lastLookup = '';
+// 🛵🚖 منطقة التسعيرة الموحّدة: 'local' (داخل ثنية الحد) أو 'far' (منطقة/مسافة بعيدة) — تُضبط من لوحة الإدارة
+let zone = 'local';
+// 🛵🚖 سعر المنطقة الثابت الذي حدّده المدير (لا حساب مسافة) لخدمات التوصيل/الطرود/الطاكسي
+function zoneFee(S) { return Math.max(0, Math.floor(Number(zone === 'far' ? S.far_fee_dzd : S.local_fee_dzd) || (zone === 'far' ? 200 : 100))); }
+const ZONE_SERVICES = ['delivery', 'parcel', 'taxi'];
 
 const LAYOUT = {
   delivery: { pickup: false, dropT: '📍 موقع التسليم (موقعك)', note: '📝 ما الذي تريد طلبه؟', ph: 'اكتب طلبك بالتفصيل (المنتجات، الكميات...)' },
@@ -39,6 +44,10 @@ function setService(s) {
   $('itemsRow').classList.toggle('hide', s !== 'delivery');
   $('seatRow').classList.toggle('hide', s !== 'seat' && s !== 'taxi');
   $('seatsL').textContent = s === 'taxi' ? '👥 عدد الركاب' : '💺 عدد المقاعد';
+  // 🛵🚖 بطاقة التسعيرة الموحّدة: تظهر لخدمات التسعيرة (توصيل/طرود/طاكسي) فقط
+  $('zoneCard').classList.toggle('hide', !ZONE_SERVICES.includes(s));
+  // 📸 الوصفة الطبية: تظهر فقط في تبويب 🛵 طلب توصيل أغراض، وتختفي تماماً في الطاكسي وبقية الخدمات
+  $('ordBox').classList.toggle('hide', s !== 'delivery');
   if (s === 'seat') loadNight(); else $('nightBox').classList.add('hide');
   $('noteL').textContent = L.note; $('note').placeholder = L.ph;
   // نقل موقع الزبون الأساسي بين الأقسام إن كان محدداً
@@ -53,8 +62,17 @@ function quote() {
   const S = CFGD.settings, L = LAYOUT[service];
   if (!dropP.isSet() || (L.pickup && !pickupP.isSet())) return null;
   const seats = Number($('seats').value) || 1, items = service === 'delivery' ? Math.max(0, Math.floor(Number($('items').value) || 0)) : 0;
-  const fee_base = calcBaseFee(S, service, L.pickup ? pickupP.resolved() : null, dropP.resolved(), seats);
+  // 🛵🚖 خدمات التسعيرة الموحّدة (توصيل/طرود/طاكسي): سعر المنطقة الثابت من الإدارة (لا حساب مسافة)
+  const fee_base = ZONE_SERVICES.includes(service)
+    ? zoneFee(S)
+    : calcBaseFee(S, service, L.pickup ? pickupP.resolved() : null, dropP.resolved(), seats);
   return { ...calcTotals({ service, items_total: items, fee_base, fee_override: null }, S), items, fee_base };
+}
+// مزامنة أرقام التسعيرة المعروضة في بطاقة خيارات المنطقة مع إعدادات المدير
+function syncZoneLabels() {
+  if (!CFGD) return;
+  const S = CFGD.settings, lf = Math.max(0, Math.floor(Number(S.local_fee_dzd) || 100)), ff = Math.max(0, Math.floor(Number(S.far_fee_dzd) || 200));
+  $('zLocal').textContent = money(lf); $('zFar').textContent = money(ff);
 }
 function render() {
   const p = $('price'), q = quote(), S = CFGD.settings;
@@ -63,7 +81,10 @@ function render() {
   if (!q) { p.append(el('div', { className: 'msg', textContent: 'حدّد الموقع لحساب السعر تلقائياً' })); return; }
   const line = (a, b, c = '') => el('div', { className: 'line ' + c }, el('span', { textContent: a }), el('span', { textContent: b }));
   if (service === 'delivery') p.append(line('المنتجات', money(q.items)));
-  p.append(line(service === 'delivery' || service === 'parcel' ? 'التوصيل' : 'الأجرة', q.free ? '0 دج (مجاني)' : money(q.fee)));
+  // 🛵🚖 توضيح نوع الوجهة بجانب السعر ليعرف الزبون أساس التسعيرة (داخل المدينة / منطقة بعيدة)
+  const zt = zone === 'far' ? '🗺️ منطقة / مسافة بعيدة' : '🏙️ داخل ثنية الحد';
+  const feeLabel = ZONE_SERVICES.includes(service) ? (service === 'taxi' ? `الأجرة (${zt})` : `التوصيل (${zt})`) : 'الأجرة';
+  p.append(line(feeLabel, q.free ? '0 دج (مجاني)' : money(q.fee)));
   p.append(line('الإجمالي', money(q.total), 'tot'));
   // 🤝 واجهة العمولة: توضيح عمولة خدمة المنصة على الطلبية (وضع مدفوع)
   if (!Number(S.free_mode) && Number(S.driver_commission_dzd) > 0)
@@ -74,21 +95,13 @@ function render() {
   if (service === 'delivery') p.append(el('div', { className: 'msg', style: 'font-size:13px', textContent: 'السعر النهائي لمشترياتك يؤكده السائق عند الشراء.' }));
 }
 
-// 🤝 واجهة العمولة وسلف السائقين (تظهر في الوضع المدفوع فقط)
-function renderFees() {
-  const box = $('feesCard'); if (!box || !CFGD) return;
-  const S = CFGD.settings;
-  if (Number(S.free_mode)) { box.classList.add('hide'); return; }
-  box.classList.remove('hide');
-  const comm = Math.max(0, Math.floor(Number(S.driver_commission_dzd) || 0));
-  const salefni = Math.max(0, Math.floor(Number(S.salefni_amount_dzd) || 0));
-  $('commMsg').textContent = `🤝 عمولة خدمة المنصة على كل طلبية: ${money(comm)} دج — يتحمّلها السائق (لا تُضاف على مبلغك).`;
-  $('salefniBtn').textContent = `🤝 سلفلي (حتى ${money(salefni)}) — سلفة فورية للسائقين`;
+// 🛵🚖 مستمع خيارات التسعيرة: يحدّث السعر المعروض فوراً ويُظهر/يخفي حقل اسم المنطقة البعيدة
+function setZone(z) {
+  zone = (z === 'far') ? 'far' : 'local';
+  document.querySelectorAll('input[name="thzone"]').forEach(r => { r.checked = (r.value === zone); });
+  $('farNameWrap').classList.toggle('hide', zone !== 'far');
+  render();
 }
-$('salefniBtn').onclick = () => {
-  const m = $('salefniMsg'); m.className = 'msg';
-  if (confirm('خدمة «سلفلي» مخصّصة للسائقين المعتمدين (سلفة فورية تُسجَّل ديناً على السائق).\nهل أنت سائق وتريد فتح بوابة السائق لأخذ سلفة؟')) location.href = '/driver';
-};
 
 // ===== سجل الزبائن: تعبئة تلقائية =====
 async function lookup() {
@@ -222,6 +235,8 @@ async function submit() {
   else if (service === 'delivery' && pickupP.isSet()) data.pickup = pickupP.payload(); // 🛵 الوضع المجاني: موقع استلام البضاعة من المحل
   if (service === 'delivery') { data.items_total = Math.max(0, Math.floor(Number($('items').value) || 0)); data.pickup_label = $('shop').value.trim(); }
   if (service === 'seat' || service === 'taxi') data.seats = Number($('seats').value);
+  // 🛵🚖 منطقة التسعيرة المختارة (داخل المدينة / منطقة بعيدة) + اسم المنطقة البعيدة إن وُجد
+  if (ZONE_SERVICES.includes(service)) { data.zone = zone; const zn = $('farName').value.trim(); if (zone === 'far' && zn) data.zone_label = zn; }
   // 📡 الرادار الذكي: إسناد الطلبية فوراً للسائق/الطاكسي الذي اختاره الزبون من دائرة الأقرب
   if (orderMode === 'radar' && chosenDriverId) data.driver_id = chosenDriverId;
   const fd = new FormData(); fd.append('data', JSON.stringify(data));
@@ -262,7 +277,10 @@ function success(r) {
   dropP = new LocPicker($('dropBox'), { title: '', hoods, center, onChange: onLoc });
   loadAvailability($('avail'));
   buildServiceTabs();
-  renderFees();
+  // 🛵🚖 ضبط أرقام التسعيرة من إعدادات المدير + ربط خيارات المنطقة (داخل المدينة / منطقة بعيدة)
+  syncZoneLabels(); setZone('local');
+  document.querySelectorAll('input[name="thzone"]').forEach(r => r.addEventListener('change', () => setZone(r.value)));
+  $('farName').addEventListener('input', render);
   document.querySelectorAll('#modeBox .modeBtn').forEach(b => b.onclick = () => setMode(b.dataset.mode));
   const qp = new URLSearchParams(location.search);
   const q = qp.get('s'); setService(SERVICES[q] ? q : 'delivery');
