@@ -559,7 +559,7 @@ bindPicker('o-imgs-out', 'o-prev-out', pendingOut);
 function initOwnerMap() {
   if (omap) { setTimeout(() => omap.invalidateSize(), 80); return; }
   omap = L.map('omap').setView([35.8667, 2.0167], 13);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(omap);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 19 }).addTo(omap);
   omap.on('click', ev => setOPt(ev.latlng.lat, ev.latlng.lng));
   setTimeout(() => omap.invalidateSize(), 80);
 }

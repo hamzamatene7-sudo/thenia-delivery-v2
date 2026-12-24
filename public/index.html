@@ -393,7 +393,9 @@
   .news-sub { font-size: 12px; color: var(--mut); margin: 5px 0 0; line-height: 1.6; }
   .news-strip { display: flex; gap: 10px; overflow-x: auto; padding: 8px 2px; }
   .news-mini { flex: 0 0 240px; text-decoration: none; color: var(--txt); border: 1px solid var(--line); border-radius: 14px; background: rgba(15,23,42,.5); overflow: hidden; display: flex; flex-direction: column; }
-  .news-mini .nm-top { padding: 12px; }
+  .news-mini .nm-top { padding: 12px; text-decoration: none; color: inherit; display: block; }
+  .news-mini .nm-gos { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 10px; margin-top: auto; }
+  .news-mini .nm-go { text-align: center; font-size: 12px; font-weight: 800; text-decoration: none; border-radius: 10px; padding: 9px 8px; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; box-shadow: 0 4px 12px rgba(212,175,55,.22); }
   .news-mini .nm-kind { font-size: 11px; font-weight: 800; color: var(--gold2); }
   .news-mini .nm-name { font-size: 16px; font-weight: 900; color: #e5e7eb; margin-top: 4px; line-height: 1.45; }
   .news-mini .nm-time { font-size: 12px; color: #94a3b8; margin-top: 6px; }
@@ -1184,11 +1186,15 @@ const gmapLink = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destinati
     if (!posts.length) { box.innerHTML = '<div class="loading-mini">لا توجد أخبار أو إعلانات بعد 📭</div>'; return; }
     box.innerHTML = posts.map(p => {
       if (p.kind === 'obituary') {
-        return `<a class="news-mini ob" href="/news#p${p.id}">
-          <div class="nm-top"><span class="nm-kind">🕊️ إعلان وفاة</span>
+        const cemGo = (p.cemetery && p.cemetery.lat != null) ? `<a class="nm-go" href="${gmapLink(p.cemetery.lat, p.cemetery.lng)}" target="_blank" rel="noopener">📍 تتبّع طريق المقبرة (GPS)</a>` : '';
+        const conGo = (p.condolence && p.condolence.lat != null) ? `<a class="nm-go" href="${gmapLink(p.condolence.lat, p.condolence.lng)}" target="_blank" rel="noopener">🏠 تتبّع طريق مكان العزاء (GPS)</a>` : '';
+        return `<div class="news-mini ob">
+          <a class="nm-top" href="/news#p${p.id}"><span class="nm-kind">🕊️ إعلان وفاة</span>
           <div class="nm-name">${escH(p.deceased_name || '')} رحمه الله</div>
           <div class="nm-time">⏱ الدفن: ${escH(p.burial_time || '—')}${p.burial_time_extra ? ' — ' + escH(p.burial_time_extra) : ''}</div>
-          ${p.neighborhood ? `<div class="nm-time">🏠 التعزية: ${escH(p.neighborhood)}</div>` : ''}</div></a>`;
+          ${p.cemetery_name ? `<div class="nm-time">🪦 ${escH(p.cemetery_name)}</div>` : ''}
+          ${p.neighborhood ? `<div class="nm-time">🏠 التعزية: ${escH(p.neighborhood)}</div>` : ''}</a>
+          ${(cemGo || conGo) ? `<div class="nm-gos">${cemGo}${conGo}</div>` : ''}</div>`;
       }
       const img = (p.has_image && p.image_fid) ? `<img src="/api/news-photo?fid=${encodeURIComponent(p.image_fid)}" alt="${escH(p.title || '')}" loading="lazy">` : '';
       return `<a class="news-mini" href="/news#p${p.id}">${img}
