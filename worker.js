@@ -1121,10 +1121,10 @@ async function parseBody(req) {
   const ct = req.headers.get('content-type') || '';
   if (!ct.includes('multipart/form-data')) {
     const b = await req.json().catch(() => ({}));
-    return { b, files: { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [] } };
+    return { b, files: { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [] } };
   }
   const fd = await req.formData();
-  const b = {}, files = { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [] }, amens = [];
+  const b = {}, files = { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [] }, amens = [];
   for (const [k, v] of fd.entries()) {
     if (typeof v === 'string') {
       if (k === 'amenities') amens.push(v);
@@ -1141,6 +1141,7 @@ async function parseBody(req) {
     else if (k === 'srq') files.srq.push(v);
     else if (k === 'logo') files.logo.push(v);
     else if (k === 'simgs') files.simgs.push(v);
+    else if (k === 'cmp') files.cmp.push(v);
   }
   if (amens.length) b.amenities = amens;
   return { b, files };
@@ -4807,6 +4808,9 @@ async function adminRoutes(req, env, url, path) {
   if (path === '/api/admin/shop-requests' && method === 'GET') return adminShopRequests(env);
   if ((m = path.match(/^\/api\/admin\/shop-requests\/(\d+)\/decide$/)) && method === 'POST') return adminShopRequestDecide(req, env, Number(m[1]));
   if ((m = path.match(/^\/api\/admin\/shop-requests\/(\d+)\/pickup$/)) && method === 'POST') return adminShopRequestPickup(req, env, Number(m[1]));
+  // ---- 🛡️ شكاوى الزبائن والرقابة (عرض/تحقيق · 🚫 تجميد المخالف · 📞 متابعة الزبون)
+  if (path === '/api/admin/complaints' && method === 'GET') return adminComplaints(env);
+  if (path === '/api/admin/complaints/action' && method === 'POST') return adminComplaintAction(req, env);
   // ---- 💼 محفظة التجار C.Go (شحن/تعديل + كشف الحركات)
   if (path === '/api/admin/cgo' && method === 'GET') return adminCgoList(env);
   if (path === '/api/admin/cgo/adjust' && method === 'POST') return adminCgoAdjust(req, env);
@@ -7832,6 +7836,182 @@ async function partnerShopAccept(req, env) {
 }
 
 // =====================================================================
+//  🛡️ منظومة «تقديم شكوى وحماية الزبون» (Customer Protection)
+//  الزبون يختار نوع الطرف المتعامل (سائق أو محل/تاجر/وكالة/عيادة) من دليل حيّ،
+//  يصنّف المشكلة، ويكتب التفاصيل + صورة دليل — فتصل الشكوى فوراً للمدير العام
+//  للتحقيق وإمكانية 🚫 تجميد/حظر المتعامل المخالف + 📞 الاتصال بالزبون للاعتذار.
+// =====================================================================
+const COMPLAINT_CAT = {
+  fraud: '⚠️ نصب أو احتيال',
+  theft: '🚨 سرقة أو ضياع أمانة',
+  insult: '🗣️ إهانة أو سوء معاملة',
+  price: '💰 مخالفة السعر المتفق عليه',
+  other: '📝 ملاحظة أخرى'
+};
+
+// 🗂 دليل المتعاملين مع المنصة (سائقون / محلات وتجار ووكالات وعيادات) — بحث حيّ بالاسم
+//    🔒 لا يُكشف أي رقم هاتف للعامة — يكفي الاختيار بالاسم لعرضه للمدير فقط.
+async function complaintDirectory(req, env, url) {
+  if (!(await limit(env, 'cdir:' + ipOf(req), 120, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const type = String(url.searchParams.get('type') || 'shop').trim();
+  const q = String(url.searchParams.get('q') || '').trim().slice(0, 40);
+  const like = '%' + q.replace(/[%_]/g, '') + '%';
+  if (type === 'driver') {
+    const rows = (await env.DB.prepare(
+      'SELECT id,name,role FROM drivers WHERE name LIKE ? ORDER BY name LIMIT 40').bind(q ? like : '%').all()).results || [];
+    const roleAr = { taxi: '🚖 طاكسي', delivery: '🛵 توصيل', both: '🚖🛵 طاكسي وتوصيل' };
+    return json({ type: 'driver', items: rows.map(r => ({ ref: 'DRV-' + r.id, name: r.name, sub: roleAr[r.role] || r.role })) });
+  }
+  if (type === 'clinic') {
+    const rows = (await env.DB.prepare(
+      "SELECT code,name,specialty FROM clinics WHERE active=1 AND name LIKE ? ORDER BY name LIMIT 40").bind(q ? like : '%').all()).results || [];
+    return json({ type: 'clinic', items: rows.map(r => ({ ref: r.code, name: r.name, sub: r.specialty || null })) });
+  }
+  const rows = (await env.DB.prepare(
+    'SELECT id,ref,name,area,street,specialization FROM go_partners WHERE active=1 AND name LIKE ? ORDER BY name LIMIT 40').bind(q ? like : '%').all()).results || [];
+  return json({
+    type: 'shop',
+    items: rows.map(r => ({
+      ref: r.ref || ('SHP-' + r.id), name: r.name,
+      sub: [r.specialization ? (SHOP_SPECIALIZATIONS[r.specialization] || r.specialization) : null, r.street || r.area || null].filter(Boolean).join(' — ') || null
+    }))
+  });
+}
+
+// 🛡️ تقديم شكوى جديدة من الزبون — تُسجَّل وتصل فوراً للمدير العام (admin.html)
+async function complaintCreate(req, env) {
+  if (!(await limit(env, 'cmp:' + ipOf(req), 8, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const { b, files } = await parseBody(req);
+  const partyType = String(b.party_type || '').trim();
+  if (!['driver', 'shop', 'clinic'].includes(partyType)) throw bad('اختر نوع الطرف المشتكى منه');
+  const partyRef = String(b.party_ref || '').trim().slice(0, 40) || null;
+  const partyName = String(b.party_name || '').trim().slice(0, 80);
+  if (partyName.length < 2) throw bad('حدّد الشخص/المحل المشتكى منه من قائمة البحث');
+  const category = String(b.category || '').trim();
+  if (!COMPLAINT_CAT[category]) throw bad('اختر نوع المشكلة');
+  const details = String(b.details || '').trim().slice(0, 1200);
+  if (details.length < 5) throw bad('اكتب تفاصيل الشكوى');
+  const custName = String(b.customer_name || '').trim().slice(0, 80) || null;
+  const phone = normPhone(b.customer_phone || b.phone);
+  if (!phone) throw bad('رقم هاتفك غير صالح للمتابعة');
+  // 🖼 صورة الدليل (اختياري — حتى صورة واحدة)
+  const evidence = (await uploadMany(env, files.cmp, 'cmp.jpg')).slice(0, 2);
+  // هاتف المتعامل (للتتبّع عند الحظر) — يُجلب من قاعدة البيانات دون كشفه للعامة
+  let partyPhone = null;
+  try {
+    if (partyType === 'driver') {
+      const did = Number(String(partyRef || '').replace(/^DRV-/, ''));
+      const d = did ? await env.DB.prepare('SELECT phone FROM drivers WHERE id=?').bind(did).first() : null;
+      partyPhone = d ? d.phone : null;
+    } else if (partyType === 'shop') {
+      const s = SHOP_CODE.test(partyRef || '') ? await env.DB.prepare('SELECT phone FROM go_partners WHERE ref=?').bind(partyRef).first() : null;
+      partyPhone = s ? s.phone : null;
+    } else if (partyType === 'clinic') {
+      const c = String(partyRef || '').trim() ? await env.DB.prepare('SELECT phone FROM clinics WHERE code=?').bind(partyRef).first() : null;
+      partyPhone = c ? c.phone : null;
+    }
+  } catch { }
+  const ref = 'CMP-' + randHex(2).toUpperCase();
+  const ts = now();
+  await env.DB.prepare(
+    'INSERT INTO complaints(ref,party_type,party_ref,party_name,party_phone,category,details,evidence,customer_name,customer_phone,status,created_at,updated_at) ' +
+    'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)'
+  ).bind(ref, partyType, partyRef, partyName, normPhone(partyPhone), category, details, evidence.length ? JSON.stringify(evidence) : null, custName, phone, 'pending', ts, ts).run();
+  const partyAr = partyType === 'driver' ? '🚖 سائق' : partyType === 'clinic' ? '🩺 عيادة/مخبر' : '🏪 محل / تاجر / وكالة';
+  await botSend(env, 'admin',
+    `🛡️ <b>شكوى جديدة — بانتظار التحقيق</b>\n🧭 ${esc(ref)}\n👤 المشتكي: ${esc(custName || 'زائر')} — ${intl(phone)}\n` +
+    `${partyAr}: <b>${esc(partyName)}</b>${partyRef ? ' (' + esc(partyRef) + ')' : ''}\n` +
+    `📌 النوع: ${COMPLAINT_CAT[category]}\n💬 ${esc(details)}` +
+    `${evidence.length ? '\n🖼 صورة دليل مرفقة' : ''}\n⚖️ افتح لوحة الإدارة ← تبويب «🛡️ شكاوى الزبائن والرقابة» لاتخاذ الإجراء.`).catch(() => { });
+  return json({ ok: true, ref, category_label: COMPLAINT_CAT[category] }, 201);
+}
+
+// 🖼 تقديم صورة دليل الشكوى (للمدير العام فقط — بالتوكن)
+async function complaintPhoto(req, env, url) {
+  if (!(await limit(env, 'cmpp:' + ipOf(req), 400, 300))) throw bad('محاولات كثيرة', 429);
+  const fid = String(url.searchParams.get('fid') || '');
+  if (!fid || fid.length > 400) throw bad('لا توجد صورة', 404);
+  const row = await env.DB.prepare('SELECT id FROM complaints WHERE evidence LIKE ? LIMIT 1').bind('%' + fid + '%').first();
+  if (!row) throw bad('لا توجد صورة', 404);
+  const tk = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '') || url.searchParams.get('t') || '';
+  if (!safeEq(tk, await adminToken(env))) throw bad('غير مصرح', 403);
+  const f = await tg(env, 'getFile', { file_id: fid });
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+  if (!r.ok) throw bad('تعذر جلب الصورة', 502);
+  return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(f.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'private, max-age=3600', ...CORS } });
+}
+
+// 🛡️ لوحة المدير: عرض جميع الشكاوى (الأحدث والمعلّقة أولاً)
+async function adminComplaints(env) {
+  const rows = (await env.DB.prepare(
+    "SELECT * FROM complaints ORDER BY (status='pending') DESC, id DESC LIMIT 300").all()).results || [];
+  const counts = {}; for (const r of rows) counts[r.status] = (counts[r.status] || 0) + 1;
+  return json({
+    complaints: rows.map(r => ({ ...r, evidence: JSON_ARR(r.evidence), category_label: COMPLAINT_CAT[r.category] || r.category })),
+    counts, categories: COMPLAINT_CAT
+  });
+}
+
+// ⚖️ المدير: تجميد/حظر المتعامل المخالف فوراً · تسوية الشكوى · رفضها
+async function adminComplaintAction(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id);
+  if (!id) throw bad('حدّد الشكوى');
+  const c = await env.DB.prepare('SELECT * FROM complaints WHERE id=?').bind(id).first();
+  if (!c) throw bad('الشكوى غير موجودة', 404);
+  const action = String(b.action || '').trim();
+  const note = String(b.note || '').trim().slice(0, 300) || null;
+  const ts = now();
+  // 🚫 تجميد / حظر المتعامل المخالف فوراً
+  if (action === 'freeze') {
+    let done = false;
+    if (c.party_type === 'driver') {
+      const did = Number(String(c.party_ref || '').replace(/^DRV-/, ''));
+      if (did) { await env.DB.prepare('UPDATE drivers SET is_active=0, is_online=0 WHERE id=?').bind(did).run(); done = true; }
+    } else if (c.party_type === 'clinic') {
+      const code = String(c.party_ref || '').trim();
+      if (code) {
+        await env.DB.prepare('UPDATE clinics SET frozen=1, frozen_reason=? WHERE code=?').bind('شكوى زبون: ' + (COMPLAINT_CAT[c.category] || c.category), code).run();
+        done = true;
+      }
+    } else {
+      const code = String(c.party_ref || '').trim().toUpperCase();
+      const shop = SHOP_CODE.test(code)
+        ? await env.DB.prepare('SELECT id,phone FROM go_partners WHERE ref=?').bind(code).first()
+        : await env.DB.prepare('SELECT id,phone FROM go_partners WHERE name=? LIMIT 1').bind(c.party_name).first();
+      if (shop) {
+        await env.DB.prepare('UPDATE go_partners SET active=0, frozen=1, frozen_reason=? WHERE id=?')
+          .bind('شكوى زبون: ' + (COMPLAINT_CAT[c.category] || c.category), shop.id).run();
+        done = true;
+      }
+    }
+    // 🚫 حظر شامل للرقم إن توفّر
+    const ph = normPhone(c.party_phone);
+    if (ph) {
+      await env.DB.prepare(
+        `INSERT INTO blocked_users(phone,reason,section,ref,active,created_at,updated_at) VALUES(?,?,?,?,1,?,?)
+         ON CONFLICT(phone) DO UPDATE SET reason=excluded.reason, section=excluded.section, ref=excluded.ref, active=1, updated_at=excluded.updated_at`
+      ).bind(ph, 'شكوى زبون: ' + (COMPLAINT_CAT[c.category] || c.category), c.party_type, c.ref, ts, ts).run();
+    }
+    await env.DB.prepare("UPDATE complaints SET status='resolved', action_taken='frozen', admin_note=?, updated_at=? WHERE id=?")
+      .bind(note, ts, id).run();
+    await botSend(env, 'admin', `🚫 <b>تمّ تجميد المتعامل المخالف</b> — ${esc(c.party_name)}${c.party_ref ? ' (' + esc(c.party_ref) + ')' : ''}${done ? '' : ' ⚠️ تعذّر إيجاد سجلّ المتعامل — راجع الاسم يدوياً'}`).catch(() => { });
+    return json({ ok: true, status: 'resolved', action_taken: 'frozen', frozen: done });
+  }
+  if (action === 'resolve') {
+    await env.DB.prepare("UPDATE complaints SET status='resolved', action_taken=?, admin_note=?, updated_at=? WHERE id=?")
+      .bind(String(b.action_taken || '').trim().slice(0, 40) || 'warned', note, ts, id).run();
+    return json({ ok: true, status: 'resolved' });
+  }
+  if (action === 'reject') {
+    await env.DB.prepare("UPDATE complaints SET status='rejected', admin_note=?, updated_at=? WHERE id=?")
+      .bind(note, ts, id).run();
+    return json({ ok: true, status: 'rejected' });
+  }
+  throw bad('إجراء غير معروف');
+}
+
+// =====================================================================
 //  💼 محفظة التجار التجارية المغلقة «رصيد C.Go» (CGO-XXXX) — منفصلة تماماً عن «رصيد Go»
 //     تُستخدم حصراً لـ: اشتراكات المحل · ترقية الإعلانات VIP/Promo · رسوم النشر.
 //     يُمنع استخدامها في التوصيل/الشراء أو سحبها نقداً.
@@ -8517,6 +8697,10 @@ export default {
       if (path === '/api/partner/shop/requests' && req.method === 'POST') return await partnerShopRequests(req, env);
       if (path === '/api/partner/shop/requests/accept' && req.method === 'POST') return await partnerShopAccept(req, env);
       if (path === '/api/shop-request-photo' && req.method === 'GET') return await shopRequestPhoto(req, env, url);
+      // 🛡️ منظومة «تقديم شكوى وحماية الزبون» — دليل المتعاملين الحيّ + إرسال الشكوى + صورة الدليل
+      if (path === '/api/complaints/directory' && req.method === 'GET') return await complaintDirectory(req, env, url);
+      if (path === '/api/complaints' && req.method === 'POST') return await complaintCreate(req, env);
+      if (path === '/api/complaint-photo' && req.method === 'GET') return await complaintPhoto(req, env, url);
       // 🏪 المتجر الشخصي للبائع + 🧾 الكاشير وإدارة المخزون والطلبيات (لكل بائع: SHP-XXXX أو بائع رواق MKT-XXXX)
       if (path === '/api/partner/store' && req.method === 'POST') return await partnerStore(req, env);
       if (path === '/api/partner/store/product' && req.method === 'POST') return await partnerStoreProductSave(req, env);

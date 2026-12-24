@@ -1545,3 +1545,38 @@ INSERT OR IGNORE INTO settings(key,value) VALUES ('clinic_deposit_commission_pct
 -- ALTER TABLE clinic_queue ADD COLUMN on_the_way_lat REAL;
 -- ALTER TABLE clinic_queue ADD COLUMN on_the_way_lng REAL;
 -- ALTER TABLE clinic_queue ADD COLUMN alert_deadline INTEGER;
+
+-- =====================================================================
+--  🛡️ 26) منظومة «تقديم شكوى وحماية الزبون» (Customer Protection)
+--  complaints : شكاوى الزبائن ضدّ سائق أو محل/تاجر/وكالة/عيادة متعامل مع المنصة.
+--               تصل فوراً للمدير العام (admin.html) للتحقيق، مع إمكانية تجميد/حظر المخالف.
+--  party_type  : driver (سائق طاكسي/توصيل) · shop (محل/تاجر/وكالة/عيادة)
+--  party_ref   : مرجع المتعامل (DRV-<id> للسائق أو كود المحل SHP-XXXX)
+--  category    : fraud | theft | insult | price | other
+--  status      : pending | resolved | rejected    ·  action_taken: frozen | warned | none
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS complaints (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref            TEXT    NOT NULL UNIQUE,        -- CMP-XXXX (مرجع الشكوى)
+  party_type     TEXT    NOT NULL,               -- driver | shop
+  party_ref      TEXT,                           -- DRV-<id> أو رمز/كود المتعامل
+  party_name     TEXT    NOT NULL,               -- اسم السائق أو المحل المشتكى منه
+  party_phone    TEXT,                           -- هاتف المتعامل (يُملأ عند الحظر للتتبّع)
+  category       TEXT    NOT NULL,               -- fraud|theft|insult|price|other
+  details        TEXT    NOT NULL,               -- تفاصيل الشكوى
+  evidence       TEXT,                           -- 🖼 صور دليل (Telegram file_id) JSON
+  customer_name  TEXT,                           -- اسم الزبون المشتكي
+  customer_phone TEXT    NOT NULL,               -- هاتف الزبون للمتابعة والاعتذار
+  status         TEXT    NOT NULL DEFAULT 'pending',
+  action_taken   TEXT,                           -- frozen|warned|none
+  admin_note     TEXT,                           -- ملاحظة المدير عند المعالجة
+  created_at     INTEGER NOT NULL,
+  updated_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_complaints ON complaints(status, created_at);
+
+-- =====================================================================
+--  🎨 ترقية قاعدة قائمة: جدول الشكاوى (إن كان موجوداً بالفعل تجاهل الأمر)
+-- =====================================================================
+-- CREATE TABLE IF NOT EXISTS complaints (id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, party_type TEXT NOT NULL, party_ref TEXT, party_name TEXT NOT NULL, party_phone TEXT, category TEXT NOT NULL, details TEXT NOT NULL, evidence TEXT, customer_name TEXT, customer_phone TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', action_taken TEXT, admin_note TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+-- CREATE INDEX IF NOT EXISTS idx_complaints ON complaints(status, created_at);

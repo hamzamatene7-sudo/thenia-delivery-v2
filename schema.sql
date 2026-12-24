@@ -1201,6 +1201,36 @@ CREATE TABLE IF NOT EXISTS shop_requests (
 CREATE INDEX IF NOT EXISTS idx_shop_requests ON shop_requests(specialization, status, created_at);
 
 -- =====================================================================
+--  🛡️ 16-ب) منظومة «تقديم شكوى وحماية الزبون» (Customer Protection)
+--  يقدّم الزبون شكوى ضدّ سائق أو محل/تاجر/وكالة/عيادة متعامل مع المنصة،
+--  فتصل فوراً للمدير العام للتحقيق، مع إمكانية تجميد/حظر المتعامل المخالف.
+--  party_type  : driver = سائق (طاكسي/توصيل) · shop = محل/تاجر/وكالة/عيادة
+--  party_ref   : مرجع المتعامل (DRV-<id> للسائق أو كود المحل SHP-XXXX)
+--  category    : fraud | theft | insult | price | other
+--  status      : pending | resolved | rejected
+--  action_taken: frozen | warned | none (الإجراء المتّخذ من الإدارة)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS complaints (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref            TEXT    NOT NULL UNIQUE,        -- CMP-XXXX (مرجع الشكوى)
+  party_type     TEXT    NOT NULL,               -- driver | shop
+  party_ref      TEXT,                           -- DRV-<id> أو رمز/كود المتعامل
+  party_name     TEXT    NOT NULL,               -- اسم السائق أو المحل المشتكى منه
+  party_phone    TEXT,                           -- هاتف المتعامل (يُملأ عند الحظر للتتبّع)
+  category       TEXT    NOT NULL,               -- fraud|theft|insult|price|other
+  details        TEXT    NOT NULL,               -- تفاصيل الشكوى
+  evidence       TEXT,                           -- 🖼 صور دليل (Telegram file_id) JSON
+  customer_name  TEXT,                           -- اسم الزبون المشتكي
+  customer_phone TEXT    NOT NULL,               -- هاتف الزبون للمتابعة والاعتذار
+  status         TEXT    NOT NULL DEFAULT 'pending',
+  action_taken   TEXT,                           -- frozen|warned|none
+  admin_note     TEXT,                           -- ملاحظة المدير عند المعالجة
+  created_at     INTEGER NOT NULL,
+  updated_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_complaints ON complaints(status, created_at);
+
+-- =====================================================================
 --  💼 17) محفظة التجار التجارية المغلقة «رصيد C.Go» (CGO-XXXX)
 --  محفظة مستقلة ومغلقة لأصحاب المحلات والتجار فقط — منفصلة تماماً عن «رصيد Go» (GO-XXXXXX).
 --  🚫 يُمنع استخدامها في طلب توصيل أو الشراء كزبون عادي أو سحبها نقداً.
