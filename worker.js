@@ -8346,6 +8346,7 @@ function publicNewsView(p, liked, commentsCount) {
     deceased_name: p.deceased_name || null,
     burial_time: p.burial_time || null, burial_time_extra: p.burial_time_extra || null,
     cemetery: (p.cemetery_lat != null && p.cemetery_lng != null) ? { lat: p.cemetery_lat, lng: p.cemetery_lng } : null,
+    cemetery_name: p.cemetery_name || null,
     condolence: (p.condolence_lat != null && p.condolence_lng != null) ? { lat: p.condolence_lat, lng: p.condolence_lng } : null,
     neighborhood: p.neighborhood || null,
     publisher: p.publisher_name || null,
@@ -8442,13 +8443,23 @@ async function newsPublish(req, env) {
     if (!burial) throw bad('اختر وقت الدفن');
     const extra = String(b.burial_time_extra || '').trim().slice(0, 40) || null;
     const cemLat = numOrNull(b.cemetery_lat), cemLng = numOrNull(b.cemetery_lng);
+    const cemName = String(b.cemetery_name || '').trim().slice(0, 60) || 'مقبرة ثنية الحد';
     const condLat = numOrNull(b.condolence_lat), condLng = numOrNull(b.condolence_lng);
     const hood = String(b.neighborhood || '').trim().slice(0, 60) || null;
-    await env.DB.prepare(
-      `INSERT INTO news_posts(ref,kind,publisher_name,publisher_code,deceased_name,burial_time,burial_time_extra,
-         cemetery_lat,cemetery_lng,condolence_lat,condolence_lng,neighborhood,title,body,image_file_id,status,views,created_at,updated_at)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)`
-    ).bind(ref, kind, pub.name, code, deceased, burial, extra, cemLat, cemLng, condLat, condLng, hood, title, body, image_file_id, 'published', now(), now()).run();
+    try {
+      await env.DB.prepare(
+        `INSERT INTO news_posts(ref,kind,publisher_name,publisher_code,deceased_name,burial_time,burial_time_extra,
+           cemetery_lat,cemetery_lng,cemetery_name,condolence_lat,condolence_lng,neighborhood,title,body,image_file_id,status,views,created_at,updated_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)`
+      ).bind(ref, kind, pub.name, code, deceased, burial, extra, cemLat, cemLng, cemName, condLat, condLng, hood, title, body, image_file_id, 'published', now(), now()).run();
+    } catch (e) {
+      // قاعدة بيانات لم يُطبَّق عليها ترحيل cemetery_name → نُكمل النشر بدونه حتى لا يتعطّل الإعلان
+      await env.DB.prepare(
+        `INSERT INTO news_posts(ref,kind,publisher_name,publisher_code,deceased_name,burial_time,burial_time_extra,
+           cemetery_lat,cemetery_lng,condolence_lat,condolence_lng,neighborhood,title,body,image_file_id,status,views,created_at,updated_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)`
+      ).bind(ref, kind, pub.name, code, deceased, burial, extra, cemLat, cemLng, condLat, condLng, hood, title, body, image_file_id, 'published', now(), now()).run();
+    }
     try { await botSend(env, 'admin', `🕊️ <b>إعلان وفاة جديد</b> (${esc(pub.name)})\n${esc(deceased)} رحمه الله\n⏱ وقت الدفن: ${esc(burial)}${extra ? ' — ' + esc(extra) : ''}${hood ? '\n🏠 التعزية: ' + esc(hood) : ''}\n🆔 ${esc(ref)}`); } catch { }
     return json({ ok: true, ref, kind }, 201);
   }

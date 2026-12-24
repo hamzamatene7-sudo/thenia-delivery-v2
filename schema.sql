@@ -1295,6 +1295,7 @@ CREATE TABLE IF NOT EXISTS news_posts (
   burial_time        TEXT,                        -- وقت الدفن (بعد صلاة الفجر/الظهر/العصر/المغرب/العشاء)
   burial_time_extra  TEXT,                        -- وقت إضافي اختياري (مثال: الساعة 15:30)
   cemetery_lat       REAL, cemetery_lng REAL,     -- 📍 موقع المقبرة (GPS)
+  cemetery_name      TEXT,                        -- 🪦 اسم المقبرة (افتراضياً: مقبرة ثنية الحد)
   condolence_lat     REAL, condolence_lng REAL,   -- 🏠 موقع مكان التعزية (GPS)
   neighborhood       TEXT,                        -- اسم الحيّ / الحومة (مكان التعزية)
   -- 📢 حقول الخبر
