@@ -45,6 +45,21 @@
   .pwa-ico { font-size: 26px; flex: 0 0 auto; }
   .pwa-txt { font-size: 15px; font-weight: 900; color: var(--gold2); line-height: 1.4; }
   .pwa-txt small { display: block; font-size: 11.5px; font-weight: 600; color: var(--mut); margin-top: 2px; }
+  /* 📲 النافذة الإرشادية المضمونة لتثبيت التطبيق — تعمل بلا اعتماد على أي ملف خارجي (آيفون/متصفح مدمج/بلا شروط PWA) */
+  .thi-guide { position: fixed; inset: 0; z-index: 2147483200; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(3,6,5,.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity .3s ease; direction: rtl; }
+  .thi-guide.show { opacity: 1; }
+  .thi-guide-card { position: relative; width: 100%; max-width: 360px; background: linear-gradient(165deg, #16261e, #0a0f0d); border: 1px solid rgba(212,175,55,.5); border-radius: 20px; padding: 24px 20px 18px; box-shadow: 0 24px 60px rgba(0,0,0,.6); transform: translateY(14px) scale(.97); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  .thi-guide.show .thi-guide-card { transform: translateY(0) scale(1); }
+  .thi-guide-x { position: absolute; top: 12px; left: 12px; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--gold2); border: 1px solid rgba(212,175,55,.4); background: rgba(255,255,255,.05); cursor: pointer; font-size: 18px; font-weight: 800; line-height: 1; padding: 0; }
+  .thi-guide-ico { font-size: 40px; text-align: center; line-height: 1; }
+  .thi-guide-card h3 { margin: 10px 0 6px; text-align: center; color: var(--gold2); font-size: 17px; font-weight: 900; }
+  .thi-guide-card p { margin: 0 0 15px; text-align: center; color: var(--mut); font-size: 12.5px; line-height: 1.85; }
+  .thi-guide-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .thi-guide-steps li { display: flex; align-items: flex-start; gap: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(212,175,55,.22); border-radius: 14px; padding: 11px 12px; color: var(--txt); font-size: 13px; line-height: 1.7; }
+  .thi-guide-steps .n { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, var(--gold2), #b8912a); color: #161206; font-weight: 900; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .thi-guide-ok { width: 100%; margin-top: 16px; border: 0; border-radius: 14px; padding: 13px; font-family: inherit; font-size: 15px; font-weight: 900; color: #161206; background: linear-gradient(135deg, var(--gold2), var(--gold)); cursor: pointer; }
+  /* 🔍 ضمان ظهور قسم «مالقيتش حاجتك؟ كوموندي ونجيبوهالك!» دائماً أسفل مربّعات الخدمات */
+  .find-sec { display: block !important; opacity: 1 !important; visibility: visible !important; }
   /* عناوين الأقسام */
   .sec-title { margin: 24px 2px 4px; font-size: 15px; font-weight: 800; color: var(--gold2); display: flex; align-items: center; gap: 8px; }
   .sec-title::after { content: ''; flex: 1; height: 1px; background: var(--line); }
@@ -429,6 +444,26 @@
   .blood-empty { text-align: center; color: var(--mut); font-size: 13px; padding: 16px 8px; line-height: 1.7; }
   .blood-form .msg { font-size: 12px; color: var(--mut); margin-top: 8px; white-space: pre-line; }
   .blood-form .msg.ok { color: #34d399; } .blood-form .msg.err { color: #f87171; }
+  /* 🛡️ منظومة تقديم شكوى وحماية الزبون */
+  .cmp-cta { margin: 16px 0; padding: 16px; border-radius: 18px; border: 1px solid rgba(212,175,55,.4); background: linear-gradient(160deg, rgba(212,175,55,.12), rgba(10,15,13,.6)); text-align: center; }
+  .cmp-cta-t { font-weight: 900; color: #f5d76e; font-size: 17px; }
+  .cmp-cta-s { color: #9aa8a0; font-size: 13px; margin: 6px 0 12px; line-height: 1.7; }
+  .cmp-cta-btn { cursor: pointer; font-family: inherit; font-weight: 900; font-size: 15px; color: #161206; background: linear-gradient(135deg,#d4af37,#b8912a); border: 0; border-radius: 12px; padding: 13px 20px; width: 100%; max-width: 380px; }
+  #cmpModal .join-box { max-height: 92vh; overflow-y: auto; }
+  .cmp-types, .cmp-cats { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+  .cmp-type, .cmp-cat { cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 800; color: #9aa8a0; background: rgba(255,255,255,.05); border: 1px solid rgba(212,175,55,.25); border-radius: 12px; padding: 10px 12px; transition: .15s; }
+  .cmp-type.on, .cmp-cat.on { color: #161206; background: linear-gradient(135deg,#d4af37,#b8912a); border-color: #d4af37; }
+  .cmp-dir { max-height: 190px; overflow-y: auto; border: 1px solid rgba(212,175,55,.2); border-radius: 12px; background: rgba(0,0,0,.3); margin-top: 6px; }
+  .cmp-hint { padding: 12px; color: #9aa8a0; font-size: 13px; text-align: center; }
+  .cmp-item { display: block; width: 100%; text-align: right; cursor: pointer; font-family: inherit; border: 0; border-bottom: 1px solid rgba(255,255,255,.06); background: transparent; color: #f4f4f0; padding: 11px 12px; font-size: 14px; }
+  .cmp-item:hover { background: rgba(212,175,55,.1); }
+  .cmp-item b { color: #f5d76e; } .cmp-item small { display: block; color: #9aa8a0; font-size: 11.5px; margin-top: 3px; }
+  .cmp-picked { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.4); color: #a7f3d0; font-size: 13.5px; font-weight: 700; }
+  .cmp-thanks { text-align: center; padding: 18px 12px; border-radius: 16px; border: 1px solid rgba(16,185,129,.45); background: linear-gradient(160deg, rgba(16,185,129,.14), rgba(0,0,0,.35)); }
+  .cmp-thanks-ico { font-size: 44px; }
+  .cmp-thanks-t { font-weight: 900; color: #34d399; font-size: 17px; margin: 8px 0; }
+  .cmp-thanks-b { color: #cfe6dc; font-size: 13.5px; line-height: 1.9; }
+  .cmp-thanks-ref { margin-top: 10px; color: #f5d76e; font-weight: 800; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -442,7 +477,7 @@
 <main>
   <!-- 📲 زرّ تثبيت المنصة الذكي على الهاتف — يكتشف نوع الهاتف (أندرويد/آيفون) ويختفي إذا كان مثبّتاً -->
   <section class="pwa-install" id="pwaInstall">
-    <button class="pwa-btn" type="button" id="pwaInstallBtn">
+    <button class="pwa-btn" type="button" id="pwaInstallBtn" onclick="installThenietGoApp()">
       <span class="pwa-ico">📲</span>
       <span class="pwa-txt">ثبّت منصة <b>Theniet Go</b> على هاتفك<small>استعملها كتطبيق حقيقي مباشرة من شاشتك — أسرع وأقرب لخدمات ثنية الحد</small></span>
     </button>
@@ -551,12 +586,19 @@
   <div class="grid" id="grid"></div>
 
   <!-- 🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك! — يختار الزبون تخصص المحل فيصل طلبه للمحلات المسجّلة في نفس التخصص -->
-  <section class="find-sec">
+  <section class="find-sec" id="find">
     <div class="find-head">
       <b>🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك!</b>
       <span>اختر تخصص المحل، اكتب ما تبحث عنه، ويصل طلبك فوراً للمحلات المسجّلة في نفس التخصص — ويظهر لك عدد المحلات في كل تخصص.</span>
     </div>
     <div class="find-grid" id="findGrid"><div class="find-empty">⏳ جاري تحميل التخصصات…</div></div>
+  </section>
+
+  <!-- 🛡️ حماية الزبون — تقديم شكوى (زرّ واضح في الصفحة الرئيسية) -->
+  <section class="cmp-cta">
+    <div class="cmp-cta-t">🛡️ حماية الزبون</div>
+    <div class="cmp-cta-s">تعرضت لنصب أو سرقة أو سوء معاملة أو مخالفة سعر من سائق أو محل/تاجر؟ قدّم شكواك — تصل فوراً إلى المدير العام شخصياً وسيتمّ التحقيق واتّخاذ الإجراءات الصارمة.</div>
+    <button type="button" class="cmp-cta-btn" id="cmpOpen2">🛡️ تقديم شكوى / حماية الزبون</button>
   </section>
 
   <!-- 📍 تتبع طلبيتك -->
@@ -591,6 +633,7 @@
     <a class="fgate" href="/go.html" title="بوابة العملاء — رصيد Go">👤 بوابة العملاء (رصيد Go)<span>محفظة الزبائن والرصيد والخصومات</span></a>
     <a class="fgate" href="/partner.html" title="بوابة أصحاب المحلات">🏪 بوابة أصحاب المحلات<span>دخول التجار والشركاء بالكود</span></a>
     <a class="fgate" href="/driver.html" title="بوابة السائقين">🛵 بوابة السائقين<span>التوصيل والطاكسي — العمل المباشر</span></a>
+    <a class="fgate" href="#" id="cmpOpen" title="حماية الزبون">🛡️ تقديم شكوى / حماية الزبون<span>نحمي حقوقك ونحاسب المتعامل المخالف فوراً</span></a>
     <a class="fgate" href="/admin.html" title="بوابة الإدارة">🛡️ بوابة الإدارة<span>لوحة التحكم والإشراف</span></a>
   </nav>
   <div class="foot-copy">© <span id="yr"></span> Theniet Go — خدمات إلكترونية ثنية الحد</div>
@@ -756,6 +799,65 @@
   </div>
 </div>
 
+<!-- 🛡️ نافذة «تقديم شكوى وحماية الزبون» — بحث حيّ عن المتعاملين + تصنيف المشكلة + دليل + بطاقة اعتذار فورية -->
+<div id="cmpModal" class="join-modal hide">
+  <div class="join-box">
+    <h3>🛡️ تقديم شكوى / حماية الزبون</h3>
+    <div class="sub">نحمي حقوقك ونحاسب المخطئ. اختر الطرف المشتكى منه، صنّف المشكلة، واكتب التفاصيل — تصل شكواك فوراً للمدير العام شخصياً للتحقيق.</div>
+
+    <div id="cmpForm">
+      <label>1️⃣ نوع الطرف المشتكى منه <span class="req">*</span></label>
+      <div class="cmp-types" id="cmpTypes">
+        <button type="button" class="cmp-type on" data-t="shop">🏪 محل / تاجر / وكالة / عيادة</button>
+        <button type="button" class="cmp-type" data-t="driver">🚖 سائق طاكسي / توصيل</button>
+      </div>
+
+      <label>🔎 ابحث عن اسم المتعامل <span class="req">*</span></label>
+      <input id="cmpSearch" maxlength="40" placeholder="اكتب أول حروف الاسم ليظهر لك المتعاملون المسجّلون…" autocomplete="off">
+      <div class="cmp-dir" id="cmpDir"><div class="cmp-hint">🔎 اكتب اسماً لعرض المتعاملين المسجّلين في المنصة واختيار الشخص المعني بدقة.</div></div>
+      <input type="hidden" id="cmpRef">
+      <input type="hidden" id="cmpName">
+      <div class="cmp-picked hide" id="cmpPicked"></div>
+
+      <label>2️⃣ نوع المشكلة <span class="req">*</span></label>
+      <div class="cmp-cats" id="cmpCats">
+        <button type="button" class="cmp-cat" data-c="fraud">⚠️ نصب أو احتيال</button>
+        <button type="button" class="cmp-cat" data-c="theft">🚨 سرقة أو ضياع أمانة</button>
+        <button type="button" class="cmp-cat" data-c="insult">🗣️ إهانة أو سوء معاملة</button>
+        <button type="button" class="cmp-cat" data-c="price">💰 مخالفة السعر المتفق عليه</button>
+        <button type="button" class="cmp-cat" data-c="other">📝 ملاحظة أخرى</button>
+      </div>
+
+      <label>3️⃣ تفاصيل الشكوى <span class="req">*</span></label>
+      <textarea id="cmpDetails" rows="4" maxlength="1200" style="width:100%;padding:11px 12px;font-family:inherit;border-radius:12px;border:1px solid #dbe3f2" placeholder="اشرح ما حدث (المكان، الوقت، ما طلبته، وما وقع بالتفصيل)…"></textarea>
+
+      <label>📸 صورة دليل (اختياري — لقطة أو صورة للطرف المعني)</label>
+      <input id="cmpImg" type="file" accept="image/*">
+      <div class="srq-imgs" id="cmpImgPrev"></div>
+
+      <label>اسمك ولقبك (اختياري)</label>
+      <input id="cmpCustName" maxlength="80" placeholder="مثال: محمد بن علي">
+      <label>رقم هاتفك للمتابعة <span class="req">*</span></label>
+      <input id="cmpPhone" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
+
+      <button type="button" class="send" id="cmpSend">🛡️ أرسل شكواي للمدير العام</button>
+      <div class="msg" id="cmpMsg"></div>
+    </div>
+
+    <!-- 🤝 بطاقة الاعتذار والاطمئنان الفورية بعد الإرسال -->
+    <div class="cmp-thanks hide" id="cmpThanks">
+      <div class="cmp-thanks-ico">🤝</div>
+      <div class="cmp-thanks-t">نعتذر لك بصدق باسم منصة Theniet Go!</div>
+      <div class="cmp-thanks-b">رضاك وكرامتك تهمّنا فوق كل اعتبار، وسمعة منصتنا مبنية على الأمانة والاحترام. انتظر قليلاً؛ لقد وصلت شكواك الآن إلى المدير العام شخصياً وسيتم التحقيق فيها واتخاذ الإجراءات الصارمة فوراً.</div>
+      <div class="cmp-thanks-ref" id="cmpThanksRef"></div>
+    </div>
+
+    <div class="row-btns" style="margin-top:12px">
+      <button class="btn-cancel" type="button" id="cmpClose">إغلاق</button>
+    </div>
+  </div>
+</div>
+
 <script src="/js/common.js"></script>
 <script>
 // ============================================================
@@ -789,6 +891,7 @@ document.getElementById('grid').addEventListener('click', e => {
   const hash = a.getAttribute('href');
   if (hash === '#phmCard' && window.phmShow) window.phmShow();
   let t = document.querySelector(hash);
+  if (t && hash === '#phmCard') t.classList.remove('hide');   // إظهار القسم فوراً قبل التمرير
   if (!t || t.classList.contains('hide')) t = document.getElementById('busBoard');
   if (!t) return;
   e.preventDefault();
@@ -802,6 +905,7 @@ document.getElementById('servicesGrid8').addEventListener('click', e => {
   if (hash === '#phmCard' && window.phmShow) window.phmShow();
   const t = document.querySelector(hash);
   if (!t) return;
+  t.classList.remove('hide');   // إظهار القسم فوراً قبل التمرير (الصيدلية المناوبة...)
   e.preventDefault();
   t.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
@@ -1265,7 +1369,7 @@ function bindShareCopy(root) {
     else prompt('انسخ الرابط:', u);
   });
 }
-const clock = s => new Date(s * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Algiers' });
+const clockAlg = s => new Date(s * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Algiers' });
 
 // 💊 الصيدلية المناوبة الليلة في ثنية الحد
 async function loadPhmCard(force) {
@@ -1293,7 +1397,7 @@ async function loadPhmCard(force) {
     `<div class="phm-head">💊 الصيدلية المناوبة الليلة في ثنية الحد</div>` +
     `<div class="phm-name">${escH(p.name)}</div>` +
     (p.street ? `<div class="phm-street">🛣 ${escH(p.street)}</div>` : '') +
-    (p.duty_end ? `<div class="phm-time">⏳ المناوبة حتى: ${clock(p.duty_end)}</div>` : '') +
+    (p.duty_end ? `<div class="phm-time">⏳ المناوبة حتى: ${clockAlg(p.duty_end)}</div>` : '') +
     `<div class="phm-btns">` +
       ((p.lat != null && p.lng != null) ? `<a class="phm-btn go" href="${gmapLink(p.lat, p.lng)}" target="_blank" rel="noopener">🧭 خذني إلى الصيدلية المناوبة</a>` : '') +
       (p.phone ? `<a class="phm-btn" href="tel:${escH(p.phone)}">📞 اتصال: ${escH(p.phone)}</a>` : '') +
@@ -1315,7 +1419,7 @@ async function loadBusLive() {
       `<div class="bus-row">
         <span class="bus-ic">${t.vehicle_type === 'taxi' ? '🚕' : '🚌'}</span>
         <span><div class="bus-dest">نحو ${escH(t.destination)}</div><div class="bus-veh">${escH(t.vehicle_ar || '')}${t.note ? ' · ' + escH(t.note) : ''}</div></span>
-        <span class="bus-live">🟢 متواجد وجاهز${t.depart_at ? ' · ' + clock(t.depart_at) : ''}</span>
+        <span class="bus-live">🟢 متواجد وجاهز${t.depart_at ? ' · ' + clockAlg(t.depart_at) : ''}</span>
       </div>`).join('');
   } catch { box.innerHTML = '<div class="bus-empty">تعذّر تحميل مواقيت الانطلاق</div>'; }
 }
@@ -1700,27 +1804,79 @@ document.getElementById('mdSend').onclick = async () => {
 
 // ============================================================
 //  📲 زرّ تثبيت المنصة الذكي على الهاتف (Smart PWA Install Button)
-//  • أندرويد/كروم: يفتح نافذة التثبيت المباشرة (beforeinstallprompt) بضغطة واحدة.
-//  • آيفون (iOS Safari): يفتح بطاقة إرشادية (مشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية»).
+//  • أندرويد/كروم: يُطلق deferredPrompt.prompt() فوراً (نافذة التثبيت المباشرة).
+//  • آيفون Safari / متصفحات مدمجة / بلا شروط PWA: نافذة إرشادية أنيقة مصوّرة بخطوتين.
 //  • يختفي الزرّ تلقائياً إذا كان التطبيق مثبّتاً (display-mode: standalone).
+//  • الدالة العامة installThenietGoApp() مربوطة بالزرّ عبر onclick وتعمل في جميع الحالات 100%.
 // ============================================================
+// 1️⃣ التقاط حدث التثبيت الرسمي (أندرويد/كروم) لاستعماله فوراً عند ضغط الزرّ
+window.deferredPrompt = window.deferredPrompt || null;
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault();
+  window.deferredPrompt = e;
+});
+// 2️⃣ النافذة الإرشادية المضمونة داخل الصفحة (تعمل حتى بدون أي ملف خارجي) — تعليمات أندرويد وآيفون
+function thInstallGuideModal() {
+  if (document.getElementById('thInstallGuide')) return;
+  var ua = navigator.userAgent || '';
+  var isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var s1 = isIOS
+    ? 'اضغط أيقونة المشاركة <b>⬆️</b> في أسفل شاشة Safari.'
+    : 'اضغط النقاط الثلاث <b>⋮</b> في أعلى متصفح Chrome (أو أيقونة المشاركة ⬆️).';
+  var s2 = isIOS
+    ? 'اختر <b>«إضافة إلى الصفحة الرئيسية (Add to Home Screen)»</b> ثم اضغط <b>«إضافة»</b>.'
+    : 'اختر <b>«تثبيت التطبيق»</b> أو <b>«الإضافة إلى الشاشة الرئيسية»</b>.';
+  var ov = document.createElement('div');
+  ov.id = 'thInstallGuide';
+  ov.className = 'thi-guide';
+  ov.innerHTML = '<div class="thi-guide-card">' +
+    '<button type="button" class="thi-guide-x" aria-label="إغلاق">×</button>' +
+    '<div class="thi-guide-ico">📲</div>' +
+    '<h3>ثبّت منصة Theniet Go على شاشة هاتفك</h3>' +
+    '<p>استعملها كتطبيق حقيقي بضغطة واحدة من شاشتك — أسرع وأقرب لخدمات ثنية الحد.</p>' +
+    '<ol class="thi-guide-steps">' +
+    '<li><span class="n">1</span><div>' + s1 + '</div></li>' +
+    '<li><span class="n">2</span><div>' + s2 + '</div></li>' +
+    '</ol>' +
+    '<button type="button" class="thi-guide-ok">فهمت 👍</button>' +
+    '</div>';
+  (document.body || document.documentElement).appendChild(ov);
+  requestAnimationFrame(function () { ov.classList.add('show'); });
+  function close() { ov.classList.remove('show'); setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 280); }
+  ov.addEventListener('click', function (e) {
+    if (e.target === ov || (e.target.classList && e.target.classList.contains('thi-guide-x'))) close();
+  });
+  var ok = ov.querySelector('.thi-guide-ok'); if (ok) ok.addEventListener('click', close);
+}
+// 3️⃣ الدالة العامة التي يناديها الزرّ — تعمل 100% في كل الحالات (أندرويد/آيفون/متصفح مدمج)
+window.installThenietGoApp = function () {
+  var tnow = Date.now();
+  if (window.__thInstallAt && (tnow - window.__thInstallAt) < 700) return; // منع التنفيذ المزدوج
+  window.__thInstallAt = tnow;
+  // 📲 تسجيل ضغطة/نيّة التثبيت في عدّاد الإحصائيات (مرّة واحدة لكل فتح للصفحة)
+  try { if (window.thPingInstall) window.thPingInstall(); } catch (e) { }
+  // أ) أندرويد/كروم: نافذة التثبيت المباشرة فوراً عبر deferredPrompt.prompt()
+  if (window.deferredPrompt && typeof window.deferredPrompt.prompt === 'function') {
+    try { window.deferredPrompt.prompt(); } catch (e) { }
+    if (window.deferredPrompt.userChoice && window.deferredPrompt.userChoice.then) {
+      window.deferredPrompt.userChoice.then(function () { window.deferredPrompt = null; }).catch(function () { });
+    }
+    return;
+  }
+  // ب) محرّك فقاعة التثبيت (يفتح النافذة المباشرة أو الإرشادية بخطوتين)
+  if (typeof window.thDoInstall === 'function') { try { window.thDoInstall(); return; } catch (e) { } }
+  if (typeof window.thShowInstallGuide === 'function') { try { window.thShowInstallGuide(); return; } catch (e) { } }
+  // ج) احتياطي مضمون داخل الصفحة: نافذة إرشادية أنيقة (آيفون/متصفح مدمج/بلا شروط PWA)
+  thInstallGuideModal();
+};
 (function () {
   var box = document.getElementById('pwaInstall');
   var btn = document.getElementById('pwaInstallBtn');
   if (!box || !btn) return;
   var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   if (standalone) { box.classList.add('hide'); return; }
-  btn.addEventListener('click', function () {
-    // 📲 تسجيل نيّة/ضغطة التثبيت في عدّاد الإحصائيات (مرّة واحدة لكل فتح للصفحة)
-    if (window.thPingInstall) window.thPingInstall();
-    // 1) نافذة التثبيت المباشرة (أندرويد/كروم) أو النافذة الإرشادية بخطوتين — عبر محرّك فقاعة التثبيت
-    if (typeof window.thDoInstall === 'function') { window.thDoInstall(); return; }
-    // 2) احتياطي مضمون: إظهار النافذة الإرشادية مباشرةً
-    if (typeof window.thShowInstallGuide === 'function') { window.thShowInstallGuide(); return; }
-    // 3) احتياطي أخير: لا يتوقّف الزرّ أبداً حتى لو لم يُحمّل محرّك التثبيت
-    if (window.thInstallPrompt) { window.thInstallPrompt(); return; }
-    window.alert('📲 لتثبيت التطبيق: افتح قائمة المتصفح ⋮ ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».');
-  });
+  // ربط إضافي احتياطي (الزرّ مربوط أصلاً عبر onclick="installThenietGoApp()" — والحماية من التنفيذ المزدوج بالأعلى)
+  btn.addEventListener('click', function () { window.installThenietGoApp(); });
   window.addEventListener('appinstalled', function () { box.classList.add('hide'); });
 })();
 
@@ -1824,6 +1980,150 @@ window.thPingInstall = window.thPingInstall || (function () {
   };
 })();
 window.addEventListener('appinstalled', function () { try { window.thPingInstall(); } catch (e) {} });
+</script>
+<script>
+/* 🛡️ منظومة «تقديم شكوى وحماية الزبون» — واجهة الزبون (index.html) */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var API = ((window.API_BASE || '').replace(/\/+$/, '')) + '/api/';
+  var TYPE = 'shop', REF = '', CAT = '', IMG = null;
+  var eH = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+
+  function openModal() {
+    if (!$('cmpModal')) return;
+    $('cmpThanks').classList.add('hide');
+    $('cmpForm').classList.remove('hide');
+    $('cmpModal').classList.remove('hide');
+    // 👤 التعرّف التلقائي على الزبون المسجّل (اسم/هاتف محفوظان محلياً من استعمال سابق)
+    try {
+      var n = localStorage.getItem('th_cust_name'), p = localStorage.getItem('th_cust_phone');
+      if (n && !$('cmpCustName').value) $('cmpCustName').value = n;
+      if (p && !$('cmpPhone').value) { $('cmpPhone').value = p; autoFillByPhone(p); }
+    } catch (e) { }
+    if (!REF) loadDir($('cmpSearch') ? $('cmpSearch').value.trim() : '');
+  }
+  function closeModal() { if ($('cmpModal')) $('cmpModal').classList.add('hide'); }
+
+  // 👤 امتلاء تلقائي لاسم الزبون المسجّل عند كتابة رقم هاتفه
+  var afTimer = null;
+  function autoFillByPhone(phone) {
+    var d = String(phone || '').replace(/\D/g, '');
+    if (d.length < 9) return;
+    clearTimeout(afTimer);
+    afTimer = setTimeout(function () {
+      fetch(API + 'customer?phone=' + encodeURIComponent(phone)).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.found && j.name && !$('cmpCustName').value) $('cmpCustName').value = j.name;
+      }).catch(function () { });
+    }, 500);
+  }
+
+  // 🔎 دليل المتعاملين الحيّ (سائقون / محلات وتجار ووكالات وعيادات)
+  var dirTimer = null;
+  function loadDir(q) {
+    var box = $('cmpDir'); if (!box) return;
+    clearTimeout(dirTimer);
+    dirTimer = setTimeout(function () {
+      box.innerHTML = '<div class="cmp-hint">⏳ جارٍ البحث…</div>';
+      fetch(API + 'complaints/directory?type=' + encodeURIComponent(TYPE) + '&q=' + encodeURIComponent(q || ''))
+        .then(function (r) { return r.json(); }).then(function (j) {
+          var items = (j && j.items) || [];
+          if (!items.length) { box.innerHTML = '<div class="cmp-hint">😕 لا يوجد متعامل مطابق. جرّب اسماً آخر أو بدّل نوع الطرف.</div>'; return; }
+          box.innerHTML = items.map(function (it) {
+            return '<button type="button" class="cmp-item" data-ref="' + eH(it.ref) + '" data-name="' + eH(it.name) + '"><b>' + eH(it.name) + '</b>' + (it.sub ? '<small>' + eH(it.sub) + '</small>' : '') + '</button>';
+          }).join('');
+          Array.prototype.forEach.call(box.querySelectorAll('.cmp-item'), function (b) {
+            b.onclick = function () { pick(b.getAttribute('data-ref'), b.getAttribute('data-name')); };
+          });
+        }).catch(function () { box.innerHTML = '<div class="cmp-hint">⚠️ تعذّر الاتصال، حاول مجدداً.</div>'; });
+    }, 300);
+  }
+  function pick(ref, name) {
+    REF = ref || ''; $('cmpRef').value = REF; $('cmpName').value = name || '';
+    var pk = $('cmpPicked'); pk.classList.remove('hide');
+    pk.textContent = '✅ اخترت: ' + name + (ref ? ' (' + ref + ')' : '');
+  }
+
+  function imgDraw() {
+    var box = $('cmpImgPrev'); if (!box) return; box.innerHTML = '';
+    if (!IMG) return;
+    var d = document.createElement('div'); d.className = 'im';
+    var im = document.createElement('img'); im.src = URL.createObjectURL(IMG);
+    var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕';
+    x.onclick = function () { IMG = null; imgDraw(); };
+    d.append(im, x); box.append(d);
+  }
+
+  function send() {
+    var m = $('cmpMsg'); m.className = 'msg'; m.textContent = '';
+    var name = ($('cmpName').value || '').trim();
+    if (!name) { m.className = 'msg err'; m.textContent = '❌ اختر المتعامل المشتكى منه من قائمة البحث'; return; }
+    if (!CAT) { m.className = 'msg err'; m.textContent = '❌ اختر نوع المشكلة'; return; }
+    var details = $('cmpDetails').value.trim();
+    if (details.length < 5) { m.className = 'msg err'; m.textContent = '❌ اكتب تفاصيل الشكوى'; return; }
+    var phone = $('cmpPhone').value.trim();
+    var dg = phone.replace(/\D/g, '').replace(/^213/, '0').replace(/^00213/, '0');
+    if (!/^0\d{8,9}$/.test(dg)) { m.className = 'msg err'; m.textContent = '❌ رقم هاتفك غير صالح'; return; }
+    var btn = $('cmpSend'); btn.disabled = true; m.textContent = '⏳ جارٍ إرسال شكواك للمدير العام…';
+    var fd = new FormData();
+    fd.append('party_type', TYPE);
+    fd.append('party_ref', REF || '');
+    fd.append('party_name', name);
+    fd.append('category', CAT);
+    fd.append('details', details);
+    fd.append('customer_name', $('cmpCustName').value.trim());
+    fd.append('customer_phone', phone);
+    if (IMG) fd.append('cmp', IMG, 'cmp.jpg');
+    fetch(API + 'complaints', { method: 'POST', body: fd })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error((res.j && res.j.error) || 'تعذّر الإرسال');
+        try { localStorage.setItem('th_cust_name', $('cmpCustName').value.trim()); localStorage.setItem('th_cust_phone', phone); } catch (e) { }
+        $('cmpThanksRef').textContent = '🧭 مرجع شكواك: ' + (res.j.ref || '');
+        $('cmpForm').classList.add('hide');
+        $('cmpThanks').classList.remove('hide');
+      })
+      .catch(function (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; })
+      .then(function () { btn.disabled = false; });
+  }
+
+  function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); }
+  ready(function () {
+    var b1 = $('cmpOpen'), b2 = $('cmpOpen2');
+    if (b1) b1.onclick = function (e) { e.preventDefault(); openModal(); };
+    if (b2) b2.onclick = openModal;
+    if ($('cmpClose')) $('cmpClose').onclick = closeModal;
+    if ($('cmpSearch')) $('cmpSearch').oninput = function () { loadDir(this.value.trim()); };
+    if ($('cmpPhone')) $('cmpPhone').oninput = function () { autoFillByPhone(this.value.trim()); };
+    var types = $('cmpTypes');
+    if (types) types.addEventListener('click', function (e) {
+      var b = e.target.closest('.cmp-type'); if (!b) return;
+      Array.prototype.forEach.call(types.querySelectorAll('.cmp-type'), function (x) { x.classList.toggle('on', x === b); });
+      TYPE = b.getAttribute('data-t'); REF = ''; $('cmpRef').value = ''; $('cmpName').value = '';
+      $('cmpPicked').classList.add('hide');
+      loadDir($('cmpSearch') ? $('cmpSearch').value.trim() : '');
+    });
+    var cats = $('cmpCats');
+    if (cats) cats.addEventListener('click', function (e) {
+      var b = e.target.closest('.cmp-cat'); if (!b) return;
+      Array.prototype.forEach.call(cats.querySelectorAll('.cmp-cat'), function (x) { x.classList.toggle('on', x === b); });
+      CAT = b.getAttribute('data-c');
+    });
+    if ($('cmpImg')) $('cmpImg').onchange = function (e) {
+      var f = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      compressImage(f).then(function (b) { IMG = b; imgDraw(); }).catch(function () { });
+    };
+    if ($('cmpSend')) $('cmpSend').onclick = send;
+    // 👤 امتلاء تلقائي لاسم الزبون المسجّل في نموذج «مالقيتش حاجتك؟» عند كتابة رقمه
+    var fp = $('fPhone'), fn = $('fName');
+    if (fp && fn) fp.addEventListener('input', function () {
+      var d = this.value.replace(/\D/g, ''); if (d.length < 9 || fn.value.trim()) return;
+      fetch(API + 'customer?phone=' + encodeURIComponent(this.value)).then(function (r) { return r.json(); })
+        .then(function (j) { if (j && j.found && j.name && !fn.value.trim()) fn.value = j.name; }).catch(function () { });
+    });
+  });
+})();
 </script>
 </body>
 </html>

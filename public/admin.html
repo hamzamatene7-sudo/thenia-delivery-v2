@@ -618,6 +618,15 @@
    </div>
   </section>
   <section id="t-customers" class="hide"><div class="card"><table id="ctable"></table></div></section>
+  <!-- 🛡️ شكاوى الزبائن والرقابة -->
+  <section id="t-complaints" class="hide">
+   <div class="card">
+    <h3>🛡️ شكاوى الزبائن والرقابة</h3>
+    <div class="sec-note">كل شكوى يقدّمها زبون ضدّ سائق أو محل/تاجر/وكالة/عيادة تصل هنا فوراً: الطرف المشتكى منه، نوع المشكلة، التفاصيل، صورة الدليل، وهاتف الزبون. اضغط <b>🚫 تجميد/حظر المخالف</b> لمنع المتعامل من الدخول والنشر وحظر رقمه، أو <b>📞/📲</b> للاتصال بالزبون للاعتذار وحلّ المشكلة.</div>
+    <div class="msg" id="cmpCount"></div>
+    <table id="cmpTable"></table>
+   </div>
+  </section>
   <section id="t-partners" class="hide">
    <div class="card">
     <h3>⚠️ تنبيهات استرجاع الكود (شريك أخطأ في الكود وطلب استرجاعه)</h3>
@@ -678,6 +687,7 @@ const ADMIN_TABS = [
   { t: 'blocked',   icon: '🚫', label: 'المحظورون وطلبات المراجعة' },
   { t: 'go',        icon: '💳', label: 'محفظة Go' },
   { t: 'sourcing',  icon: '🔍', label: 'خدمة التوريد' },
+  { t: 'complaints', icon: '🛡️', label: 'شكاوى الزبائن والرقابة' },
   { t: 'cgo',       icon: '💼', label: 'رصيد C.Go' },
   { t: 'partners',  icon: '🤝', label: 'الشركاء والحسابات المسجّلة' },
   { t: 'agents',    icon: '🧑‍💼', label: 'مندوب رصيد Go' },
