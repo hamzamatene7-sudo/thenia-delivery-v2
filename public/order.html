@@ -90,13 +90,14 @@
   .radar-ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(212,175,55,.5);animation:radarpulse 2.8s ease-out infinite}
   .radar-ring.r2{animation-delay:.93s}.radar-ring.r3{animation-delay:1.86s}
   @keyframes radarpulse{0%{transform:scale(.18);opacity:.92}100%{transform:scale(1);opacity:0}}
-  .radar-core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:38%;aspect-ratio:1/1;border-radius:50%;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
+  .radar-core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46%;aspect-ratio:1/1;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
     background:radial-gradient(circle,rgba(11,13,18,.94),rgba(11,13,18,.55));border:1px solid rgba(212,175,55,.55);
     box-shadow:0 0 24px rgba(212,175,55,.38)}
-  .radar-logo{width:44%;height:44%;border-radius:10px;animation:logospin 7s linear infinite}
+  .radar-logo{width:66%;height:66%;border-radius:14px;animation:logospin 7s linear infinite;object-fit:contain}
   @keyframes logospin{to{transform:rotate(360deg)}}
-  .radar-dist{font-size:clamp(12px,3.5vw,15px);font-weight:900;color:#f5df9c;margin-top:3px;white-space:nowrap}
+  .radar-dist-cap{display:flex;align-items:baseline;justify-content:center;gap:7px;margin:2px 0 8px}
+  .radar-dist{font-size:clamp(12px,3.5vw,15px);font-weight:900;color:#f5df9c;white-space:nowrap}
   .radar-dist-l{font-size:9.5px;color:#8d9ab0;letter-spacing:.3px}
   .radar-dots{position:absolute;inset:0}
   .radar-dotp{position:absolute;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;
@@ -110,6 +111,10 @@
   .radar-item .dist{color:#f5df9c;white-space:nowrap;font-weight:900}
   .radar-cta{display:block;width:100%;margin-top:12px;text-align:center}
   body.lux .btn.big{padding:15px;font-size:17px;border-radius:15px}
+  /* 🛵🚖 خيارات التسعيرة: داخل المدينة (100) / منطقة بعيدة (200) */
+  .zopt{display:flex;align-items:center;gap:10px;margin:9px 0;padding:12px 13px;border:1.5px solid rgba(212,175,55,.3);border-radius:14px;background:rgba(255,255,255,.03);cursor:pointer;font-weight:800;color:#e8dcb8;font-size:14px}
+  .zopt input{width:20px;height:20px;accent-color:#d4af37;flex:0 0 auto;margin:0}
+  .zopt b{color:#f5df9c}
 </style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>window.API_BASE = '';  /* إذا كانت الواجهة على Pages ضع هنا رابط الـ Worker الكامل */</script>
@@ -147,11 +152,10 @@
      <div class="radar-ring r3"></div>
      <div class="radar-dots" id="radarDots"></div>
      <div class="radar-core">
-      <img class="radar-logo" src="/icons/icon.svg" alt="Theniet Go">
-      <div class="radar-dist" id="radarDist">—</div>
-      <div class="radar-dist-l">أقرب مسافة</div>
+      <img class="radar-logo" src="/logo.png" alt="Theniet Go" onerror="this.onerror=null;this.src='/icons/icon.svg';">
      </div>
     </div>
+    <div class="radar-dist-cap"><span class="radar-dist" id="radarDist">—</span><span class="radar-dist-l">أقرب مسافة</span></div>
     <div class="msg" id="radarMsg"></div>
     <div id="radarList"></div>
    </div>
@@ -171,6 +175,17 @@
  <div class="card" id="pickupBox"></div>
  <div class="card" id="dropBox"></div>
 
+ <!-- 🛵🚖 تسعيرة موحّدة واضحة: يختار الزبون وجهته فيرى السعر النهائي قبل التأكيد (تُضبط من لوحة الإدارة) -->
+ <div class="card hide" id="zoneCard">
+  <h3>💰 تسعيرة التوصيل / الطاكسي</h3>
+  <label class="zopt"><input type="radio" name="thzone" value="local" checked> <span>🏙️ داخل ثنية الحد (حي إلى حي) — <b id="zLocal">100 دج</b></span></label>
+  <label class="zopt"><input type="radio" name="thzone" value="far"> <span>🗺️ منطقة / مسافة بعيدة عن وسط المدينة — <b id="zFar">200 دج</b></span></label>
+  <div class="hide" id="farNameWrap">
+   <label class="l" for="farName">اسم المنطقة / المسافة البعيدة (اختياري)</label>
+   <input id="farName" maxlength="80" placeholder="مثال: الطريق الوطني / عين الرملة ...">
+  </div>
+ </div>
+
  <div id="locPinned" class="hide" style="margin:10px 0;padding:14px;border-radius:14px;text-align:center;font-weight:800;font-size:15px;line-height:1.6;color:#062b1b;background:linear-gradient(135deg,#34d399,#059669);box-shadow:0 8px 20px rgba(5,150,105,.28)">📍 تم تثبيت موقعك بنجاح! من فضلك ابقَ في مكانك ولا تتحرك حتى يصلك السائق.</div>
 
  <div class="card">
@@ -179,10 +194,12 @@
   <div id="seatRow"><label class="l" for="seats" id="seatsL">💺 عدد المقاعد</label><select id="seats"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
   <label class="l" for="note" id="noteL">📝 ملاحظات / تفاصيل الطلب</label>
   <textarea id="note" rows="3" maxlength="1000" placeholder="اكتب طلبك بالتفصيل..."></textarea>
-  <label class="l">📸 تصوير الوصفة الطبية (Ordonnance)</label>
-  <input id="pic" type="file" accept="image/*" capture="environment">
-  <img id="prev" class="photo-prev hide" alt="">
-  <button type="button" id="rmPic" class="btn grey sm hide">✖ إزالة الصورة</button>
+  <div id="ordBox">
+   <label class="l">📸 تصوير الوصفة الطبية (Ordonnance)</label>
+   <input id="pic" type="file" accept="image/*" capture="environment">
+   <img id="prev" class="photo-prev hide" alt="">
+   <button type="button" id="rmPic" class="btn grey sm hide">✖ إزالة الصورة</button>
+  </div>
   <label class="l">📷 صوّر المكان الذي تتواجد فيه (لنسهل على السائق معرفتك فوراً)</label>
   <input id="placePic" type="file" accept="image/*" capture="environment">
   <img id="placePrev" class="photo-prev hide" alt="">
@@ -190,13 +207,6 @@
  </div>
 
  <div class="card price" id="price"></div>
- <!-- 🤝 واجهة العمولة وسلف السائقين (تظهر في الوضع المدفوع فقط) -->
- <div class="card hide" id="feesCard">
-  <h3>🤝 العمولة والسلف</h3>
-  <div class="msg" id="commMsg"></div>
-  <button type="button" id="salefniBtn" class="btn blue big" style="margin-top:8px">🤝 سلفلي — سلفة فورية للسائقين</button>
-  <div class="msg" id="salefniMsg"></div>
- </div>
  <div class="card">
   <div class="msg err" id="err" role="alert"></div>
   <button type="button" id="send" class="btn green big">✅ إرسال الطلب</button>
