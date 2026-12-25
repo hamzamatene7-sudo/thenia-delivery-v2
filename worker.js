@@ -9264,7 +9264,6 @@ const NEWS_CODE = /^NWS-[0-9A-F]{4}$/;                       // كود النا�
 const BURIAL_TIMES = ['بعد صلاة الفجر', 'بعد صلاة الظهر', 'بعد صلاة العصر', 'بعد صلاة المغرب', 'بعد صلاة العشاء'];
 const newsCode = () => 'NWS-' + randHex(2).toUpperCase();
 const newsPostRef = () => 'PST-' + randHex(4).toUpperCase();
-const numOrNull = v => { const n = Number(v); return Number.isFinite(n) ? n : null; };
 
 // 👁️ تسجيل زيارة من الواجهة (POST /api/analytics/view) — حماية ضد الإفراط ثم تسجيل في page_views
 async function analyticsView(req, env) {
