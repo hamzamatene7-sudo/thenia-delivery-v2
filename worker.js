@@ -158,6 +158,9 @@ async function getSettings(env) {
   if (!('clinic_deposit_enabled' in S)) out.clinic_deposit_enabled = 0;         // 1 = مفعّل · 0 = الوضع المجاني
   if (!('clinic_deposit_dzd' in S)) out.clinic_deposit_dzd = 100;               // قيمة العربون الافتراضية (دج)
   if (!('clinic_deposit_commission_pct' in S)) out.clinic_deposit_commission_pct = 10; // عمولة المنصة على العربون (%)
+  // 🛠️ الحرفيون والمهنيون: الوضع المجاني (1) أو تفعيل الدفع/رصيد Go (0) + قيمة الاشتراك بالدج
+  out.artisans_free_mode = num(S.artisans_free_mode ?? 1) ? 1 : 0;
+  out.artisans_fee_dzd = Math.max(0, Math.floor(num(S.artisans_fee_dzd)));
   return out;
 }
 
@@ -1131,10 +1134,10 @@ async function parseBody(req) {
   const ct = req.headers.get('content-type') || '';
   if (!ct.includes('multipart/form-data')) {
     const b = await req.json().catch(() => ({}));
-    return { b, files: { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [] } };
+    return { b, files: { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [], art: [], avt: [], story: [] } };
   }
   const fd = await req.formData();
-  const b = {}, files = { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [] }, amens = [];
+  const b = {}, files = { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [], art: [], avt: [], story: [] }, amens = [];
   for (const [k, v] of fd.entries()) {
     if (typeof v === 'string') {
       if (k === 'amenities') amens.push(v);
@@ -1152,6 +1155,9 @@ async function parseBody(req) {
     else if (k === 'logo') files.logo.push(v);
     else if (k === 'simgs') files.simgs.push(v);
     else if (k === 'cmp') files.cmp.push(v);
+    else if (k === 'art') files.art.push(v);
+    else if (k === 'avt') files.avt.push(v);
+    else if (k === 'story') files.story.push(v);
   }
   if (amens.length) b.amenities = amens;
   return { b, files };
@@ -1769,7 +1775,9 @@ async function frozenShopMsg(env, code) {
 
 // عرض عام لعرض VIP — يُظهر اسم المحل المتعاقد فقط (بلا أي بيانات خاصة)
 //   freeMode = true (الوضع المجاني): يُكشف رقم هاتف المحل للزبون ليتواصل معه مباشرة · false: يبقى محمياً لدى الإدارة
-function publicPromoView(p, freeMode) {
+function publicPromoView(p, freeMode, following) {
+  const isFollowers = (p.audience === 'followers');
+  const locked = isFollowers && !following;   // 🔒 عرض حصري لمتابعي المحل — لغير المتابعين يظهر مقفلاً
   const v = {
     id: p.id, ref: p.ref, shop_id: p.shop_id,
     shop_code: p.shop_code || null, shop_logo: p.shop_logo || null,
@@ -1780,8 +1788,11 @@ function publicPromoView(p, freeMode) {
     old_price: p.old_price, promo_price: p.promo_price, discount_pct: p.discount_pct,
     golden_cup: p.golden_cup ? 1 : 0,
     sold: p.sold ? 1 : 0,
+    audience: isFollowers ? 'followers' : 'public',
+    locked: locked ? 1 : 0,
     images: JSON_ARR(p.images), status: p.status, active: p.active, created_at: p.created_at
   };
+  if (locked) { v.promo_price = null; v.old_price = null; v.discount_pct = 0; }
   // 📞 كشف رقم المحل + اسم صاحبه في «الوضع المجاني» فقط لتوجيه الزبون مباشرة للمحل
   if (freeMode) {
     if (p.shop_phone) v.shop_phone = p.shop_phone;
@@ -1803,7 +1814,8 @@ async function promosPublic(req, env, url) {
      ORDER BY p.golden_cup DESC, p.id DESC LIMIT ?`).bind(lim).all()).results || [];
   const S = await getSettings(env);
   const freeMode = freeFor(S, 'partner') ? 1 : 0;
-  return json({ promos: rows.map(r => publicPromoView(r, freeMode)), free_mode: freeMode });
+  const fset = await followedSet(env, url.searchParams.get('phone'));
+  return json({ promos: rows.map(r => publicPromoView(r, freeMode, fset.has(r.shop_code))), free_mode: freeMode });
 }
 
 // 🏪 رواق المحلات: كل العروض الخاصة المعتمدة (VIP أو مجانية في الوضع المجاني) — الكأس الذهبية أولاً
@@ -1820,7 +1832,8 @@ async function shopsPromosPublic(req, env, url) {
      ORDER BY p.golden_cup DESC, p.id DESC LIMIT ?`).bind(lim).all()).results || [];
   const S = await getSettings(env);
   const freeMode = freeFor(S, 'partner') ? 1 : 0;
-  return json({ promos: rows.map(r => publicPromoView(r, freeMode)), free_mode: freeMode });
+  const fset = await followedSet(env, url.searchParams.get('phone'));
+  return json({ promos: rows.map(r => publicPromoView(r, freeMode, fset.has(r.shop_code))), free_mode: freeMode });
 }
 
 // بوابة صاحب المحل: دخول بكود SHP-XXXX — يعرض حالة VIP وعروضه
@@ -2042,6 +2055,7 @@ async function shopPromoSubmit(req, env) {
   const imgs = [...cleanImgList(b.images), ...(await uploadMany(env, files.promo, 'promo.jpg'))].slice(0, 4);
   if (!imgs.length) throw bad('أضف صورة واحدة على الأقل للسلعة (حتى 4 صور)');
   const details = String(b.details || '').trim().slice(0, 600) || null;
+  const audience = b.audience === 'followers' ? 'followers' : 'public';   // 🌍 عام · 🔒 تخفيض حصري لمتابعي المحل
 
   // 💵 رسوم البروموسيو المعتادة (الوضع المدفوع فقط) — تُحفظ لإرجاعها لرصيد Go عند إلغاء العرض
   let charged = 0, paidPhone = null;
@@ -2060,19 +2074,29 @@ async function shopPromoSubmit(req, env) {
   }
 
   // يُنشر تلقائياً في قسم «🔥 العروض الخاصة» فوراً (status=approved) ويمكن للمدير إلغاؤه أو منحه الكأس
+  const pf = await flags(env);
+  const audCol = pf.promoAudience ? ',audience' : '';
+  const audVal = pf.promoAudience ? ',?' : '';
+  const audBind = pf.promoAudience ? [audience] : [];
   const r = await env.DB.prepare(
-    `INSERT INTO shop_promos(ref,shop_id,title,details,old_price,promo_price,discount_pct,images,status,active,golden_cup,paid_dzd,paid_phone,created_at)
-     VALUES(?,?,?,?,?,?,?,?,'approved',1,0,?,?,?)`
-  ).bind('PTMP-' + randHex(4), s.id, title, details, old_price, promo_price, discount_pct, JSON.stringify(imgs), charged, paidPhone, now()).run();
+    `INSERT INTO shop_promos(ref,shop_id,title,details,old_price,promo_price,discount_pct,images,status,active,golden_cup,paid_dzd,paid_phone,created_at${audCol})
+     VALUES(?,?,?,?,?,?,?,?,'approved',1,0,?,?,?${audVal})`
+  ).bind('PTMP-' + randHex(4), s.id, title, details, old_price, promo_price, discount_pct, JSON.stringify(imgs), charged, paidPhone, now(), ...audBind).run();
   const id = r.meta.last_row_id, ref = promoRef(id);
   await env.DB.prepare('UPDATE shop_promos SET ref=? WHERE id=?').bind(ref, id).run();
   await botSend(env, 'admin',
     `🏪 <b>عرض تخفيض جديد — ${esc(ref)}</b>${freePromo ? ' 🎁 (الوضع المجاني — بلا رسوم)' : ''}\n🏪 ${esc(s.name)} (${esc(s.ref)})\n🏷 ${esc(title)}\n` +
     `💰 ${money(old_price)} → <b>${money(promo_price)}</b> (-${discount_pct}%)\n📸 ${imgs.length} صورة — نُشر تلقائياً في «🔥 العروض الخاصة». راجعه لمنح 🏆 الكأس أو ⚠️ إلغاء السعر الغالي.` +
-    (charged ? `\n💵 رسوم محصّلة: ${money(charged)} (تُرجَع تلقائياً عند إلغاء العرض).` : ''));
+    (charged ? `\n💵 رسوم محصّلة: ${money(charged)} (تُرجَع تلقائياً عند إلغاء العرض).` : '') +
+    (audience === 'followers' ? '\n🔒 الجمهور: تخفيض حصري لمتابعي المحل فقط.' : '\n🌍 الجمهور: عام لكل الزوار.'));
   await botSend(env, 'partners',
     `🏪 <b>تم نشر عرضك — ${esc(ref)}</b>\n🏷 ${esc(title)}\n💰 ${money(old_price)} → <b>${money(promo_price)}</b> (-${discount_pct}%)\n✅ ظهر الآن في «🔥 العروض الخاصة والتخفيضات» برواق المحلات.`);
-  return json({ ok: true, ref, discount_pct, free: freePromo ? 1 : 0, charged_dzd: charged }, 201);
+  // 🔔 إشعار فوري لمتابعي المحل بالتخفيض الجديد
+  try {
+    await notifyFollowers(env, { code: s.ref, name: s.name }, 'promo', `🔔 جديد من ${s.name}`,
+      audience === 'followers' ? 'تم نشر 🔥 تخفيض حصري لمتابعيك — اضغط للمشاهدة!' : 'تم نشر 🔥 تخفيض جديد الآن — اضغط للمشاهدة!', id);
+  } catch { }
+  return json({ ok: true, ref, discount_pct, audience, free: freePromo ? 1 : 0, charged_dzd: charged }, 201);
 }
 
 // ---------- 🧠 نافذة الطلب الذكية (استلام/توصيل + رصيد Go/نقداً) ----------
@@ -3863,13 +3887,20 @@ function sellerPublicView(s) {
 }
 
 // عرض عام لمنتج: السعر + الكمية المتوفرة + شارة نفاد المخزون
-function productPublicView(p) {
-  return {
+function productPublicView(p, following) {
+  const isFollowers = (p.audience === 'followers');
+  const locked = isFollowers && !following;   // 🔒 تخفيض حصري للمتابعين — يظهر مقفلاً لغير المتابعين
+  const promo = Math.max(0, Math.floor(num(p.promo_price, 0)));
+  const v = {
     id: p.id, name: p.name, price: p.price_dzd, stock_qty: p.stock_qty,
     details: p.details || null, images: JSON_ARR(p.images),
     low_stock: (p.stock_qty > 0 && p.stock_qty < STORE_LOW_STOCK) ? 1 : 0,
-    sold_out: p.stock_qty <= 0 ? 1 : 0
+    sold_out: p.stock_qty <= 0 ? 1 : 0,
+    audience: isFollowers ? 'followers' : 'public',
+    promo_price: (promo > 0 && !locked) ? promo : 0,
+    locked: locked ? 1 : 0
   };
+  return v;
 }
 
 // 🛡️ التحقّق من حساب البائع (نشط + غير مجمّد) — كلمة المرور هي الكود نفسه
@@ -3936,19 +3967,34 @@ async function partnerStoreProductSave(req, env) {
   const price = Math.max(0, Math.floor(num(b.price, 0)));
   const stock = Math.max(0, Math.floor(num(b.stock, 0)));
   const details = String(b.details || '').trim().slice(0, 600) || null;
+  const audience = b.audience === 'followers' ? 'followers' : 'public';   // 🌍 عام · 🔒 للمتابعين فقط
+  const promo_price = Math.max(0, Math.floor(num(b.promo_price, 0)));     // 🔥 سعر التخفيض (حصري للمتابعين)
   const imgs = [...cleanImgList(b.images), ...(await uploadMany(env, files.simgs, 'product.jpg'))].slice(0, 4);
   const t = now();
   const id = Number(b.id);
+  const f = await flags(env);
+  const audCol = f.prodAudience ? ',audience' : '';
+  const audVal = f.prodAudience ? ',?' : '';
+  const promoCol = f.prodPromo ? ',promo_price' : '';
+  const promoVal = f.prodPromo ? ',?' : '';
+  const audBinds = f.prodAudience ? [audience] : [];
+  const promoBinds = f.prodPromo ? [promo_price] : [];
   if (id) {
     const old = await env.DB.prepare('SELECT * FROM seller_products WHERE id=? AND seller_code=?').bind(id, s.code).first();
     if (!old) throw bad('المنتج غير موجود', 404);
     const images = imgs.length ? JSON.stringify(imgs) : old.images;
-    await env.DB.prepare('UPDATE seller_products SET name=?, price_dzd=?, stock_qty=?, details=?, images=?, updated_at=? WHERE id=?')
-      .bind(name, price, stock, details, images, t, id).run();
+    await env.DB.prepare(`UPDATE seller_products SET name=?, price_dzd=?, stock_qty=?, details=?, images=?${audCol}${promoCol}, updated_at=? WHERE id=?`)
+      .bind(name, price, stock, details, images, ...audBinds, ...promoBinds, t, id).run();
     return json({ ok: true, id });
   }
-  const r = await env.DB.prepare('INSERT INTO seller_products(seller_code,seller_kind,name,price_dzd,stock_qty,details,images,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,1,?,?)')
-    .bind(s.code, s.kind, name, price, stock, details, imgs.length ? JSON.stringify(imgs) : null, t, t).run();
+  const r = await env.DB.prepare(`INSERT INTO seller_products(seller_code,seller_kind,name,price_dzd,stock_qty,details,images,active${audCol}${promoCol},created_at,updated_at) VALUES(?,?,?,?,?,?,?,1${audVal}${promoVal},?,?)`)
+    .bind(s.code, s.kind, name, price, stock, details, imgs.length ? JSON.stringify(imgs) : null, ...audBinds, ...promoBinds, t, t).run();
+  // 🔔 إشعار فوري لمتابعي المحل بالمنشور الجديد (📦 منتج عادي أو 🔥 تخفيض حصري)
+  try {
+    const isPromo = (audience === 'followers' && promo_price > 0);
+    await notifyFollowers(env, s, isPromo ? 'promo' : 'product', `🔔 جديد من ${s.name}`,
+      isPromo ? 'تم نشر 🔥 تخفيض جديد الآن — اضغط للمشاهدة!' : 'تم نشر 📦 منتج جديد الآن — اضغط للمشاهدة!', r.meta.last_row_id);
+  } catch { }
   return json({ ok: true, id: r.meta.last_row_id }, 201);
 }
 
@@ -4096,7 +4142,8 @@ async function sellerStorefront(req, env, url) {
   const s = await sellerResolve(env, url.searchParams.get('code'));
   if (!s || !s.active || s.frozen) throw bad('هذا المتجر غير متوفر حالياً', 404);
   const products = (await env.DB.prepare('SELECT * FROM seller_products WHERE seller_code=? AND active=1 ORDER BY (stock_qty>0) DESC, id DESC LIMIT 200').bind(s.code).all()).results || [];
-  return json({ seller: sellerPublicView(s), products: products.map(productPublicView) });
+  const fset = await followedSet(env, url.searchParams.get('phone'));
+  return json({ seller: sellerPublicView(s), products: products.map(p => productPublicView(p, fset.has(s.code))) });
 }
 
 // 🛒 كوموند زائر من متجر بائع (🏪 استلام من المتجر أو 🛵 توصيل للمنزل)
@@ -4139,6 +4186,940 @@ async function storefrontPhoto(req, env, url) {
   const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
   if (!r.ok) throw bad('تعذّر جلب الصورة', 502);
   return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(f.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=3600', ...CORS } });
+}
+
+// =====================================================================
+//  ❤️ المنظومة التفاعلية: متابعة المحلات + الستوريات (24h) + تفاعل «جادور» + الإشعارات الفورية
+// =====================================================================
+const STORY_TTL = 86400;                 // ⏱ عمر الستوري: 24 ساعة
+const STORY_MAX = 3;                     // 📸 أقصى عدد صور في الستوري الواحد (حتى 3 صور)
+const SCHEMA_FLAGS = { loaded: false };  // 🛡️ كشف توفّر جداول/أعمدة المنظومة (تدرّج آمن بلا تعطيل الميزات الحالية)
+
+async function tableOk(env, t) { try { await env.DB.prepare('SELECT 1 AS x FROM ' + t + ' LIMIT 1').all(); return true; } catch { return false; } }
+async function colOk(env, t, c) { try { await env.DB.prepare('SELECT ' + c + ' FROM ' + t + ' LIMIT 1').all(); return true; } catch { return false; } }
+async function flags(env) {
+  if (SCHEMA_FLAGS.loaded) return SCHEMA_FLAGS;
+  SCHEMA_FLAGS.follows = await tableOk(env, 'shop_follows');
+  SCHEMA_FLAGS.stories = await tableOk(env, 'shop_stories');
+  SCHEMA_FLAGS.reactions = await tableOk(env, 'story_reactions');
+  SCHEMA_FLAGS.notif = await tableOk(env, 'app_notifications');
+  SCHEMA_FLAGS.prodAudience = await colOk(env, 'seller_products', 'audience');
+  SCHEMA_FLAGS.prodPromo = await colOk(env, 'seller_products', 'promo_price');
+  SCHEMA_FLAGS.promoAudience = await colOk(env, 'shop_promos', 'audience');
+  SCHEMA_FLAGS.artisans = await tableOk(env, 'artisans');
+  SCHEMA_FLAGS.artisanWorks = await tableOk(env, 'artisan_works');
+  SCHEMA_FLAGS.artisanReqs = await tableOk(env, 'artisan_requests');
+  SCHEMA_FLAGS.artisanRatings = await tableOk(env, 'artisan_ratings');
+  SCHEMA_FLAGS.artisanLogoReqs = await tableOk(env, 'artisan_logo_requests');
+  SCHEMA_FLAGS.artTier = await colOk(env, 'artisans', 'tier');
+  SCHEMA_FLAGS.artPledge = await colOk(env, 'artisan_requests', 'pledge_ok');
+  SCHEMA_FLAGS.artLogoCol = await colOk(env, 'artisans', 'logo_requested');
+  SCHEMA_FLAGS.storyMulti = await colOk(env, 'shop_stories', 'media_file_ids');   // 📸 ستوري متعدد الصور (حتى 3)
+  SCHEMA_FLAGS.storyProd = await colOk(env, 'shop_stories', 'product_id');        // 🛍️ منتج مرتبط بالستوري
+  SCHEMA_FLAGS.storyMod = await colOk(env, 'shop_stories', 'deleted_reason');     // 🗑️ حقول الرقابة الإدارية
+  SCHEMA_FLAGS.partnerNotif = await tableOk(env, 'partner_notifications');        // 🔔 إشعارات صاحب المحل
+  SCHEMA_FLAGS.loaded = true;
+  return SCHEMA_FLAGS;
+}
+async function safeAll(env, sql, ...binds) { try { return (await env.DB.prepare(sql).bind(...binds).all()).results || []; } catch { return []; } }
+async function safeFirst(env, sql, ...binds) { try { return await env.DB.prepare(sql).bind(...binds).first(); } catch { return null; } }
+
+// 👥 عدد متابعي محل + هل يتابعه رقم الزبون المعطى
+async function followInfo(env, code, phone) {
+  const c = await safeFirst(env, 'SELECT COUNT(*) AS n FROM shop_follows WHERE seller_code=?', code);
+  let following = 0;
+  const p = normPhone(phone);
+  if (p) {
+    const f = await safeFirst(env, 'SELECT 1 AS x FROM shop_follows WHERE seller_code=? AND follower_phone=?', code, p);
+    following = f ? 1 : 0;
+  }
+  return { followers: c ? (c.n || 0) : 0, following };
+}
+
+// مجموعة أكواد المحلات التي يتابعها رقم معيّن (لاستعمالها في تصفية العرض العام)
+async function followedSet(env, phone) {
+  const p = normPhone(phone);
+  if (!p) return new Set();
+  const rows = await safeAll(env, 'SELECT seller_code FROM shop_follows WHERE follower_phone=?', p);
+  return new Set(rows.map(r => r.seller_code));
+}
+
+// 🔔 إرسال إشعار فوري داخل التطبيق (جرس 🔔) لكل متابعي المحل عند نشر منتج/تخفيض/ستوري
+async function notifyFollowers(env, seller, kind, title, body, refId) {
+  if (!seller || !seller.code) return 0;
+  const rows = await safeAll(env, 'SELECT follower_phone AS phone FROM shop_follows WHERE seller_code=?', seller.code);
+  if (!rows.length) return 0;
+  const t = now();
+  const stmts = [];
+  for (const r of rows) {
+    if (!r.phone) continue;
+    stmts.push(env.DB.prepare('INSERT INTO app_notifications(phone,seller_code,seller_name,kind,title,body,ref_id,is_read,created_at) VALUES(?,?,?,?,?,?,?,0,?)')
+      .bind(r.phone, seller.code, seller.name || null, kind, title || null, body || null, refId || null, t));
+  }
+  if (!stmts.length) return 0;
+  try { await env.DB.batch(stmts); } catch { return 0; }
+  return stmts.length;
+}
+
+// ❤️ متابعة / إلغاء متابعة محل — المعرّف = كود المحل + هاتف الزبون
+async function shopFollow(req, env) {
+  if (!(await limit(env, 'flw:' + ipOf(req), 90, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerResolve(env, b.code);
+  if (!s || !s.active || s.frozen) throw bad('هذا المحل غير متوفر حالياً', 404);
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('اكتب رقم هاتفك حتى تصلك إشعارات المحل');
+  await blockGuard(env, phone);
+  const name = String(b.name || '').trim().slice(0, 60) || null;
+  const act = b.action === 'unfollow' ? 'unfollow' : 'follow';
+  try {
+    if (act === 'unfollow') {
+      await env.DB.prepare('DELETE FROM shop_follows WHERE seller_code=? AND follower_phone=?').bind(s.code, phone).run();
+    } else {
+      await env.DB.prepare('INSERT INTO shop_follows(seller_code,seller_kind,follower_phone,follower_name,created_at) VALUES(?,?,?,?,?) ' +
+        'ON CONFLICT(seller_code,follower_phone) DO UPDATE SET follower_name=COALESCE(excluded.follower_name,follower_name)')
+        .bind(s.code, s.kind, phone, name, now()).run();
+    }
+  } catch { throw bad('المنظومة التفاعلية غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503); }
+  const info = await followInfo(env, s.code, phone);
+  return json({ ok: true, action: act, following: info.following, followers: info.followers, seller: sellerPublicView(s) });
+}
+
+// 📊 حالة المتابعة لمحل معيّن (عام — تُستعمل في بطاقات المحلات)
+async function shopFollowStatus(req, env, url) {
+  const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
+  if (!code) throw bad('حدّد المحل');
+  const info = await followInfo(env, code, url.searchParams.get('phone'));
+  return json({ ok: true, code, ...info });
+}
+
+// ❤️ متابَعاتي: قائمة المحلات التي يتابعها الزبون
+async function myFollows(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) return json({ ok: true, shops: [], count: 0 });
+  const rows = await safeAll(env, 'SELECT seller_code, created_at FROM shop_follows WHERE follower_phone=? ORDER BY id DESC LIMIT 200', phone);
+  const out = [];
+  for (const r of rows) {
+    const s = await sellerResolve(env, r.seller_code);
+    if (!s || !s.active || s.frozen) continue;
+    const fi = await followInfo(env, s.code, phone);
+    out.push({ ...sellerPublicView(s), followed_at: r.created_at, followers: fi.followers, following: 1 });
+  }
+  return json({ ok: true, shops: out, count: out.length });
+}
+
+// ❤️ متابَعاتي (الجديد): كل منشورات/عروض/ستوريات المحلات التي يتابعها الزبون — الأحدث أولاً
+async function followsFeed(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) return json({ ok: true, items: [], email: null });
+  const frows = await safeAll(env, 'SELECT seller_code FROM shop_follows WHERE follower_phone=?', phone);
+  const codes = frows.map(r => r.seller_code).filter(Boolean);
+  if (!codes.length) return json({ ok: true, items: [] });
+  const ph = codes.map(() => '?').join(',');
+  const items = [];
+  // 🔥 عروض المحلات المتابَعة (shop_promos)
+  const promos = await safeAll(env,
+    `SELECT p.*, s.name AS shop_name, s.ref AS shop_code, s.logo_file_id AS shop_logo, s.area AS shop_area,
+            s.street AS shop_street, s.shop_lat AS shop_lat, s.shop_lng AS shop_lng, s.is_vip AS shop_is_vip
+       FROM shop_promos p JOIN go_partners s ON s.id=p.shop_id
+      WHERE p.active=1 AND p.status='approved' AND s.active=1 AND s.ref IN (${ph})
+      ORDER BY p.id DESC LIMIT 40`, ...codes);
+  for (const r of promos) {
+    const v = publicPromoView(r, false, true);
+    items.push({ type: 'promo', created_at: r.created_at, promo: v });
+  }
+  // 📦 منتجات البائعين المتابَعين (seller_products)
+  const f = await flags(env);
+  const prodCols = f.prodAudience ? 'id,seller_code,seller_kind,name,price_dzd,stock_qty,details,images,active,audience' + (f.prodPromo ? ',promo_price' : '') : 'id,seller_code,seller_kind,name,price_dzd,stock_qty,details,images,active';
+  const prods = await safeAll(env,
+    `SELECT ${prodCols} FROM seller_products WHERE active=1 AND stock_qty>0 AND seller_code IN (${ph}) ORDER BY id DESC LIMIT 40`, ...codes);
+  for (const p of prods) {
+    const s = await sellerResolve(env, p.seller_code);
+    if (!s || !s.active || s.frozen) continue;
+    if (p.audience === 'followers') { /* يتابعه فعلاً ⇒ مسموح */ }
+    items.push({
+      type: 'product', created_at: p.created_at || 0, code: s.code,
+      seller: sellerPublicView(s), product: productPublicView(p, true)
+    });
+  }
+  // 🎬 ستوريات المحلات المتابَعة (shop_stories)
+  if (f.stories) {
+    const stories = await safeAll(env,
+      `SELECT id,ref,seller_code,seller_name,caption,media_file_id,audience,jadore_count,created_at FROM shop_stories
+        WHERE active=1 AND expires_at>? AND seller_code IN (${ph}) ORDER BY id DESC LIMIT 40`, now(), ...codes);
+    for (const st of stories) {
+      items.push({ type: 'story', created_at: st.created_at, story: { id: st.id, ref: st.ref, seller_code: st.seller_code, seller_name: st.seller_name, caption: st.caption, has_media: st.media_file_id ? 1 : 0, fid: st.media_file_id || null, jadore_count: st.jadore_count || 0 } });
+    }
+  }
+  items.sort((x, y) => (y.created_at || 0) - (x.created_at || 0));
+  return json({ ok: true, items: items.slice(0, 80) });
+}
+
+// 🎬 الستوريات الحيّة (آخر 24 ساعة) — مجمّعة حسب المحل
+async function storiesPublic(req, env, url) {
+  const f = await flags(env);
+  if (!f.stories) return json({ ok: true, stories: [], shops: [] });
+  const phone = normPhone(url.searchParams.get('phone'));
+  const extraCols = (f.storyMulti ? ',st.media_file_ids' : '') + (f.storyProd ? ',st.product_id' : '');
+  const rows = await safeAll(env,
+    `SELECT st.id,st.ref,st.seller_code,st.seller_name,st.caption,st.media_file_id${extraCols},st.audience,st.jadore_count,st.created_at,st.expires_at,
+            s.name AS shop_name, s.logo_file_id AS shop_logo, s.area AS shop_area, s.street AS shop_street, s.shop_lat AS shop_lat, s.shop_lng AS shop_lng
+       FROM shop_stories st LEFT JOIN go_partners s ON s.ref=st.seller_code
+      WHERE st.active=1 AND st.expires_at>? ORDER BY st.id DESC LIMIT 200`, now());
+  // 🛍️ منتجات الستوريات المرتبطة بالطلب الفوري (Instant Order from Story)
+  const pids = f.storyProd ? [...new Set(rows.map(r => Number(r.product_id) || 0).filter(Boolean))] : [];
+  const pmap = new Map();
+  if (pids.length) {
+    const ph = pids.map(() => '?').join(',');
+    const prods = await safeAll(env, `SELECT id,seller_code,name,price_dzd,stock_qty,images FROM seller_products WHERE id IN (${ph})`, ...pids);
+    for (const p of prods) pmap.set(p.id, p);
+  }
+  const fset = await followedSet(env, phone);
+  let reacted = new Set();
+  if (phone) {
+    const rr = await safeAll(env, 'SELECT story_id FROM story_reactions WHERE phone=?', phone);
+    reacted = new Set(rr.map(x => x.story_id));
+  }
+  const list = [];
+  for (const st of rows) {
+    const following = fset.has(st.seller_code);
+    if (st.audience === 'followers' && !following) continue;   // 🔒 ستوري حصري للمتابعين
+    const fids = f.storyMulti ? JSON_ARR(st.media_file_ids) : [];
+    if (!fids.length && st.media_file_id) fids.push(st.media_file_id);
+    let product = null;
+    if (f.storyProd && st.product_id) {
+      const p = pmap.get(Number(st.product_id));
+      if (p && p.seller_code === st.seller_code && Number(p.stock_qty) > 0) {
+        const imgs = JSON_ARR(p.images);
+        product = { id: p.id, name: p.name, price_dzd: p.price_dzd, image: imgs[0] || null };
+      }
+    }
+    list.push({
+      id: st.id, ref: st.ref, seller_code: st.seller_code,
+      seller_name: st.seller_name || st.shop_name || null, seller_logo: st.shop_logo || null,
+      seller_area: st.shop_area || null, seller_street: st.shop_street || null,
+      seller_lat: (st.shop_lat != null ? st.shop_lat : null), seller_lng: (st.shop_lng != null ? st.shop_lng : null),
+      caption: st.caption || null, has_media: fids.length ? 1 : 0,
+      fid: fids[0] || null, fids, product,
+      audience: st.audience || 'public', jadore_count: st.jadore_count || 0,
+      reacted: reacted.has(st.id) ? 1 : 0, created_at: st.created_at, expires_at: st.expires_at
+    });
+  }
+  const map = new Map();
+  for (const s of list) {
+    if (!map.has(s.seller_code)) map.set(s.seller_code, { seller_code: s.seller_code, seller_name: s.seller_name, seller_logo: s.seller_logo, seller_area: s.seller_area, following: fset.has(s.seller_code) ? 1 : 0, count: 0, latest: s.created_at });
+    map.get(s.seller_code).count++;
+  }
+  return json({ ok: true, stories: list, shops: [...map.values()] });
+}
+
+// 🎬 نشر ستوري جديد من صاحب المحل (يختفي تلقائياً بعد 24 ساعة)
+async function storyCreate(req, env) {
+  if (!(await limit(env, 'str:' + ipOf(req), 30, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.stories) throw bad('المنظومة التفاعلية غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const { b, files } = await parseBody(req);
+  const s = await sellerAuth(env, b.code);
+  const caption = String(b.caption || '').trim().slice(0, 200) || null;
+  const audience = b.audience === 'followers' ? 'followers' : 'public';
+  // 📸 دعم حتى 3 صور في الستوري الواحد (media_file_ids = JSON)
+  const shots = (files.story || []).slice(0, STORY_MAX);
+  const fids = [];
+  for (const ff of shots) { try { const id = await uploadToTg(env, ff, 'story.jpg'); if (id) fids.push(id); } catch (e) { console.log('story upload', e.message); } }
+  if (!fids.length && !caption) throw bad('أضف صورة (حتى 3) أو نصّاً للستوري');
+  // 🛍️ منتج مرتبط اختياري (للطلب الفوري من داخل الستوري)
+  let pid = null;
+  if (f.storyProd && b.product_id) {
+    const p = await safeFirst(env, 'SELECT id FROM seller_products WHERE id=? AND seller_code=? AND active=1', Number(b.product_id), s.code);
+    if (p) pid = p.id;
+  }
+  const ref = 'STR-' + randHex(4).toUpperCase(), t = now();
+  let r;
+  if (f.storyMulti) {
+    if (f.storyProd) {
+      r = await env.DB.prepare('INSERT INTO shop_stories(ref,seller_code,seller_kind,seller_name,caption,media_file_id,media_file_ids,product_id,audience,jadore_count,views,active,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,0,0,1,?,?)')
+        .bind(ref, s.code, s.kind, s.name, caption, fids[0] || null, JSON.stringify(fids), pid, audience, t + STORY_TTL, t).run();
+    } else {
+      r = await env.DB.prepare('INSERT INTO shop_stories(ref,seller_code,seller_kind,seller_name,caption,media_file_id,media_file_ids,audience,jadore_count,views,active,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?,0,0,1,?,?)')
+        .bind(ref, s.code, s.kind, s.name, caption, fids[0] || null, JSON.stringify(fids), audience, t + STORY_TTL, t).run();
+    }
+  } else {
+    r = await env.DB.prepare('INSERT INTO shop_stories(ref,seller_code,seller_kind,seller_name,caption,media_file_id,audience,jadore_count,views,active,expires_at,created_at) VALUES(?,?,?,?,?,?,?,0,0,1,?,?)')
+      .bind(ref, s.code, s.kind, s.name, caption, fids[0] || null, audience, t + STORY_TTL, t).run();
+  }
+  await notifyFollowers(env, s, 'story', `🔔 جديد من ${s.name}`, 'تم نشر 📸 ستوري جديد الآن — اضغط للمشاهدة!', r.meta.last_row_id);
+  return json({ ok: true, id: r.meta.last_row_id, images: fids.length, expires_at: t + STORY_TTL }, 201);
+}
+
+// ❤️ جادور: تفاعل على الستوري (تبديل إعجاب) + عدّاد حيّ
+async function storyJadore(req, env) {
+  if (!(await limit(env, 'jad:' + ipOf(req), 180, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.stories) throw bad('المنظومة التفاعلية غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.story_id);
+  const phone = normPhone(b.phone);
+  if (!id || !phone) throw bad('تعذّر تسجيل التفاعل');
+  const st = await safeFirst(env, 'SELECT id,jadore_count,expires_at,active FROM shop_stories WHERE id=?', id);
+  if (!st || !st.active || st.expires_at <= now()) throw bad('انتهت هذه الستوري', 404);
+  let reacted = 1;
+  const ex = await safeFirst(env, 'SELECT 1 AS x FROM story_reactions WHERE story_id=? AND phone=?', id, phone);
+  if (ex) {
+    await env.DB.prepare('DELETE FROM story_reactions WHERE story_id=? AND phone=?').bind(id, phone).run();
+    await env.DB.prepare('UPDATE shop_stories SET jadore_count=MAX(0,jadore_count-1) WHERE id=?').bind(id).run();
+    reacted = 0;
+  } else {
+    await env.DB.prepare('INSERT INTO story_reactions(story_id,phone,created_at) VALUES(?,?,?)').bind(id, phone, now()).run();
+    await env.DB.prepare('UPDATE shop_stories SET jadore_count=jadore_count+1 WHERE id=?').bind(id).run();
+  }
+  const c = await safeFirst(env, 'SELECT jadore_count FROM shop_stories WHERE id=?', id);
+  return json({ ok: true, reacted, jadore_count: c ? (c.jadore_count || 0) : 0 });
+}
+
+// 🖼 تقديم صورة الستوري (عامة) — تدعم الصور الثلاث للستوري الواحد
+async function storyPhoto(req, env, url) {
+  if (!(await limit(env, 'stp:' + ipOf(req), 600, 300))) throw bad('محاولات كثيرة', 429);
+  const fid = String(url.searchParams.get('fid') || '');
+  if (!fid || fid.length > 400) throw bad('لا توجد صورة', 404);
+  const fl = await flags(env);
+  const ok = fl.storyMulti
+    ? await safeFirst(env, 'SELECT 1 AS x FROM shop_stories WHERE media_file_id=? OR media_file_ids LIKE ? LIMIT 1', fid, '%' + fid + '%')
+    : await safeFirst(env, 'SELECT 1 AS x FROM shop_stories WHERE media_file_id=? LIMIT 1', fid);
+  if (!ok) throw bad('لا توجد صورة', 404);
+  const f = await tg(env, 'getFile', { file_id: fid });
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+  if (!r.ok) throw bad('تعذّر جلب الصورة', 502);
+  return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(f.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=3600', ...CORS } });
+}
+
+// 🛍️ الطلب الفوري من داخل الستوري (Instant Order from Story) —
+//    يختار الزبون الكمية، ثم 🏪 استلام من المحل أو 🛵 توصيل لباب الدار؛ فيصل الطلب للتاجر ولنظام التوصيل فوراً.
+async function storyOrder(req, env) {
+  if (!(await limit(env, 'sto:' + ipOf(req), 15, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.stories) throw bad('المنظومة التفاعلية غير مفعّلة بعد', 503);
+  const { b } = await parseBody(req);
+  const sid = Number(b.story_id);
+  const story = await safeFirst(env, 'SELECT * FROM shop_stories WHERE id=? AND active=1 AND expires_at>?', sid, now());
+  if (!story) throw bad('هذه الستوري لم تعد متوفرة', 404);
+  const s = await sellerResolve(env, story.seller_code);
+  if (!s || !s.active || s.frozen) throw bad('هذا المتجر غير متوفر حالياً', 404);
+  const name = String(b.customer_name || b.name || '').trim().slice(0, 60);
+  const phone = normPhone(b.phone);
+  if (name.length < 2 || !phone) throw bad('اكتب اسمك ورقم هاتفك');
+  await blockGuard(env, phone);
+  const pid = Number(b.product_id || (f.storyProd ? story.product_id : 0));
+  const p = await env.DB.prepare('SELECT * FROM seller_products WHERE id=? AND seller_code=? AND active=1').bind(pid, s.code).first();
+  if (!p) throw bad('المنتج غير متوفر', 404);
+  const qty = Math.max(1, Math.min(99, Math.floor(num(b.qty, 1))));
+  if (p.stock_qty <= 0) throw bad('⚠️ نفدت هذه السلعة من المخزون', 409);
+  if (p.stock_qty < qty) throw bad(`⚠️ الكمية المطلوبة غير متوفرة — المتوفر ${p.stock_qty} قطعة فقط`, 409);
+  const fulfillment = b.fulfillment === 'delivery' ? 'delivery' : 'pickup';
+  const address = String(b.address || '').trim().slice(0, 160) || null;
+  if (fulfillment === 'delivery' && (!address || address.length < 3)) throw bad('اكتب الحي / عنوان التوصيل');
+  const noteExtra = '🎬 من الستوري ' + story.ref;
+  const note = (String(b.note || '').trim().slice(0, 240) ? String(b.note).trim().slice(0, 240) + ' — ' + noteExtra : noteExtra);
+  const amount = Math.max(0, Math.floor(num(p.price_dzd, 0))) * qty;
+  const ref = 'STO-' + randHex(4).toUpperCase(), ts = now();
+  await env.DB.prepare('INSERT INTO storefront_orders(ref,seller_code,seller_kind,product_id,product_name,qty,unit_price,amount_dzd,fulfillment,customer_name,phone,address,note,status,day,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,\'pending\',?,?,?)')
+    .bind(ref, s.code, s.kind, p.id, p.name, qty, p.price_dzd, amount, fulfillment, name, phone, address, note, dayKey(ts), ts, ts).run();
+  // 🛵 التوصيل للمنزل ⇒ إنشاء طلبية توصيل فورية في نظام التوصيل
+  let delivery_code = null;
+  if (fulfillment === 'delivery') {
+    try {
+      const S = await getSettings(env);
+      const fee = Math.max(0, Math.floor(num(S.local_fee_dzd, 100)));
+      const o = await autoDeliveryOrder(env, S, req, {
+        name, phone, dropLabel: address || (s.area || 'ثنية الحد'), itemsTotal: amount, fee,
+        shopName: s.name, itemTitle: p.name, note: '🎬 كوموند من ستوري ' + s.name
+      });
+      delivery_code = o ? o.code : null;
+    } catch (e) { console.log('story delivery', e.message); }
+  }
+  try {
+    await botSend(env, 'admin', `🛍️ <b>طلب فوري من ستوري ${esc(s.name)} — ${esc(ref)}</b>\n🏷 ${esc(p.name)} × ${qty} = ${money(amount)}\n📦 ${fulfillment === 'delivery' ? '🛵 توصيل لباب الدار' : '🏪 استلام من المحل'}\n👤 ${esc(name)} — ${intl(phone)}${address ? '\n📍 ' + esc(address) : ''}\n🎬 من الستوري ${esc(story.ref)}${delivery_code ? '\n🛵 طلبية التوصيل: ' + esc(delivery_code) : ''}\n🛡️ بانتظار تأكيد صاحب المحل.`);
+  } catch { }
+  return json({ ok: true, ref, delivery_code, seller: sellerPublicView(s), product: p.name, qty, amount_dzd: amount, fulfillment, has_location: (s.lat != null && s.lng != null) }, 201);
+}
+
+// 📊 لوحة التاجر: 👥 المتابعون + 🛍️ الزبائن الأوفياء + ❤️ إجمالي جادور
+async function partnerInsights(req, env) {
+  if (!(await limit(env, 'pin:' + ipOf(req), 90, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const f = await flags(env);
+  const followers = f.follows
+    ? (await safeAll(env, 'SELECT follower_phone AS phone, follower_name AS name, created_at FROM shop_follows WHERE seller_code=? ORDER BY id DESC LIMIT 300', s.code))
+    : [];
+  const loyal = await safeAll(env,
+    `SELECT phone, MAX(customer_name) AS name, COUNT(*) AS orders, COALESCE(SUM(amount_dzd),0) AS amount
+       FROM storefront_orders WHERE seller_code=? AND status IN ('pending','confirmed','delivered')
+      GROUP BY phone ORDER BY orders DESC, amount DESC LIMIT 200`, s.code);
+  const jadore = f.stories ? await safeFirst(env, 'SELECT COALESCE(SUM(jadore_count),0) AS n, COUNT(*) AS c FROM shop_stories WHERE seller_code=?', s.code) : null;
+  const liveStories = f.stories ? await safeFirst(env, 'SELECT COUNT(*) AS n FROM shop_stories WHERE seller_code=? AND active=1 AND expires_at>?', s.code, now()) : null;
+  return json({
+    ok: true,
+    seller: sellerPublicView(s),
+    follower_count: followers.length,
+    followers: followers.map(x => ({ name: x.name || 'زبون', phone: x.phone, created_at: x.created_at })),
+    loyal_count: loyal.length,
+    loyal: loyal.map(x => ({ name: x.name || 'زبون', phone: x.phone, orders: x.orders, amount: x.amount })),
+    jadore_total: jadore ? (jadore.n || 0) : 0,
+    stories_count: jadore ? (jadore.c || 0) : 0,
+    live_stories: liveStories ? (liveStories.n || 0) : 0
+  });
+}
+
+// 🔔 قائمة الإشعارات داخل التطبيق لزبون (جرس 🔔)
+async function notificationsList(req, env, url) {
+  const phone = normPhone(url.searchParams.get('phone'));
+  if (!phone) return json({ ok: true, items: [], unread: 0 });
+  const items = await safeAll(env, 'SELECT id,seller_code,seller_name,kind,title,body,ref_id,is_read,created_at FROM app_notifications WHERE phone=? ORDER BY id DESC LIMIT 40', phone);
+  const u = await safeFirst(env, 'SELECT COUNT(*) AS n FROM app_notifications WHERE phone=? AND is_read=0', phone);
+  return json({ ok: true, items, unread: u ? (u.n || 0) : 0 });
+}
+
+// ✅ تعليم كل إشعارات الزبون كمقروءة
+async function notificationsRead(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) return json({ ok: true });
+  await env.DB.prepare('UPDATE app_notifications SET is_read=1 WHERE phone=? AND is_read=0').bind(phone).run().catch(() => { });
+  return json({ ok: true });
+}
+
+// 🔔 تنبيهات الإدارة لصاحب المحل داخل حسابه (بوابة التاجر /partner.html)
+async function partnerNotifications(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const f = await flags(env);
+  if (!f.partnerNotif) return json({ ok: true, items: [], unread: 0 });
+  const items = await safeAll(env, 'SELECT id,kind,title,body,ref_id,is_read,created_at FROM partner_notifications WHERE seller_code=? ORDER BY id DESC LIMIT 40', s.code);
+  const u = await safeFirst(env, 'SELECT COUNT(*) AS n FROM partner_notifications WHERE seller_code=? AND is_read=0', s.code);
+  return json({ ok: true, items, unread: u ? (u.n || 0) : 0 });
+}
+async function partnerNotificationsRead(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const f = await flags(env);
+  if (f.partnerNotif) await env.DB.prepare('UPDATE partner_notifications SET is_read=1 WHERE seller_code=? AND is_read=0').bind(s.code).run().catch(() => { });
+  return json({ ok: true });
+}
+
+// 📸 لوحة المدير: مراقبة كل الستوريات المنشورة (النشطة + المحذوفة رقابياً) مع بيانات الناشر
+async function adminStories(env) {
+  const f = await flags(env);
+  if (!f.stories) return json({ ok: true, stories: [] });
+  const multCols = f.storyMulti ? ',st.media_file_ids' : '';
+  const modCols = f.storyMod ? ',st.deleted_at,st.deleted_reason,st.deleted_by' : '';
+  const rows = await safeAll(env,
+    `SELECT st.id,st.ref,st.seller_code,st.seller_name,st.seller_kind,st.caption,st.media_file_id${multCols},st.jadore_count,st.views,st.active,st.expires_at,st.created_at${modCols},
+            s.phone AS shop_phone, s.logo_file_id AS shop_logo
+       FROM shop_stories st LEFT JOIN go_partners s ON s.ref=st.seller_code
+      ORDER BY st.id DESC LIMIT 400`);
+  const t0 = now();
+  return json({
+    ok: true, stories: (rows || []).map(st => {
+      const fids = f.storyMulti ? JSON_ARR(st.media_file_ids) : [];
+      if (!fids.length && st.media_file_id) fids.push(st.media_file_id);
+      return {
+        id: st.id, ref: st.ref, seller_code: st.seller_code, seller_name: st.seller_name || null,
+        seller_kind: st.seller_kind || 'shop', seller_phone: st.shop_phone || null, seller_logo: st.shop_logo || null,
+        caption: st.caption || null, fids, has_media: fids.length ? 1 : 0, fid: fids[0] || null,
+        jadore_count: st.jadore_count || 0, views: st.views || 0,
+        active: st.active ? 1 : 0, expired: (st.expires_at && st.expires_at <= t0) ? 1 : 0,
+        deleted_at: st.deleted_at || null, deleted_reason: st.deleted_reason || null, deleted_by: st.deleted_by || null,
+        created_at: st.created_at, expires_at: st.expires_at
+      };
+    })
+  });
+}
+
+// 🗑️ حذف ستوري رقابياً من لوحة المدير + إرسال تنبيه فوري لصاحب المحل في حسابه
+async function adminStoryDelete(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id || b.story_id);
+  if (!id) throw bad('حدّد الستوري المطلوب حذفه');
+  const f = await flags(env);
+  if (!f.stories) throw bad('المنظومة التفاعلية غير مفعّلة بعد', 503);
+  const st = await safeFirst(env, 'SELECT id,ref,seller_code,seller_name FROM shop_stories WHERE id=?', id);
+  if (!st) throw bad('الستوري غير موجودة', 404);
+  const reason = String(b.reason || '').trim().slice(0, 300) || 'عدم مطابقة الصورة لمعايير الجودة (وضوح/أناقة/ملاءمة).';
+  const t = now();
+  if (f.storyMod) {
+    await env.DB.prepare('UPDATE shop_stories SET active=0, deleted_at=?, deleted_reason=?, deleted_by=? WHERE id=?').bind(t, reason, 'admin', id).run();
+  } else {
+    await env.DB.prepare('UPDATE shop_stories SET active=0 WHERE id=?').bind(id).run();
+  }
+  if (f.partnerNotif) {
+    try {
+      await env.DB.prepare('INSERT INTO partner_notifications(seller_code,kind,title,body,ref_id,is_read,created_at) VALUES(?,?,?,?,?,0,?)')
+        .bind(st.seller_code, 'story', '🗑️ حُذفت إحدى ستورياتك', `تم حذف ستوري (${st.ref}) من طرف إدارة Theniet Go لعدم مطابقته معايير الجودة. السبب: ${reason}`, id, t).run();
+    } catch (e) { console.log('partner notif', e.message); }
+  }
+  try { await botSend(env, 'admin', `🗑️ <b>حذف ستوري رقابياً — ${esc(st.ref)}</b>\n🏪 ${esc(st.seller_name || st.seller_code)} (${esc(st.seller_code)})\n📝 ${esc(reason)}\n🔔 أُرسل تنبيه لصاحب المحل في حسابه.`); } catch { }
+  return json({ ok: true });
+}
+
+// =====================================================================
+//  🛠️ الحرفيون والمهنيون: تسجيل الحرفيّ + معرض أعماله + طلبات الزبائن بالخريطة + إدارة المدير
+//  آراء: 🟢 متاح اليوم (آخر ظهور = اليوم) · ⚪ غير متصل منذ مدة (غاب أكثر من 3 أيام)
+// =====================================================================
+const ARTISAN_CATS = ['building', 'plumbing', 'electricity', 'painting', 'carpentry', 'hvac', 'mechanic', 'appliances'];
+const ARTISAN_CAT_AR = {
+  building: 'البناء', plumbing: 'السباكة والترصيص', electricity: 'الكهرباء المعمارية', painting: 'الدهان والديكور',
+  carpentry: 'النجارة والألمنيوم', hvac: 'التبريد والتكييف', mechanic: 'الميكانيك وكهرباء السيارات', appliances: 'تصليح الأجهزة الكهرومنزلية'
+};
+const ARTISAN_OFFLINE_SECS = 3 * 86400;      // ⚪ غير متصل منذ مدة (أكثر من 3 أيام)
+// 🏅 تصنيف الحرفي: pro = مهني محترف (مشمول بضمان المعاينة) · new = 🆕 جديد في المهنة (تخفيض خاص)
+const ARTISAN_TIER_AR = { pro: '🏅 مهني محترف', new: '🆕 جديد في المهنة' };
+const artTierOf = a => (String(a && a.tier) === 'new') ? 'new' : 'pro';
+const artDiscOf = a => Math.max(0, Math.min(90, Math.floor(num(a && a.discount_pct))));
+const numOrNull = v => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+
+// مؤشّر التواجد الذكي الحيّ: 🟢 online (ظهور اليوم) · 🟡 recent (خلال 3 أيام) · ⚪ away (غاب أكثر من 3 أيام)
+function artisanPresence(a) {
+  const t = now();
+  const ls = numOrNull(a.last_seen);
+  const online = ls ? (dayKey(ls) === dayKey(t)) : false;
+  const away = !ls || (t - ls) > ARTISAN_OFFLINE_SECS;
+  return {
+    presence: online ? 'online' : (away ? 'away' : 'recent'),
+    online_today: online ? 1 : 0, away: away ? 1 : 0, last_seen: ls || null
+  };
+}
+
+async function artisanResolve(env, code) {
+  const c = String(code || '').trim().toUpperCase();
+  if (!c) return null;
+  return await safeFirst(env, 'SELECT * FROM artisans WHERE ref=?', c);
+}
+async function artisanAuth(env, code) {
+  const a = await artisanResolve(env, code);
+  if (!a) throw bad('كود الحرفيّ غير صالح — تواصل مع إدارة Theniet Go', 404);
+  if (a.blocked) throw bad('🚫 حسابك محظور من إدارة Theniet Go. تواصل مع إدارة المنصة.', 403);
+  if (!a.active) throw bad('الحساب غير مفعّل', 403);
+  return a;
+}
+async function artisanSettingsView(env) {
+  const st = await getSettings(env);
+  return { free_mode: num(st.artisans_free_mode ?? 1) ? 1 : 0, fee_dzd: Math.max(0, Math.floor(num(st.artisans_fee_dzd))) };
+}
+function artisanWorksView(rows) {
+  return (rows || []).map(w => ({ id: w.id, images: JSON_ARR(w.images), caption: w.caption || null, created_at: w.created_at }));
+}
+function artisanRequestView(r) {
+  return {
+    id: r.id, ref: r.ref, customer_name: r.customer_name, phone: r.phone,
+    description: r.description, photos: JSON_ARR(r.photos),
+    lat: r.lat, lng: r.lng, area: r.area || null, status: r.status,
+    delay_minutes: r.delay_minutes || 0, delay_note: r.delay_note || null,
+    pledge_ok: r.pledge_ok || 0,
+    created_at: r.created_at, updated_at: r.updated_at
+  };
+}
+// ⚖️ الحرفيّ المحترف لا تُكشف له بيانات الزبون (الاسم/الهاتف/GPS) حتى يقبل التعهّد القانوني
+function artisanReqForArtisan(r, a) {
+  const v = artisanRequestView(r);
+  if (artTierOf(a) === 'new' || num(r.pledge_ok)) return { ...v, locked: 0 };
+  return { ...v, customer_name: null, phone: null, lat: null, lng: null, locked: 1 };
+}
+// عرض عام لبطاقة الحرفيّ (بلا بيانات خاصة) — يُستعمل في واجهة الزوار
+function artisanPublicView(a, works) {
+  const fee = Math.max(0, Math.floor(num(a.fee_dzd)));
+  return {
+    ref: a.ref, name: a.name, category: a.category, category_ar: ARTISAN_CAT_AR[a.category] || a.category,
+    experience_years: a.experience_years || 0, bio: a.bio || null,
+    work_start: a.work_start || null, work_end: a.work_end || null,
+    avatar: a.avatar_file_id || null, photos: JSON_ARR(a.photos),
+    area: a.area || null, street: a.street || null, lat: a.lat, lng: a.lng,
+    has_location: (a.lat != null && a.lng != null),
+    rating: a.rating || 0, orders_count: a.orders_count || 0,
+    tier: artTierOf(a), tier_ar: ARTISAN_TIER_AR[artTierOf(a)], discount_pct: artDiscOf(a),
+    rating_up: num(a.rating_up) || 0, rating_down: num(a.rating_down) || 0,
+    logo_requested: num(a.logo_requested) || 0,
+    free_mode: num(a.free_mode) ? 1 : 0, fee_dzd: fee,
+    works: works || [],
+    ...artisanPresence(a)
+  };
+}
+function artisanAdminView(a) {
+  return {
+    ref: a.ref, name: a.name, phone: a.phone, category: a.category, category_ar: ARTISAN_CAT_AR[a.category] || a.category,
+    experience_years: a.experience_years || 0, bio: a.bio || null,
+    work_start: a.work_start || null, work_end: a.work_end || null,
+    avatar: a.avatar_file_id || null, photos: JSON_ARR(a.photos),
+    area: a.area || null, street: a.street || null, lat: a.lat, lng: a.lng,
+    approved: a.approved ? 1 : 0, blocked: a.blocked ? 1 : 0, active: a.active ? 1 : 0,
+    free_mode: num(a.free_mode) ? 1 : 0, fee_dzd: Math.max(0, Math.floor(num(a.fee_dzd))),
+    rating: a.rating || 0, orders_count: a.orders_count || 0,
+    tier: artTierOf(a), tier_ar: ARTISAN_TIER_AR[artTierOf(a)], discount_pct: artDiscOf(a),
+    rating_up: num(a.rating_up) || 0, rating_down: num(a.rating_down) || 0,
+    logo_requested: num(a.logo_requested) || 0,
+    created_at: a.created_at, ...artisanPresence(a)
+  };
+}
+
+// 🛠️ تسجيل حرفيّ جديد (يُنشأ بكود ART-XXXX ثم يعتمده المدير) — الاسم/اللقب + الهاتف + الحرفة + الخبرة + الأوقات + الصور
+async function artisanRegister(req, env) {
+  if (!(await limit(env, 'areg:' + ipOf(req), 12, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.artisans) throw bad('قسم الحرفيين غير مفعّل بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const { b, files } = await parseBody(req);
+  const name = String(b.name || '').trim().slice(0, 80);
+  if (name.length < 3) throw bad('اكتب الاسم واللقب');
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('اكتب رقم هاتفك بشكل صحيح');
+  await blockGuard(env, phone);
+  const category = String(b.category || '').trim();
+  if (!ARTISAN_CATS.includes(category)) throw bad('اختر الحرفة من القائمة');
+  const ex = await safeFirst(env, 'SELECT ref FROM artisans WHERE phone=?', phone);
+  if (ex) throw bad('هذا الرقم مسجّل مسبقاً — استعمل كود الدخول الخاص بك (ART-XXXX)', 409);
+  const exp = Math.max(0, Math.min(80, Math.floor(num(b.experience_years, 0))));
+  const bio = String(b.bio || '').trim().slice(0, 400) || null;
+  const ws = /^\d{1,2}:\d{2}$/.test(String(b.work_start || '')) ? String(b.work_start) : null;
+  const we = /^\d{1,2}:\d{2}$/.test(String(b.work_end || '')) ? String(b.work_end) : null;
+  const lat = numOrNull(b.lat), lng = numOrNull(b.lng);
+  const area = String(b.area || '').trim().slice(0, 80) || null;
+  const street = String(b.street || '').trim().slice(0, 120) || null;
+  const imgs = await uploadMany(env, files.art, 'artwork.jpg');
+  const avatar = (files.avt && files.avt[0]) ? await uploadToTg(env, files.avt[0], 'artisan.jpg') : null;
+  // 🏅 تصنيف الحرفي: مهني محترف (pro) أو جديد في المهنة (new) مع نسبة تخفيضه
+  const tier = (String(b.tier || '') === 'new') ? 'new' : 'pro';
+  const disc = (tier === 'new') ? Math.max(0, Math.min(90, Math.floor(num(b.discount_pct, 0)))) : 0;
+  const st = await artisanSettingsView(env);
+  const t = now();
+  const ref = 'ART-' + randHex(4).toUpperCase();
+  let cols = 'ref,name,phone,category,experience_years,bio,work_start,work_end,avatar_file_id,photos,lat,lng,area,street,approved,blocked,active,free_mode,fee_dzd,rating,orders_count,last_seen,created_at,updated_at';
+  let ph = '?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,0,1,?,?,0,0,?,?,?';
+  const binds = [ref, name, phone, category, exp, bio, ws, we, avatar, JSON.stringify(imgs), lat, lng, area, street, st.free_mode, st.fee_dzd, t, t, t];
+  if (f.artTier) { cols += ',tier,discount_pct'; ph += ',?,?'; binds.push(tier, disc); }
+  await env.DB.prepare(`INSERT INTO artisans(${cols}) VALUES(${ph})`).bind(...binds).run();
+  return json({ ok: true, ref, approved: 0, pending: 1, tier, discount_pct: disc, message: 'تم تسجيلك بنجاح ✅ — حسابك بانتظار اعتماد الإدارة' }, 201);
+}
+
+// 🛠️ دخول الحرفيّ بكوْده (ART-XXXX) — يُحدِّث مؤشّر التواجد الحيّ ويعيد بطاقته + طلباته + أعماله
+async function artisanLogin(req, env) {
+  if (!(await limit(env, 'algn:' + ipOf(req), 90, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.artisans) throw bad('قسم الحرفيين غير مفعّل بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const b = await req.json().catch(() => ({}));
+  const a = await artisanResolve(env, b.code);
+  if (!a) throw bad('كود الحرفيّ غير صالح', 404);
+  if (a.blocked) throw bad('🚫 حسابك محظور من إدارة Theniet Go', 403);
+  const t = now();
+  await env.DB.prepare('UPDATE artisans SET last_seen=?, updated_at=? WHERE id=?').bind(t, t, a.id).run().catch(() => { });
+  a.last_seen = t;
+  const works = await safeAll(env, 'SELECT id,images,caption,created_at FROM artisan_works WHERE artisan_ref=? ORDER BY id DESC LIMIT 60', a.ref);
+  const requests = await safeAll(env, 'SELECT * FROM artisan_requests WHERE artisan_ref=? ORDER BY (status=\'pending\') DESC, id DESC LIMIT 100', a.ref);
+  return json({
+    ok: true,
+    artisan: artisanPublicView(a, artisanWorksView(works)),
+    requests: (requests || []).map(r => artisanReqForArtisan(r, a)),
+    settings: await artisanSettingsView(env),
+    approved: a.approved ? 1 : 0, blocked: a.blocked ? 1 : 0, active: a.active ? 1 : 0
+  });
+}
+
+// 🛠️ تعديل بطاقة الحرفيّ: أوقات العمل + نبذة + الموقع + الصورة الشخصية (ويُحدِّث ظهوره الحيّ)
+async function artisanProfileSave(req, env) {
+  const f = await flags(env);
+  if (!f.artisans) throw bad('قسم الحرفيين غير مفعّل بعد', 503);
+  const { b, files } = await parseBody(req);
+  const a = await artisanAuth(env, b.code);
+  const sets = [], binds = [];
+  if ('name' in b) { const n = String(b.name || '').trim().slice(0, 80); if (n.length >= 3) { sets.push('name=?'); binds.push(n); } }
+  if ('experience_years' in b) { sets.push('experience_years=?'); binds.push(Math.max(0, Math.min(80, Math.floor(num(b.experience_years, 0))))); }
+  if ('bio' in b) { sets.push('bio=?'); binds.push(String(b.bio || '').trim().slice(0, 400) || null); }
+  if ('work_start' in b) { sets.push('work_start=?'); binds.push(/^\d{1,2}:\d{2}$/.test(String(b.work_start || '')) ? String(b.work_start) : null); }
+  if ('work_end' in b) { sets.push('work_end=?'); binds.push(/^\d{1,2}:\d{2}$/.test(String(b.work_end || '')) ? String(b.work_end) : null); }
+  if ('area' in b) { sets.push('area=?'); binds.push(String(b.area || '').trim().slice(0, 80) || null); }
+  if ('street' in b) { sets.push('street=?'); binds.push(String(b.street || '').trim().slice(0, 120) || null); }
+  if ('category' in b && ARTISAN_CATS.includes(String(b.category))) { sets.push('category=?'); binds.push(String(b.category)); }
+  const la = numOrNull(b.lat), ln = numOrNull(b.lng);
+  if (la != null && ln != null) { sets.push('lat=?'); binds.push(la); sets.push('lng=?'); binds.push(ln); }
+  const av = (files.avt && files.avt[0]) ? await uploadToTg(env, files.avt[0], 'artisan.jpg') : null;
+  if (av) { sets.push('avatar_file_id=?'); binds.push(av); }
+  const t = now();
+  sets.push('last_seen=?'); binds.push(t);
+  sets.push('updated_at=?'); binds.push(t);
+  await env.DB.prepare(`UPDATE artisans SET ${sets.join(',')} WHERE id=?`).bind(...binds, a.id).run();
+  return json({ ok: true });
+}
+
+// 🖼 إضافة صورة من أعمال الحرفيّ السابقة إلى معرضه (Portfolio)
+async function artisanWorkAdd(req, env) {
+  const f = await flags(env);
+  if (!f.artisans) throw bad('قسم الحرفيين غير مفعّل بعد', 503);
+  const { b, files } = await parseBody(req);
+  const a = await artisanAuth(env, b.code);
+  const imgs = await uploadMany(env, files.art, 'artwork.jpg');
+  if (!imgs.length) throw bad('اختر صورة من أعمالك السابقة');
+  const caption = String(b.caption || '').trim().slice(0, 200) || null;
+  const t = now();
+  const r = await env.DB.prepare('INSERT INTO artisan_works(artisan_ref,images,caption,created_at) VALUES(?,?,?,?)')
+    .bind(a.ref, JSON.stringify(imgs), caption, t).run();
+  await env.DB.prepare('UPDATE artisans SET last_seen=?, updated_at=? WHERE id=?').bind(t, t, a.id).run().catch(() => { });
+  return json({ ok: true, id: r.meta.last_row_id }, 201);
+}
+
+// 🗑 حذف صورة من معرض أعمال الحرفيّ
+async function artisanWorkDelete(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const a = await artisanAuth(env, b.code);
+  const id = Number(b.id);
+  if (!id) throw bad('حدّد الصورة');
+  await env.DB.prepare('DELETE FROM artisan_works WHERE id=? AND artisan_ref=?').bind(id, a.ref).run();
+  return json({ ok: true });
+}
+
+// 📩 طلب خدمة من الزبون لحرفيّ: الاسم واللقب + الهاتف + وصف الأشغال + الموقع على الخريطة (GPS) + صورة مكان الأشغال
+async function artisanRequestCreate(req, env) {
+  if (!(await limit(env, 'arq:' + ipOf(req), 30, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.artisans) throw bad('قسم الحرفيين غير مفعّل بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const { b, files } = await parseBody(req);
+  const a = await artisanResolve(env, b.ref);
+  if (!a || !a.approved || a.blocked || !a.active) throw bad('هذا الحرفيّ غير متوفر حالياً', 404);
+  const name = String(b.name || '').trim().slice(0, 80);
+  if (name.length < 3) throw bad('اكتب اسمك ولقبك');
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('اكتب رقم هاتفك بشكل صحيح');
+  await blockGuard(env, phone);
+  const desc = String(b.description || '').trim().slice(0, 800);
+  if (desc.length < 5) throw bad('اكتب وصفاً مفصّلاً للأشغال التي تريد إنجازها');
+  const lat = numOrNull(b.lat), lng = numOrNull(b.lng);
+  if (lat == null || lng == null) throw bad('حدّد مكان العمل على الخريطة (GPS)');
+  const imgs = await uploadMany(env, files.art, 'worksite.jpg');
+  const area = String(b.area || '').trim().slice(0, 80) || null;
+  const t = now();
+  const ref = 'ARQ-' + randHex(4).toUpperCase();
+  const r = await env.DB.prepare('INSERT INTO artisan_requests(ref,artisan_ref,customer_name,phone,description,photos,lat,lng,area,status,delay_minutes,artisan_seen,created_at,updated_at) ' +
+    'VALUES(?,?,?,?,?,?,?,?,?,?,0,0,?,?)')
+    .bind(ref, a.ref, name, phone, desc, JSON.stringify(imgs), lat, lng, area, 'pending', t, t).run();
+  await env.DB.prepare('UPDATE artisans SET orders_count=orders_count+1 WHERE id=?').bind(a.id).run().catch(() => { });
+  return json({
+    ok: true, ref, id: r.meta.last_row_id,
+    message: '🤝 تم إرسال طلبك بنجاح! تنبيه هام: اتّفقوا على السعر النهائي بوضوح قبل بداية الخدمة. وفي حال واجهت أي مشكل أو إخلال بالاتفاق، تفضل بإرسال شكوى في التطبيق لنحفظ حقك!'
+  }, 201);
+}
+
+// 🔄 تحديث حالة الطلب من طرف الحرفيّ (قبول / في الطريق / منجز / إلغاء)
+async function artisanRequestStatus(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const a = await artisanAuth(env, b.code);
+  const id = Number(b.id);
+  const status = String(b.status || '');
+  if (!id) throw bad('حدّد الطلب');
+  if (!['pending', 'accepted', 'on_the_way', 'done', 'cancelled'].includes(status)) throw bad('حالة غير صالحة');
+  await env.DB.prepare('UPDATE artisan_requests SET status=?, artisan_seen=1, updated_at=? WHERE id=? AND artisan_ref=?').bind(status, now(), id, a.ref).run();
+  await env.DB.prepare('UPDATE artisans SET last_seen=?, updated_at=? WHERE id=?').bind(now(), now(), a.id).run().catch(() => { });
+  return json({ ok: true });
+}
+
+// ⏱ زرّ تعديل الوقت عند التأخر (Delay Notice): يحدّد الحرفيّ مدة التأخير وسببها
+async function artisanRequestDelay(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const a = await artisanAuth(env, b.code);
+  const id = Number(b.id);
+  if (!id) throw bad('حدّد الطلب');
+  const mins = Math.max(5, Math.min(600, Math.floor(num(b.delay_minutes, 15))));
+  const note = String(b.delay_note || '').trim().slice(0, 200) || null;
+  await env.DB.prepare('UPDATE artisan_requests SET delay_minutes=?, delay_note=?, artisan_seen=1, updated_at=? WHERE id=? AND artisan_ref=?')
+    .bind(mins, note, now(), id, a.ref).run();
+  await env.DB.prepare('UPDATE artisans SET last_seen=?, updated_at=? WHERE id=?').bind(now(), now(), a.id).run().catch(() => { });
+  return json({ ok: true, delay_minutes: mins, delay_note: note });
+}
+
+// ⚖️ تعهّد الحرفيّ المحترف بتحمّل المسؤولية — وبعد قبوله تُكشف له بيانات الزبون (الاسم/الهاتف/GPS) كاملة
+async function artisanPledge(req, env) {
+  const f = await flags(env);
+  if (!f.artisans || !f.artPledge) throw bad('الميزة غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const b = await req.json().catch(() => ({}));
+  const a = await artisanAuth(env, b.code);
+  const id = Number(b.id);
+  if (!id) throw bad('حدّد الطلب');
+  const t = now();
+  await env.DB.prepare('UPDATE artisan_requests SET pledge_ok=1, artisan_seen=1, updated_at=? WHERE id=? AND artisan_ref=?')
+    .bind(t, id, a.ref).run();
+  await env.DB.prepare('UPDATE artisans SET last_seen=?, updated_at=? WHERE id=?').bind(t, t, a.id).run().catch(() => { });
+  const row = await safeFirst(env, 'SELECT * FROM artisan_requests WHERE id=? AND artisan_ref=?', id, a.ref);
+  return json({ ok: true, request: row ? artisanReqForArtisan(row, a) : null });
+}
+
+// 👍/👎 تقييم الزبون للحرفيّ بعد التعامل معه — تقييم واحد لكل طلب (upsert بحسب request_id)
+async function artisanRate(req, env) {
+  if (!(await limit(env, 'artrate:' + ipOf(req), 60, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.artisans || !f.artisanRatings) throw bad('الميزة غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id);
+  if (!id) throw bad('حدّد الطلب');
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('اكتب رقم هاتفك بشكل صحيح');
+  const value = num(b.value) > 0 ? 1 : (num(b.value) < 0 ? -1 : 0);
+  if (!value) throw bad('اختر تقييمك (👍 خدمة ممتازة أو 👎 غير مرضية)');
+  const r = await safeFirst(env, 'SELECT id, artisan_ref, phone FROM artisan_requests WHERE id=?', id);
+  if (!r) throw bad('الطلب غير موجود', 404);
+  if (r.phone !== phone) throw bad('يمكنك تقييم هذا الحرفيّ فقط بعد أن يطلبك', 403);
+  const t = now();
+  await env.DB.prepare('INSERT INTO artisan_ratings(artisan_ref,request_id,phone,value,created_at,updated_at) VALUES(?,?,?,?,?,?) ' +
+    'ON CONFLICT(request_id) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at')
+    .bind(r.artisan_ref, id, phone, value, t, t).run();
+  const up = await safeFirst(env, 'SELECT COUNT(*) AS n FROM artisan_ratings WHERE artisan_ref=? AND value=1', r.artisan_ref);
+  const dn = await safeFirst(env, 'SELECT COUNT(*) AS n FROM artisan_ratings WHERE artisan_ref=? AND value=-1', r.artisan_ref);
+  const rating_up = up ? (up.n || 0) : 0;
+  const rating_down = dn ? (dn.n || 0) : 0;
+  await env.DB.prepare('UPDATE artisans SET rating_up=?, rating_down=?, updated_at=? WHERE ref=?').bind(rating_up, rating_down, t, r.artisan_ref).run();
+  return json({ ok: true, rating_up, rating_down, my_value: value });
+}
+
+// 🎨 طلب الحرفيّ من إدارة Theniet Go تصميم شعار احترافي له (يظهر فوراً في لوحة المدير — قسم الحرفيين)
+async function artisanLogoRequest(req, env) {
+  if (!(await limit(env, 'artlogo:' + ipOf(req), 20, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.artisans || !f.artisanLogoReqs) throw bad('الميزة غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const b = await req.json().catch(() => ({}));
+  const a = await artisanAuth(env, b.code);
+  const note = String(b.note || '').trim().slice(0, 300) || null;
+  const t = now();
+  const ex = await safeFirst(env, "SELECT id FROM artisan_logo_requests WHERE artisan_ref=? AND status='pending'", a.ref);
+  if (!ex) await env.DB.prepare('INSERT INTO artisan_logo_requests(artisan_ref,status,note,created_at) VALUES(?,?,?,?)').bind(a.ref, 'pending', note, t).run();
+  else if (note) await env.DB.prepare('UPDATE artisan_logo_requests SET note=? WHERE id=?').bind(note, ex.id).run();
+  if (f.artLogoCol) await env.DB.prepare('UPDATE artisans SET logo_requested=1, last_seen=?, updated_at=? WHERE id=?').bind(t, t, a.id).run();
+  else await env.DB.prepare('UPDATE artisans SET last_seen=?, updated_at=? WHERE id=?').bind(t, t, a.id).run().catch(() => { });
+  return json({ ok: true, message: '🎨 تم إرسال طلبك لإدارة Theniet Go — سنصمّم لك شعاراً احترافياً في أقرب وقت' });
+}
+
+// 🔎 قائمة الحرفيين المعتمدين (عامة) — مع الفلترة بالحرفة والبحث
+async function artisansPublic(req, env, url) {
+  const f = await flags(env);
+  if (!f.artisans) return json({ ok: true, artisans: [], categories: ARTISAN_CAT_AR });
+  const cat = String(url.searchParams.get('cat') || '').trim();
+  const q = String(url.searchParams.get('q') || '').trim().slice(0, 40);
+  let sql = 'SELECT * FROM artisans WHERE active=1 AND approved=1 AND blocked=0';
+  const binds = [];
+  if (ARTISAN_CATS.includes(cat)) { sql += ' AND category=?'; binds.push(cat); }
+  if (q) { sql += ' AND (name LIKE ? OR area LIKE ? OR street LIKE ?)'; binds.push('%' + q + '%', '%' + q + '%', '%' + q + '%'); }
+  sql += ' ORDER BY (last_seen IS NULL), last_seen DESC, id DESC LIMIT 200';
+  const rows = await safeAll(env, sql, ...binds);
+  const list = [];
+  for (const a of rows) {
+    const works = await safeAll(env, 'SELECT id,images,caption,created_at FROM artisan_works WHERE artisan_ref=? ORDER BY id DESC LIMIT 12', a.ref);
+    list.push(artisanPublicView(a, artisanWorksView(works)));
+  }
+  return json({ ok: true, artisans: list, categories: ARTISAN_CAT_AR });
+}
+
+// 🔎 بطاقة حرفيّ واحدة مع كل معرض أعماله (عامة)
+async function artisanDetail(req, env, url) {
+  const f = await flags(env);
+  if (!f.artisans) throw bad('قسم الحرفيين غير مفعّل بعد', 503);
+  const a = await artisanResolve(env, url.searchParams.get('ref'));
+  if (!a || !a.approved || a.blocked || !a.active) throw bad('هذا الحرفيّ غير متوفر حالياً', 404);
+  const works = await safeAll(env, 'SELECT id,images,caption,created_at FROM artisan_works WHERE artisan_ref=? ORDER BY id DESC LIMIT 80', a.ref);
+  return json({ ok: true, artisan: artisanPublicView(a, artisanWorksView(works)) });
+}
+
+// 🖼 تقديم صور الحرفيين/الأعمال/الطلبات (عامة)
+async function artisanPhoto(req, env, url) {
+  if (!(await limit(env, 'arp:' + ipOf(req), 900, 300))) throw bad('محاولات كثيرة', 429);
+  const fid = String(url.searchParams.get('fid') || '');
+  if (!fid || fid.length > 400) throw bad('لا توجد صورة', 404);
+  const like = '%' + fid.replace(/[%_\\]/g, '') + '%';
+  let ok = await safeFirst(env, 'SELECT 1 AS x FROM artisans WHERE avatar_file_id=? OR photos LIKE ? LIMIT 1', fid, like);
+  if (!ok) ok = await safeFirst(env, 'SELECT 1 AS x FROM artisan_works WHERE images LIKE ? LIMIT 1', like);
+  if (!ok) ok = await safeFirst(env, 'SELECT 1 AS x FROM artisan_requests WHERE photos LIKE ? LIMIT 1', like);
+  if (!ok) throw bad('لا توجد صورة', 404);
+  const f = await tg(env, 'getFile', { file_id: fid });
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+  if (!r.ok) throw bad('تعذّر جلب الصورة', 502);
+  return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(f.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=3600', ...CORS } });
+}
+
+// 👑 إدارة الحرفيين (المدير العام): قائمة + إعدادات الوضع المجاني/الدفع
+async function adminArtisans(env) {
+  const f = await flags(env);
+  const settings = await artisanSettingsView(env);
+  if (!f.artisans) return json({ ok: true, artisans: [], settings, enabled: 0 });
+  const rows = await safeAll(env, 'SELECT * FROM artisans ORDER BY (approved=0) DESC, (blocked=1) DESC, id DESC LIMIT 500');
+  const list = [];
+  for (const a of rows) {
+    const wc = await safeFirst(env, 'SELECT COUNT(*) AS n FROM artisan_works WHERE artisan_ref=?', a.ref);
+    const rc = await safeFirst(env, "SELECT COUNT(*) AS n FROM artisan_requests WHERE artisan_ref=? AND status='pending'", a.ref);
+    list.push({ ...artisanAdminView(a), works_count: wc ? (wc.n || 0) : 0, pending_requests: rc ? (rc.n || 0) : 0 });
+  }
+  return json({ ok: true, artisans: list, settings, enabled: 1 });
+}
+
+// 👑 إجراء المدير العام على حرفيّ: اعتماد ✅ · حظر 🚫 · إلغاء حظر · تفعيل/تعطيل · حذف · ضبط الوضع المجاني/الرسوم
+//    + 🏅 ضبط التصنيف/التخفيض (tier) · 🎨 رفع وتعيين شعار للحرفيّ (logo)
+async function adminArtisanAction(req, env) {
+  const f = await flags(env);
+  if (!f.artisans) throw bad('قسم الحرفيين غير مفعّل بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const { b, files } = await parseBody(req);
+  const a = await artisanResolve(env, b.ref);
+  if (!a) throw bad('الحرفيّ غير موجود', 404);
+  const action = String(b.action || '');
+  const t = now();
+  if (action === 'approve') await env.DB.prepare('UPDATE artisans SET approved=1, blocked=0, updated_at=? WHERE id=?').bind(t, a.id).run();
+  else if (action === 'block') await env.DB.prepare('UPDATE artisans SET blocked=1, updated_at=? WHERE id=?').bind(t, a.id).run();
+  else if (action === 'unblock') await env.DB.prepare('UPDATE artisans SET blocked=0, updated_at=? WHERE id=?').bind(t, a.id).run();
+  else if (action === 'activate') await env.DB.prepare('UPDATE artisans SET active=1, updated_at=? WHERE id=?').bind(t, a.id).run();
+  else if (action === 'deactivate') await env.DB.prepare('UPDATE artisans SET active=0, updated_at=? WHERE id=?').bind(t, a.id).run();
+  else if (action === 'delete') {
+    await env.DB.prepare('DELETE FROM artisan_works WHERE artisan_ref=?').bind(a.ref).run();
+    await env.DB.prepare('DELETE FROM artisan_requests WHERE artisan_ref=?').bind(a.ref).run();
+    if (f.artisanRatings) await env.DB.prepare('DELETE FROM artisan_ratings WHERE artisan_ref=?').bind(a.ref).run();
+    if (f.artisanLogoReqs) await env.DB.prepare('DELETE FROM artisan_logo_requests WHERE artisan_ref=?').bind(a.ref).run();
+    await env.DB.prepare('DELETE FROM artisans WHERE id=?').bind(a.id).run();
+  }
+  else if (action === 'fee') {
+    const fm = num(b.free_mode) ? 1 : 0;
+    const fee = Math.max(0, Math.floor(num(b.fee_dzd)));
+    await env.DB.prepare('UPDATE artisans SET free_mode=?, fee_dzd=?, updated_at=? WHERE id=?').bind(fm, fee, t, a.id).run();
+  }
+  else if (action === 'tier') {
+    if (!f.artTier) throw bad('الميزة غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+    const tier = (String(b.tier || '') === 'new') ? 'new' : 'pro';
+    const disc = (tier === 'new') ? Math.max(0, Math.min(90, Math.floor(num(b.discount_pct, 0)))) : 0;
+    await env.DB.prepare('UPDATE artisans SET tier=?, discount_pct=?, updated_at=? WHERE id=?').bind(tier, disc, t, a.id).run();
+  }
+  else if (action === 'logo') {
+    const av = (files.logo && files.logo[0]) ? await uploadToTg(env, files.logo[0], 'logo.jpg') : null;
+    if (!av) throw bad('اختر صورة الشعار أولاً');
+    await env.DB.prepare('UPDATE artisans SET avatar_file_id=?, updated_at=? WHERE id=?').bind(av, t, a.id).run();
+    if (f.artLogoCol) await env.DB.prepare('UPDATE artisans SET logo_requested=0 WHERE id=?').bind(a.id).run();
+    if (f.artisanLogoReqs) await env.DB.prepare("UPDATE artisan_logo_requests SET status='done', done_at=? WHERE artisan_ref=? AND status='pending'").bind(t, a.ref).run();
+  }
+  else throw bad('إجراء غير معروف');
+  return json({ ok: true });
+}
+
+// 👑 طلبات تصميم الشعار من الحرفيين (لوحة المدير — قسم الحرفيين): الاسم + الحرفة + الرقم + الحالة
+async function adminArtisanLogos(env) {
+  const f = await flags(env);
+  if (!f.artisans || !f.artisanLogoReqs) return json({ ok: true, requests: [] });
+  const rows = await safeAll(env, "SELECT l.*, a.name AS artisan_name, a.phone AS artisan_phone, a.category AS artisan_category, a.avatar_file_id AS artisan_avatar FROM artisan_logo_requests l LEFT JOIN artisans a ON a.ref=l.artisan_ref ORDER BY (l.status='pending') DESC, l.id DESC LIMIT 300");
+  return json({
+    ok: true, requests: (rows || []).map(x => ({
+      id: x.id, artisan_ref: x.artisan_ref, status: x.status, note: x.note || null,
+      created_at: x.created_at, done_at: x.done_at || null,
+      artisan_name: x.artisan_name || null, artisan_phone: x.artisan_phone || null,
+      artisan_category_ar: ARTISAN_CAT_AR[x.artisan_category] || x.artisan_category || null,
+      artisan_avatar: x.artisan_avatar || null
+    }))
+  });
+}
+
+// 👑 إدارة المدير العام: كل طلبات الزبائن على الحرفيين (للمراقبة) — مع اسم الحرفيّ وحرفته
+async function adminArtisanRequests(env) {
+  const f = await flags(env);
+  if (!f.artisans || !f.artisanReqs) return json({ ok: true, requests: [] });
+  const rows = await safeAll(env, "SELECT r.*, a.name AS artisan_name, a.category AS artisan_category FROM artisan_requests r LEFT JOIN artisans a ON a.ref=r.artisan_ref ORDER BY (r.status='pending') DESC, r.id DESC LIMIT 500");
+  return json({ ok: true, requests: (rows || []).map(x => ({ ...artisanRequestView(x), artisan_name: x.artisan_name || null, artisan_category_ar: ARTISAN_CAT_AR[x.artisan_category] || x.artisan_category || null })) });
 }
 
 async function adminRoutes(req, env, url, path) {
@@ -4212,10 +5193,26 @@ async function adminRoutes(req, env, url, path) {
         const v = (String(b.sourcing_pay_mode || 'free') === 'deposit') ? 'deposit' : 'free';
         st.push(env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind('sourcing_pay_mode', v));
       }
+      // 🛠️ الحرفيون والمهنيون: 🟢 الوضع المجاني أو 💳 تفعيل الدفع/رصيد Go + قيمة الاشتراك بالدج
+      if ('artisans_free_mode' in b) {
+        st.push(env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind('artisans_free_mode', num(b.artisans_free_mode) ? '1' : '0'));
+      }
+      if ('artisans_fee_dzd' in b) {
+        const v = Math.max(0, Math.floor(num(b.artisans_fee_dzd)));
+        st.push(env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind('artisans_fee_dzd', String(v)));
+      }
       if (st.length) await env.DB.batch(st);
       return json({ ok: true, settings: await getSettings(env) });
     }
   }
+  // 🛠️ إدارة الحرفيين والمهنيين: اعتماد ✅ · حظر 🚫 · الوضع المجاني 🟢 أو الدفع 💳 + قيمة الاشتراك
+  if (path === '/api/admin/artisans' && method === 'GET') return await adminArtisans(env);
+  if (path === '/api/admin/artisan-requests' && method === 'GET') return await adminArtisanRequests(env);
+  if (path === '/api/admin/artisan-logos' && method === 'GET') return await adminArtisanLogos(env);
+  if (path === '/api/admin/artisan' && method === 'POST') return await adminArtisanAction(req, env);
+  // 📸 مراقبة الستوريات: عرض كل الستوريات المنشورة + 🗑️ حذف رقابي مع تنبيه صاحب المحل
+  if (path === '/api/admin/stories' && method === 'GET') return await adminStories(env);
+  if (path === '/api/admin/story/delete' && method === 'POST') return await adminStoryDelete(req, env);
   // 🤝 التسجيل الذاتي «ادخل معنا» — قائمة الشركاء والحسابات المسجّلة + ❄️ تجميد/✅ إعادة تفعيل
   if (path === '/api/admin/signups' && method === 'GET') return await adminSignups(env);
   if ((m = path.match(/^\/api\/admin\/signups\/(\d+)\/freeze$/)) && method === 'POST') return await adminSignupFreeze(req, env, 'signup', Number(m[1]));
@@ -7877,6 +8874,11 @@ async function complaintDirectory(req, env, url) {
       "SELECT code,name,specialty FROM clinics WHERE active=1 AND name LIKE ? ORDER BY name LIMIT 40").bind(q ? like : '%').all()).results || [];
     return json({ type: 'clinic', items: rows.map(r => ({ ref: r.code, name: r.name, sub: r.specialty || null })) });
   }
+  if (type === 'artisan') {
+    const rows = (await env.DB.prepare(
+      "SELECT ref,name,category FROM artisans WHERE name LIKE ? ORDER BY name LIMIT 40").bind(q ? like : '%').all()).results || [];
+    return json({ type: 'artisan', items: rows.map(r => ({ ref: r.ref, name: r.name, sub: ARTISAN_CAT_AR[r.category] || r.category })) });
+  }
   const rows = (await env.DB.prepare(
     'SELECT id,ref,name,area,street,specialization FROM go_partners WHERE active=1 AND name LIKE ? ORDER BY name LIMIT 40').bind(q ? like : '%').all()).results || [];
   return json({
@@ -7893,7 +8895,7 @@ async function complaintCreate(req, env) {
   if (!(await limit(env, 'cmp:' + ipOf(req), 8, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   const { b, files } = await parseBody(req);
   const partyType = String(b.party_type || '').trim();
-  if (!['driver', 'shop', 'clinic'].includes(partyType)) throw bad('اختر نوع الطرف المشتكى منه');
+  if (!['driver', 'shop', 'clinic', 'artisan'].includes(partyType)) throw bad('اختر نوع الطرف المشتكى منه');
   const partyRef = String(b.party_ref || '').trim().slice(0, 40) || null;
   const partyName = String(b.party_name || '').trim().slice(0, 80);
   if (partyName.length < 2) throw bad('حدّد الشخص/المحل المشتكى منه من قائمة البحث');
@@ -7919,6 +8921,9 @@ async function complaintCreate(req, env) {
     } else if (partyType === 'clinic') {
       const c = String(partyRef || '').trim() ? await env.DB.prepare('SELECT phone FROM clinics WHERE code=?').bind(partyRef).first() : null;
       partyPhone = c ? c.phone : null;
+    } else if (partyType === 'artisan') {
+      const ar = String(partyRef || '').trim() ? await env.DB.prepare('SELECT phone FROM artisans WHERE ref=?').bind(partyRef).first() : null;
+      partyPhone = ar ? ar.phone : null;
     }
   } catch { }
   const ref = 'CMP-' + randHex(2).toUpperCase();
@@ -7927,7 +8932,7 @@ async function complaintCreate(req, env) {
     'INSERT INTO complaints(ref,party_type,party_ref,party_name,party_phone,category,details,evidence,customer_name,customer_phone,status,created_at,updated_at) ' +
     'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)'
   ).bind(ref, partyType, partyRef, partyName, normPhone(partyPhone), category, details, evidence.length ? JSON.stringify(evidence) : null, custName, phone, 'pending', ts, ts).run();
-  const partyAr = partyType === 'driver' ? '🚖 سائق' : partyType === 'clinic' ? '🩺 عيادة/مخبر' : '🏪 محل / تاجر / وكالة';
+  const partyAr = partyType === 'driver' ? '🚖 سائق' : partyType === 'clinic' ? '🩺 عيادة/مخبر' : partyType === 'artisan' ? '🛠️ حرفيّ / مهني' : '🏪 محل / تاجر / وكالة';
   await botSend(env, 'admin',
     `🛡️ <b>شكوى جديدة — بانتظار التحقيق</b>\n🧭 ${esc(ref)}\n👤 المشتكي: ${esc(custName || 'زائر')} — ${intl(phone)}\n` +
     `${partyAr}: <b>${esc(partyName)}</b>${partyRef ? ' (' + esc(partyRef) + ')' : ''}\n` +
@@ -8737,6 +9742,36 @@ export default {
       if (path === '/api/storefront' && req.method === 'GET') return await sellerStorefront(req, env, url);
       if (path === '/api/storefront/order' && req.method === 'POST') return await storefrontOrder(req, env);
       if (path === '/api/storefront-photo' && req.method === 'GET') return await storefrontPhoto(req, env, url);
+      // ❤️ المنظومة التفاعلية: متابعة المحلات + متابَعاتي + الستوريات (24h) + جادور + الإشعارات الفورية
+      if (path === '/api/shop/follow' && req.method === 'POST') return await shopFollow(req, env);
+      if (path === '/api/shop/follow-status' && req.method === 'GET') return await shopFollowStatus(req, env, url);
+      if (path === '/api/my/follows' && req.method === 'POST') return await myFollows(req, env);
+      if (path === '/api/my/feed' && req.method === 'POST') return await followsFeed(req, env);
+      if (path === '/api/stories' && req.method === 'GET') return await storiesPublic(req, env, url);
+      if (path === '/api/partner/story' && req.method === 'POST') return await storyCreate(req, env);
+      if (path === '/api/story/jadore' && req.method === 'POST') return await storyJadore(req, env);
+      if (path === '/api/story-photo' && req.method === 'GET') return await storyPhoto(req, env, url);
+      if (path === '/api/story/order' && req.method === 'POST') return await storyOrder(req, env);
+      if (path === '/api/partner/notifications' && req.method === 'POST') return await partnerNotifications(req, env);
+      if (path === '/api/partner/notifications/read' && req.method === 'POST') return await partnerNotificationsRead(req, env);
+      if (path === '/api/partner/insights' && req.method === 'POST') return await partnerInsights(req, env);
+      if (path === '/api/notifications' && req.method === 'GET') return await notificationsList(req, env, url);
+      if (path === '/api/notifications/read' && req.method === 'POST') return await notificationsRead(req, env);
+      // 🛠️ الحرفيون والمهنيون: القائمة العامة + بطاقة الحرفيّ + معرض الأعمال + الطلب بالخريطة + فضاء الحرفيّ + الصور
+      if (path === '/api/artisans' && req.method === 'GET') return await artisansPublic(req, env, url);
+      if (path === '/api/artisan' && req.method === 'GET') return await artisanDetail(req, env, url);
+      if (path === '/api/artisan/register' && req.method === 'POST') return await artisanRegister(req, env);
+      if (path === '/api/artisan/login' && req.method === 'POST') return await artisanLogin(req, env);
+      if (path === '/api/artisan/profile' && req.method === 'POST') return await artisanProfileSave(req, env);
+      if (path === '/api/artisan/work' && req.method === 'POST') return await artisanWorkAdd(req, env);
+      if (path === '/api/artisan/work/delete' && req.method === 'POST') return await artisanWorkDelete(req, env);
+      if (path === '/api/artisan/request' && req.method === 'POST') return await artisanRequestCreate(req, env);
+      if (path === '/api/artisan/request/status' && req.method === 'POST') return await artisanRequestStatus(req, env);
+      if (path === '/api/artisan/request/delay' && req.method === 'POST') return await artisanRequestDelay(req, env);
+      if (path === '/api/artisan/pledge' && req.method === 'POST') return await artisanPledge(req, env);
+      if (path === '/api/artisan/rate' && req.method === 'POST') return await artisanRate(req, env);
+      if (path === '/api/artisan/logo-request' && req.method === 'POST') return await artisanLogoRequest(req, env);
+      if (path === '/api/artisan-photo' && req.method === 'GET') return await artisanPhoto(req, env, url);
       // 💼 محفظة التجار C.Go (يدخل صاحب المحل بكود SHP-XXXX أو CGO-XXXX)
       if (path === '/api/partner/cgo' && req.method === 'POST') return await cgoPartner(req, env);
       // 💰 مندوب «رصيد Go» والتحصيل الأسبوعي

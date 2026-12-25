@@ -531,6 +531,7 @@ CREATE TABLE IF NOT EXISTS shop_promos (
   paid_dzd INTEGER NOT NULL DEFAULT 0,          -- 💵 الرسوم المدفوعة على هذا العرض (تُرجَع لرصيد Go عند إلغائه)
   paid_phone TEXT,                              -- هاتف محفظة صاحب المحل (لإرجاع الرصيد عند إلغاء العرض)
   reject_reason TEXT,                           -- سبب الإلغاء (مثال: السعر غالي)
+  audience TEXT NOT NULL DEFAULT 'public',      -- 🌍 public = يراه كل الزوار · 🔒 followers = تخفيض حصري لمتابعي المحل
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_shop_promos ON shop_promos(status, active, created_at);
@@ -1365,6 +1366,9 @@ CREATE TABLE IF NOT EXISTS seller_products (
   details     TEXT,                              -- وصف / تفاصيل اختيارية
   images      TEXT,                              -- صور المنتج JSON (Telegram file_id) حتى 4 صور
   active      INTEGER NOT NULL DEFAULT 1,        -- 1 = ظاهر للزوار
+  -- 🌍/🔒 الجمهور المستهدف ونوع المنشور (منشور عادي · بروموسيون تخفيض)
+  audience    TEXT    NOT NULL DEFAULT 'public', -- public = يراه كل الزوار · followers = تخفيض حصري لمتابعي المحل
+  promo_price INTEGER NOT NULL DEFAULT 0,        -- 🔥 سعر التخفيض للمتابعين (0 = منشور عادي بلا تخفيض)
   created_at  INTEGER NOT NULL,
   updated_at  INTEGER NOT NULL
 );
@@ -1497,3 +1501,211 @@ CREATE INDEX IF NOT EXISTS idx_clinic_swaps ON clinic_swaps(clinic_id, day, stat
 INSERT OR IGNORE INTO settings(key,value) VALUES ('clinic_deposit_enabled','0');             -- 1 = تفعيل ضمان العربون · 0 = الوضع المجاني بدون عربون
 INSERT OR IGNORE INTO settings(key,value) VALUES ('clinic_deposit_dzd','100');               -- قيمة العربون (دج)
 INSERT OR IGNORE INTO settings(key,value) VALUES ('clinic_deposit_commission_pct','10');     -- عمولة المنصة على العربون (%)
+
+-- =====================================================================
+--  ❤️ 27) المنظومة التفاعلية: متابعة المحلات + الستوريات + تفاعل «جادور» + الإشعارات الفورية
+--  shop_follows      : متابعو كل محل/بائع (المعرّف = كود المحل seller_code + هاتف الزبون المتابع)
+--  shop_stories      : ستوريات المحلات (تختفي تلقائياً بعد 24 ساعة) + عدّاد جادور
+--  story_reactions   : تفاعلات «❤️ جادور» على الستوري (بصمة الهاتف لمنع التكرار)
+--  app_notifications : إشعارات داخل التطبيق (جرس 🔔) لمتابعي المحل عند نشر منتج/تخفيض/ستوري
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS shop_follows (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  seller_code    TEXT    NOT NULL,               -- كود المحل/البائع (SHP-XXXX / MKT-XXXX)
+  seller_kind    TEXT    NOT NULL DEFAULT 'shop',-- shop | signup
+  follower_phone TEXT    NOT NULL,               -- هاتف الزبون المتابع (مفتاح الربط بالإشعارات)
+  follower_name  TEXT,                           -- اسم الزبون (يُعرض لصاحب المحل)
+  created_at     INTEGER NOT NULL,
+  UNIQUE (seller_code, follower_phone)
+);
+CREATE INDEX IF NOT EXISTS idx_shop_follows_code ON shop_follows(seller_code, id);
+CREATE INDEX IF NOT EXISTS idx_shop_follows_phone ON shop_follows(follower_phone, id);
+
+CREATE TABLE IF NOT EXISTS shop_stories (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref           TEXT    NOT NULL UNIQUE,         -- STR-XXXX (مرجع الستوري)
+  seller_code   TEXT    NOT NULL,                -- كود المحل الناشر
+  seller_kind   TEXT    NOT NULL DEFAULT 'shop', -- shop | signup
+  seller_name   TEXT,                            -- اسم المحل وقت النشر
+  caption       TEXT,                            -- نصّ/عرض الستوري
+  media_file_id TEXT,                            -- صورة الستوري الأولى (Telegram file_id)
+  media_file_ids TEXT,                           -- 🆕 JSON: حتى 3 صور للستوري الواحد [file_id, ...]
+  product_id    INTEGER,                         -- 🆕 منتج مرتبط بالستوري (للطلب الفوري 🛍️ من داخل الستوري)
+  audience      TEXT    NOT NULL DEFAULT 'public' CHECK (audience IN ('public','followers')),
+  jadore_count  INTEGER NOT NULL DEFAULT 0,      -- ❤️ عدد تفاعلات جادور
+  views         INTEGER NOT NULL DEFAULT 0,      -- 👁️ عدد المشاهدات
+  active        INTEGER NOT NULL DEFAULT 1,      -- 0 = مخفي (انتهى أو حُذف رقابياً)
+  deleted_at    INTEGER,                         -- 🆕 وقت الحذف الرقابي من لوحة المدير العام
+  deleted_reason TEXT,                           -- 🆕 سبب الحذف (يُرسل تنبيهاً لصاحب المحل)
+  deleted_by    TEXT,                            -- 🆕 من حذف الستوري (admin)
+  expires_at    INTEGER NOT NULL,                -- ⏱ تختفي الستوري تلقائياً بعد 24 ساعة من النشر
+  created_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_shop_stories_live ON shop_stories(active, expires_at, id DESC);
+CREATE INDEX IF NOT EXISTS idx_shop_stories_code ON shop_stories(seller_code, id DESC);
+
+CREATE TABLE IF NOT EXISTS story_reactions (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  story_id   INTEGER NOT NULL,                   -- shop_stories.id
+  phone      TEXT    NOT NULL,                   -- هاتف من ضغط ❤️ جادور (لمنع التكرار)
+  created_at INTEGER NOT NULL,
+  UNIQUE (story_id, phone)
+);
+CREATE INDEX IF NOT EXISTS idx_story_reactions ON story_reactions(story_id);
+
+CREATE TABLE IF NOT EXISTS app_notifications (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone       TEXT    NOT NULL,                  -- مستلم الإشعار (هاتف الزبون المتابع)
+  seller_code TEXT,                              -- كود المحل المُشعِر
+  seller_name TEXT,                              -- اسم المحل
+  kind        TEXT    NOT NULL DEFAULT 'product' CHECK (kind IN ('product','promo','story')),
+  title       TEXT,                              -- عنوان الإشعار
+  body        TEXT,                              -- نصّ الإشعار
+  ref_id      INTEGER,                           -- معرّف العنصر (منتج/عرض/ستوري)
+  is_read     INTEGER NOT NULL DEFAULT 0,        -- 0 = غير مقروء · 1 = مقروء
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_app_notifications ON app_notifications(phone, is_read, id);
+CREATE INDEX IF NOT EXISTS idx_app_notifications_phone ON app_notifications(phone, id DESC);
+
+-- 🔔 إشعارات صاحب المحل/التاجر داخل حسابه (تنبيهات الإدارة: حذف ستوري، إخلال بمعايير الجودة...)
+--    تُعرض في بوابة التاجر /partner.html ولا تختلط بإشعارات الزبائن (app_notifications).
+CREATE TABLE IF NOT EXISTS partner_notifications (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  seller_code TEXT    NOT NULL,                  -- كود المحل/البائع المستهدف
+  kind        TEXT    NOT NULL DEFAULT 'story',  -- story = حذف ستوري · quality = معايير الجودة · system = عام
+  title       TEXT,                              -- عنوان التنبيه
+  body        TEXT,                              -- نصّ التنبيه
+  ref_id      INTEGER,                           -- معرّف العنصر (shop_stories.id)
+  is_read     INTEGER NOT NULL DEFAULT 0,        -- 0 = غير مقروء · 1 = مقروء
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_partner_notifications ON partner_notifications(seller_code, is_read, id DESC);
+
+-- =====================================================================
+--  🎨 ترقية قاعدة قائمة: أعمدة المنظومة التفاعلية (نفّذها مرة واحدة على قاعدة موجودة)
+--  SQLite/D1 لا يدعم ADD COLUMN IF NOT EXISTS — تجاهل الخطأ إن كان العمود موجوداً.
+-- =====================================================================
+-- ALTER TABLE shop_promos ADD COLUMN audience TEXT NOT NULL DEFAULT 'public';
+-- ALTER TABLE seller_products ADD COLUMN audience TEXT NOT NULL DEFAULT 'public';
+-- ALTER TABLE seller_products ADD COLUMN promo_price INTEGER NOT NULL DEFAULT 0;
+-- 🆕 الموجة السادسة: ستوريات متعددة الصور (حتى 3) + ربط منتج + حقول الرقابة الإدارية
+-- ALTER TABLE shop_stories ADD COLUMN media_file_ids TEXT;
+-- ALTER TABLE shop_stories ADD COLUMN product_id INTEGER;
+-- ALTER TABLE shop_stories ADD COLUMN deleted_at INTEGER;
+-- ALTER TABLE shop_stories ADD COLUMN deleted_reason TEXT;
+-- ALTER TABLE shop_stories ADD COLUMN deleted_by TEXT;
+
+-- =====================================================================
+--  🛠️ 28) الحرفيون والمهنيون (Artisans & Professionals)
+--  artisans          : بطاقة كل حرفيّ (الاسم، الهاتف، الحرفة، الخبرة، أوقات العمل، الموقع، حالة الاعتماد/الحظر)
+--  artisan_works     : معرض صور الأعمال السابقة (Portfolio) لكل حرفيّ
+--  artisan_requests  : طلبات الزبائن (الاسم، الهاتف، وصف الأشغال، الموقع GPS، الحالة، زرّ تأخير الوقت)
+--  category : building | plumbing | electricity | painting | carpentry | hvac | mechanic | appliances
+--  approved : 0 = بانتظار اعتماد المدير · 1 = معتمد     ·  blocked : 1 = محظور من المدير
+--  مؤشّر التواجد الذكي: 🟢 إذا last_seen في نفس اليوم · ⚪ إذا فات أكثر من 3 أيام (259200 ثانية)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS artisans (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref              TEXT    NOT NULL UNIQUE,          -- ART-XXXX (مرجع الحرفيّ)
+  name             TEXT    NOT NULL,                 -- الاسم واللقب
+  phone            TEXT    NOT NULL,                 -- رقم الهاتف
+  category         TEXT    NOT NULL,                 -- الحرفة (building|plumbing|electricity|painting|carpentry|hvac|mechanic|appliances)
+  experience_years INTEGER NOT NULL DEFAULT 0,       -- سنوات الخبرة
+  bio              TEXT,                             -- نبذة/وصف الحرفيّ
+  work_start       TEXT,                             -- وقت بداية العمل اليومي (مثال: 08:00)
+  work_end         TEXT,                             -- وقت نهاية العمل اليومي (مثال: 17:00)
+  avatar_file_id   TEXT,                             -- صورة الحرفيّ (Telegram file_id)
+  photos           TEXT,                             -- 🖼 معرض صور الأعمال (JSON file_id[])
+  lat              REAL,                             -- موقع ورشة/سكن الحرفيّ
+  lng              REAL,
+  area             TEXT,                             -- الحي
+  street           TEXT,                             -- الشارع/العنوان
+  approved         INTEGER NOT NULL DEFAULT 0,       -- 0 = بانتظار الاعتماد · 1 = معتمد
+  blocked          INTEGER NOT NULL DEFAULT 0,       -- 1 = محظور من المدير
+  active           INTEGER NOT NULL DEFAULT 1,
+  free_mode        INTEGER NOT NULL DEFAULT 1,       -- 1 = مجاني (لا رسوم) · 0 = يتطلب رصيد Go
+  fee_dzd          INTEGER NOT NULL DEFAULT 0,       -- قيمة الاشتراك/الرسم بالدج عند تفعيل الدفع
+  tier             TEXT    NOT NULL DEFAULT 'pro',   -- 🏅 pro = مهني محترف (ضمان المعاينة) · 🆕 new = جديد في المهنة (تخفيض خاص)
+  discount_pct     INTEGER NOT NULL DEFAULT 0,       -- نسبة التخفيض التي يقدّمها الحرفي الجديد (0–90)
+  rating_up        INTEGER NOT NULL DEFAULT 0,       -- 👍 عدّاد تقييم «خدمة ممتازة»
+  rating_down      INTEGER NOT NULL DEFAULT 0,       -- 👎 عدّاد تقييم «غير مرضية»
+  logo_requested   INTEGER NOT NULL DEFAULT 0,       -- 1 = طلب الحرفيّ من الإدارة تصميم شعار احترافي له
+  rating           REAL    NOT NULL DEFAULT 0,       -- تقييم متوسط (اختياري)
+  orders_count     INTEGER NOT NULL DEFAULT 0,       -- عدد الطلبات المستلمة
+  last_seen        INTEGER,                          -- آخر ظهور (لحساب مؤشّر التواجد الحيّ)
+  created_at       INTEGER NOT NULL,
+  updated_at       INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_artisans_cat ON artisans(category, approved, blocked, id DESC);
+CREATE INDEX IF NOT EXISTS idx_artisans_phone ON artisans(phone);
+
+CREATE TABLE IF NOT EXISTS artisan_works (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  artisan_ref  TEXT    NOT NULL,                     -- مرجع الحرفيّ (artisans.ref)
+  images       TEXT,                                 -- 🖼 صور العمل (JSON file_id[])
+  caption      TEXT,                                 -- وصف العمل/المكان
+  created_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_artisan_works_ref ON artisan_works(artisan_ref, id DESC);
+
+CREATE TABLE IF NOT EXISTS artisan_requests (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref           TEXT    NOT NULL UNIQUE,             -- ARQ-XXXX (مرجع الطلب)
+  artisan_ref   TEXT    NOT NULL,                    -- مرجع الحرفيّ المطلوب (artisans.ref)
+  customer_name TEXT    NOT NULL,                    -- الاسم واللقب
+  phone         TEXT    NOT NULL,                    -- رقم هاتف الزبون
+  description   TEXT    NOT NULL,                    -- وصف مفصّل للأشغال المطلوبة
+  photos        TEXT,                                -- 🖼 صورة مكان الأشغال (JSON file_id[])
+  lat           REAL,                                -- موقع العمل على الخريطة (GPS)
+  lng           REAL,
+  area          TEXT,
+  status        TEXT    NOT NULL DEFAULT 'pending',  -- pending|accepted|on_the_way|done|cancelled
+  delay_minutes INTEGER NOT NULL DEFAULT 0,          -- ⏱ تأخير الحرفيّ (Delay Notice)
+  delay_note    TEXT,                                -- سبب التأخير
+  artisan_seen  INTEGER NOT NULL DEFAULT 0,          -- 1 = رآه الحرفيّ في فضاءه
+  pledge_ok     INTEGER NOT NULL DEFAULT 0,          -- ⚖️ 1 = قبل الحرفيّ المحترف التعهّد فكُشفت له بيانات الزبون
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_artisan_requests_ref ON artisan_requests(artisan_ref, status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_artisan_requests_phone ON artisan_requests(phone, id DESC);
+
+-- ⚙️ إعدادات الحرفيين: الوضع المجاني أو الدفع/رصيد Go (يتحكّم بها المدير العام)
+INSERT OR IGNORE INTO settings(key,value) VALUES ('artisans_free_mode','1');   -- 1 = الوضع المجاني للحرفيين · 0 = تفعيل الدفع/رصيد Go
+INSERT OR IGNORE INTO settings(key,value) VALUES ('artisans_fee_dzd','0');      -- قيمة الاشتراك/الرسم بالدج عند تفعيل الدفع
+
+-- =====================================================================
+--  🏅 29) تصنيف الحرفي + تقييم الزبائن + تعهّد المسؤولية + تصميم الشعار
+--  artisan_ratings       : تقييم الزبائن الذين طلبوا الحرفيّ (👍 خدمة ممتازة / 👎 غير مرضية)
+--  artisan_logo_requests : طلبات الحرفيين لتصميم شعار احترافي من إدارة Theniet Go
+--  tier : pro = 🏅 مهني محترف (مشمول بضمان المعاينة) · new = 🆕 جديد في المهنة (تخفيض خاص)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS artisan_ratings (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  artisan_ref TEXT    NOT NULL,                     -- مرجع الحرفيّ (artisans.ref)
+  request_id  INTEGER UNIQUE,                       -- الطلب محل التقييم (تقييم واحد لكل طلب)
+  phone       TEXT,                                 -- هاتف الزبون المقيِّم
+  value       INTEGER NOT NULL DEFAULT 1,           -- 1 = 👍 خدمة ممتازة · -1 = 👎 غير مرضية
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_artisan_ratings_ref ON artisan_ratings(artisan_ref, value);
+
+CREATE TABLE IF NOT EXISTS artisan_logo_requests (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  artisan_ref TEXT    NOT NULL,                     -- مرجع الحرفيّ (artisans.ref)
+  status      TEXT    NOT NULL DEFAULT 'pending',   -- pending (بانتظار تصميم الإدارة) | done (تمّ)
+  note        TEXT,                                 -- ملاحظة الحرفيّ (اختياري)
+  created_at  INTEGER NOT NULL,
+  done_at     INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_artisan_logo_reqs ON artisan_logo_requests(status, id DESC);
+
+-- 🔼 ترقية قاعدة بيانات قائمة (D1 لا يدعم ADD COLUMN IF NOT EXISTS — نفّذها يدوياً مرة واحدة):
+-- ALTER TABLE artisans ADD COLUMN tier TEXT NOT NULL DEFAULT 'pro';
+-- ALTER TABLE artisans ADD COLUMN discount_pct INTEGER NOT NULL DEFAULT 0;
+-- ALTER TABLE artisans ADD COLUMN rating_up INTEGER NOT NULL DEFAULT 0;
+-- ALTER TABLE artisans ADD COLUMN rating_down INTEGER NOT NULL DEFAULT 0;
+-- ALTER TABLE artisans ADD COLUMN logo_requested INTEGER NOT NULL DEFAULT 0;
+-- ALTER TABLE artisan_requests ADD COLUMN pledge_ok INTEGER NOT NULL DEFAULT 0;
