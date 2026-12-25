@@ -1515,6 +1515,180 @@ $('clinic-add').onclick = async () => {
 };
 fillClinicSpec();
 
+// ---------- 🛠️ إدارة الحرفيين والمهنيين (ART-XXXX) ----------
+let ART_FREE = 1;
+const ART_PRES_AR = { online: '🟢 متاح اليوم', recent: '🟡 نشط حديثاً', away: '⚪ غير متصل منذ مدة' };
+const ART_REQ_ST = { pending: '⏳ قيد المراجعة', accepted: '✅ تم القبول', on_the_way: '🛵 في الطريق', done: '🏁 منجز', cancelled: '❌ ملغى' };
+function renderArtEnabled() {
+  const b = $('artEnabledBtn'); if (!b) return;
+  if (ART_FREE) {
+    b.className = 'btn green';
+    b.textContent = '🟢 الوضع المجاني للحرفيين مُفعّل — اضغط لتفعيل 💳 الدفع / رصيد Go';
+  } else {
+    b.className = 'btn red';
+    b.textContent = '💳 تفعيل الدفع للحرفيين مُفعّل (اشتراك/رصيد Go) — اضغط للعودة إلى 🟢 الوضع المجاني';
+  }
+}
+const artAction = (ref, action, extra) => A('artisan', jbody('POST', { ref, action, ...(extra || {}) })).then(loadArtisans).catch(e => alert('❌ ' + e.message));
+$('artEnabledBtn').onclick = async () => {
+  const em = $('artCfgErr');
+  const next = ART_FREE ? 0 : 1;
+  try {
+    await A('settings', jbody('PUT', { artisans_free_mode: next }));
+    ART_FREE = next; renderArtEnabled();
+    em.className = 'msg'; em.textContent = next ? '🟢 الحرفيون يسجّلون مجاناً بلا أي دفع (الوضع المجاني).' : '💳 فُعّل الدفع للحرفيين — يُطلب اشتراك/رصيد Go قبل ظهور الحرفي للزبائن.';
+  } catch (e) { em.className = 'msg err'; em.textContent = '❌ ' + e.message; }
+};
+renderArtEnabled();
+$('artCfgSave').onclick = async () => {
+  const em = $('artCfgErr');
+  try {
+    await A('settings', jbody('PUT', { artisans_fee_dzd: Number($('artFee').value || 0) }));
+    em.className = 'msg'; em.textContent = '✔ تم حفظ قيمة الاشتراك/الدفع للحرفيين.';
+  } catch (e) { em.className = 'msg err'; em.textContent = '❌ ' + e.message; }
+};
+async function loadArtisans() {
+  const t = $('artTable'); if (!t) return; t.textContent = '';
+  try {
+    const d = await A('artisans');
+    ART_FREE = (d.settings && Number(d.settings.free_mode)) ? 1 : 0;
+    $('artFee').value = (d.settings && d.settings.fee_dzd != null) ? d.settings.fee_dzd : '';
+    renderArtEnabled();
+    if (!d.enabled) {
+      t.append(el('tr', {}, el('td', { colSpan: 12, textContent: '⏳ قسم الحرفيين غير مفعّل بعد — يلزم تطبيق ترحيل قاعدة البيانات (migration-all-final.sql).' })));
+      loadArtRequests(); return;
+    }
+    $('artCount').textContent = (d.artisans || []).length + ' حرفيّ/مهنيّ مسجّل.';
+    t.append(el('tr', {}, ...['الكود', 'الاسم', 'الهاتف', 'الحرفة', 'التصنيف', 'الخبرة', 'الأوقات', 'التواجد', 'الحالة', 'الوضع', 'الطلبات', 'إجراءات'].map(x => el('th', { textContent: x }))));
+    (d.artisans || []).forEach(a => t.append(el('tr', {},
+      el('td', { style: 'direction:ltr', textContent: a.ref }),
+      el('td', { textContent: a.name + (a.blocked ? ' 🚫' : '') }),
+      el('td', {}, a.phone ? el('a', { href: 'tel:' + a.phone, textContent: a.phone }) : '—'),
+      el('td', { textContent: a.category_ar || a.category || '—' }),
+      el('td', { textContent: (a.tier === 'new' ? ('🆕 جديد' + (a.discount_pct ? ' · 🎁 ' + a.discount_pct + '%' : '')) : '🏅 محترف') + ' · 👍' + (a.rating_up || 0) + ' 👎' + (a.rating_down || 0) }),
+      el('td', { textContent: (a.experience_years || 0) + ' سنة' }),
+      el('td', { textContent: (a.work_start || '—') + ' → ' + (a.work_end || '—') }),
+      el('td', { textContent: ART_PRES_AR[a.presence] || a.presence || '—' }),
+      el('td', { textContent: (a.approved ? '✅ معتمد' : '⏳ بانتظار الاعتماد') + (a.active ? '' : ' · ⛔ موقوف') }),
+      el('td', { textContent: a.free_mode ? '🟢 مجاني' : '💳 مدفوع ' + money(a.fee_dzd || 0) }),
+      el('td', { textContent: (a.pending_requests || 0) + ' / ' + (a.orders_count || 0) }),
+      el('td', {},
+        (!a.approved ? el('button', { type: 'button', className: 'btn sm green', textContent: '✅ اعتماد', onclick: () => artAction(a.ref, 'approve') }) : ''),
+        (!a.approved ? ' ' : ''),
+        el('button', { type: 'button', className: 'btn sm', textContent: a.blocked ? '🔥 إلغاء الحظر' : '🚫 حظر', onclick: () => artAction(a.ref, a.blocked ? 'unblock' : 'block') }), ' ',
+        el('button', { type: 'button', className: 'btn sm', textContent: a.active ? '⛔ إيقاف' : '✅ تفعيل', onclick: () => artAction(a.ref, a.active ? 'deactivate' : 'activate') }), ' ',
+        el('button', { type: 'button', className: 'btn sm blue', textContent: '💳', title: 'تبديل الوضع المجاني/الدفع + قيمة الاشتراك', onclick: () => { const v = prompt('قيمة الاشتراك/الدفع للحرفي ' + a.name + ' (دج):', String(a.fee_dzd || 0)); if (v == null) return; artAction(a.ref, 'fee', { free_mode: a.free_mode ? 0 : 1, fee_dzd: Number(v || 0) }); } }), ' ',
+        el('button', { type: 'button', className: 'btn sm', textContent: '🏅', title: 'تغيير التصنيف (مهني محترف / جديد في المهنة) ونسبة التخفيض', onclick: () => { const tier = prompt('التصنيف: اكتب pro للمهني المحترف أو new للجديد في المهنة:', a.tier === 'new' ? 'new' : 'pro'); if (tier == null) return; const t2 = String(tier).trim() === 'new' ? 'new' : 'pro'; let disc = 0; if (t2 === 'new') { const dsc = prompt('نسبة التخفيض التي يقدّمها (0–90%):', String(a.discount_pct || 0)); if (dsc == null) return; disc = Number(dsc || 0); } artAction(a.ref, 'tier', { tier: t2, discount_pct: disc }); } }), ' ',
+        ((a.lat != null && a.lng != null) ? el('a', { className: 'btn sm', style: 'text-decoration:none', href: 'https://www.google.com/maps/dir/?api=1&destination=' + a.lat + ',' + a.lng + '&travelmode=driving', target: '_blank', rel: 'noopener', textContent: '🧭' }) : ''), ' ',
+        el('button', { type: 'button', className: 'btn sm red', textContent: '🗑', onclick: () => { if (confirm('حذف الحرفيّ ' + a.name + ' وكل أعماله وطلباته؟')) artAction(a.ref, 'delete'); } })))));
+    if (!(d.artisans || []).length) t.append(el('tr', {}, el('td', { colSpan: 12, textContent: 'لا حرفيين بعد — دع الحرفي يسجّل نفسه من فضاء «🛠️ الحرفيون والمهنيون» في /partner.' })));
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+  loadArtRequests();
+}
+async function loadArtRequests() {
+  const t = $('artReqTable'); if (!t) return; t.textContent = '';
+  try {
+    const d = await A('artisan-requests');
+    $('artReqCount').textContent = (d.requests || []).length + ' طلب زبون.';
+    t.append(el('tr', {}, ...['#', 'الحرفيّ', 'الحرفة', 'الزبون', 'الهاتف', 'الموقع', 'الوصف', 'الحالة', 'التاريخ'].map(x => el('th', { textContent: x }))));
+    (d.requests || []).forEach(q => t.append(el('tr', {},
+      el('td', { textContent: q.id }),
+      el('td', { textContent: q.artisan_name || q.ref }),
+      el('td', { textContent: q.artisan_category_ar || '—' }),
+      el('td', { textContent: q.customer_name || '—' }),
+      el('td', {}, q.phone ? el('a', { href: 'tel:' + q.phone, textContent: q.phone }) : '—'),
+      el('td', {}, (q.lat != null && q.lng != null) ? el('a', { href: 'https://www.google.com/maps/dir/?api=1&destination=' + q.lat + ',' + q.lng + '&travelmode=driving', target: '_blank', rel: 'noopener', textContent: '🧭 GPS' }) : '—'),
+      el('td', { textContent: (q.description || '').slice(0, 80) }),
+      el('td', { textContent: (ART_REQ_ST[q.status] || q.status) + (q.delay_minutes ? ' · ⏱ +' + q.delay_minutes + 'د' : '') }),
+      el('td', { textContent: q.created_at ? hhmm(q.created_at) : '—' }))));
+    if (!(d.requests || []).length) t.append(el('tr', {}, el('td', { colSpan: 9, textContent: 'لا طلبات زبائن على الحرفيين بعد.' })));
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+  loadArtLogos();
+}
+// 🎨 طلبات تصميم الشعار — المدير يرفع الشعار فيظهر فوراً للحرفيّ وللزوار
+function artLogoBtn(l) {
+  const wrap = el('span', {});
+  const inp = el('input', { type: 'file', accept: 'image/*', style: 'display:none' });
+  const b = el('button', { type: 'button', className: 'btn sm green', textContent: '📤 رفع وتعيين شعار' });
+  b.onclick = () => inp.click();
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    b.disabled = true; const old = b.textContent; b.textContent = '⏳ جارٍ الرفع…';
+    try {
+      const fd = new FormData();
+      fd.append('ref', l.artisan_ref); fd.append('action', 'logo');
+      fd.append('logo', f, 'logo.jpg');
+      await A('artisan', { method: 'POST', body: fd });
+      loadArtLogos(); loadArtisans();
+    } catch (e) { alert('❌ ' + e.message); b.disabled = false; b.textContent = old; }
+  };
+  wrap.append(b, inp);
+  return wrap;
+}
+async function loadArtLogos() {
+  const t = $('artLogoTable'); if (!t) return; t.textContent = '';
+  try {
+    const d = await A('artisan-logos');
+    $('artLogoCount').textContent = (d.requests || []).length + ' طلب شعار.';
+    t.append(el('tr', {}, ...['#', 'الحرفيّ', 'الحرفة', 'الهاتف', 'الحالة', 'ملاحظة', 'التاريخ', 'إجراء'].map(x => el('th', { textContent: x }))));
+    (d.requests || []).forEach(l => t.append(el('tr', {},
+      el('td', { textContent: l.id }),
+      el('td', { textContent: (l.artisan_name || l.artisan_ref) + (l.artisan_avatar ? ' 🖼️' : '') }),
+      el('td', { textContent: l.artisan_category_ar || '—' }),
+      el('td', {}, l.artisan_phone ? el('a', { href: 'tel:' + l.artisan_phone, textContent: l.artisan_phone }) : '—'),
+      el('td', { textContent: l.status === 'done' ? '✅ تم التسليم' : '⏳ بانتظار' }),
+      el('td', { textContent: l.note || '—' }),
+      el('td', { textContent: l.created_at ? hhmm(l.created_at) : '—' }),
+      el('td', {}, l.status === 'pending' ? artLogoBtn(l) : '—'))));
+    if (!(d.requests || []).length) t.append(el('tr', {}, el('td', { colSpan: 8, textContent: 'لا طلبات تصميم شعار بعد.' })));
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+}
+window.SERVICE_LOADERS['artisans'] = loadArtisans;
+
+// =====================================================================
+//  📸 مراقبة الستوريات — عرض كل الستوريات مع حذف رقابي + تنبيه لصاحب المحل
+// =====================================================================
+async function loadStories() {
+  const t = $('storyTable'); if (!t) return; t.textContent = '';
+  try {
+    const d = await A('stories');
+    const rows = d.stories || [];
+    const live = rows.filter(s => s.active && !s.expired);
+    const cnt = $('stModCount'); if (cnt) cnt.textContent = live.length + ' ستوري نشطة · ' + rows.filter(s => !s.active).length + ' محذوفة رقابياً.';
+    t.append(el('tr', {}, ...['#', 'المحل', 'الهاتف', 'الصور', 'النص', '❤️ جادور', '👁️', 'الحالة', 'التاريخ', 'إجراء'].map(x => el('th', { textContent: x }))));
+    rows.forEach(s => {
+      const fids = s.fids || [];
+      const thumbs = el('td', {});
+      if (fids.length) fids.slice(0, 3).forEach(fid => thumbs.append(el('img', { src: '/api/story-photo?fid=' + encodeURIComponent(fid), style: 'width:38px;height:38px;object-fit:cover;border-radius:8px;margin:2px;vertical-align:middle', onerror: function () { this.style.display = 'none'; } })));
+      else thumbs.textContent = '📝 نصّ فقط';
+      const status = !s.active ? ('🗑️ محذوف' + (s.deleted_reason ? ' — ' + s.deleted_reason : '')) : (s.expired ? '⌛ منتهية' : '🟢 نشطة');
+      const act = (s.active && !s.expired) ? el('button', { type: 'button', className: 'btn sm red', textContent: '🗑️ حذف الستوري', onclick: () => storyModerate(s) }) : '—';
+      t.append(el('tr', {},
+        el('td', { textContent: s.id }),
+        el('td', { textContent: (s.seller_name || s.seller_code || '—') + (s.seller_kind === 'shop' ? ' 🏪' : ' 🛍️') }),
+        el('td', {}, s.seller_phone ? el('a', { href: 'tel:' + s.seller_phone, textContent: s.seller_phone }) : '—'),
+        thumbs,
+        el('td', { textContent: (s.caption || '').slice(0, 70) || '—' }),
+        el('td', { textContent: s.jadore_count || 0 }),
+        el('td', { textContent: s.views || 0 }),
+        el('td', { textContent: status }),
+        el('td', { textContent: s.created_at ? hhmm(s.created_at) : '—' }),
+        el('td', {}, act)));
+    });
+    if (!rows.length) t.append(el('tr', {}, el('td', { colSpan: 10, textContent: 'لا ستوريات منشورة بعد.' })));
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+}
+async function storyModerate(s) {
+  const reason = prompt('سبب حذف ستوري «' + (s.seller_name || s.seller_code) + '» — سيُرسل لصاحب المحل في حسابه:', 'عدم مطابقة الصورة لمعايير الجودة (وضوح/أناقة/ملاءمة).');
+  if (reason == null) return;
+  try {
+    await A('story/delete', jbody('POST', { id: s.id, reason }));
+    alert('✅ تم حذف الستوري وأُرسل تنبيه لصاحب المحل في حسابه.');
+    loadStories();
+  } catch (e) { alert('❌ ' + e.message); }
+}
+window.SERVICE_LOADERS['stories'] = loadStories;
+
 // =====================================================================
 //  🚫 الحظر الشامل (إخلاف الوعد) — زرّ يُستعمل بجانب كل طلب في كل الخدمات
 // =====================================================================
