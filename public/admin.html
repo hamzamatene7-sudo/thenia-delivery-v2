@@ -584,6 +584,43 @@
     <table id="bloodTable"></table>
    </div>
   </section>
+  <section id="t-artisans" class="hide">
+   <div class="card">
+    <h3>🛠️ إعدادات الحرفيين والمهنيين (الوضع المجاني / تفعيل الدفع)</h3>
+    <div class="sec-note">زرّ التبديل الرئيسي لتنظيم تسجيل الحرفيين والمهنيين. عند إغلاقه 🟢 الوضع المجاني يسجّل الحرفي نفسه مجاناً بلا أي دفع. وعند تفعيله 💳 تفعيل الدفع يُطلب من الحرفي اشتراك/رصيد Go بقيمة تحدّدها أنت بالدج قبل ظهوره للزبائن، مع الحماية عبر الحظر التلقائي لأي حرفي يخلّ بالاتفاق.</div>
+    <button class="btn" id="artEnabledBtn" type="button" style="width:100%;margin-bottom:12px">…</button>
+    <label class="l" for="artFee">💰 قيمة الاشتراك/الدفع للحرفي (دج) — مثال: 500</label>
+    <input id="artFee" type="number" min="0" placeholder="مثال: 500">
+    <div class="msg err" id="artCfgErr"></div>
+    <button class="btn green" id="artCfgSave" type="button">💾 حفظ إعدادات الحرفيين</button>
+   </div>
+   <div class="card">
+    <h3>🧑‍🔧 قائمة الحرفيين والمهنيين المسجّلين (ART-XXXX)</h3>
+    <div class="sec-note">كل حرفيّ سجّل نفسه من فضاء «🛠️ الحرفيون والمهنيون» يظهر هنا مع حرفته وخبرته ومؤشّر تواجده الحيّ (🟢 متاح اليوم · 🟡 نشط حديثاً · ⚪ غير متصل منذ مدة). اعتمد الحرفي (✅ اعتماد) ليظهر للزبائن، أو احظره (🚫 حظر) عند الإخلال بالاتفاق، مع التبديل الفردي بين 🟢 المجاني و💳 الدفع.</div>
+    <div class="msg" id="artCount"></div>
+    <table id="artTable"></table>
+   </div>
+   <div class="card">
+    <h3>📋 طلبات الزبائن على الحرفيين</h3>
+    <div class="sec-note">كل طلب خدمة يرسله زبون لحرفيّ من صفحة /artisans يصل هنا للمراقبة: الاسم، الهاتف، مكان العمل على الخريطة (GPS)، ووصف الأشغال وصورة الدليل إن وُجدت.</div>
+    <div class="msg" id="artReqCount"></div>
+    <table id="artReqTable"></table>
+   </div>
+   <div class="card">
+    <h3>🎨 طلبات تصميم الشعار من الحرفيين</h3>
+    <div class="sec-note">كل حرفيّ لا يملك شعاراً احترافياً يرسل طلباً من فضاء الحرفيّ. يظهر هنا اسمه وحرفته ورقمه. ارفع الشعار من زرّ 📤 رفع وتعيين شعار ليظهر مباشرة في حساب الحرفيّ وأمام جميع الزوار في صفحة الحرفيين.</div>
+    <div class="msg" id="artLogoCount"></div>
+    <table id="artLogoTable"></table>
+   </div>
+  </section>
+  <section id="t-stories" class="hide">
+   <div class="card">
+    <h3>📸 مراقبة الستوريات</h3>
+    <div class="sec-note">كل ستوري ينشره التاجر (حتى 3 صور) يظهر هنا للمراقبة. اضغط «🗑️ حذف الستوري» لإزالته فوراً من واجهة الزوّار، ويُرسل تنبيه تلقائي لصاحب المحل في حسابه بأن صورته حُذفت لعدم مطابقتها معايير الجودة. المعايير: صور واضحة وأنيقة تعرض منتجاً جديداً أو عرضاً مميزاً.</div>
+    <div class="msg" id="stModCount"></div>
+    <table id="storyTable"></table>
+   </div>
+  </section>
   <section id="t-settings" class="hide"><div class="card" id="sbox"></div></section>
   <section id="t-finance" class="hide">
    <div class="card">
@@ -701,6 +738,8 @@ const ADMIN_TABS = [
   { t: 'phm',       icon: '💊', label: 'الصيدليات' },
   { t: 'bus',       icon: '🚌', label: 'الحافلات' },
   { t: 'clinics',   icon: '🩺', label: 'الأطباء ومخابر التحاليل' },
+  { t: 'artisans',  icon: '🛠️', label: 'إدارة الحرفيين والمهنيين' },
+  { t: 'stories',   icon: '📸', label: 'مراقبة الستوريات' },
   { t: 'settings',  icon: '⚙️', label: 'الإعدادات' },
   { t: 'customers', icon: '👥', label: 'الزبائن' }
 ];

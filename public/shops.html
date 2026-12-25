@@ -194,10 +194,24 @@
   .seller-card .sc-info { flex: 1; min-width: 0; }
   .seller-card .sc-name { font-weight: 800; font-size: 13.5px; color: var(--gold2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .seller-card .sc-meta { font-size: 11.5px; color: var(--mut); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* ❤️ المنظومة التفاعلية: متابعة + ستوريات + تخفيض حصري */
+  .sc-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .sc-wrap .seller-card { width: 100%; }
+  .sc-follow, .st-follow { display: flex; margin-top: 2px; }
+  .st-follow { margin: 8px 0 0; }
+  .st-prod .st-pprice s { color: var(--mut); font-weight: 600; font-size: 12px; margin-inline-start: 5px; }
+  .st-prod .st-promo { color: #fca5a5; font-weight: 800; font-size: 11px; margin-inline-start: 5px; }
+  .st-prod .st-locked { color: #fcd34d; font-size: 12.5px; font-weight: 800; margin-top: 3px; line-height: 1.6; }
+  /* ===== 🎨 الموجة السادسة: تنقية التصميم ليطابق أسلوب التطبيقات الرسمية (Official Native App UI) ===== */
+  .promo-band, .post, .find-sec, .sellers-sec, .modal, .seller-card { border-radius: 16px; }
+  .post { box-shadow: 0 6px 22px rgba(0,0,0,.3); }
+  .seller-card { border-color: rgba(212,175,55,.2); }
+  #socStories, #socFeedMount { max-width: 640px; margin-inline: auto; }
 </style>
 </head>
 <body>
 <header class="top">
+  <div id="socBellMount"></div>
   <b>🏪 رواق المحلات والتجار</b>
   <a href="/">🏠 الرئيسية</a>
 </header>
@@ -207,6 +221,10 @@
     <h1 class="brand">رواق المحلات والتجار</h1>
     <div class="brand-sub">تسوّق من محلات ثنية الحد واطلب لباب الدار — عروض وتخفيضات من تجار المدينة</div>
   </div>
+
+  <!-- 🎬 شريط الستوريات (24h) + ❤️ متابَعاتي — المنظومة التفاعلية -->
+  <div id="socStories"></div>
+  <div id="socFeedMount"></div>
 
   <!-- 🔍 محرك البحث الذكي الشامل عبر جميع الرواقات والأقسام -->
   <div id="gsearch" data-scope="all"></div>
@@ -441,13 +459,16 @@ function postHTML(p) {
     ? `<img src="${esc(stImgSrc(p.shop_logo))}" alt="" onerror="this.parentNode.textContent='🏪'" style="width:100%;height:100%;object-fit:cover;border-radius:11px">`
     : '🏪';
   const storeChip = p.shop_code ? `<span class="store-chip">🛒 المتجر</span>` : '';
-  const priceHTML = p.discount_pct > 0
-    ? `<div class="price-row">
+  const priceHTML = p.locked
+    ? `<div class="soc-locked">🔒 عرض حصري لمتابعي المحل — اضغط متابعة للاستفادة من التخفيض</div>`
+    : (p.discount_pct > 0
+      ? `<div class="price-row">
          <span class="price-new">${esc(p.promo_price)} دج</span>
          <span class="price-old">${esc(p.old_price)} دج</span>
          <span class="price-save">وفّر ${esc(p.old_price - p.promo_price)} دج</span>
        </div>`
-    : `<div class="price-row"><span class="price-new">${esc(p.promo_price)} دج</span></div>`;
+      : `<div class="price-row"><span class="price-new">${esc(p.promo_price)} دج</span></div>`);
+  const follow = (p.shop_code && window.SOC) ? `<div class="soc-row-actions">${SOC.followBtn(p.shop_code, { name: p.shop_name, following: p.following })}</div>` : '';
   const soldBand = p.sold ? `<div class="sold-band">🏷️ تم البيع عبر منصة Theniet Go</div>` : '';
   return `<article class="post${p.golden_cup ? ' cup' : ''}${p.sold ? ' sold' : ''}" id="s-${p.id}">
     ${soldBand}
@@ -466,8 +487,9 @@ function postHTML(p) {
       ${p.details ? `<div class="prod-details">${esc(p.details)}</div>` : ''}
       ${priceHTML}
       <div class="trust">🛡️ عبر منصة Theniet Go — الطلب مضمون ويصل مباشرة إلى صاحب المحل</div>
+      ${follow}
       ${shareRowHTML('🏪 ' + p.title + ' — ' + (p.shop_name || ''), '/shops#s-' + p.id)}
-      ${p.sold ? '' : `<button class="order-btn" type="button" data-order="${p.id}">🛒 اطلب هذا المنتج الآن</button>`}
+      ${(p.sold || p.locked) ? '' : `<button class="order-btn" type="button" data-order="${p.id}">🛒 اطلب هذا المنتج الآن</button>`}
     </div>
   </article>`;
 }
@@ -477,6 +499,7 @@ function renderFeed() {
   if (!PROMOS.length) { feed.innerHTML = `<div class="loading">لا توجد عروض خاصة معتمدة حالياً — عُد قريباً.</div>`; return; }
   feed.innerHTML = PROMOS.map(postHTML).join('');
   bindShareCopy(feed);
+  if (window.SOC) SOC.wire(feed);
   focusHash();
 }
 
@@ -769,8 +792,10 @@ async function loadSellers() {
         ? `<div class="sc-logo"><img src="${esc(stImgSrc(s.logo))}" alt="" onerror="this.parentNode.textContent='🏪'"></div>`
         : `<div class="sc-logo">🏪</div>`;
       const meta = [s.area, s.street].filter(Boolean).join(' · ') || 'ثنية الحد';
-      return `<button type="button" class="seller-card" data-store="${esc(s.code)}">${logo}<div class="sc-info"><div class="sc-name">${esc(s.name)}</div><div class="sc-meta">📍 ${esc(meta)} · ${s.available_count} منتج</div></div></button>`;
+      const fb = window.SOC ? SOC.followBtn(s.code, { name: s.name }) : '';
+      return `<div class="sc-wrap"><button type="button" class="seller-card" data-store="${esc(s.code)}">${logo}<div class="sc-info"><div class="sc-name">${esc(s.name)}</div><div class="sc-meta">📍 ${esc(meta)} · ${s.available_count} منتج</div></div></button>${fb ? `<div class="sc-follow">${fb}</div>` : ''}</div>`;
     }).join('');
+    if (window.SOC) SOC.wire(g);
   } catch (e) { g.innerHTML = '<div class="find-empty">⚠️ ' + esc(e.message) + '</div>'; }
 }
 document.getElementById('sellersGrid').addEventListener('click', e => {
@@ -791,15 +816,21 @@ function stProdRow(p) {
   const stock = p.sold_out ? `<span class="st-stock out">⚠️ نفدت الكمية</span>`
     : (p.stock_qty <= 3 ? `<span class="st-stock low">⚠️ بقي ${p.stock_qty} قطع فقط</span>`
                         : `<span class="st-stock ok">✅ متوفر ${p.stock_qty}</span>`);
+  // 🔒 تخفيض حصري لمتابعي المحل — يظهر مقفلاً لغير المتابعين
+  const priceHTML = p.locked
+    ? `<div class="st-locked">🔒 عرض حصري لمتابعي المحل — اضغط متابعة للاستفادة من التخفيض</div>`
+    : (p.promo_price > 0
+        ? `<div class="st-pprice">${esc(p.promo_price)} دج <s>${esc(p.price)} دج</s> <span class="st-promo">🔥 تخفيض</span></div>`
+        : `<div class="st-pprice">${esc(p.price)} دج</div>`);
   return `<div class="st-prod">
     <div class="st-pimg">${img}</div>
     <div class="st-pinfo">
       <div class="st-pname">${esc(p.name)}</div>
-      <div class="st-pprice">${esc(p.price)} دج</div>
+      ${priceHTML}
       ${p.details ? `<div class="st-pdet">${esc(p.details)}</div>` : ''}
       ${stock}
     </div>
-    <div class="st-order"><button type="button" data-buy="${p.id}"${p.sold_out ? ' disabled' : ''}>🛒 اطلب</button></div>
+    <div class="st-order"><button type="button" data-buy="${p.id}"${(p.sold_out || p.locked) ? ' disabled' : ''}>${p.locked ? '🔒' : '🛒 اطلب'}</button></div>
   </div>`;
 }
 function drawStore() {
@@ -810,14 +841,17 @@ function drawStore() {
   const logo = s.logo
     ? `<div class="st-logo"><img src="${esc(stImgSrc(s.logo))}" alt="" onerror="this.parentNode.textContent='🏪'"></div>`
     : `<div class="st-logo">🏪</div>`;
+  const follow = (window.SOC && s.code) ? SOC.followBtn(s.code, { name: s.name }) : '';
   const head = `<div class="st-head">${logo}
     <div class="st-meta"><div class="st-name">${esc(s.name || 'متجر شريك')}</div><div class="st-loc">📍 ${esc(loc)}</div></div>
     ${hasGps ? `<a class="gps-btn" href="${esc(gmapsLink(s.lat, s.lng))}" target="_blank" rel="noopener">🧭 الموقع</a>` : ''}
-  </div>`;
+  </div>
+  ${follow ? `<div class="st-follow">${follow}</div>` : ''}`;
   const prodsHTML = prods.length
     ? `<div class="st-prods">${prods.map(stProdRow).join('')}</div>`
     : `<div class="st-empty">لا توجد منتجات معروضة حالياً.</div>`;
   box.innerHTML = head + prodsHTML + `<div id="stForm"></div>`;
+  if (window.SOC) SOC.wire(box);
   box.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => storeOrderForm(Number(b.dataset.buy)));
 }
 function storeOrderForm(pid) {
@@ -882,5 +916,6 @@ loadSellers();
 </script>
 <script src="/js/global-search.js" defer></script>
 <script src="/js/install-bubble.js" defer></script>
+<script src="/js/social.js?v=20261225" defer></script>
 </body>
 </html>

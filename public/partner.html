@@ -140,6 +140,43 @@
     .st-tabbar{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
     .st-tab{flex:1 1 auto;margin:0;padding:9px;border:1px solid #253044;border-radius:11px;background:#0b0f17;color:#eef2f8;font-weight:800;font-size:13px;cursor:pointer}
     .st-tab.on{border-color:#e0b84a;color:#e0b84a;background:rgba(224,184,74,.14)}
+    /* ❤️ تفاعلي: اختيار نوع المنشور/الجمهور + إحصائيات المتابعين والزبائن الأوفياء */
+    .st-pick{width:auto;margin:0;padding:8px 12px;border:1px solid #253044;border-radius:999px;background:#0b0f17;color:#eef2f8;font-weight:800;font-size:12.5px;cursor:pointer}
+    .st-pick.on{border-color:#e0b84a;color:#e0b84a;background:rgba(224,184,74,.16)}
+    .st-pickrow{display:flex;gap:6px;flex-wrap:wrap}
+    .st-ins{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .st-inb{flex:1 1 92px;border:1px solid #253044;border-radius:12px;padding:10px;text-align:center;background:#0b0f17}
+    .st-inb b{display:block;color:#e0b84a;font-size:18px}
+    .st-inb span{color:#8d9ab0;font-size:11.5px}
+    .st-loy{margin-top:8px;padding:10px;border:1px solid #253044;border-radius:12px;background:#0e1520;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .st-loy .nm{font-weight:800;color:#eef2f8}
+    .st-lab{display:inline-block;margin-top:3px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:800}
+    .st-lab.pub{background:rgba(37,211,102,.15);color:#25d366}
+    .st-lab.fol{background:rgba(224,184,74,.18);color:#e0b84a}
+    .st-link{width:auto;margin:0;padding:7px 10px;border:0;border-radius:9px;background:#1f6feb;color:#fff;font-weight:800;font-size:12px;cursor:pointer;text-decoration:none}
+    /* 🛠️ فضاء الحرفيين والمهنيين */
+    .art-pres{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:800}
+    .art-pres.on{background:rgba(37,211,102,.16);color:#34d399;border:1px solid rgba(37,211,102,.4)}
+    .art-pres.recent{background:rgba(224,184,74,.16);color:#e0b84a;border:1px solid rgba(224,184,74,.4)}
+    .art-pres.away{background:rgba(148,163,184,.14);color:#94a3b8;border:1px solid rgba(148,163,184,.4)}
+    .art-work{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .art-work .it{position:relative;width:72px;height:72px;border-radius:12px;overflow:hidden;border:1px solid #253044;background:#0b0f17}
+    .art-work .it img{width:100%;height:100%;object-fit:cover;display:block}
+    .art-work .it .x{position:absolute;top:2px;inset-inline-end:2px;width:20px;height:20px;border:0;border-radius:50%;background:rgba(163,51,51,.92);color:#fff;font-size:12px;font-weight:900;cursor:pointer;line-height:1;padding:0}
+    .art-req{margin-top:10px;padding:11px;border:1px solid #253044;border-radius:12px;background:#0e1520;font-size:13.5px;line-height:1.7}
+    .art-req .ref{color:#e0b84a;font-weight:900}
+    .art-req .st{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:800}
+    .art-st-pending{background:rgba(224,184,74,.16);color:#e0b84a}
+    .art-st-accepted{background:rgba(37,211,102,.16);color:#34d399}
+    .art-st-on_the_way{background:rgba(59,130,246,.18);color:#60a5fa}
+    .art-st-done{background:rgba(148,163,184,.16);color:#cbd5e1}
+    .art-st-cancelled{background:rgba(163,51,51,.18);color:#ffb4b4}
+    .art-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+    .art-mini{width:auto;margin:0;padding:8px 11px;font-size:12.5px;border-radius:10px;background:#253044;color:#eef2f8;font-weight:800;cursor:pointer}
+    .art-banner{padding:10px 12px;border-radius:12px;font-size:13px;font-weight:800;margin-bottom:8px;line-height:1.6}
+    .art-banner.pend{border:1px solid #e0b84a;background:rgba(224,184,74,.12);color:#f5d76e}
+    .art-banner.ok{border:1px solid #2e7d32;background:rgba(46,125,50,.12);color:#b8f5c4}
+    .art-banner.block{border:1px solid #a33;background:rgba(163,51,51,.14);color:#ffb4b4}
     @media(min-width:760px){ .st-panel{padding:16px} .st-two{display:grid;grid-template-columns:1fr 1fr;gap:12px} }
   </style>
 </head>
@@ -157,6 +194,7 @@
       <button type="button" class="uopt" data-kind="agent"><span class="ui">💼</span> مندوب شحن رصيد Go</button>
       <button type="button" class="uopt" data-kind="doctor"><span class="ui">🩺</span> طبيب / عيادة طبية</button>
       <button type="button" class="uopt" data-kind="lab"><span class="ui">🧪</span> مخبر تحاليل طبية</button>
+      <button type="button" class="uopt" data-kind="artisan"><span class="ui">🛠️</span> حرفيّ / مهني (بناء · سباكة · كهرباء…)</button>
     </div>
     <input id="u-code" class="ltr" placeholder="اكتب كودك — مثال: SHP-1A2B" autocomplete="off">
     <button type="button" id="uGo">🚀 دخول لحسابي</button>
@@ -398,6 +436,68 @@
       <input id="ph-check" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
     </label>
     <div id="ph-out" style="margin-top:10px;font-size:14px;color:#8d9ab0">—</div>
+  </main>
+
+  <!-- 🛠️ فضاء الحرفيين والمهنيين (ART-XXXX) — تسجيل + معرض الأعمال + أوقات العمل + طلبات الزبائن + تعديل الوقت -->
+  <main class="card" id="artCard" style="margin-top:18px">
+    <div class="brand">
+      <img src="/logo.png" alt="Theniet Go" onerror="this.style.display='none'">
+      <h1>🛠️ فضاء الحرفيين والمهنيين</h1>
+      <small>سجّل حرفتك · ارفع صور أعمالك السابقة · حدّد أوقات عملك · واستقبل طلبات الزبائن مع مكان الأشغال على الخريطة</small>
+    </div>
+    <div class="st-tabbar" id="artTabs">
+      <button type="button" class="st-tab on" data-atab="login">🔐 دخول الحرفي</button>
+      <button type="button" class="st-tab" data-atab="register">📝 تسجيل حرفي جديد</button>
+    </div>
+
+    <div id="artLoginPane">
+      <label>كود الحرفي (ART-XXXX)
+        <input id="art-code" class="ltr" placeholder="ART-XXXX" autocomplete="off">
+      </label>
+      <button type="button" id="art-go">🚀 الدخول لفضائي</button>
+      <div id="art-msg" class="sub" style="margin-top:10px"></div>
+    </div>
+
+    <div id="artRegPane" class="hide">
+      <label>الاسم واللقب <span class="req">*</span></label>
+      <input id="ar-name" maxlength="80" placeholder="مثال: محمد بن علي">
+      <label>رقم الهاتف <span class="req">*</span></label>
+      <input id="ar-phone" class="ltr" type="tel" inputmode="tel" placeholder="05XXXXXXXX">
+      <label>الحرفة <span class="req">*</span></label>
+      <select id="ar-cat"></select>
+      <label>🏅 تصنيفك كمهني <span class="req">*</span></label>
+      <select id="ar-tier">
+        <option value="pro">🏅 مهني محترف — خبرة سابقة وأعمال موثّقة (مشمول بضمان المعاينة)</option>
+        <option value="new">🆕 جديد في المهنة — أقدّم تخفيضاً خاصاً على السعر</option>
+      </select>
+      <div id="ar-discWrap" class="hide">
+        <label>🎁 نسبة التخفيض التي تقدّمها للزبائن (0 – 90%)</label>
+        <input id="ar-disc" type="number" min="0" max="90" placeholder="مثال: 15">
+        <div class="sub">سيظهر هذا التخفيض بوضوح في بطاقتك بصفحة الحرفيين لجذب الزبائن.</div>
+      </div>
+      <label>سنوات الخبرة</label>
+      <input id="ar-exp" type="number" min="0" max="80" placeholder="مثال: 8">
+      <label>نبذة عنك (اختياري)</label>
+      <textarea id="ar-bio" maxlength="400" rows="2" placeholder="تخصصك، خبراتك، نوع الأشغال التي تنجزها..."></textarea>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div><label>بداية العمل اليومي</label><input id="ar-ws" type="time"></div>
+        <div><label>نهاية العمل اليومي</label><input id="ar-we" type="time"></div>
+      </div>
+      <label>الحي / المدينة (اختياري)</label>
+      <input id="ar-area" maxlength="80" placeholder="مثال: حي 20 أوت — ثنية الحد">
+      <label>اسم الشارع (اختياري)</label>
+      <input id="ar-street" maxlength="120" placeholder="اسم الشارع">
+      <label>صور من أعمالك السابقة (حتى 6 صور)</label>
+      <input id="ar-works" type="file" accept="image/*" multiple>
+      <label>صورتك الشخصية (اختياري)</label>
+      <input id="ar-avt" type="file" accept="image/*">
+      <button type="button" id="ar-loc">📍 تثبيت موقعي على الخريطة (اختياري)</button>
+      <div id="ar-locst" class="sub" style="margin-top:6px">لم يُلتقط الموقع بعد (اختياري).</div>
+      <button type="button" id="ar-send">📤 تسجيل حسابي كحرفي</button>
+      <div id="ar-regmsg" class="sub" style="margin-top:10px;white-space:pre-line"></div>
+    </div>
+
+    <div id="artDash" class="hide" style="margin-top:12px"></div>
   </main>
 
   <!-- 🤝 نافذة «ادخل معنا» — التسجيل الذاتي وإصدار الكود فوراً -->
@@ -788,7 +888,8 @@
       TAX: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' },
       EST: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' },
       DOC: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' },
-      LAB: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' }
+      LAB: { input: 'jCodeIn', btn: 'selfGo', card: 'selfCard' },
+      ART: { input: 'art-code', btn: 'art-go', card: 'artCard' }
     };
     let UNI_KIND = '';
     const uniMsg = (t, err) => { const m = $('uMsg'); if (!m) return; m.style.color = err ? '#ffb4b4' : '#8d9ab0'; m.textContent = t; };
@@ -822,7 +923,7 @@
       $('uOpts').querySelectorAll('.uopt').forEach(x => x.classList.remove('on'));
       if (wasOn) { UNI_KIND = ''; return; }
       b.classList.add('on'); UNI_KIND = b.dataset.kind;
-      const hint = { shop: 'SHP-XXXX', car: 'CAR-XXXX', taxi: 'TAX-XXXX / BUS-XXXX', phm: 'PHM-XXXX', agy: 'AGY-XXXX', agent: 'AGT-XXXX', doctor: 'DOC-XXXX', lab: 'LAB-XXXX' }[UNI_KIND] || '';
+      const hint = { shop: 'SHP-XXXX', car: 'CAR-XXXX', taxi: 'TAX-XXXX / BUS-XXXX', phm: 'PHM-XXXX', agy: 'AGY-XXXX', agent: 'AGT-XXXX', doctor: 'DOC-XXXX', lab: 'LAB-XXXX', artisan: 'ART-XXXX' }[UNI_KIND] || '';
       if (hint) $('u-code').placeholder = 'اكتب كودك — مثال: ' + hint;
       $('u-code').focus();
     });
@@ -1340,11 +1441,13 @@
       // ————— التبويبات
       const tabs = stEl('div'); tabs.className = 'st-tabbar';
       const mk = (k, l) => { const b = stBtn(l, 'st-tab' + (ST_TAB === k ? ' on' : '')); b.onclick = () => { ST_TAB = k; storeRefresh(); }; return b; };
-      tabs.append(mk('stock', '🧾 المخزون والبيع'), mk('orders', '📦 الطلبيات' + ((d.orders || []).length ? ' (' + d.orders.length + ')' : '')), mk('money', '💰 الحسابات'), mk('code', '🔑 كودي'));
+      tabs.append(mk('stock', '🧾 المخزون والبيع'), mk('orders', '📦 الطلبيات' + ((d.orders || []).length ? ' (' + d.orders.length + ')' : '')), mk('money', '💰 الحسابات'), mk('story', '🎬 الستوريات'), mk('insights', '📊 الإحصائيات'), mk('code', '🔑 كودي'));
       body.append(tabs);
       const pane = stEl('div'); body.append(pane);
       if (ST_TAB === 'orders') storeOrdersPane(pane, d);
       else if (ST_TAB === 'money') storeMoneyPane(pane, d);
+      else if (ST_TAB === 'story') storeStoryPane(pane, d);
+      else if (ST_TAB === 'insights') storeInsightsPane(pane, d);
       else if (ST_TAB === 'code') storeCodePane(pane, d);
       else storeStockPane(pane, d);
     }
@@ -1380,30 +1483,51 @@
     }
     function storeStockPane(pane, d) {
       const add = stEl('div', 'margin-top:10px;padding:10px;border:1px dashed #253044;border-radius:12px;background:#0e1520');
-      add.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:14px;margin-bottom:4px">➕ إضافة منتج للمخزون</div>';
+      add.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:14px;margin-bottom:4px">➕ إضافة منتج / منشور للمخزون</div>';
       const nm = stEl('input'); nm.placeholder = 'اسم المنتج'; nm.maxLength = 120;
       const pr = stEl('input'); pr.type = 'number'; pr.min = '0'; pr.inputMode = 'numeric'; pr.placeholder = 'السعر (دج)';
       const qt = stEl('input'); qt.type = 'number'; qt.min = '0'; qt.inputMode = 'numeric'; qt.placeholder = 'الكمية المتوفرة في المخزون';
       const dt = stEl('input'); dt.placeholder = 'تفاصيل (اختياري)'; dt.maxLength = 600;
+      // 📦 نوع المنشور: عادي أو بروموسيون (تخفيض)
+      let postType = 'product', audience = 'public';
+      const typeWrap = stEl('div'); typeWrap.style.marginTop = '8px';
+      typeWrap.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:13px;margin-bottom:4px">نوع المنشور</div>';
+      const typeRow = stEl('div', 'st-pickrow');
+      const pp = stEl('input'); pp.type = 'number'; pp.min = '0'; pp.inputMode = 'numeric'; pp.placeholder = 'سعر التخفيض (Promo — دج)'; pp.style.marginTop = '6px'; pp.style.display = 'none';
+      const mkType = (v, l) => { const b = stBtn(l, 'st-pick' + (postType === v ? ' on' : '')); b.onclick = () => { postType = v; [...typeRow.children].forEach(c => c.classList.toggle('on', c === b)); pp.style.display = (v === 'promo') ? '' : 'none'; }; return b; };
+      typeRow.append(mkType('product', '📦 منشور عادي'), mkType('promo', '🔥 بروموسيون (تخفيض)'));
+      typeWrap.append(typeRow, pp);
+      // 🌍 الجمهور المستهدف: عام أو للمتابعين فقط (تخفيض حصري)
+      const audWrap = stEl('div'); audWrap.style.marginTop = '8px';
+      audWrap.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:13px;margin-bottom:4px">الجمهور المستهدف</div>';
+      const audRow = stEl('div', 'st-pickrow');
+      const mkAud = (v, l) => { const b = stBtn(l, 'st-pick' + (audience === v ? ' on' : '')); b.onclick = () => { audience = v; [...audRow.children].forEach(c => c.classList.toggle('on', c === b)); }; return b; };
+      audRow.append(mkAud('public', '🌍 عام (يراه كل الزوار)'), mkAud('followers', '🔒 للمتابعين فقط (تخفيض حصري)'));
+      audWrap.append(audRow);
       const fl = stEl('input'); fl.type = 'file'; fl.accept = 'image/*'; fl.multiple = true; fl.style.marginTop = '8px';
       const hint = stEl('div', '', '📷 حتى 4 صور (ضغط تلقائي)'); hint.className = 'st-sub'; hint.style.marginTop = '4px';
       const sb = stBtn('💾 حفظ المنتج'); sb.style.marginTop = '10px';
       const msg = stEl('div'); msg.className = 'st-sub'; msg.style.marginTop = '6px';
       sb.onclick = async () => {
         if (!nm.value.trim() || nm.value.trim().length < 2) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ اكتب اسم المنتج'; return; }
+        if (postType === 'promo' && !(Number(pp.value) > 0)) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ اكتب سعر التخفيض (Promo)'; return; }
         sb.disabled = true; msg.style.color = '#8d9ab0'; msg.textContent = '⏳ جارٍ الحفظ…';
         try {
           const fd = new FormData();
           fd.append('code', ST_CODE); fd.append('name', nm.value.trim()); fd.append('price', pr.value);
           fd.append('stock', qt.value); if (dt.value.trim()) fd.append('details', dt.value.trim());
+          fd.append('audience', audience);
+          if (postType === 'promo') fd.append('promo_price', pp.value);
           for (const f of [...(fl.files || [])].slice(0, 4)) fd.append('simgs', await compressImg(f, 1000, 0.75), 'product.jpg');
           const r = await fetch('/api/partner/store/product', { method: 'POST', body: fd });
           const dd = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error(dd.error || 'خطأ');
-          nm.value = pr.value = qt.value = dt.value = ''; fl.value = ''; storeRefresh();
+          nm.value = pr.value = qt.value = dt.value = pp.value = ''; fl.value = '';
+          msg.style.color = '#25d366'; msg.textContent = '✅ تم النشر — أُرسل إشعار فوري لمتابعيك 🔔';
+          setTimeout(storeRefresh, 900);
         } catch (e) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ ' + e.message; sb.disabled = false; }
       };
-      add.append(nm, pr, qt, dt, fl, hint, sb, msg); pane.append(add);
+      add.append(nm, pr, qt, dt, typeWrap, audWrap, fl, hint, sb, msg); pane.append(add);
       if (!(d.products || []).length) { const e = stEl('div', '', 'لا منتجات بعد — أضف أول منتج ليظهر متجرك للزوار في الرواق.'); e.className = 'st-sub'; e.style.marginTop = '10px'; pane.append(e); return; }
       (d.products || []).forEach(p => pane.append(storeProdRow(p)));
     }
@@ -1438,6 +1562,145 @@
       };
       acts.append(sell, del); row.append(acts);
       return row;
+    }
+    // 🎬 تبويب الستوريات (24h): نشر ستوري (حتى 3 صور) + جمهور + ربط منتج + تنبيهات الإدارة
+    function storeStoryPane(pane, d) {
+      // 🔔 تنبيهات الإدارة لصاحب المحل (حذف ستوري / ملاحظات الجودة)
+      const notifBox = stEl('div'); notifBox.style.marginTop = '8px';
+      pane.append(notifBox);
+      (async () => {
+        try {
+          const r = await fetch('/api/partner/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE }) });
+          const j = await r.json().catch(() => ({}));
+          const items = j.items || [];
+          if (!items.length) return;
+          notifBox.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:13px;margin-bottom:4px">🔔 تنبيهات الإدارة</div>' +
+            items.slice(0, 6).map(n => '<div class="st-loy"><div class="nm" style="flex:1;min-width:0">' + stEsc(n.title || '🔔 تنبيه') +
+              '<div class="st-sub">' + stEsc(n.body || '') + '</div></div></div>').join('');
+          fetch('/api/partner/notifications/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE }) }).catch(() => { });
+        } catch (e) { }
+      })();
+
+      const info = stEl('div'); info.className = 'st-sub'; info.style.marginTop = '8px';
+      info.innerHTML = '🎬 انشر ستوري لمحلك — يظهر في شريط الستوريات أعلى الواجهة والرواق، ويختفي تلقائياً بعد <b>24 ساعة</b>. يمكنك إتاحته للجميع أو لمتابعيك فقط، وسيصلك عدد ❤️ جادور عليه.';
+      pane.append(info);
+
+      // 📸 شروط النشر الإلزامية
+      const terms = stEl('div');
+      terms.style.cssText = 'margin-top:10px;padding:11px 13px;border:1px solid rgba(224,184,74,.55);border-radius:12px;background:rgba(224,184,74,.1);color:#f0d68a;font-size:12.5px;line-height:1.85';
+      terms.innerHTML = '📸 <b>شروط نشر الستوري</b> (متاح لجميع الرواقات والبيتزيريا):<br>يجب أن تكون الصور مصوّرة بدقة عالية وأناقة، وتعرض منتجاً دخل جديداً للسوق أو عرضاً مميزاً يجذب الزبائن.<br>أي صورة غير واضحة أو غير لائقة سيتم حذفها من طرف الإدارة.';
+      pane.append(terms);
+
+      const add = stEl('div', 'margin-top:10px;padding:10px;border:1px dashed #253044;border-radius:12px;background:#0e1520');
+      add.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:14px;margin-bottom:4px">➕ نشر ستوري جديد</div>';
+      // ✅ إقرار الشروط الإلزامي
+      const agreeRow = stEl('label'); agreeRow.style.cssText = 'display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:#cdd6e4;margin:4px 0 8px;cursor:pointer';
+      const agree = document.createElement('input'); agree.type = 'checkbox'; agree.style.marginTop = '3px';
+      const agreeTxt = stEl('span', '', 'أُقرّ بأن صوري مطابقة لشروط النشر (واضحة، أنيقة، تعرض منتجاً أو عرضاً مميزاً) وأتحمّل مسؤولية المحتوى.');
+      agreeRow.append(agree, agreeTxt);
+      const cap = stEl('input'); cap.placeholder = 'نص الستوري (اختياري — مثال: تخفيض اليوم فقط!)'; cap.maxLength = 200;
+      const fl = stEl('input'); fl.type = 'file'; fl.accept = 'image/*'; fl.multiple = true; fl.style.marginTop = '8px';
+      const hint = stEl('div', '', '📷 حتى 3 صور للستوري (يُفضّل عمودية) — أو اكتب نصّاً فقط'); hint.className = 'st-sub'; hint.style.marginTop = '4px';
+      fl.onchange = () => {
+        const n = (fl.files || []).length;
+        hint.textContent = n ? ('📷 اخترت ' + Math.min(n, 3) + ' صورة' + (n > 3 ? ' — سيُرفع أول 3 فقط' : '')) : '📷 حتى 3 صور للستوري (يُفضّل عمودية) — أو اكتب نصّاً فقط';
+      };
+      // 🛍️ ربط منتج لتشغيل زرّ «اطلب الآن» داخل الستوري
+      const prodWrap = stEl('div'); prodWrap.style.marginTop = '8px';
+      prodWrap.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:13px;margin-bottom:4px">🛍️ اربط منتجاً (اختياري — يفعّل زرّ «🛍️ اطلب الآن» داخل الستوري)</div>';
+      const prod = document.createElement('select');
+      prod.style.cssText = 'width:100%;padding:10px;border-radius:10px;border:1px solid #253044;background:#0b0f17;color:#eef2f8;font-family:inherit;font-size:13.5px';
+      const avail = (d.products || []).filter(p => Number(p.stock_qty) > 0);
+      prod.innerHTML = '<option value="">— بدون منتج —</option>' + avail.map(p => '<option value="' + p.id + '">' + stEsc(p.name) + ' · ' + stEsc(p.price) + ' دج</option>').join('');
+      prodWrap.append(prod);
+      let audience = 'public';
+      const audWrap = stEl('div'); audWrap.style.marginTop = '8px';
+      audWrap.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:13px;margin-bottom:4px">الجمهور المستهدف</div>';
+      const audRow = stEl('div', 'st-pickrow');
+      const mkAud = (v, l) => { const b = stBtn(l, 'st-pick' + (audience === v ? ' on' : '')); b.onclick = () => { audience = v; [...audRow.children].forEach(c => c.classList.toggle('on', c === b)); }; return b; };
+      audRow.append(mkAud('public', '🌍 عام (يراه كل الزوار)'), mkAud('followers', '🔒 للمتابعين فقط'));
+      audWrap.append(audRow);
+      const sb = stBtn('📤 نشر الستوري'); sb.style.marginTop = '10px';
+      const msg = stEl('div'); msg.className = 'st-sub'; msg.style.marginTop = '6px';
+      sb.onclick = async () => {
+        const fs = [...(fl.files || [])].slice(0, 3);
+        if (!agree.checked) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ يجب الموافقة على شروط النشر قبل الرفع'; return; }
+        if (!fs.length && !cap.value.trim()) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ أضف صورة (حتى 3) أو نصّاً للستوري'; return; }
+        sb.disabled = true; msg.style.color = '#8d9ab0'; msg.textContent = '⏳ جارٍ النشر…';
+        try {
+          const fd = new FormData();
+          fd.append('code', ST_CODE); fd.append('audience', audience);
+          if (cap.value.trim()) fd.append('caption', cap.value.trim());
+          if (prod.value) fd.append('product_id', prod.value);
+          for (const f of fs) fd.append('story', await compressImg(f, 1080, 0.8), 'story.jpg');
+          const r = await fetch('/api/partner/story', { method: 'POST', body: fd });
+          const dd = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(dd.error || 'خطأ');
+          cap.value = ''; fl.value = ''; prod.value = ''; agree.checked = false; hint.textContent = '📷 حتى 3 صور للستوري (يُفضّل عمودية) — أو اكتب نصّاً فقط';
+          msg.style.color = '#25d366'; msg.textContent = '✅ تم نشر الستوري (' + (dd.images || fs.length) + ' صورة · 24h) — أُرسل إشعار فوري لمتابعيك 🔔';
+        } catch (e) { msg.style.color = '#ffb4b4'; msg.textContent = '❌ ' + e.message; sb.disabled = false; }
+      };
+      add.append(agreeRow, cap, fl, hint, prodWrap, audWrap, sb, msg); pane.append(add);
+      loadPartnerStories(pane);
+    }
+    async function loadPartnerStories(pane) {
+      const box = stEl('div'); box.style.marginTop = '12px'; box.innerHTML = '<div class="st-sub">⏳ جارٍ تحميل ستورياتك…</div>';
+      pane.append(box);
+      try {
+        const r = await fetch('/api/stories'); const d = await r.json().catch(() => ({}));
+        const mine = (d.stories || []).filter(s => s.seller_code === ST_CODE);
+        if (!mine.length) { box.innerHTML = '<div class="st-sub" style="margin-top:6px">لا ستوريات نشطة حالياً — انشر أول ستوري ليظهر في الشريط.</div>'; return; }
+        box.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:13px;margin:6px 0 4px">ستورياتك النشطة</div>';
+        mine.forEach(s => {
+          const row = stEl('div'); row.className = 'st-loy';
+          const ttl = Math.max(0, (s.expires_at || 0) - Math.floor(Date.now() / 1000));
+          const nImg = (s.fids || []).length || (s.fid ? 1 : 0);
+          row.innerHTML = '<div class="nm" style="flex:1;min-width:0">' + (nImg ? '🖼 ' + nImg + ' صورة — ' : '📝 ') + stEsc(s.caption || 'ستوري بدون نص') +
+            '<div class="st-sub">❤️ ' + (s.jadore_count || 0) + ' جادور' + (s.product ? ' · 🛍️ ' + stEsc(s.product.name) : '') + ' · يختفي بعد ' + Math.ceil(ttl / 3600) + ' س' +
+            ' · <span class="st-lab ' + (s.audience === 'followers' ? 'fol' : 'pub') + '">' + (s.audience === 'followers' ? '🔒 للمتابعين' : '🌍 عام') + '</span></div></div>';
+          box.append(row);
+        });
+      } catch (e) { box.innerHTML = '<div class="st-sub">⚠️ تعذّر تحميل الستوريات</div>'; }
+    }
+    // 📊 تبويب الإحصائيات: 👥 المتابعون + 🛍️ الزبائن الأوفياء + ❤️ إجمالي جادور
+    function storeInsightsPane(pane, d) {
+      const box = stEl('div'); box.innerHTML = '<div class="st-sub">⏳ جارٍ تحميل الإحصائيات…</div>'; pane.append(box);
+      fetch('/api/partner/insights', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE }) })
+        .then(r => r.json().then(j => ({ ok: r.ok, j })))
+        .then(({ ok, j }) => {
+          if (!ok) throw new Error(j.error || 'خطأ');
+          box.innerHTML = '';
+          const ins = stEl('div'); ins.className = 'st-ins';
+          ins.innerHTML = '<div class="st-inb"><b>' + (j.follower_count || 0) + '</b><span>👥 المتابعون</span></div>' +
+            '<div class="st-inb"><b>' + (j.loyal_count || 0) + '</b><span>🛍️ زبائن أوفياء</span></div>' +
+            '<div class="st-inb"><b>' + (j.jadore_total || 0) + '</b><span>❤️ جادور</span></div>' +
+            '<div class="st-inb"><b>' + (j.live_stories || 0) + '</b><span>🎬 ستوريات نشطة</span></div>';
+          box.append(ins);
+          // 👥 قائمة المتابعين
+          const fH = stEl('div', '', '👥 متابعو محلك (' + (j.follower_count || 0) + ')'); fH.style.cssText = 'color:#e0b84a;font-weight:800;font-size:13px;margin-top:12px';
+          box.append(fH);
+          if (!(j.followers || []).length) { const e = stEl('div', '', 'لا متابعين بعد — انشر عروضاً لجذب الزبائن.'); e.className = 'st-sub'; box.append(e); }
+          (j.followers || []).forEach(f => {
+            const row = stEl('div'); row.className = 'st-loy';
+            row.innerHTML = '<div class="nm" style="flex:1;min-width:0">' + stEsc(f.name || 'زبون') + '<div class="st-sub">' + stEsc(f.phone || '') + '</div></div>';
+            const wa = stEl('a', 'st-link'); wa.href = 'https://wa.me/213' + String(f.phone || '').replace(/^0/, '') + '?text=' + encodeURIComponent('🔔 جديد من ' + (d.seller && d.seller.name ? d.seller.name : 'محلنا')); wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = '💬 مراسلة';
+            row.append(wa); box.append(row);
+          });
+          // 🛍️ سجل الزبائن الأوفياء
+          const lH = stEl('div', '', '🛍️ الزبائن الأوفياء (' + (j.loyal_count || 0) + ')'); lH.style.cssText = 'color:#e0b84a;font-weight:800;font-size:13px;margin-top:14px';
+          box.append(lH);
+          if (!(j.loyal || []).length) { const e = stEl('div', '', 'لا طلبيات بعد — سجّل زبائنك الأوفياء هنا تلقائياً مع كل طلب.'); e.className = 'st-sub'; box.append(e); }
+          (j.loyal || []).forEach(c => {
+            const row = stEl('div'); row.className = 'st-loy';
+            row.innerHTML = '<div class="nm" style="flex:1;min-width:0">' + stEsc(c.name || 'زبون') +
+              '<div class="st-sub">' + stEsc(c.phone || '') + ' · 🛒 ' + (c.orders || 0) + ' طلبية · 💰 ' + (c.amount || 0) + ' دج</div></div>';
+            const rw = stBtn('🎁 مكافأة', 'st-link');
+            rw.onclick = () => { if (c.phone) location.href = 'https://wa.me/213' + String(c.phone).replace(/^0/, '') + '?text=' + encodeURIComponent('🎁 مكافأة وفاء من ' + (d.seller && d.seller.name ? d.seller.name : 'محلنا') + ' — شكراً لثقتك!'); };
+            const wa = stEl('a', 'st-link'); wa.href = 'https://wa.me/213' + String(c.phone || '').replace(/^0/, ''); wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = '💬 مراسلة';
+            row.append(rw, wa); box.append(row);
+          });
+        })
+        .catch(e => { box.innerHTML = '<div class="st-sub" style="color:#ffb4b4">❌ ' + stEsc(e.message || 'تعذّر التحميل') + '</div>'; });
     }
     function storeOrdersPane(pane, d) {
       if (!(d.orders || []).length) { const e = stEl('div', '', 'لا طلبيات جديدة حالياً.'); e.className = 'st-sub'; e.style.marginTop = '10px'; pane.append(e); return; }
@@ -1740,6 +2003,11 @@
         const title = document.createElement('input'); title.placeholder = 'اسم المنتج / العرض';
         const op = document.createElement('input'); op.type = 'number'; op.min = '0'; op.placeholder = 'السعر الأصلي (دج)';
         const pp = document.createElement('input'); pp.type = 'number'; pp.min = '0'; pp.placeholder = 'سعر التخفيض (Promo — دج)';
+        // 🌍 الجمهور المستهدف: عام أو للمتابعين فقط (تخفيض حصري)
+        let pAud = 'public';
+        const audWrap = document.createElement('div'); audWrap.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px';
+        const mkA = (v, l) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'st-pick' + (pAud === v ? ' on' : ''); b.textContent = l; b.onclick = () => { pAud = v; [...audWrap.children].forEach(c => c.classList.toggle('on', c === b)); }; return b; };
+        audWrap.append(mkA('public', '🌍 عام (كل الزوار)'), mkA('followers', '🔒 للمتابعين فقط (تخفيض حصري)'));
         const det = document.createElement('input'); det.placeholder = 'تفاصيل (اختياري)';
         const file = document.createElement('input'); file.type = 'file'; file.accept = 'image/*'; file.multiple = true; file.style.marginTop = '8px';
         const hint = document.createElement('div'); hint.style.cssText = 'color:#8d9ab0;font-size:12px;margin-top:4px'; hint.textContent = '📷 حتى 4 صور من هاتفك (ضغط تلقائي)';
@@ -1752,6 +2020,7 @@
             const fd = new FormData();
             fd.append('code', SHOP.ref); fd.append('title', title.value.trim());
             fd.append('old_price', op.value); fd.append('promo_price', pp.value);
+            fd.append('audience', pAud);
             if (det.value.trim()) fd.append('details', det.value.trim());
             for (const fl of files) fd.append('promo', await compressImg(fl), 'promo.jpg');
             const r = await fetch('/api/partner/shop/promo', { method: 'POST', body: fd });
@@ -1763,7 +2032,7 @@
           } catch (e) { alert('❌ ' + e.message); }
           sbtn.disabled = false;
         };
-        f.append(title, op, pp, det, file, hint, sbtn); out.append(f);
+        f.append(title, op, pp, audWrap, det, file, hint, sbtn); out.append(f);
       }
 
       if (d.promos && d.promos.length) {
@@ -2421,6 +2690,315 @@
           drvLoadDash(savedPin);
         } catch { }
       }, 10000);
+    })();
+  </script>
+  <!-- 🛠️ فضاء الحرفيين والمهنيين (ART-XXXX) -->
+  <script>
+    (function () {
+      const card = $('artCard'); if (!card) return;
+      const CATS = [
+        ['building', '🧱 البناء (Maçonnerie)'], ['plumbing', '🚰 السباكة والترصيص (Plomberie)'],
+        ['electricity', '⚡ الكهرباء المعمارية (Électricité)'], ['painting', '🎨 الدهان والديكور (Peinture)'],
+        ['carpentry', '🪚 النجارة والألمنيوم (Menuiserie)'], ['hvac', '❄️ التبريد والتكييف (Froid & Clim)'],
+        ['mechanic', '🔧 الميكانيك وكهرباء السيارات'], ['appliances', '🔌 تصليح الأجهزة الكهرومنزلية']
+      ];
+      const REQ_ST_AR = { pending: '⏳ بانتظار القبول', accepted: '✅ مقبول', on_the_way: '🛵 في الطريق', done: '🏁 منجز', cancelled: '❌ ملغى' };
+      const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      let CODE = '', LOC = null;
+
+      const catSel = $('ar-cat');
+      catSel.innerHTML = '<option value="">— اختر حرفتك —</option>' + CATS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('');
+
+      // 🏅 تصنيف الحرفيّ: إظهار حقل التخفيض فقط عند اختيار «جديد في المهنة»
+      const tierSel = $('ar-tier');
+      const syncTier = () => { $('ar-discWrap').classList.toggle('hide', tierSel.value !== 'new'); };
+      tierSel.onchange = syncTier; syncTier();
+
+      // تبديل التبويبين
+      function tab(k) {
+        card.querySelectorAll('#artTabs .st-tab').forEach(b => b.classList.toggle('on', b.dataset.atab === k));
+        $('artLoginPane').classList.toggle('hide', k !== 'login');
+        $('artRegPane').classList.toggle('hide', k !== 'register');
+      }
+      card.querySelectorAll('#artTabs .st-tab').forEach(b => b.onclick = () => tab(b.dataset.atab));
+
+      // 📍 تحديد الموقع (اختياري) بإعادة استعمال مساعد الخريطة الموجود
+      $('ar-loc').onclick = () => gpsLocate($('ar-loc'), $('ar-locst'), (a, o) => { LOC = { lat: a, lng: o }; });
+
+      const amsg = (t, err) => { const m = $('art-msg'); m.style.color = err ? '#ffb4b4' : '#8d9ab0'; m.textContent = t; };
+
+      // 📤 تسجيل حرفيّ جديد
+      $('ar-send').onclick = async () => {
+        const rm = $('ar-regmsg');
+        const name = $('ar-name').value.trim(), phone = $('ar-phone').value.trim(), category = catSel.value;
+        if (name.length < 3) { rm.style.color = '#ffb4b4'; rm.textContent = '❌ اكتب الاسم واللقب.'; return; }
+        if (!phone) { rm.style.color = '#ffb4b4'; rm.textContent = '❌ اكتب رقم هاتفك.'; return; }
+        if (!category) { rm.style.color = '#ffb4b4'; rm.textContent = '❌ اختر الحرفة.'; return; }
+        rm.style.color = '#8d9ab0'; rm.textContent = '⏳ جارٍ التسجيل…';
+        $('ar-send').disabled = true;
+        try {
+          const fd = new FormData();
+          fd.append('name', name); fd.append('phone', phone); fd.append('category', category);
+          fd.append('experience_years', $('ar-exp').value || '0');
+          fd.append('tier', tierSel.value || 'pro');
+          if (tierSel.value === 'new') fd.append('discount_pct', $('ar-disc').value || '0');
+          if ($('ar-bio').value.trim()) fd.append('bio', $('ar-bio').value.trim());
+          if ($('ar-ws').value) fd.append('work_start', $('ar-ws').value);
+          if ($('ar-we').value) fd.append('work_end', $('ar-we').value);
+          if ($('ar-area').value.trim()) fd.append('area', $('ar-area').value.trim());
+          if ($('ar-street').value.trim()) fd.append('street', $('ar-street').value.trim());
+          if (LOC) { fd.append('lat', LOC.lat); fd.append('lng', LOC.lng); }
+          for (const f of [...($('ar-works').files || [])].slice(0, 6)) fd.append('art', await compressImg(f, 1200, 0.75), 'artwork.jpg');
+          const av = $('ar-avt').files && $('ar-avt').files[0];
+          if (av) fd.append('avt', await compressImg(av, 800, 0.82), 'artisan.jpg');
+          const r = await fetch('/api/artisan/register', { method: 'POST', body: fd });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || 'تعذّر التسجيل');
+          rm.style.color = '#b8f5c4';
+          rm.textContent = '✅ ' + d.message + '\n🔑 كودك: ' + d.ref + '\nاحفظه جيداً للدخول لفضائك لاحقاً.';
+          $('art-code').value = d.ref;
+          ['ar-name', 'ar-phone', 'ar-exp', 'ar-bio', 'ar-ws', 'ar-we', 'ar-area', 'ar-street', 'ar-disc'].forEach(i => $(i).value = '');
+          tierSel.value = 'pro'; syncTier();
+          $('ar-works').value = ''; $('ar-avt').value = '';
+        } catch (e) { rm.style.color = '#ffb4b4'; rm.textContent = '❌ ' + e.message; }
+        finally { $('ar-send').disabled = false; }
+      };
+
+      // 🔐 دخول الحرفيّ
+      $('art-go').onclick = async () => {
+        const code = ($('art-code').value || '').trim().toUpperCase();
+        if (!code) { amsg('اكتب كودك ART-XXXX', 1); return; }
+        amsg('⏳ جارٍ الدخول…');
+        try {
+          const r = await fetch('/api/artisan/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || 'كود غير صالح');
+          CODE = code; amsg('✅ أهلاً ' + d.artisan.name);
+          paint(d);
+        } catch (e) { amsg('❌ ' + e.message, 1); }
+      };
+
+      const presBadge = a => a.presence === 'online' ? '<span class="art-pres on">🟢 متاح اليوم</span>'
+        : (a.presence === 'recent' ? '<span class="art-pres recent">🟡 نشِط حديثاً</span>' : '<span class="art-pres away">⚪ غير متصل منذ مدة</span>');
+
+      function paint(d) {
+        const a = d.artisan;
+        const dash = $('artDash'); dash.classList.remove('hide'); dash.innerHTML = '';
+
+        const banner = d.blocked
+          ? '<div class="art-banner block">🚫 حسابك محظور من إدارة Theniet Go — تواصل مع الإدارة.</div>'
+          : (d.approved
+            ? '<div class="art-banner ok">✅ حسابك معتمد وظاهر للزبائن في صفحة الحرفيين.</div>'
+            : '<div class="art-banner pend">⏳ حسابك قيد اعتماد الإدارة — سيظهر للزبائن بعد الموافقة. يمكنك تجهيز بطاقتك ومعرض أعمالك الآن.</div>');
+
+        const info = document.createElement('div');
+        const tierBadge = (a.tier === 'new')
+          ? `<span class="art-banner pend" style="display:inline-block;margin:0;padding:3px 9px">🆕 جديد في المهنة${a.discount_pct ? ' · 🎁 تخفيض ' + a.discount_pct + '%' : ''}</span>`
+          : `<span class="art-banner ok" style="display:inline-block;margin:0;padding:3px 9px">🏅 مهني محترف</span>`;
+        info.innerHTML = banner +
+          `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            ${a.avatar ? `<img src="/api/artisan-photo?fid=${encodeURIComponent(a.avatar)}" alt="" style="width:56px;height:56px;border-radius:14px;object-fit:cover;border:1px solid #253044">` : ''}
+            <div style="flex:1;min-width:150px">
+              <div style="color:#e0b84a;font-weight:900;font-size:16px">${esc(a.name)} ${presBadge(a)}</div>
+              <div style="margin-top:4px">${tierBadge}</div>
+              <div class="sub">🛠️ ${esc(a.category_ar || '')} · 🎖️ خبرة ${a.experience_years || 0} سنة · 🔑 ${esc(CODE)}</div>
+              <div class="sub">🕒 أوقات العمل: ${esc(a.work_start || '—')} → ${esc(a.work_end || '—')}${a.area ? ' · 📍 ' + esc(a.area) : ''}</div>
+            </div>
+          </div>`;
+        dash.append(info);
+
+        // 🕒 أوقات العمل + نبذة
+        const edit = document.createElement('div');
+        edit.style.cssText = 'margin-top:12px;border-top:1px dashed #253044;padding-top:10px';
+        edit.innerHTML = '<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">🕒 أوقات عملي ونبذتي</div>';
+        const ws = document.createElement('input'); ws.type = 'time'; ws.value = a.work_start || '';
+        const we = document.createElement('input'); we.type = 'time'; we.value = a.work_end || '';
+        const bio = document.createElement('textarea'); bio.rows = 2; bio.maxLength = 400; bio.placeholder = 'نبذة عنك...'; bio.value = a.bio || '';
+        const rowH = document.createElement('div'); rowH.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px';
+        const w1 = document.createElement('div'); w1.append(Object.assign(document.createElement('label'), { textContent: 'بداية العمل' }), ws);
+        const w2 = document.createElement('div'); w2.append(Object.assign(document.createElement('label'), { textContent: 'نهاية العمل' }), we);
+        rowH.append(w1, w2);
+        const sv = document.createElement('button'); sv.type = 'button'; sv.textContent = '💾 حفظ التعديلات';
+        const sm = document.createElement('div'); sm.className = 'sub'; sm.style.marginTop = '6px';
+        sv.onclick = async () => {
+          sm.style.color = '#8d9ab0'; sm.textContent = '⏳ جارٍ الحفظ…';
+          try {
+            const fd = new FormData();
+            fd.append('code', CODE); fd.append('work_start', ws.value); fd.append('work_end', we.value); fd.append('bio', bio.value.trim());
+            const r = await fetch('/api/artisan/profile', { method: 'POST', body: fd });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(j.error || 'خطأ');
+            sm.style.color = '#b8f5c4'; sm.textContent = '✅ حُفظت التعديلات — تحدّث ظهورك الحيّ.';
+          } catch (e) { sm.style.color = '#ffb4b4'; sm.textContent = '❌ ' + e.message; }
+        };
+        edit.append(rowH, bio, sv, sm);
+        dash.append(edit);
+
+        // 🖼️ معرض الأعمال
+        const gal = document.createElement('div');
+        gal.style.cssText = 'margin-top:12px;border-top:1px dashed #253044;padding-top:10px';
+        gal.innerHTML = '<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">🖼️ معرض أعمالي السابقة (Portfolio)</div>';
+        const fl = document.createElement('input'); fl.type = 'file'; fl.accept = 'image/*'; fl.multiple = true;
+        const cap = document.createElement('input'); cap.maxLength = 200; cap.placeholder = 'وصف مختصر للعمل (اختياري)';
+        const addB = document.createElement('button'); addB.type = 'button'; addB.textContent = '➕ إضافة صور للأعمال';
+        const gm = document.createElement('div'); gm.className = 'sub'; gm.style.marginTop = '6px';
+        addB.onclick = async () => {
+          const fs = [...(fl.files || [])].slice(0, 6);
+          if (!fs.length) { gm.style.color = '#ffb4b4'; gm.textContent = 'اختر صورة واحدة على الأقل.'; return; }
+          gm.style.color = '#8d9ab0'; gm.textContent = '⏳ جارٍ الرفع…'; addB.disabled = true;
+          try {
+            const fd = new FormData(); fd.append('code', CODE); if (cap.value.trim()) fd.append('caption', cap.value.trim());
+            for (const f of fs) fd.append('art', await compressImg(f, 1200, 0.75), 'artwork.jpg');
+            const r = await fetch('/api/artisan/work', { method: 'POST', body: fd });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(j.error || 'خطأ');
+            gm.style.color = '#b8f5c4'; gm.textContent = '✅ أُضيفت الصور لمعرضك.';
+            fl.value = ''; cap.value = ''; relogin();
+          } catch (e) { gm.style.color = '#ffb4b4'; gm.textContent = '❌ ' + e.message; }
+          finally { addB.disabled = false; }
+        };
+        gal.append(fl, cap, addB, gm);
+        const works = a.works || [];
+        if (!works.length) { const e = document.createElement('div'); e.className = 'sub'; e.textContent = 'لا صور بعد — ارفع صور أعمالك لتظهر للزبائن.'; gal.append(e); }
+        else {
+          const wgrid = document.createElement('div'); wgrid.className = 'art-work';
+          works.forEach(w => {
+            const shots = (w.images && w.images.length) ? w.images : []; if (!shots.length) return;
+            const it = document.createElement('div'); it.className = 'it';
+            it.innerHTML = `<img src="/api/artisan-photo?fid=${encodeURIComponent(shots[0])}" alt="عمل">`;
+            const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.textContent = '✕'; x.title = 'حذف';
+            x.onclick = async () => {
+              if (!confirm('حذف هذه الصورة من معرضك؟')) return;
+              try {
+                const r = await fetch('/api/artisan/work/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: CODE, id: w.id }) });
+                const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'خطأ');
+                relogin();
+              } catch (e) { alert('❌ ' + e.message); }
+            };
+            it.append(x); wgrid.append(it);
+          });
+          gal.append(wgrid);
+        }
+        dash.append(gal);
+
+        // 🎨 صورتي المهنية / شعار حسابي + «ما عندكش شعار؟ نصمّمولك من الإدارة»
+        const brand = document.createElement('div');
+        brand.style.cssText = 'margin-top:12px;border-top:1px dashed #253044;padding-top:10px';
+        brand.innerHTML = '<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">🎨 صورتي المهنية / شعار حسابي</div>';
+        const avf = document.createElement('input'); avf.type = 'file'; avf.accept = 'image/*';
+        const avb = document.createElement('button'); avb.type = 'button'; avb.textContent = '💾 رفع وحفظ الصورة / الشعار';
+        const avm = document.createElement('div'); avm.className = 'sub'; avm.style.marginTop = '6px';
+        avb.onclick = async () => {
+          const f = avf.files && avf.files[0];
+          if (!f) { avm.style.color = '#ffb4b4'; avm.textContent = 'اختر صورة أولاً.'; return; }
+          avm.style.color = '#8d9ab0'; avm.textContent = '⏳ جارٍ الرفع…'; avb.disabled = true;
+          try {
+            const fd = new FormData(); fd.append('code', CODE);
+            fd.append('avt', await compressImg(f, 800, 0.82), 'artisan.jpg');
+            const r = await fetch('/api/artisan/profile', { method: 'POST', body: fd });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(j.error || 'خطأ');
+            avm.style.color = '#b8f5c4'; avm.textContent = '✅ حُفظت صورتك/شعارك — ستظهر للزبائن.';
+            relogin();
+          } catch (e) { avm.style.color = '#ffb4b4'; avm.textContent = '❌ ' + e.message; }
+          finally { avb.disabled = false; }
+        };
+        const logoB = document.createElement('button'); logoB.type = 'button'; logoB.style.cssText = 'background:linear-gradient(135deg,#e0b84a,#b8912a);color:#161206;font-weight:900';
+        logoB.textContent = '🎨 ما عندكش شعار؟ اضغط هنا لنصمّم لك شعاراً احترافياً من إدارة Theniet Go';
+        const logm = document.createElement('div'); logm.className = 'sub'; logm.style.marginTop = '6px';
+        if (a.logo_requested) { logm.style.color = '#f5d76e'; logm.textContent = '⏳ طلب تصميم الشعار قيد المعالجة من إدارة Theniet Go.'; }
+        logoB.onclick = async () => {
+          logoB.disabled = true; logm.style.color = '#8d9ab0'; logm.textContent = '⏳ جارٍ إرسال الطلب…';
+          try {
+            const r = await fetch('/api/artisan/logo-request', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: CODE }) });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(j.error || 'خطأ');
+            logm.style.color = '#b8f5c4'; logm.textContent = '✅ ' + (j.message || 'تم إرسال طلب تصميم الشعار.'); relogin();
+          } catch (e) { logm.style.color = '#ffb4b4'; logm.textContent = '❌ ' + e.message; }
+          finally { logoB.disabled = false; }
+        };
+        brand.append(avf, avb, avm, logoB, logm);
+        dash.append(brand);
+
+        // 📩 طلبات الزبائن
+        const reqs = document.createElement('div');
+        reqs.style.cssText = 'margin-top:12px;border-top:1px dashed #253044;padding-top:10px';
+        reqs.innerHTML = '<div style="color:#e0b84a;font-weight:800;margin-bottom:6px">📩 طلبات الزبائن</div>';
+        if (!(d.requests || []).length) { const e = document.createElement('div'); e.className = 'sub'; e.textContent = 'لا طلبات بعد — ستظهر هنا فور وصول طلبات الزبائن.'; reqs.append(e); }
+        (d.requests || []).forEach(q => reqs.append(reqRow(q)));
+        dash.append(reqs);
+
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      function reqRow(q) {
+        const box = document.createElement('div'); box.className = 'art-req';
+        const locked = q.locked === 1;
+        const photos = (q.photos && q.photos.length) ? `<div class="art-work">${q.photos.map(f => `<div class="it"><img src="/api/artisan-photo?fid=${encodeURIComponent(f)}" alt="مكان الأشغال"></div>`).join('')}</div>` : '';
+
+        // ⚖️ طلب مقفل: بيانات الزبون (الاسم/الهاتف/GPS) مخفية حتى يقبل الحرفيّ المحترف التعهّد
+        if (locked) {
+          box.innerHTML =
+            `<div><span class="ref">${esc(q.ref)}</span> — 🔒 طلب جديد (بيانات الزبون مخفية)</div>` +
+            `<div class="art-banner pend" style="margin:8px 0 0">⚖️ تعهّد قانوني ومهني: بصفتك مهنياً محترفاً في منصة Theniet Go، في حال حدوث أي خسارة أو ضرر ناتج عن عملك فإنك تتحمل المسؤولية الكاملة وتعويض الزبون حسب تقييم فريق المنصة.</div>` +
+            `<div style="margin-top:6px">📝 ${esc(q.description)}</div>` +
+            `<span class="st art-st-${esc(q.status)}">${REQ_ST_AR[q.status] || esc(q.status)}</span>` + photos;
+          const acts = document.createElement('div'); acts.className = 'art-acts';
+          const okB = document.createElement('button'); okB.type = 'button'; okB.className = 'art-mini';
+          okB.style.cssText = 'background:linear-gradient(135deg,#2e7d32,#166534);color:#eafbea;font-weight:900';
+          okB.textContent = '✅ موافق وأتحمّل المسؤولية';
+          okB.onclick = async () => {
+            okB.disabled = true; okB.textContent = '⏳ جارٍ…';
+            try {
+              const r = await fetch('/api/artisan/pledge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: CODE, id: q.id }) });
+              const j = await r.json().catch(() => ({}));
+              if (!r.ok) throw new Error(j.error || 'خطأ');
+              relogin();
+            } catch (e) { alert('❌ ' + e.message); okB.disabled = false; okB.textContent = '✅ موافق وأتحمّل المسؤولية'; }
+          };
+          acts.append(okB);
+          box.append(acts);
+          return box;
+        }
+
+        const mapLink = (q.lat != null && q.lng != null) ? `https://www.google.com/maps/dir/?api=1&destination=${q.lat},${q.lng}&travelmode=driving` : '';
+        box.innerHTML =
+          `<div><span class="ref">${esc(q.ref)}</span> — ${esc(q.customer_name)}</div>` +
+          `📞 <a class="link-gold" href="tel:${esc(q.phone)}">${esc(q.phone)}</a>` +
+          `<div>📝 ${esc(q.description)}</div>` +
+          (mapLink ? `<div>📍 <a class="link-gold" href="${mapLink}" target="_blank" rel="noopener">مكان العمل على الخريطة (GPS)</a></div>` : '') +
+          (q.delay_minutes ? `<div style="color:#f5d76e">⏱ تأخير ${q.delay_minutes} دقيقة${q.delay_note ? ' — ' + esc(q.delay_note) : ''}</div>` : '') +
+          `<span class="st art-st-${esc(q.status)}">${REQ_ST_AR[q.status] || esc(q.status)}</span>` + photos;
+
+        const acts = document.createElement('div'); acts.className = 'art-acts';
+        const mk = (label, st, css) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'art-mini'; b.textContent = label; if (css) b.style.cssText = css; b.onclick = () => setStatus(q.id, st); return b; };
+        acts.append(mk('✅ قبول', 'accepted'), mk('🛵 في الطريق', 'on_the_way'), mk('🏁 منجز', 'done'), mk('❌ إلغاء', 'cancelled', 'background:#7f1d1d;color:#ffd7d9'));
+        const delay = document.createElement('button'); delay.type = 'button'; delay.className = 'art-mini'; delay.style.cssText = 'background:#3a2f0c;color:#f5d76e'; delay.textContent = '⏱ تعديل الوقت (تأخر)';
+        delay.onclick = () => delayDialog(q);
+        acts.append(delay);
+        box.append(acts);
+        return box;
+      }
+
+      async function setStatus(id, status) {
+        try {
+          const r = await fetch('/api/artisan/request/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: CODE, id, status }) });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j.error || 'خطأ');
+          relogin();
+        } catch (e) { alert('❌ ' + e.message); }
+      }
+
+      function delayDialog(q) {
+        const mins = prompt('⏱ كم دقيقة تأخير عن الموعد؟ (5 إلى 600)', '15');
+        if (mins === null) return;
+        const note = prompt('سبب التأخير (اختياري):', '');
+        fetch('/api/artisan/request/delay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: CODE, id: q.id, delay_minutes: Number(mins) || 15, delay_note: note || '' }) })
+          .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'خطأ'); relogin(); })
+          .catch(e => alert('❌ ' + e.message));
+      }
+
+      function relogin() { const c = CODE; if (!c) return; $('art-code').value = c; $('art-go').click(); }
     })();
   </script>
   <script src="/js/install-bubble.js" defer></script>

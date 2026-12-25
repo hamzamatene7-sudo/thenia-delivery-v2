@@ -119,6 +119,72 @@
   .services-grid-8 .s8-card:hover { transform: translateY(-3px); border-color: var(--gold2); }
   .services-grid-8 .s8-card .s8-ico { font-size: 26px; line-height: 1; }
   .services-grid-8 .s8-card small { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 600; color: var(--mut); line-height: 1.5; }
+  .services-grid-8 .s8-card { position: relative; }
+  .services-grid-8 .s8-card .live { position: absolute; top: 6px; left: 6px; font-size: 10px; background: rgba(16,185,129,.15); color: #34d399; border-radius: 999px; padding: 1px 7px; font-weight: 700; }
+  .services-grid-8 .s8-card .live.zero { background: rgba(239,68,68,.15); color: #f87171; }
+  /* 🎬🛵 مشهد الهيدر السينمائي المستمر (infinite loop):
+     تنطلق الدراجة 🛵 من اليمين نحو التاج 👑 في المنتصف → يرتفع التاج بنعومة لتمرّ من تحته،
+     ثم يظهر اسم المنصة تحت التاج والشريط الشبابي فوقه، وتكمل الدراجة حتى الزبون 🧍‍♂️ أمام المنزل 🏠
+     فتتوقّف ثانية (تسليم الطلبية) ثم تختفي بنعومة وتُعيد الدورة. */
+  .delivery-scene { position: relative; max-width: 520px; margin: 8px auto 2px; height: 120px; border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+    background: radial-gradient(130% 150% at 50% 130%, rgba(212,175,55,.18), rgba(10,15,13,.92) 68%); }
+  .delivery-scene .ds-stars { position: absolute; inset: 0; opacity: .5;
+    background-image: radial-gradient(2px 2px at 20% 30%, rgba(255,255,255,.5), transparent), radial-gradient(2px 2px at 70% 20%, rgba(245,215,110,.5), transparent), radial-gradient(1.5px 1.5px at 45% 60%, rgba(255,255,255,.35), transparent); }
+  .delivery-scene .ds-road { position: absolute; left: 0; right: 0; bottom: 24px; height: 2px; background: linear-gradient(90deg, transparent, rgba(212,175,55,.55), transparent); }
+  /* 👑 التاج: يبقى في مكانه المتمركز على محور المنتصف (left:50% + translateX(-50%))،
+     وعند وصول سيارة الطاكسي 🚖 للمنتصف يرتفع -16px مع اهتزاز متوهّج خفيف (Shimmer) ليفتح الطريق، ثم يستقر مكانه */
+  .delivery-scene .ds-crown { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); z-index: 10; animation: dsCrown 7.6s ease-in-out infinite; }
+  .delivery-scene .ds-logo { display: block; font-size: 34px; filter: drop-shadow(0 0 14px rgba(212,175,55,.8)); animation: dsPulse 2.6s ease-in-out infinite; }
+  @keyframes dsCrown {
+    0%, 32%   { transform: translateX(-50%); filter: drop-shadow(0 0 14px rgba(212,175,55,.8)); }
+    36%       { transform: translate(calc(-50% + 1px), -16px); filter: drop-shadow(0 0 26px rgba(245,215,110,1)); }
+    40%       { transform: translate(calc(-50% - 1px), -16px); filter: drop-shadow(0 0 26px rgba(245,215,110,1)); }
+    44%       { transform: translate(calc(-50% + 1px), -16px); filter: drop-shadow(0 0 24px rgba(245,215,110,1)); }
+    48%       { transform: translate(calc(-50% - .5px), -16px); filter: drop-shadow(0 0 24px rgba(245,215,110,1)); }
+    53%, 100% { transform: translateX(-50%); filter: drop-shadow(0 0 14px rgba(212,175,55,.8)); }
+  }
+  @keyframes dsPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.13); } }
+  /* ✨ اسم المنصة Theniet Go: متمركز تماماً على محور المنتصف، فوق الخط الذهبي الأرضي مباشرة (يظهر بعد مرور الطاكسي) */
+  .delivery-scene .ds-name { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); text-align: center; z-index: 2; font-size: 15px; font-weight: 900; letter-spacing: .5px; white-space: nowrap;
+    color: #ffe9a8; text-shadow: 0 0 10px rgba(212,175,55,.9), 0 0 22px rgba(212,175,55,.5); opacity: 0; animation: dsName 7.6s ease-in-out infinite; }
+  @keyframes dsName { 0%, 34% { opacity: 0; transform: translate(-50%, 10px); } 46%, 86% { opacity: 1; transform: translateX(-50%); } 96%, 100% { opacity: 0; transform: translate(-50%, 10px); } }
+  /* 🏷️ الشريط الشبابي الفخم: متمركز رياضياً في المنتصف تماماً (left:50% + translateX(-50%)) فوق التاج بمسافة مريحة */
+  .delivery-scene .ds-strip { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); width: max-content; text-align: center; z-index: 2; white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: .3px;
+    padding: 3px 11px; border-radius: 999px; border: 1px solid rgba(212,175,55,.5);
+    background: linear-gradient(120deg, rgba(212,175,55,.3), rgba(245,215,110,.12) 60%, rgba(212,175,55,.24));
+    color: #ffeec2; opacity: 0; animation: dsStrip 7.6s ease-in-out infinite; }
+  @keyframes dsStrip { 0%, 38% { opacity: 0; transform: translate(-50%, -8px); } 52%, 86% { opacity: 1; transform: translateX(-50%); } 96%, 100% { opacity: 0; transform: translate(-50%, -8px); } }
+  /* 🏠 المنزل + 🧍‍♂️ الزبون المنتظر على اليسار */
+  .delivery-scene .ds-house { position: absolute; left: 10px; bottom: 22px; font-size: 30px; filter: drop-shadow(0 0 9px rgba(16,185,129,.55)); }
+  .delivery-scene .ds-house span { font-size: 14px; margin-inline-start: 1px; }
+  .delivery-scene .ds-man { position: absolute; left: 40px; bottom: 22px; font-size: 24px; z-index: 3; animation: dsWait 2.2s ease-in-out infinite; }
+  @keyframes dsWait { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  /* 🚖 سيارة الطاكسي: من اليمين → تمرّ تحت التاج (بعد أن يرتفع) → الزبون، توقّف ثانية ثم تختفي وتُعيد الدورة */
+  .delivery-scene .ds-bike { position: absolute; bottom: 22px; left: 100%; font-size: 27px; z-index: 12; animation: dsRide 7.6s linear infinite; }
+  .delivery-scene .ds-bike::after { content: ''; position: absolute; top: 50%; right: 100%; width: 74px; height: 7px; transform: translateY(-50%); border-radius: 6px; background: linear-gradient(270deg, rgba(245,215,110,.9), rgba(212,175,55,.25), transparent); filter: blur(2px); animation: dsTrail 7.6s linear infinite; }
+  @keyframes dsRide {
+    0%   { left: 100%; opacity: 0; }
+    5%   { opacity: 1; }
+    40%  { left: calc(50% - 14px); }
+    47%  { left: calc(50% - 26px); }
+    80%  { left: 66px; opacity: 1; }
+    93%  { left: 66px; opacity: 1; }
+    98%  { left: 66px; opacity: 0; }
+    100% { left: 100%; opacity: 0; }
+  }
+  @keyframes dsTrail { 0%, 8% { opacity: 0; } 14%, 78% { opacity: 1; } 84%, 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .delivery-scene .ds-bike, .delivery-scene .ds-bike::after, .delivery-scene .ds-logo, .delivery-scene .ds-crown, .delivery-scene .ds-man { animation: none; } .delivery-scene .ds-name, .delivery-scene .ds-strip { opacity: 1; animation: none; } }
+  /* 🛠️ قسم الحرفيون والمهنيون */
+  .artisans-sec { margin: 14px 0 6px; border: 1px solid var(--line); border-radius: 20px; padding: 16px; background: linear-gradient(150deg, rgba(212,175,55,.1), rgba(10,15,13,.4) 70%, transparent); }
+  .artisans-sec .art-head { font-size: 19px; font-weight: 900; color: var(--gold2); display: flex; align-items: center; gap: 8px; }
+  .artisans-sec .art-sub { color: var(--mut); font-size: 12.5px; margin-top: 5px; line-height: 1.7; }
+  .art-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+  .art-card { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; text-decoration: none; color: var(--txt); border: 1.5px solid var(--line); border-radius: 16px; background: var(--card); padding: 14px 8px; font-weight: 800; font-size: 12.5px; transition: transform .16s ease, border-color .16s ease; }
+  .art-card:hover { transform: translateY(-3px); border-color: var(--gold); }
+  .art-card .art-ico { font-size: 28px; line-height: 1; }
+  .art-card b { color: var(--gold2); font-size: 12.5px; }
+  .art-card small { color: var(--mut); font-size: 10.5px; font-weight: 600; }
+  @media (min-width: 560px) { .art-grid { grid-template-columns: repeat(4, 1fr); } }
   /* شريط البوابات الأربع */
   .gates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 4px; }
   .gate { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; text-decoration: none; color: var(--txt); border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 11px 6px; font-size: 11.5px; font-weight: 700; transition: transform .16s ease, border-color .16s ease; }
@@ -499,17 +565,41 @@
   .cmp-thanks-t { font-weight: 900; color: #34d399; font-size: 17px; margin: 8px 0; }
   .cmp-thanks-b { color: #cfe6dc; font-size: 13.5px; line-height: 1.9; }
   .cmp-thanks-ref { margin-top: 10px; color: #f5d76e; font-weight: 800; font-size: 13px; }
+  /* ===== 🎨 الموجة السادسة: تنقية التصميم ليطابق أسلوب التطبيقات الرسمية (Official Native App UI) ===== */
+  /* بطاقات نظيفة بحواف ناعمة موحّدة 16px + ظل أنيق خفيف بدل التوهّج المبالغ فيه */
+  .svc-card, .hub-card, .join-box, .cmp-cta, .artisans-sec, .vip-sec, .phm-card, .news-sec, .delivery-scene { border-radius: 16px; }
+  .svc-card, .hub-card { border-color: rgba(212,175,55,.2); box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+  .svc-card:hover, .hub-card:hover { border-color: var(--gold); box-shadow: 0 10px 26px rgba(0,0,0,.32); }
+  /* مسافات متوازنة وأكثر تناسقاً بين الأقسام */
+  main { padding-bottom: 26px; }
+  .sec-title { margin: 22px 2px 8px; letter-spacing: .2px; }
+  .services-grid-8 { gap: 12px !important; }
 </style>
 </head>
 <body>
 <!-- 👑 الهيدر الرسمي: الشعار المصغّر + شريط البحث الذكي الشامل -->
 <header class="top">
   <a class="brand-mini" href="/" title="Theniet Go — الرئيسية"><span class="bm-logo">👑</span><span>Theniet Go</span></a>
+  <div id="socBellMount"></div>
   <div id="gsearch" data-scope="all" data-compact="1"></div>
   <div class="duty-bar" id="dutyBar"></div>
 </header>
 
 <main>
+  <!-- 🎬🚖 المشهد السينمائي المستمر: سيارة الطاكسي من اليمين → يرتفع التاج 👑 لتمرّ تحته → ظهور الاسم والشريط → الزبون 🧍‍♂️ أمام المنزل 🏠 → تكرار لا نهائي -->
+  <section class="delivery-scene" aria-hidden="true">
+    <div class="ds-stars"></div>
+    <div class="ds-strip">تطبيق إلكتروني • ثنية الحد • خدمات 24/24</div>
+    <div class="ds-road"></div>
+    <div class="ds-crown"><div class="ds-logo">👑</div></div>
+    <div class="ds-name">Theniet Go</div>
+    <div class="ds-house">🏠<span>📍</span></div>
+    <div class="ds-man">🧍‍♂️</div>
+    <div class="ds-bike">🚖</div>
+  </section>
+  <!-- 🎬 شريط الستوريات (24h) + ❤️ متابَعاتي — المنظومة التفاعلية -->
+  <div id="socStories"></div>
+  <div id="socFeedMount"></div>
   <!-- 🏘️ الرواق المجتمعي لثنية الحد — صفّ 5 أزرار سريعة مطوية افتراضياً (المحتوى يظهر عند الضغط فقط) -->
   <div class="sec-title">🏘️ الرواق المجتمعي لثنية الحد</div>
   <section class="hub">
@@ -609,19 +699,34 @@
 
   <!-- 🗂 خدماتنا — شبكة مربعات الخدمات الكبيرة والبارزة -->
   <div class="sec-title">🗂 خدماتنا</div>
-  <!-- 🗂 شبكة الرواقات والخدمات الثمانية — مكتوبة مباشرة داخل الصفحة وظهور فوري إجباري -->
+  <!-- 🗂 شبكة الرواقات والخدمات — مربعات مضغوطة أنيقة (بدون أسطر وصفية) وظهور فوري إجباري -->
   <div class="services-grid-8" id="servicesGrid8">
-    <a class="s8-card" href="/clinics.html" style="border-color:var(--gold2);background:linear-gradient(180deg,rgba(212,175,55,.14),rgba(255,255,255,.04))"><span class="s8-ico">🩺</span><b>الأطباء ومخابر التحاليل (رونديفو ذكي)</b><small>عيادات وأطباء ومخابر تحاليل — دورك ومتابعته حيّاً</small></a>
-    <a class="s8-card" href="/order.html"><span class="s8-ico">🛵🚖</span><b>التوصيل وطاكسي ثنية الحد</b><small>اطلب توصيلاً أو طاكسي داخل البلدية</small></a>
-    <a class="s8-card" href="/vtc.html"><span class="s8-ico">🚖</span><b>سيارات الأجرة (58 ولاية)</b><small>رحلات بين الولايات بأسعار واضحة</small></a>
-    <a class="s8-card" href="/shops.html"><span class="s8-ico">🏪</span><b>رواق المحلات والتجار</b><small>محلات ثنية الحد ومنتجاتها ومتاجرها</small></a>
-    <a class="s8-card" href="/market.html"><span class="s8-ico">🛍️</span><b>رواق البيع والشراء والسوق</b><small>اعرض وابحث عن الجديد والمستعمل</small></a>
-    <a class="s8-card" href="/estate.html"><span class="s8-ico">🏠</span><b>العقارات وكراء السيارات</b><small>كراء وشِراء السكن والسيارات</small></a>
-    <a class="s8-card" href="https://matene-ps.hamzamatene7.workers.dev/"><span class="s8-ico">🎮</span><b>كراء البلاي ستيشن (PS4/PS5)</b><small>احجز جلسة لعب قريبة منك</small></a>
-    <a class="s8-card" href="#agySec"><span class="s8-ico">✈️</span><b>الوكالات السياحية والرحلات</b><small>عروض السفر والرحلات المنظّمة</small></a>
-    <a class="s8-card" href="#phmCard"><span class="s8-ico">💊</span><b>الصيدلية المناوبة ومواقيت النقل</b><small>صيدلية الليلة ومواقيت الحافلات الحيّة</small></a>
+    <a class="s8-card" href="/clinics.html" style="border-color:var(--gold2);background:linear-gradient(180deg,rgba(212,175,55,.14),rgba(255,255,255,.04))"><span class="s8-ico">🩺</span><b>الأطباء ومخابر التحاليل (رونديفو ذكي)</b></a>
+    <a class="s8-card" href="/order.html"><span class="s8-ico">🛵🚖</span><b>التوصيل وطاكسي ثنية الحد</b></a>
+    <a class="s8-card" href="/vtc.html"><span class="s8-ico">🚖</span><b>سيارات الأجرة (58 ولاية)</b></a>
+    <a class="s8-card" href="/shops.html"><span class="s8-ico">🏪</span><b>رواق المحلات والتجار</b></a>
+    <a class="s8-card" href="/market.html"><span class="s8-ico">🛍️</span><b>رواق البيع والشراء والسوق</b></a>
+    <a class="s8-card" href="/estate.html"><span class="s8-ico">🏠</span><b>العقارات وكراء السيارات</b></a>
+    <a class="s8-card" href="https://matene-ps.hamzamatene7.workers.dev/"><span class="s8-ico">🎮</span><b>كراء البلاي ستيشن (PS4/PS5)</b><span class="live" id="live-ps">…</span></a>
+    <a class="s8-card" href="#agySec"><span class="s8-ico">✈️</span><b>الوكالات السياحية والرحلات</b></a>
+    <a class="s8-card" href="#phmCard"><span class="s8-ico">💊</span><b>الصيدلية المناوبة ومواقيت النقل</b></a>
   </div>
-  <div class="grid" id="grid"></div>
+
+  <!-- 🛠️ الحرفيون والمهنيون — قسم مستقل (مكان البطاقات السفلية المكرّرة المحذوفة) -->
+  <section class="artisans-sec" id="artisansSec">
+    <div class="art-head">🛠️ الحرفيون والمهنيون</div>
+    <div class="art-sub">ابحث عن حرفيّ موثوق في ثنية الحد — شاهد صور أعماله السابقة (Portfolio)، مؤشّر توجّده الحيّ 🟢، وأرسل طلبك مع موقع العمل على الخريطة.</div>
+    <div class="art-grid">
+      <a class="art-card" href="/artisans.html?cat=building"><span class="art-ico">🧱</span><b>البناء</b><small>Maçonnerie</small></a>
+      <a class="art-card" href="/artisans.html?cat=plumbing"><span class="art-ico">🚰</span><b>السباكة والترصيص</b><small>Plomberie</small></a>
+      <a class="art-card" href="/artisans.html?cat=electricity"><span class="art-ico">⚡</span><b>الكهرباء المعمارية</b><small>Électricité</small></a>
+      <a class="art-card" href="/artisans.html?cat=painting"><span class="art-ico">🎨</span><b>الدهان والديكور</b><small>Peinture</small></a>
+      <a class="art-card" href="/artisans.html?cat=carpentry"><span class="art-ico">🪚</span><b>النجارة والألمنيوم</b><small>Menuiserie</small></a>
+      <a class="art-card" href="/artisans.html?cat=hvac"><span class="art-ico">❄️</span><b>التبريد والتكييف</b><small>Froid &amp; Clim</small></a>
+      <a class="art-card" href="/artisans.html?cat=mechanic"><span class="art-ico">🔧</span><b>الميكانيك وكهرباء السيارات</b><small>Mécanique</small></a>
+      <a class="art-card" href="/artisans.html?cat=appliances"><span class="art-ico">🔌</span><b>تصليح الأجهزة الكهرومنزلية</b><small>Électroménager</small></a>
+    </div>
+  </section>
 
   <!-- 🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك! — يختار الزبون تخصص المحل فيصل طلبه للمحلات المسجّلة في نفس التخصص -->
   <section class="find-sec" id="find">
@@ -898,44 +1003,7 @@
 
 <script src="/js/common.js"></script>
 <script>
-// ============================================================
-//  قائمة الخدمات — أضف خدمة جديدة بسطر واحد فقط هنا
-//  id: معرّف فريد · icon: الأيقونة · title: الاسم · desc: الوصف
-//  href: رابط الصفحة · live: (اختياري) إظهار عدّاد حيّ
-// ============================================================
-const SERVICES_LIST = [
-  { id: 'dlv',    icon: '🛵🚖', title: 'التوصيل وطاكسي ثنية الحد', desc: 'الرادار الذكي + الطلب اليدوي · توصيل عادي وطرود وتاكسي · حجز مقعد — طلب بخطوتين وتتبع حيّ', href: '/order.html', wide: true, gold: true },
-  { id: 'clinics', icon: '🩺', title: 'الأطباء ومخابر التحاليل (رونديفو ذكي)', desc: 'عيادات وأطباء خاصون + مخابر تحاليل · رقم دورك ومتابعته حيّاً + التنازل وتبديل الدور', href: '/clinics.html', wide: true, gold: true },
-  { id: 'vtc',    icon: '🚖', title: 'سيارات الأجرة (58 ولاية)', desc: 'نموذج الولايات الـ58 + العربون — اختر ولايتك وسيارتك واحجز مقعدك', href: '/vtc.html', wide: true },
-  { id: 'shops',  icon: '🏪', title: 'رواق المحلات والتجار', desc: 'منشورات المحلات + الكأس الذهبية + التوصيل لباب الدار', href: '/shops.html', wide: true },
-  { id: 'market', icon: '🛍️', title: 'رواق البيع والشراء والسوق', desc: 'الـ4 صور · بيع السيارات بالسومة · زر «تم البيع»', href: '/market.html', wide: true },
-  { id: 'estate', icon: '🏠', title: 'العقارات وكراء السيارات', desc: 'الحقول الذكية + عدّاد عودة السيارة بالدقيقة', href: '/estate.html', wide: true },
-  { id: 'ps',     icon: '🎮', title: 'كراء البلاي ستيشن (PS4/PS5)', desc: 'حجز الساعات + التوصيل للمنزل', href: '/ps.html', wide: true, live: true },
-  { id: 'agy',    icon: '✈️', title: 'الوكالات السياحية والرحلات', desc: 'عروض الوكالات المعتمدة بالأسعار والوجبات — احجز مقعدك', href: '#agySec', wide: true },
-  { id: 'phm',    icon: '💊', title: 'الصيدلية المناوبة ومواقيت النقل', desc: 'الصيدلية المناوبة الليلة + مواقيت النقل الحيّة بين الولايات', href: '#phmCard', wide: true }
-];
-
-const cardHTML = s => s.wide
-  ? `<a class="svc-card wide${s.gold ? ' gold' : ''}" href="${s.href}">${liveHTML(s)}<div class="ico">${s.icon}</div><div><b>${s.title}</b><span>${s.desc}</span></div></a>`
-  : `<a class="svc-card" href="${s.href}">${liveHTML(s)}<div class="ico">${s.icon}</div><b>${s.title}</b><span>${s.desc}</span></a>`;
-const liveHTML = s => s.live ? `<span class="live" id="live-${s.id}">…</span>` : '';
-
-document.getElementById('grid').innerHTML = SERVICES_LIST.map(cardHTML).join('');
-
-// روابط الأقسام الداخلية (تبدأ بـ #) → تمرير سلس، مع الرجوع لقسم المواقيت إن كانت الصيدلية المناوبة مخفية
-document.getElementById('grid').addEventListener('click', e => {
-  const a = e.target.closest('a[href^="#"]');
-  if (!a) return;
-  const hash = a.getAttribute('href');
-  if (hash === '#phmCard' && window.phmShow) window.phmShow();
-  let t = document.querySelector(hash);
-  if (t && hash === '#phmCard') t.classList.remove('hide');   // إظهار القسم فوراً قبل التمرير
-  if (!t || t.classList.contains('hide')) t = document.getElementById('busBoard');
-  if (!t) return;
-  e.preventDefault();
-  t.scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
-// مربّعات الشبكة العلوية: روابط الأقسام الداخلية (مثل الصيدلية المناوبة) → فتح القسم والتمرير إليه
+// مربّعات شبكة «خدماتنا» العلوية: روابط الأقسام الداخلية (مثل الصيدلية المناوبة) → فتح القسم والتمرير إليه
 document.getElementById('servicesGrid8').addEventListener('click', e => {
   const a = e.target.closest('a[href^="#"]');
   if (!a) return;
@@ -1242,26 +1310,33 @@ function vipStop() { if (vipTimer) { clearInterval(vipTimer); vipTimer = null; }
         ? `<div class="vip-gal${imgs.length === 1 ? ' single' : ''}">${imgs.map(f => `<img src="/api/photo-promo?fid=${encodeURIComponent(f)}" alt="${escH(p.title)}" loading="lazy">`).join('')}</div>`
         : '<div class="vip-gal single"><div class="ph">🔥</div></div>';
       const save = Math.max(0, (p.old_price || 0) - (p.promo_price || 0));
+      const followBtn = (p.shop_code && window.SOC) ? SOC.followBtn(p.shop_code, { name: p.shop_name, following: p.following }) : '';
+      const badge = p.locked ? '' : `<span class="vip-badge">PROMO <b>-${p.discount_pct}%</b></span>`;
+      const priced = p.locked
+        ? `<div class="soc-locked">🔒 عرض حصري لمتابعي المحل — اضغط متابعة للاستفادة من التخفيض</div>`
+        : `<div class="vip-prices">
+            <span class="vip-old">${dzd(p.old_price)}</span>
+            <span class="vip-new">${dzd(p.promo_price)}</span>
+            ${save ? `<span class="vip-save">وفّر ${dzd(save)}</span>` : ''}
+          </div>
+          <button class="vip-btn" type="button" data-order="${p.id}" data-title="${escH(p.title)}" data-price="${p.promo_price}">🛒 اطلب هذا العرض</button>`;
       return `<div class="vip-slide"><div class="vip-card">
-        <span class="vip-badge">PROMO <b>-${p.discount_pct}%</b></span>
+        ${badge}
         ${gal}
         <div class="vip-body">
           <div class="vip-title">${escH(p.title)}</div>
           <div class="vip-shop">🏪 ${escH(p.shop_name || 'محل شريك')}${p.shop_area ? ' — ' + escH(p.shop_area) : ''}</div>
           ${p.shop_street ? `<div class="vip-shopmap">🛣 ${escH(p.shop_street)}</div>` : ''}
           ${(p.shop_lat != null && p.shop_lng != null) ? `<a class="vip-map" href="${gmapLink(p.shop_lat, p.shop_lng)}" target="_blank" rel="noopener">🧭 خذني إلى المحل</a>` : ''}
-          <div class="vip-prices">
-            <span class="vip-old">${dzd(p.old_price)}</span>
-            <span class="vip-new">${dzd(p.promo_price)}</span>
-            ${save ? `<span class="vip-save">وفّر ${dzd(save)}</span>` : ''}
-          </div>
-          <button class="vip-btn" type="button" data-order="${p.id}" data-title="${escH(p.title)}" data-price="${p.promo_price}">🛒 اطلب هذا العرض</button>
+          ${priced}
+          ${followBtn ? `<div class="soc-row-actions">${followBtn}</div>` : ''}
           ${shareRowHTML('🔥 عرض: ' + p.title + (p.shop_name ? ' — ' + p.shop_name : ''), '/')}
         </div>
       </div></div>`;
     }).join('');
     bindShareCopy(box);
     box.querySelectorAll('[data-order]').forEach(b => b.onclick = () => vipOrderForm(b.dataset.order, b.dataset.title, b.dataset.price));
+    if (window.SOC) SOC.wire(box);
     vipCount = list.length;
     vipGo(0); vipStart();
   } catch { box.innerHTML = '<div class="vip-empty">تعذّر تحميل العروض</div>'; }
@@ -1381,13 +1456,15 @@ function custPos() {
     const dist = s.dist != null ? `<div class="shop-dist">📍 ${s.dist.toFixed(1)} كم من موقعك</div>` : '';
     const map = (s.lat != null && s.lng != null)
       ? `<a class="shop-btn go" href="${gmapLink(s.lat, s.lng)}" target="_blank" rel="noopener">🧭 خذني إلى المحل</a>` : '';
+    const follow = (s.ref && window.SOC) ? SOC.followBtn(s.ref, { name: s.name }) : '';
     return `<div class="shop-card${s.is_vip ? ' vip' : ''}">
       <div class="shop-name">${s.is_vip ? '👑 ' : ''}${escH(s.name)}</div>
       <div class="shop-street">🛣 ${escH(s.street || 'لم يُثبِّت صاحب المحل الشارع بعد')}</div>
       ${dist}
-      <div class="shop-btns">${map}</div>
+      <div class="shop-btns">${map}${follow}</div>
     </div>`;
   }).join('');
+  if (window.SOC) SOC.wire(box);
 })();
 
 // ============================================================
@@ -2008,6 +2085,7 @@ document.getElementById('bloodPublish').onclick = async () => {
 </script>
 <script src="/js/global-search.js?v=20261225" defer></script>
 <script src="/js/install-bubble.js" defer></script>
+<script src="/js/social.js?v=20261225" defer></script>
 <script>
 // 👁️ عدّاد الزوار الحيّ (§2): طلب تلقائي واحد لتسجيل الزيارة عند فتح أي زائر للمنصة (page_views)
 (function () {
@@ -2068,7 +2146,7 @@ window.addEventListener('appinstalled', function () { try { window.thPingInstall
       '<div class="thw-bar"><i id="thwBar"></i></div>' +
       '<div class="thw-slides">' + slides + '</div>' +
       '<div class="thw-dots" id="thwDots">' + dots + '</div>' +
-      '<button type="button" class="thw-dl" id="thwDl">📥 حمّل تطبيقنا على أندرويد (مجاناً)</button>' +
+      '<button type="button" class="thw-dl" id="thwDl">📥 حمّل تطبيقنا على أندرويد</button>' +
       (isIOS ? '<button type="button" class="thw-skip" id="thwIos">🍏 على آيفون؟ ثبّت التطبيق من Safari بخطوتين</button>' : '') +
       '<button type="button" class="thw-skip" id="thwSkip">تخطّي والدخول للمنصة ✕</button>' +
       '</div>';

@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🛠️ الحرفيون والمهنيون — Theniet Go</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0a0f0d; --card:rgba(255,255,255,.045); --line:rgba(212,175,55,.22); --gold:#d4af37; --gold2:#f5d76e; --txt:#f4f4f0; --mut:#9aa8a0; --green:#34d399; --red:#f87171; }
+  * { box-sizing: border-box; }
+  html { overflow-x: hidden; }
+  body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; overflow-x: hidden; max-width: 100%; }
+  header.top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(10,15,13,.82); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+  header.top b { color: var(--gold2); }
+  header.top a { color: var(--txt); text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px 14px 60px; }
+  .page-head { text-align: center; margin: 18px 0 4px; }
+  .page-head .ico { font-size: 42px; }
+  h1.brand { margin: 6px 0 2px; font-size: 21px; font-weight: 900; }
+  .brand-sub { color: var(--mut); font-size: 13px; line-height: 1.7; }
+  .card2 { border: 1px solid var(--line); border-radius: 16px; background: var(--card); backdrop-filter: blur(10px); padding: 14px; margin: 14px 0; }
+  input, select, textarea, button { font-family: inherit; font-size: 15px; }
+  .card2 input, .card2 select, .card2 textarea { width: 100%; padding: 11px 12px; margin-top: 7px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.35); color: var(--txt); }
+  .card2 label { display: block; margin-top: 10px; font-size: 13px; color: var(--mut); }
+  .btn-g { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 12px; font-weight: 800; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .btn-o { padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; font-weight: 700; cursor: pointer; background: transparent; color: var(--txt); }
+  .btn-danger { border: 1px solid rgba(248,113,113,.6); border-radius: 11px; padding: 11px 12px; font-weight: 800; cursor: pointer; background: rgba(248,113,113,.12); color: #ffd7d7; }
+  .msg2 { margin-top: 10px; font-size: 13.5px; color: var(--mut); white-space: pre-line; }
+  .msg2.ok { color: var(--green); } .msg2.err { color: var(--red); }
+  .cats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  @media (min-width: 560px) { .cats { grid-template-columns: repeat(4, 1fr); } }
+  .cat-chip { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); padding: 10px 6px; font-weight: 800; font-size: 12px; cursor: pointer; color: var(--txt); transition: .16s; }
+  .cat-chip .ci { font-size: 22px; line-height: 1; }
+  .cat-chip.on { border-color: var(--gold); background: linear-gradient(135deg, rgba(212,175,55,.22), rgba(212,175,55,.05)); }
+  .art-card { border: 1px solid rgba(255,255,255,.1); border-radius: 16px; padding: 13px; margin-top: 12px; background: rgba(0,0,0,.18); }
+  .art-top { display: flex; gap: 11px; align-items: flex-start; }
+  .art-av { flex: 0 0 auto; width: 54px; height: 54px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 27px; background: rgba(212,175,55,.12); border: 1px solid var(--line); overflow: hidden; }
+  .art-av img { width: 100%; height: 100%; object-fit: cover; }
+  .art-nm { font-weight: 900; color: var(--gold2); font-size: 16px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .pres { font-size: 11px; font-weight: 800; border-radius: 999px; padding: 3px 9px; }
+  .pres.on { background: rgba(52,211,153,.16); color: var(--green); }
+  .pres.recent { background: rgba(245,215,110,.16); color: var(--gold2); }
+  .pres.away { background: rgba(154,168,160,.16); color: var(--mut); }
+  .art-meta { color: var(--mut); font-size: 12.5px; margin-top: 4px; line-height: 1.7; }
+  .art-meta b { color: var(--txt); }
+  .gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 11px; }
+  .gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; border: 1px solid rgba(255,255,255,.1); cursor: pointer; }
+  .actions { display: flex; gap: 8px; margin-top: 11px; }
+  .actions .btn-g { margin-top: 0; padding: 11px; font-size: 14px; }
+  .modal { position: fixed; inset: 0; z-index: 9990; background: rgba(5,8,7,.86); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .modal .box { width: 100%; max-width: 460px; max-height: 92vh; overflow: auto; background: #141b27; border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .modal h3 { margin: 0 0 8px; color: var(--gold2); font-size: 17px; }
+  .mapbox { height: 210px; border-radius: 12px; margin-top: 8px; border: 1px solid var(--line); }
+  .hint { font-size: 12.5px; color: var(--mut); margin-top: 6px; }
+  .hint.ok { color: var(--green); } .hint.warn { color: var(--gold2); }
+  .ok-box { border: 1px solid var(--green); border-radius: 16px; padding: 16px; background: rgba(52,211,153,.08); margin-top: 14px; }
+  .ok-box .t { font-weight: 900; color: var(--green); font-size: 15.5px; }
+  .ok-box .m { font-size: 13.5px; line-height: 1.8; margin-top: 8px; }
+  .tier { display: inline-block; font-size: 11.5px; font-weight: 800; border-radius: 999px; padding: 3px 10px; }
+  .tier.pro { background: rgba(212,175,55,.18); color: var(--gold2); border: 1px solid var(--line); }
+  .tier.new { background: rgba(52,211,153,.16); color: var(--green); border: 1px solid rgba(52,211,153,.4); }
+  .disc-badge { display: inline-block; font-size: 11.5px; font-weight: 800; border-radius: 999px; padding: 3px 10px; background: rgba(52,211,153,.14); color: var(--green); border: 1px dashed rgba(52,211,153,.5); }
+  .rate-row { display: flex; gap: 7px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .rate-pill { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 4px 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.25); }
+  .rate-pill.up { color: var(--green); }
+  .rate-pill.dn { color: var(--red); }
+  .shield { border: 1.5px solid var(--green); background: rgba(52,211,153,.08); border-radius: 14px; padding: 12px; margin-top: 10px; font-size: 13px; line-height: 1.85; }
+  .warn-box { border: 1.5px solid rgba(245,215,110,.65); background: rgba(245,215,110,.09); border-radius: 14px; padding: 12px; margin-top: 10px; font-size: 13px; line-height: 1.85; }
+  .hide { display: none !important; }
+  .lb { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .lb img { max-width: 100%; max-height: 90vh; border-radius: 12px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <b>🛠️ الحرفيون والمهنيون</b>
+  <a href="/">🏠 الرئيسية</a>
+</header>
+<main>
+  <div class="page-head">
+    <div class="ico">🛠️</div>
+    <h1 class="brand">الحرفيون والمهنيون</h1>
+    <div class="brand-sub">Theniet Go — شاهد صور أعمالهم السابقة، مؤشّر توجّدهم الحيّ، وأرسل طلبك مع موقع العمل على الخريطة.</div>
+  </div>
+
+  <!-- 🧭 فلترة حسب الحرفة + البحث -->
+  <div class="card2">
+    <label>🧭 اختر الحرفة</label>
+    <div class="cats" id="cats"></div>
+    <label>🔎 بحث بالاسم أو الحي / الشارع</label>
+    <input id="q" type="search" placeholder="اكتب اسم الحرفيّ أو الحي…" autocomplete="off">
+    <button class="btn-o" id="refresh" type="button" style="width:100%;margin-top:10px">🔄 تحديث القائمة</button>
+  </div>
+
+  <div id="ok-box" class="ok-box hide">
+    <div class="t" id="ok-title">🤝 تم إرسال طلبك بنجاح!</div>
+    <div class="m" id="ok-msg">تنبيه هام: اتّفقوا على السعر النهائي بوضوح قبل بداية الخدمة. وفي حال واجهت أي مشكل أو إخلال بالاتفاق، تفضل بإرسال شكوى في التطبيق لنحفظ حقك!</div>
+    <div id="ok-rate" class="hide" style="margin-top:12px">
+      <div style="font-weight:800;font-size:13.5px;margin-bottom:7px">⭐ قيّم خدمة هذا الحرفيّ بعد التعامل معه:</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-o" id="ok-up" type="button" style="flex:1">👍 خدمة ممتازة</button>
+        <button class="btn-o" id="ok-dn" type="button" style="flex:1">👎 غير مرضية</button>
+      </div>
+      <div class="msg2" id="ok-rate-msg"></div>
+    </div>
+    <button class="btn-danger" id="ok-complaint" type="button" style="width:100%;margin-top:10px">🛡️ تقديم شكوى</button>
+  </div>
+
+  <div id="list" class="msg2">⏳ جاري التحميل…</div>
+</main>
+
+<!-- 📩 نافذة طلب الخدمة من حرفيّ -->
+<div id="req-modal" class="modal hide">
+  <div class="box">
+    <h3 id="req-title">📩 اطلب هذا الحرفي</h3>
+    <div id="req-protect"></div>
+    <label>👤 الاسم واللقب *</label>
+    <input id="req-name" type="text" placeholder="اسمك ولقبك" autocomplete="name">
+    <label>📱 رقم الهاتف *</label>
+    <input id="req-phone" type="tel" inputmode="tel" placeholder="05XXXXXXXX" style="direction:ltr;text-align:center">
+    <label>📍 مكان العمل على الخريطة (GPS) *</label>
+    <button class="btn-o" id="req-gps" type="button" style="width:100%;margin-top:7px">📍 تحديد موقعي الحالي (GPS)</button>
+    <div class="hint" id="req-loc-hint">اضغط الزر أو انقر على الخريطة لتحديد مكان العمل</div>
+    <div class="mapbox" id="req-map"></div>
+    <label>🛠️ وصف مفصّل للأشغال المطلوبة *</label>
+    <textarea id="req-desc" rows="4" placeholder="اشرح بالتفصيل الأشغال التي تريد إنجازها…"></textarea>
+    <label>🖼️ صورة لمكان الأشغال (اختياري)</label>
+    <input id="req-photo" type="file" accept="image/*" capture="environment">
+    <div class="msg2" id="req-msg"></div>
+    <button class="btn-g" id="req-submit" type="button">🤝 إرسال الطلب</button>
+    <button class="btn-o" id="req-cancel" type="button" style="width:100%;margin-top:8px">إلغاء</button>
+  </div>
+</div>
+
+<!-- 🛡️ نافذة تقديم شكوى (تخصّ الحرفيّ) -->
+<div id="cmp-modal" class="modal hide">
+  <div class="box">
+    <h3>🛡️ تقديم شكوى</h3>
+    <div class="msg2" id="cmp-party"></div>
+    <label>🧩 نوع المشكلة *</label>
+    <select id="cmp-cat">
+      <option value="price">💰 مخالفة السعر المتفق عليه</option>
+      <option value="fraud">⚠️ نصب أو احتيال</option>
+      <option value="theft">🚨 سرقة أو ضياع أمانة</option>
+      <option value="insult">🗣️ إهانة أو سوء معاملة</option>
+      <option value="other">📝 ملاحظة أخرى</option>
+    </select>
+    <label>💬 تفاصيل الشكوى *</label>
+    <textarea id="cmp-details" rows="4" placeholder="اشرح ما حدث بالتفصيل…"></textarea>
+    <label>🖼️ صورة دليل (اختياري)</label>
+    <input id="cmp-photo" type="file" accept="image/*">
+    <div class="msg2" id="cmp-msg"></div>
+    <button class="btn-danger" id="cmp-send" type="button" style="width:100%;margin-top:10px">📨 إرسال الشكوى</button>
+    <button class="btn-o" id="cmp-cancel" type="button" style="width:100%;margin-top:8px">إغلاق</button>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  var CATS = {
+    building: { ar: 'البناء', ico: '🧱' }, plumbing: { ar: 'السباكة والترصيص', ico: '🚰' },
+    electricity: { ar: 'الكهرباء المعمارية', ico: '⚡' }, painting: { ar: 'الدهان والديكور', ico: '🎨' },
+    carpentry: { ar: 'النجارة والألمنيوم', ico: '🪚' }, hvac: { ar: 'التبريد والتكييف', ico: '❄️' },
+    mechanic: { ar: 'الميكانيك وكهرباء السيارات', ico: '🔧' }, appliances: { ar: 'تصليح الأجهزة الكهرمنزلية', ico: '🔌' }
+  };
+  var API_BASE = (window.API_BASE || '').replace(/\/+$/, '');
+  var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var photoUrl = function (fid) { return API_BASE + '/api/artisan-photo?fid=' + encodeURIComponent(fid); };
+  var $id = function (i) { return document.getElementById(i); };
+
+  var STATE = { cat: '', q: '', list: [], cur: null, loc: null, rateReq: null, ratePhone: null };
+  var map = null, marker = null;
+
+  // 🧭 بناء مربّعات الحرف (فلترة سريعة)
+  function buildCats() {
+    var box = $id('cats');
+    var html = '<div class="cat-chip on" data-cat=""><span class="ci">🗂️</span>الكل</div>';
+    for (var k in CATS) html += '<div class="cat-chip" data-cat="' + k + '"><span class="ci">' + CATS[k].ico + '</span>' + esc(CATS[k].ar) + '</div>';
+    box.innerHTML = html;
+    box.addEventListener('click', function (e) {
+      var c = e.target.closest('.cat-chip'); if (!c) return;
+      STATE.cat = c.getAttribute('data-cat') || '';
+      Array.prototype.forEach.call(box.children, function (x) { x.classList.toggle('on', x === c); });
+      load();
+    });
+  }
+
+  function presenceBadge(a) {
+    if (a.presence === 'online') return '<span class="pres on">🟢 متاح اليوم</span>';
+    if (a.presence === 'recent') return '<span class="pres recent">🟡 ظهر مؤخراً</span>';
+    return '<span class="pres away">⚪ غير متصل منذ مدة</span>';
+  }
+
+  function gallery(a) {
+    var imgs = [];
+    (a.works || []).forEach(function (w) { (w.images || []).forEach(function (f) { imgs.push(f); }); });
+    (a.photos || []).forEach(function (f) { imgs.push(f); });
+    imgs = imgs.slice(0, 8);
+    if (!imgs.length) return '';
+    return '<div class="gallery">' + imgs.map(function (f) {
+      return '<img loading="lazy" src="' + photoUrl(f) + '" data-full="' + photoUrl(f) + '" alt="عمل سابق">';
+    }).join('') + '</div>';
+  }
+
+  function card(a) {
+    var c = CATS[a.category] || { ar: a.category_ar || a.category, ico: '🛠️' };
+    var av = a.avatar ? '<img src="' + photoUrl(a.avatar) + '" alt="">' : c.ico;
+    var hours = (a.work_start && a.work_end) ? ('🕐 من <b>' + esc(a.work_start) + '</b> إلى <b>' + esc(a.work_end) + '</b>') : '🕐 أوقات العمل غير محدّدة';
+    var loc = [a.area, a.street].filter(Boolean).join(' — ') || 'ثنية الحد';
+    var isNew = (a.tier === 'new');
+    var tierBadge = isNew ? '<span class="tier new">🆕 جديد في المهنة</span>' : '<span class="tier pro">🏅 مهني محترف</span>';
+    var discBadge = (isNew && a.discount_pct) ? ' <span class="disc-badge">🎁 تخفيض ' + a.discount_pct + '%</span>' : '';
+    var rateRow = '<div class="rate-row">' +
+      '<span class="rate-pill up">👍 خدمة ممتازة ' + (a.rating_up || 0) + '</span>' +
+      '<span class="rate-pill dn">👎 غير مرضية ' + (a.rating_down || 0) + '</span>' +
+    '</div>';
+    return '<div class="art-card">' +
+      '<div class="art-top">' +
+        '<div class="art-av">' + av + '</div>' +
+        '<div style="flex:1;min-width:0">' +
+          '<div class="art-nm">' + esc(a.name) + presenceBadge(a) + '</div>' +
+          '<div class="art-meta">' + tierBadge + discBadge + '</div>' +
+          '<div class="art-meta">🔧 <b>' + esc(c.ar) + '</b> · 🎓 خبرة <b>' + (a.experience_years || 0) + '</b> سنة</div>' +
+          '<div class="art-meta">' + hours + '</div>' +
+          '<div class="art-meta">📍 ' + esc(loc) + (a.orders_count ? (' · 📦 ' + a.orders_count + ' طلب') : '') + '</div>' +
+          rateRow +
+        '</div>' +
+      '</div>' +
+      (a.bio ? '<div class="art-meta" style="margin-top:8px">📝 ' + esc(a.bio) + '</div>' : '') +
+      gallery(a) +
+      '<div class="actions"><button class="btn-g" type="button" data-req="' + esc(a.ref) + '">🤝 اطلب هذا الحرفي</button></div>' +
+    '</div>';
+  }
+
+  // 🛡️ رسائل الحماية (مهني محترف) والتنبيه (جديد في المهنة) حسب تصنيف الحرفيّ
+  function protectHtml(a) {
+    if (a.tier === 'new') {
+      return '<div class="warn-box">⚠️ <b>تنبيه هام:</b> هذا الحرفي «جديد في المهنة»' +
+        (a.discount_pct ? (' ويقدّم تخفيضاً خاصاً <b>' + a.discount_pct + '%</b> على السعر') : '') +
+        '. نحن في منصة Theniet Go نخلي مسؤوليتنا تماماً عن أي خسارة أو عيب في العمل لدى الحرفيين الجدد بدون خبرة، والاتفاق يتم على مسؤوليتك الشخصية.</div>';
+    }
+    return '<div class="shield">🛡️ <b>ضمان الجودة من Theniet Go:</b> اتّفقوا على السعر قبل بداية العمل. إذا لم تعجبك الخدمة عند هذا المهني المحترف، قدّم طلب شكوى في التطبيق فوراً قبل انتهاء عمله وقبل أن تعطيه المال؛ سيحضر فريق عملائنا لمعاينة الخدمة وتقييمها، وفي حال ثبوت خسارة أو ضرر سيتم تعويضك!</div>';
+  }
+
+  function load() {
+    var list = $id('list');
+    list.textContent = '⏳ جاري التحميل…';
+    var qs = '/api/artisans?';
+    if (STATE.cat) qs += 'cat=' + encodeURIComponent(STATE.cat) + '&';
+    if (STATE.q) qs += 'q=' + encodeURIComponent(STATE.q);
+    fetch(API_BASE + qs).then(function (r) { return r.json(); }).then(function (d) {
+      STATE.list = (d && d.artisans) || [];
+      if (!STATE.list.length) { list.className = 'msg2'; list.textContent = 'لا يوجد حرفيّون معتمدون في هذا القسم بعد — تابعنا قريباً.'; return; }
+      list.className = '';
+      list.innerHTML = STATE.list.map(card).join('');
+      list.querySelectorAll('[data-req]').forEach(function (b) {
+        b.onclick = function () { openRequest(b.getAttribute('data-req')); };
+      });
+      list.querySelectorAll('.gallery img').forEach(function (im) {
+        im.onclick = function () { lightbox(im.getAttribute('data-full')); };
+      });
+    }).catch(function () { list.className = 'msg2 err'; list.textContent = 'تعذّر جلب القائمة — تحقّق من الإنترنت وحاول مجدداً.'; });
+  }
+
+  function lightbox(src) {
+    var d = document.createElement('div'); d.className = 'lb';
+    var im = document.createElement('img'); im.src = src; d.append(im);
+    d.onclick = function () { d.remove(); }; document.body.append(d);
+  }
+
+  // 📍 خريطة طلب الخدمة (Leaflet) + GPS
+  function initMap() {
+    if (map) return;
+    map = L.map('req-map').setView([35.8667, 2.0], 13);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(map);
+    map.on('click', function (e) { setLoc(e.latlng.lat, e.latlng.lng, '✔ تم تحديد مكان العمل على الخريطة'); });
+    setTimeout(function () { map.invalidateSize(); }, 120);
+  }
+  function setLoc(lat, lng, msg) {
+    STATE.loc = { lat: lat, lng: lng };
+    if (!marker) {
+      marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+      marker.on('dragend', function () { var p = marker.getLatLng(); setLoc(p.lat, p.lng, '✔ تم تحديث موقع العمل'); });
+    } else marker.setLatLng([lat, lng]);
+    map.setView([lat, lng], 16);
+    var h = $id('req-loc-hint'); h.className = 'hint ok'; h.textContent = msg;
+  }
+  function gpsLocate() {
+    if (!navigator.geolocation) { var h = $id('req-loc-hint'); h.className = 'hint warn'; h.textContent = '⚠️ المتصفح لا يدعم GPS — انقر على الخريطة لتحديد الموقع'; return; }
+    var btn = $id('req-gps'); btn.disabled = true;
+    var h = $id('req-loc-hint'); h.className = 'hint'; h.textContent = '⏳ جاري تحديد موقعك…';
+    navigator.geolocation.getCurrentPosition(function (p) { btn.disabled = false; setLoc(p.coords.latitude, p.coords.longitude, '✔ تم تحديد موقعك عبر GPS'); },
+      function () { btn.disabled = false; h.className = 'hint warn'; h.textContent = '⚠️ تعذّر تحديد موقعك — انقر على الخريطة لتحديد مكان العمل'; },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
+  function openRequest(ref) {
+    var a = STATE.list.filter(function (x) { return x.ref === ref; })[0];
+    if (!a) return;
+    STATE.cur = a; STATE.loc = null;
+    $id('req-title').textContent = '📩 اطلب هذا الحرفي — ' + a.name + ' (' + (CATS[a.category] ? CATS[a.category].ar : a.category) + ')';
+    $id('req-protect').innerHTML = protectHtml(a);
+    $id('req-name').value = ''; $id('req-desc').value = ''; $id('req-photo').value = '';
+    try { $id('req-phone').value = localStorage.getItem('th_cust_phone') || ''; } catch (e) { }
+    try { var n = localStorage.getItem('th_cust_name'); if (n) $id('req-name').value = n; } catch (e) { }
+    var h = $id('req-loc-hint'); h.className = 'hint'; h.textContent = 'اضغط الزر أو انقر على الخريطة لتحديد مكان العمل';
+    $id('req-msg').textContent = '';
+    $id('req-modal').classList.remove('hide');
+    initMap(); if (marker) { map.removeLayer(marker); marker = null; }
+  }
+
+  function submitRequest() {
+    var a = STATE.cur; if (!a) return;
+    var name = $id('req-name').value.trim(), phone = $id('req-phone').value.trim();
+    var desc = $id('req-desc').value.trim();
+    var msg = $id('req-msg');
+    if (name.length < 3) { msg.className = 'msg2 err'; msg.textContent = '❌ اكتب اسمك ولقبك'; return; }
+    if (!normPhone(phone)) { msg.className = 'msg2 err'; msg.textContent = '❌ اكتب رقم هاتف صحيح (05XXXXXXXX)'; return; }
+    if (!STATE.loc) { msg.className = 'msg2 err'; msg.textContent = '❌ حدّد مكان العمل على الخريطة (GPS)'; return; }
+    if (desc.length < 5) { msg.className = 'msg2 err'; msg.textContent = '❌ اكتب وصفاً مفصّلاً للأشغال'; return; }
+    var fd = new FormData();
+    fd.append('ref', a.ref); fd.append('name', name); fd.append('phone', phone);
+    fd.append('description', desc); fd.append('lat', STATE.loc.lat); fd.append('lng', STATE.loc.lng);
+    var photo = $id('req-photo').files[0];
+    var btn = $id('req-submit'); btn.disabled = true;
+    msg.className = 'msg2'; msg.textContent = '⏳ جاري إرسال الطلب…';
+    var go = function (blob) {
+      if (blob) fd.append('art', blob, 'worksite.jpg');
+      fetch(API_BASE + '/api/artisan/request', { method: 'POST', body: fd })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          btn.disabled = false;
+          if (!res.ok) { msg.className = 'msg2 err'; msg.textContent = '❌ ' + (res.d.error || 'تعذّر إرسال الطلب'); return; }
+          try { localStorage.setItem('th_cust_name', name); localStorage.setItem('th_cust_phone', phone); } catch (e) { }
+          $id('req-modal').classList.add('hide');
+          var ok = $id('ok-box'); ok.classList.remove('hide');
+          if (a.tier === 'new') {
+            $id('ok-title').textContent = '⚠️ تم إرسال طلبك — تنبيه هام';
+            $id('ok-msg').innerHTML = 'هذا الحرفي «جديد في المهنة»' + (a.discount_pct ? (' ويقدّم تخفيضاً خاصاً <b>' + a.discount_pct + '%</b>') : '') +
+              '. منصة Theniet Go تخلي مسؤوليتها تماماً عن أي خسارة أو عيب في العمل لدى الحرفيين الجدد بدون خبرة، والاتفاق يتم على مسؤوليتك الشخصية.';
+          } else {
+            $id('ok-title').textContent = '🛡️ تم إرسال طلبك — ضمان الجودة';
+            $id('ok-msg').innerHTML = 'من Theniet Go: اتّفقوا على السعر قبل بداية العمل. إن لم تعجبك الخدمة عند هذا المهني المحترف، قدّم شكوى فوراً قبل انتهاء عمله وقبل أن تعطيه المال، وسيحضر فريق عملائنا لمعاينة الخدمة وتقييمها وفي حال ثبوت خسارة أو ضرر سيتم تعويضك!';
+          }
+          // ⭐ تمكين تقييم الزبون للحرفيّ (بعد الطلب)
+          if (res.d && res.d.id) {
+            STATE.rateReq = res.d.id; STATE.ratePhone = phone;
+            $id('ok-rate').classList.remove('hide');
+            $id('ok-rate-msg').textContent = '';
+          } else { $id('ok-rate').classList.add('hide'); }
+          ok.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        })
+        .catch(function () { btn.disabled = false; msg.className = 'msg2 err'; msg.textContent = '❌ تعذّر الاتصال بالخادم'; });
+    };
+    if (photo) { compressImage(photo, 1280, 0.72).then(go).catch(function () { go(null); }); } else go(null);
+  }
+
+  // 🛡️ تقديم شكوى ضدّ الحرفيّ
+  function openComplaint() {
+    var a = STATE.cur;
+    STATE.cmpRef = a ? a.ref : '';
+    STATE.cmpName = a ? a.name : '';
+    $id('cmp-party').textContent = a ? ('الحرفيّ المشتكى منه: ' + a.name + ' (' + a.ref + ')') : 'حدّد الحرفيّ المشتكى منه';
+    $id('cmp-details').value = ''; $id('cmp-photo').value = ''; $id('cmp-msg').textContent = '';
+    $id('cmp-modal').classList.remove('hide');
+  }
+  function sendComplaint() {
+    var cat = $id('cmp-cat').value, details = $id('cmp-details').value.trim(), msg = $id('cmp-msg');
+    if (details.length < 5) { msg.className = 'msg2 err'; msg.textContent = '❌ اكتب تفاصيل الشكوى'; return; }
+    var name = $id('req-name').value.trim(), phone = $id('req-phone').value.trim();
+    var fd = new FormData();
+    fd.append('party_type', 'artisan'); fd.append('party_ref', STATE.cmpRef || '');
+    fd.append('party_name', STATE.cmpName || 'حرفيّ'); fd.append('category', cat);
+    fd.append('details', details); fd.append('customer_name', name); fd.append('customer_phone', phone);
+    var photo = $id('cmp-photo').files[0];
+    var btn = $id('cmp-send'); btn.disabled = true;
+    msg.className = 'msg2'; msg.textContent = '⏳ جاري الإرسال…';
+    var go = function (blob) {
+      if (blob) fd.append('cmp', blob, 'evidence.jpg');
+      fetch(API_BASE + '/api/complaints', { method: 'POST', body: fd })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          btn.disabled = false;
+          if (!res.ok) { msg.className = 'msg2 err'; msg.textContent = '❌ ' + (res.d.error || 'تعذّر إرسال الشكوى'); return; }
+          msg.className = 'msg2 ok'; msg.textContent = '✅ تم إرسال شكواك بنجاح — سيراجعها المدير العام ويتّخذ الإجراء اللازم لحفظ حقك.';
+        })
+        .catch(function () { btn.disabled = false; msg.className = 'msg2 err'; msg.textContent = '❌ تعذّر الاتصال بالخادم'; });
+    };
+    if (photo) { compressImage(photo, 1280, 0.72).then(go).catch(function () { go(null); }); } else go(null);
+  }
+
+  // ⭐ تقييم الزبون للحرفيّ (👍 ممتازة / 👎 غير مرضية) — تقييم واحد لكل طلب
+  function sendRating(v) {
+    if (!STATE.rateReq || !STATE.ratePhone) { $id('ok-rate-msg').className = 'msg2 err'; $id('ok-rate-msg').textContent = '❌ يجب إرسال طلب أولاً لتتمكّن من التقييم'; return; }
+    var m = $id('ok-rate-msg'); m.className = 'msg2'; m.textContent = '⏳ جاري إرسال التقييم…';
+    fetch(API_BASE + '/api/artisan/rate', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: STATE.rateReq, phone: STATE.ratePhone, value: v })
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok) { m.className = 'msg2 err'; m.textContent = '❌ ' + (res.d.error || 'تعذّر إرسال التقييم'); return; }
+        m.className = 'msg2 ok'; m.textContent = '✅ شكراً! تم تسجيل تقييمك لهذا الحرفيّ.';
+      })
+      .catch(function () { m.className = 'msg2 err'; m.textContent = '❌ تعذّر الاتصال بالخادم'; });
+  }
+
+  // 🚀 التهيئة
+  document.addEventListener('DOMContentLoaded', function () {
+    var cat = (location.search.match(/[?&]cat=([^&]+)/) || [])[1];
+    STATE.cat = cat ? decodeURIComponent(cat) : '';
+    buildCats();
+    if (STATE.cat) Array.prototype.forEach.call($id('cats').children, function (x) { x.classList.toggle('on', x.getAttribute('data-cat') === STATE.cat); });
+    $id('q').addEventListener('input', function () { STATE.q = this.value.trim(); clearTimeout(STATE.t); STATE.t = setTimeout(load, 350); });
+    $id('refresh').onclick = load;
+    $id('req-gps').onclick = gpsLocate;
+    $id('req-submit').onclick = submitRequest;
+    $id('req-cancel').onclick = function () { $id('req-modal').classList.add('hide'); };
+    $id('ok-complaint').onclick = openComplaint;
+    $id('ok-up').onclick = function () { sendRating(1); };
+    $id('ok-dn').onclick = function () { sendRating(-1); };
+    $id('cmp-send').onclick = sendComplaint;
+    $id('cmp-cancel').onclick = function () { $id('cmp-modal').classList.add('hide'); };
+    load();
+  });
+})();
+</script>
+</body>
+</html>
