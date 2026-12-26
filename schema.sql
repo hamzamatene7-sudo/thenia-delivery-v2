@@ -1748,3 +1748,195 @@ INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_link','');
 INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_video_url','');
 INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_video_fid','');
 INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_image_fid','');
+
+-- =====================================================================
+--  📊 33) إحصائيات المنصة الموحّدة (site_analytics) — زوار اليوم + تثبيتات الهواتف
+--  تُسجَّل تلقائياً عبر POST /api/analytics/visit و POST /api/analytics/install
+--  وتُقرأ عبر GET /api/analytics/stats و GET /api/admin/analytics.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS site_analytics (
+  day        TEXT    PRIMARY KEY,                 -- YYYY-MM-DD بتوقيت الجزائر
+  views      INTEGER NOT NULL DEFAULT 0,          -- 👁️ عدد زيارات المنصة لهذا اليوم
+  installs   INTEGER NOT NULL DEFAULT 0,          -- 📲 عدد تثبيتات المنصة على الهواتف لهذا اليوم
+  updated_at INTEGER NOT NULL
+);
+
+-- =====================================================================
+--  💬 34) طلبات تخفيض السعر (التفاوض الذكي) — Price Negotiation Requests
+--  يرسلها الزبون من أي رواق بيع (shop | market | estate | promo) على منتج/سيارة/منزل،
+--  فيراها صاحب المحل/البائع في بوابة /partner.html والإدارة، ويقرّر:
+--  ❌ لا (السعر نهائي) أو ✅ نعم (موافق على التخفيض) مع كتابة المبلغ بالدج.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS price_requests (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind           TEXT    NOT NULL DEFAULT 'shop',   -- shop | market | estate | promo
+  ref_id         INTEGER,                           -- معرّف المنتج/السيارة/المنزل المعروض
+  item_title     TEXT,                              -- اسم المنتج/السيارة/المنزل
+  shop_name      TEXT,                              -- اسم المحل/البائع
+  seller_code    TEXT,                              -- كود البائع (SHP-XXXX / MKT-XXXX) لعرض الطلب لديه
+  list_price     INTEGER NOT NULL DEFAULT 0,        -- السعر المعروض وقت الطلب
+  customer_name  TEXT    NOT NULL,                  -- اسم الزبون
+  customer_phone TEXT    NOT NULL,                  -- رقم هاتف الزبون (يُشتق منه رابط واتساب)
+  status         TEXT    NOT NULL DEFAULT 'pending',-- pending | approved | rejected
+  discount_dzd   INTEGER NOT NULL DEFAULT 0,        -- 💰 قيمة التخفيض التي وافق عليها البائع (دج)
+  new_price      INTEGER NOT NULL DEFAULT 0,        -- 💵 السعر الجديد بعد التخفيض (يُحسب تلقائياً)
+  note           TEXT,                              -- ملاحظة/رد اختياري
+  created_at     INTEGER NOT NULL,
+  decided_at     INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_price_requests_seller ON price_requests(seller_code, status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_price_requests_phone  ON price_requests(customer_phone, id DESC);
+
+-- =====================================================================
+--  💼 35) منظومة التوظيف وعروض العمل وطلبات الشغل — Jobs & Employment
+--   job_offers       : 📢 عروض التوظيف والعمل المتاحة (قطاع الدولة/شركة خاصة/محل تجاري)
+--   job_applications : 📝 طلبات الترشّح على عرض (تصل لصاحب العرض والإدارة)
+--   job_seekers      : 🙋 طلبات العمل «مطلوب عمل» التي ينشرها الباحثون عن شغل
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS job_offers (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref            TEXT    UNIQUE,                    -- مرجع العرض (JOB-XXXX)
+  scope          TEXT    NOT NULL DEFAULT 'commune',-- commune (بلدية ثنية الحد) | wilaya (تيسمسيلت) | national (التراب الوطني)
+  issuer         TEXT    NOT NULL DEFAULT 'private',-- public (قطاع الدولة/مسابقة عمومية) | private (شركة خاصة) | shop (محل تجاري/ورشة)
+  org_name       TEXT,                              -- الجهة/المؤسسة المُعلِنة
+  title          TEXT    NOT NULL,                  -- عنوان المنصب
+  description    TEXT,                              -- الشروط والتفاصيل
+  image_fid      TEXT,                              -- صورة إعلان التوظيف (Telegram file_id)
+  contact        TEXT,                              -- هاتف/جهة الاتصال (اختياري)
+  publisher_code TEXT,                              -- كود الناشر المعتمد (إن نُشر بكود أخبار) — يُنشر تلقائياً
+  status         TEXT    NOT NULL DEFAULT 'pending',-- pending | published | hidden | rejected
+  created_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_job_offers_status ON job_offers(status, id DESC);
+
+CREATE TABLE IF NOT EXISTS job_applications (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_id      INTEGER NOT NULL,                     -- job_offers.id
+  full_name   TEXT    NOT NULL,                     -- الاسم واللقب
+  phone       TEXT    NOT NULL,                     -- رقم الهاتف
+  education   TEXT,                                 -- المستوى الدراسي
+  experience  TEXT,                                 -- سنوات/نوع الخبرة
+  note        TEXT,
+  status      TEXT    NOT NULL DEFAULT 'new',       -- new | seen | accepted | rejected
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_job_applications ON job_applications(job_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS job_seekers (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  full_name   TEXT    NOT NULL,                     -- الاسم واللقب
+  phone       TEXT    NOT NULL,                     -- رقم الهاتف (محمي ومخفي افتراضياً)
+  education   TEXT,                                 -- المستوى الدراسي
+  skill       TEXT,                                 -- الخبرة / الحرفة المطلوبة
+  note        TEXT,
+  job_type    TEXT    NOT NULL DEFAULT 'other',     -- 🧰 نوع العمل المطلوب: barber|cook|cleaner|seller|worker|other
+  hide_phone  INTEGER NOT NULL DEFAULT 1,           -- 🔒 إخفاء رقم الهاتف (التواصل عبر المحادثة الآمنة) — مفعّل افتراضياً
+  cert_fid    TEXT,                                 -- 📎 صورة الشهادة (Telegram file_id) — اختياري
+  active      INTEGER NOT NULL DEFAULT 1,           -- 1 = ظاهر لأصحاب المحلات والشركات
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_job_seekers ON job_seekers(active, id DESC);
+
+-- 💬 36) المحادثة الداخلية الآمنة داخل التطبيق (In-App Private Chat)
+--   بين صاحب محل/عمل والباحث عن عمل (أو صاحب عرض)، دون إظهار أرقام الهواتف للعموم.
+--   thread : مفتاح الخيط الموحّد (ctxTag:S<id>|O<id> + رقمي الطرفين مرتّبين) · يُشتق تلقائياً.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS job_messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  thread     TEXT    NOT NULL,                      -- مفتاح المحادثة الموحّد بين الطرفين
+  ctx_tag    TEXT,                                  -- سياق المحادثة: S<seekerId> (باحث) أو O<offerId> (عرض)
+  subject    TEXT,                                  -- عنوان المحادثة المعروض (اسم الباحث/عنوان العرض)
+  seeker_id  INTEGER,                               -- job_seekers.id (إن كانت المحادثة حول باحث عن عمل)
+  offer_id   INTEGER,                               -- job_offers.id (إن كانت المحادثة حول عرض توظيف)
+  from_phone TEXT    NOT NULL,                      -- رقم المُرسِل
+  from_name  TEXT,                                  -- اسم المُرسِل
+  to_phone   TEXT,                                  -- رقم المستهدف (محمي — لا يُعرض للعموم)
+  to_code    TEXT,                                  -- كود صاحب العرض/المحل (إن وُجد)
+  body       TEXT    NOT NULL,                      -- نصّ الرسالة
+  is_read    INTEGER NOT NULL DEFAULT 0,            -- هل قرأها المستهدف؟
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_job_messages_thread ON job_messages(thread, id DESC);
+CREATE INDEX IF NOT EXISTS idx_job_messages_to     ON job_messages(to_phone, is_read, id DESC);
+CREATE INDEX IF NOT EXISTS idx_job_messages_from   ON job_messages(from_phone, id DESC);
+
+-- =====================================================================
+--  🏛️ 37) عروض التوظيف والمسابقات الرسمية في الجزائر (كاش D1 — ANEM/Wassit · DGFP · مسابقات)
+--   يجلبها worker.js تلقائياً (GET /api/jobs/official) ويتجدّد دورياً مع رابط التسجيل الرسمي.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS job_official (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  source     TEXT    NOT NULL,                      -- anem | dgfp | concours
+  source_ar  TEXT,                                  -- اسم الجهة الرسمية المعروض
+  title      TEXT    NOT NULL,                      -- عنوان العرض/المسابقة
+  org        TEXT,                                  -- الجهة المُعلِنة
+  info       TEXT,                                  -- تفاصيل مختصرة (اختياري)
+  url        TEXT    NOT NULL,                      -- 🔗 رابط التسجيل/التفاصيل الرسمي
+  deadline   TEXT,                                  -- آخر أجل للترشّح (إن توفّر)
+  fetched_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_job_official_source ON job_official(source, id DESC);
+
+-- =====================================================================
+--  👥 38) منظومة تواصل الزبائن (حساب شخصي + أصدقاء + محادثة خاصة + حظر وبلاغات)
+--   الهوية = رقم الهاتف (phone) كما في باقي المنصة — والرقم محميّ ولا يُعرض للغرباء.
+-- =====================================================================
+-- 👤 الحساب الشخصي للزبون (صورة شخصية + اسم ظاهر + نبضة حضور أونلاين)
+CREATE TABLE IF NOT EXISTS user_profiles (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone        TEXT    NOT NULL UNIQUE,            -- معرّف الحساب (رقم الهاتف — محميّ لا يُعرض للغرباء)
+  display_name TEXT,                               -- الاسم الظاهر
+  avatar_fid   TEXT,                               -- 🖼️ الصورة الشخصية (Telegram file_id)
+  bio          TEXT,                               -- نبذة مختصرة (اختياري)
+  last_seen    INTEGER NOT NULL DEFAULT 0,         -- 🟢 نبضة الحضور (يُحدّثها POST /api/users/ping كل 30 ثانية)
+  is_blocked   INTEGER NOT NULL DEFAULT 0,         -- ⛔ حظر نهائي من المنصة بقرار المدير العام
+  blocked_reason TEXT,
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_user_profiles_seen ON user_profiles(last_seen DESC);
+
+-- ➕👥 طلبات الإضافة والحظر (status: pending | accepted | rejected | blocked)
+--   يُسجَّل الحظر كصفّ status='blocked' بحيث يكون from_phone = الحاظر و to_phone = المحظور.
+CREATE TABLE IF NOT EXISTS friend_requests (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_phone  TEXT    NOT NULL,                    -- المُرسِل (أو الحاظر عند status='blocked')
+  to_phone    TEXT    NOT NULL,                    -- المستقبِل (أو المحظور عند status='blocked')
+  status      TEXT    NOT NULL DEFAULT 'pending',  -- pending | accepted | rejected | blocked
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL,
+  UNIQUE(from_phone, to_phone)
+);
+CREATE INDEX IF NOT EXISTS idx_friend_requests_to   ON friend_requests(to_phone, status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_friend_requests_from ON friend_requests(from_phone, status, id DESC);
+
+-- 💬 المحادثة الخاصة بين الأصدقاء المقبولين (thread = F:min~max متماثل بين الطرفين)
+CREATE TABLE IF NOT EXISTS friend_messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  thread     TEXT    NOT NULL,                     -- مفتاح الخيط الموحّد بين الطرفين
+  from_phone TEXT    NOT NULL,                     -- رقم المُرسِل
+  from_name  TEXT,                                 -- اسم المُرسِل الظاهر
+  to_phone   TEXT    NOT NULL,                     -- رقم المستهدف (محميّ — لا يُعرض للعموم)
+  body       TEXT    NOT NULL,                     -- نصّ الرسالة
+  is_read    INTEGER NOT NULL DEFAULT 0,           -- هل قرأها المستهدف؟
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_friend_messages_thread ON friend_messages(thread, id DESC);
+CREATE INDEX IF NOT EXISTS idx_friend_messages_to     ON friend_messages(to_phone, is_read, id DESC);
+CREATE INDEX IF NOT EXISTS idx_friend_messages_from   ON friend_messages(from_phone, id DESC);
+
+-- 🛡️ شكاوى وبلاغات المستخدمين ضد مستخدمين آخرين (تُعرض في لوحة المدير العام)
+CREATE TABLE IF NOT EXISTS user_reports (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  reporter_phone TEXT,                             -- رقم المُشتكي
+  reporter_name  TEXT,                             -- اسم المُشتكي
+  reported_phone TEXT    NOT NULL,                 -- رقم المُشتكى منه (المُبلَّغ عنه)
+  reported_name  TEXT,                             -- اسم المُشتكى منه
+  reason         TEXT    NOT NULL,                 -- سبب الشكوى (إزعاج · كلام غير لائق · احتيال…)
+  context        TEXT,                             -- سياق البلاغ (آخر رسالة/نوع الواجهة)
+  status         TEXT    NOT NULL DEFAULT 'pending',-- pending | handled | dismissed
+  admin_note     TEXT,                             -- ملاحظة المدير العام
+  created_at     INTEGER NOT NULL,
+  decided_at     INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_user_reports_status ON user_reports(status, id DESC);

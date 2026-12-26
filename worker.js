@@ -4369,6 +4369,13 @@ async function flags(env) {
   SCHEMA_FLAGS.storyProd = await colOk(env, 'shop_stories', 'product_id');        // 🛍️ منتج مرتبط بالستوري
   SCHEMA_FLAGS.storyMod = await colOk(env, 'shop_stories', 'deleted_reason');     // 🗑️ حقول الرقابة الإدارية
   SCHEMA_FLAGS.partnerNotif = await tableOk(env, 'partner_notifications');        // 🔔 إشعارات صاحب المحل
+  SCHEMA_FLAGS.jobSeekCols = await colOk(env, 'job_seekers', 'job_type');         // 🧰 نوع العمل + الخصوصية + الشهادة
+  SCHEMA_FLAGS.jobMsgs = await tableOk(env, 'job_messages');                      // 💬 المحادثة الداخلية الآمنة
+  SCHEMA_FLAGS.jobOfficial = await tableOk(env, 'job_official');                  // 🏛️ كاش عروض التوظيف الرسمية
+  SCHEMA_FLAGS.userProfiles = await tableOk(env, 'user_profiles');               // 👤 الحساب الشخصي (صورة + اسم + حضور)
+  SCHEMA_FLAGS.friendReqs = await tableOk(env, 'friend_requests');               // ➕👥 طلبات الإضافة والحظر
+  SCHEMA_FLAGS.friendMsgs = await tableOk(env, 'friend_messages');               // 💬 المحادثة الخاصة بين الأصدقاء
+  SCHEMA_FLAGS.userReports = await tableOk(env, 'user_reports');                 // 🛡️ شكاوى وبلاغات المستخدمين
   SCHEMA_FLAGS.loaded = true;
   return SCHEMA_FLAGS;
 }
@@ -6098,6 +6105,9 @@ async function adminRoutes(req, env, url, path) {
   // ---- 🛡️ شكاوى الزبائن والرقابة (عرض/تحقيق · 🚫 تجميد المخالف · 📞 متابعة الزبون)
   if (path === '/api/admin/complaints' && method === 'GET') return adminComplaints(env);
   if (path === '/api/admin/complaints/action' && method === 'POST') return adminComplaintAction(req, env);
+  // ---- 🛡️ شكاوى وبلاغات المستخدمين (منظومة تواصل الزبائن) — عرض + ⛔ حظر الحساب المخالف نهائياً
+  if (path === '/api/admin/reports' && method === 'GET') return adminUserReports(env);
+  if (path === '/api/admin/reports/action' && method === 'POST') return adminUserReportAction(req, env);
   // ---- 💼 محفظة التجار C.Go (شحن/تعديل + كشف الحركات)
   if (path === '/api/admin/cgo' && method === 'GET') return adminCgoList(env);
   if (path === '/api/admin/cgo/adjust' && method === 'POST') return adminCgoAdjust(req, env);
@@ -6108,6 +6118,11 @@ async function adminRoutes(req, env, url, path) {
   if (path === '/api/admin/views' && method === 'GET') return adminViews(env);
   // ---- 📊 إحصائيات المنصة الموحّدة (زوار اليوم + الإجمالي + تثبيتات الهواتف)
   if (path === '/api/admin/analytics' && method === 'GET') return adminAnalytics(env);
+  // ---- 💬 طلبات التخفيض (التفاوض الذكي) — مراقبة المدير العام
+  if (path === '/api/admin/price-requests' && method === 'GET') return adminPriceRequests(env);
+  // ---- 💼 التوظيف وعروض العمل وطلبات الشغل — إشراف المدير العام
+  if (path === '/api/admin/jobs' && method === 'GET') return adminJobs(env);
+  if (path === '/api/admin/jobs/moderate' && method === 'POST') return adminJobModerate(req, env);
   // ---- 📰 أخبار ثنية الحد وإعلانات الوفيات (النشر بالكود الخاص + الإشراف)
   if (path === '/api/admin/news' && method === 'GET') return adminNews(env);
   if (path === '/api/admin/news/publisher' && method === 'POST') return adminNewsPublisher(req, env);
@@ -9309,6 +9324,49 @@ async function adminComplaintAction(req, env) {
   throw bad('إجراء غير معروف');
 }
 
+// 🛡️ لوحة المدير: كل شكاوى/بلاغات المستخدمين الواردة (الأحدث والمعلّقة أولاً)
+async function adminUserReports(env) {
+  const rows = (await env.DB.prepare(
+    "SELECT * FROM user_reports ORDER BY (status='pending') DESC, id DESC LIMIT 400").all()).results || [];
+  const counts = {}; for (const r of rows) counts[r.status] = (counts[r.status] || 0) + 1;
+  return json({ ok: true, reports: rows, counts });
+}
+
+// ⛔ المدير: حظر الحساب المخالف نهائياً من المنصة · ✅ تسوية البلاغ · ❌ رفضه
+async function adminUserReportAction(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id);
+  if (!id) throw bad('حدّد البلاغ');
+  const r = await env.DB.prepare('SELECT * FROM user_reports WHERE id=?').bind(id).first();
+  if (!r) throw bad('البلاغ غير موجود', 404);
+  const action = String(b.action || '').trim();
+  const note = String(b.note || '').trim().slice(0, 300) || null;
+  const ts = now();
+  // ⛔ حظر الحساب المخالف نهائياً من المنصة كلها + إغلاق كل طلباته وصداقاته
+  if (action === 'block_user') {
+    const phone = normPhone(r.reported_phone);
+    if (!phone) throw bad('رقم المخالف غير صالح');
+    const reason = String(b.reason || '').trim().slice(0, 300) || ('بلاغ مستخدم: ' + String(r.reason || '').slice(0, 200));
+    await env.DB.prepare(
+      `INSERT INTO blocked_users(phone,reason,section,ref,active,created_at,updated_at) VALUES(?,?,?,?,1,?,?)
+       ON CONFLICT(phone) DO UPDATE SET reason=excluded.reason, section=excluded.section, ref=excluded.ref, active=1, updated_at=excluded.updated_at`
+    ).bind(phone, reason, 'users', 'REP-' + r.id, ts, ts).run();
+    try { await env.DB.prepare('UPDATE user_profiles SET is_blocked=1, blocked_reason=?, updated_at=? WHERE phone=?').bind(reason, ts, phone).run(); } catch { }
+    await env.DB.prepare("UPDATE user_reports SET status='resolved', admin_note=?, decided_at=? WHERE id=?").bind(note || reason, ts, id).run();
+    await botSend(env, 'admin', `⛔ <b>تمّ حظر حساب مخالف نهائياً من المنصة</b>\n🎯 ${esc(r.reported_name || 'مستخدم')} — ${intl(phone)}\n📝 السبب: ${esc(reason)}`).catch(() => { });
+    return json({ ok: true, status: 'resolved', blocked: true, phone });
+  }
+  if (action === 'resolve' || action === 'handle') {
+    await env.DB.prepare("UPDATE user_reports SET status='resolved', admin_note=?, decided_at=? WHERE id=?").bind(note, ts, id).run();
+    return json({ ok: true, status: 'resolved' });
+  }
+  if (action === 'reject' || action === 'dismiss') {
+    await env.DB.prepare("UPDATE user_reports SET status='rejected', admin_note=?, decided_at=? WHERE id=?").bind(note, ts, id).run();
+    return json({ ok: true, status: 'rejected' });
+  }
+  throw bad('إجراء غير معروف');
+}
+
 // =====================================================================
 //  💼 محفظة التجار التجارية المغلقة «رصيد C.Go» (CGO-XXXX) — منفصلة تماماً عن «رصيد Go»
 //     تُستخدم حصراً لـ: اشتراكات المحل · ترقية الإعلانات VIP/Promo · رسوم النشر.
@@ -9827,6 +9885,769 @@ async function adminNewsComment(req, env) {
   throw bad('إجراء غير معروف');
 }
 
+// =====================================================================
+//  💬 نظام طلب تخفيض في السعر (التفاوض الذكي) — الزبون يطلب خصماً والبائع يقرّر
+// =====================================================================
+const PRICE_KIND_AR = { shop: '🏪 محل', market: '🛍️ منشور سوق', estate: '🏠 عقار', promo: '🔥 عرض خاص' };
+
+// 👑 نص التهنئة الرسمي باسم منصة Theniet Go (رسالة واتساب/SMS جاهزة للزبون)
+function priceApprovalText(shopName, discount, itemTitle, newPrice) {
+  return '👑 منصة Theniet Go تُبشّرك! لقد وافق صاحب المحل/البائع ' + (shopName || '') +
+    ' على طلبك وخفّض لك مبلغ ' + Math.round(discount) + ' دج في ' + (itemTitle || 'المنتج') +
+    ' ليصبح السعر الجديد ' + Math.round(newPrice) + ' دج. تفضّل بإتمام طلبك الآن عبر المنصة!';
+}
+
+// 💬 الزبون يطلب تخفيضاً على منتج/سيارة/منزل ويُرسَل الطلب لصاحب المحل أو البائع
+async function priceRequestCreate(req, env) {
+  if (!(await limit(env, 'prc:' + ipOf(req), 15, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.customer_phone);
+  if (!phone) throw bad('اكتب رقم هاتفك حتى يصل الطلب للبائع');
+  await blockGuard(env, phone);
+  const name = String(b.customer_name || '').trim().slice(0, 60) || 'زبون';
+  const kind = PRICE_KIND_AR[b.kind] ? b.kind : 'shop';
+  const itemTitle = String(b.item_title || '').trim().slice(0, 120) || 'منتج معروض';
+  const shopName = String(b.shop_name || '').trim().slice(0, 120) || null;
+  const sellerCode = String(b.seller_code || '').trim().toUpperCase() || null;
+  const listPrice = Math.max(0, Math.floor(num(b.list_price, 0)));
+  const refId = String(b.ref_id || '').trim().slice(0, 40) || null;
+  const note = String(b.note || '').trim().slice(0, 200) || null;
+  const t = now();
+  const r = await env.DB.prepare(
+    `INSERT INTO price_requests(kind,ref_id,item_title,shop_name,seller_code,list_price,customer_name,customer_phone,status,note,created_at)
+     VALUES(?,?,?,?,?,?,?,?,'pending',?,?)`)
+    .bind(kind, refId, itemTitle, shopName, sellerCode, listPrice, name, phone, note, t).run().catch(() => null);
+  if (!r) throw bad('المنظومة غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const id = r.meta.last_row_id;
+  // 🔔 تنبيه فوري لصاحب المحل/البائع داخل حسابه (جرس بوابة التاجر partner.html)
+  if (sellerCode) {
+    try {
+      await env.DB.prepare('INSERT INTO partner_notifications(seller_code,kind,title,body,ref_id,is_read,created_at) VALUES(?,?,?,?,?,0,?)')
+        .bind(sellerCode, 'price_request', '💬 طلب تخفيض في السعر',
+          `${name} يطلب تخفيضاً في «${itemTitle}» (السعر الحالي ${money(listPrice)}). رقمه: ${phone}`, String(id), t).run();
+    } catch { }
+  }
+  try {
+    await botSend(env, 'admin', `💬 <b>طلب تخفيض جديد #${id}</b>\n${PRICE_KIND_AR[kind]}\n🏷 ${esc(itemTitle)}\n🏪 ${esc(shopName || '—')}${sellerCode ? ' (' + esc(sellerCode) + ')' : ''}\n💰 السعر الحالي: ${money(listPrice)}\n👤 ${esc(name)} — ${intl(phone)}`);
+  } catch { }
+  return json({ ok: true, id, status: 'pending' }, 201);
+}
+
+// 📋 قائمة طلبات التخفيض لصاحب المحل/البائع (تُغذّي بطاقة التفاوض في partner.html)
+async function priceRequestsForSeller(req, env) {
+  if (!(await limit(env, 'prl:' + ipOf(req), 120, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const items = await safeAll(env,
+    `SELECT id,kind,ref_id,item_title,shop_name,list_price,customer_name,customer_phone,status,discount_dzd,new_price,note,created_at,decided_at
+       FROM price_requests WHERE seller_code=? ORDER BY (status='pending') DESC, id DESC LIMIT 200`, s.code);
+  return json({ ok: true, pending: items.filter(x => x.status === 'pending').length, requests: items });
+}
+
+// ❌ لا (السعر نهائي) أو ✅ نعم (موافق على التخفيض ➔ يكتب مبلغ الخصم ويُحسب السعر الجديد تلقائياً)
+async function priceRequestDecide(req, env) {
+  if (!(await limit(env, 'prd:' + ipOf(req), 120, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const id = Number(b.id);
+  if (!id) throw bad('حدّد الطلب');
+  const r = await env.DB.prepare('SELECT * FROM price_requests WHERE id=? AND seller_code=?').bind(id, s.code).first();
+  if (!r) throw bad('الطلب غير موجود', 404);
+  if (r.status !== 'pending') throw bad('تمت معالجة هذا الطلب مسبقاً', 409);
+  const t = now();
+  if (b.action === 'approve') {
+    const discount = Math.max(0, Math.floor(num(b.discount_dzd, 0)));
+    if (discount <= 0) throw bad('اكتب قيمة التخفيض بالدج');
+    if (r.list_price > 0 && discount >= r.list_price) throw bad('قيمة التخفيض يجب أن تكون أقل من السعر الحالي');
+    const newPrice = Math.max(0, (r.list_price || 0) - discount);
+    await env.DB.prepare('UPDATE price_requests SET status=?, discount_dzd=?, new_price=?, decided_at=? WHERE id=?')
+      .bind('approved', discount, newPrice, t, id).run();
+    // 🔔 إشعار فوري لجرس الزبون (🔔) بالمبلغ الجديد المخفّض
+    await pushCustomer(env, r.customer_phone, 'price', '🔥 تخفيض مقبول على طلبك',
+      `🎉 وافق البائع على طلبك! خفّض لك ${money(discount)} في «${r.item_title}» — السعر الجديد ${money(newPrice)}.`,
+      '/shops#' + (r.ref_id || ''), id);
+    const waText = priceApprovalText(r.shop_name || s.name, discount, r.item_title, newPrice);
+    const ph = normPhone(r.customer_phone);
+    return json({ ok: true, status: 'approved', discount_dzd: discount, new_price: newPrice,
+      customer_phone: r.customer_phone, customer_name: r.customer_name,
+      wa_link: ph ? waLink(ph, waText) : null, sms_text: waText, message: waText });
+  }
+  await env.DB.prepare('UPDATE price_requests SET status=?, new_price=?, decided_at=? WHERE id=?')
+    .bind('rejected', r.list_price, t, id).run();
+  await pushCustomer(env, r.customer_phone, 'price', '💬 ردّ البائع على طلبك',
+    `نعتذر، السعر الحالي «${money(r.list_price)}» نهائي على «${r.item_title}». شكراً لتفهّمك.`,
+    '/shops#' + (r.ref_id || ''), id);
+  return json({ ok: true, status: 'rejected' });
+}
+
+// 🔎 الزبون يتحقّق من حالة طلبه (لمتابعة الإشعار الداخلي)
+async function priceRequestStatus(req, env, url) {
+  const id = Number(url.searchParams.get('id'));
+  const phone = normPhone(url.searchParams.get('phone'));
+  if (!id || !phone) throw bad('حدّد الطلب');
+  const r = await safeFirst(env,
+    'SELECT id,status,item_title,list_price,discount_dzd,new_price,shop_name,created_at,decided_at FROM price_requests WHERE id=? AND customer_phone=?', id, phone);
+  if (!r) throw bad('الطلب غير موجود', 404);
+  return json({ ok: true, request: r });
+}
+
+// 📋 لوحة المدير: كل طلبات التخفيض (مراقبة)
+async function adminPriceRequests(env) {
+  const rows = await safeAll(env, "SELECT * FROM price_requests ORDER BY (status='pending') DESC, id DESC LIMIT 300");
+  return json({ ok: true, requests: rows });
+}
+
+// =====================================================================
+//  💼 التوظيف وعروض العمل وطلبات الشغل — رواق مجتمعي في ثنية الحد
+// =====================================================================
+const JOB_SCOPES = { commune: '🏘️ بلدية ثنية الحد', wilaya: '🗺️ ولاية تيسمسيلت', national: '🇩🇿 عبر التراب الوطني' };
+const JOB_ISSUERS = { public: '🏛️ قطاع الدولة / مسابقة عمومية', private: '🏢 شركة خاصة', shop: '🏪 محل تجاري / ورشة' };
+// 🙋 أنواع المهن/الأعمال المطلوبة في طلبات العمل «مطلوب عمل» (قائمة واضحة للباحثين عن شغل)
+const JOB_TYPES = {
+  barber: '✂️ حلاق / حلاقة',
+  cook: '👨‍🍳 طباخ / طباخة (مطاعم وحلويات)',
+  cleaner: '🧹 تنظيف بيوت (للعائلات)',
+  seller: '🛍️ بائع / بائعة في محل',
+  worker: '🛠️ عامل / بدون مهنة محددة',
+  other: 'أخرى'
+};
+const JOB_REF = id => 'JOB-' + (1000 + id);
+
+// ✅ التحقّق من هوية الناشر: كود أخبار NWS-XXXX (المكلفون بنشر الأخبار والوفيات) أو كود محل/شركة/بائع معتمد
+async function jobPublisherAuth(env, code) {
+  const c = String(code || '').trim().toUpperCase();
+  if (!c) return null;
+  if (NEWS_CODE.test(c)) {
+    const p = await safeFirst(env, 'SELECT code,name FROM news_publishers WHERE code=? AND active=1', c);
+    if (p) return { code: c, name: p.name || 'ناشر الأخبار', kind: 'news' };
+  }
+  const s = await sellerResolve(env, c);
+  if (s && s.active && !s.frozen) return { code: s.code, name: s.name || 'معلن', kind: 'seller' };
+  return null;
+}
+
+// 📢 القائمة العامة: عروض التوظيف المنشورة + طلبات العمل «مطلوب عمل»
+async function jobsPublic(req, env, url) {
+  const f = await flags(env);
+  const offers = await safeAll(env,
+    `SELECT id,ref,scope,issuer,org_name,title,description,image_fid,contact,created_at
+       FROM job_offers WHERE status='published' ORDER BY id DESC LIMIT 120`);
+  // 🙋 الباحثون عن عمل — قراءة تدريجية آمنة (تعمل مع وبدون أعمدة الميزات الجديدة)
+  const seekCols = f.jobSeekCols
+    ? 'id,full_name,phone,education,skill,note,job_type,hide_phone,cert_fid,created_at'
+    : 'id,full_name,phone,education,skill,note,created_at';
+  const seekers = await safeAll(env, `SELECT ${seekCols} FROM job_seekers WHERE active=1 ORDER BY id DESC LIMIT 120`);
+  return json({ ok: true, scopes: JOB_SCOPES, issuers: JOB_ISSUERS, job_types: JOB_TYPES,
+    offers: offers.map(o => ({
+      id: o.id, ref: o.ref, scope: o.scope, scope_ar: JOB_SCOPES[o.scope] || o.scope,
+      issuer: o.issuer, issuer_ar: JOB_ISSUERS[o.issuer] || o.issuer, org_name: o.org_name, title: o.title,
+      description: o.description, has_image: !!o.image_fid, image_fid: o.image_fid || null, contact: o.contact, created_at: o.created_at
+    })),
+    seekers: seekers.map(s => ({
+      id: s.id, name: s.full_name, education: s.education, skill: s.skill, note: s.note,
+      job_type: s.job_type || null, job_type_ar: JOB_TYPES[s.job_type] || null,
+      cert_fid: s.cert_fid || null,
+      hide_phone: s.hide_phone ? 1 : 0,
+      phone: s.hide_phone ? null : s.phone,   // 🔒 الرقم محمي ومخفي افتراضياً
+      created_at: s.created_at
+    }))
+  });
+}
+
+// 📢 نشر عرض توظيف (ينشره المكلفون بالأخبار/الإدارة أو أصحاب المحلات والشركات)
+async function jobOfferCreate(req, env) {
+  if (!(await limit(env, 'jof:' + ipOf(req), 12, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, file = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'img' || k === 'image') && v && v.size) file = v;
+    }
+  } else b = await req.json().catch(() => ({}));
+  const pub = await jobPublisherAuth(env, b.code);
+  if (!pub) throw bad('كود النشر غير معتمد — أدخل كود الناشر (NWS-XXXX) أو كود محل/شركة معتمد', 403);
+  const scope = JOB_SCOPES[b.scope] ? b.scope : 'commune';
+  const issuer = JOB_ISSUERS[b.issuer] ? b.issuer : 'shop';
+  const orgName = String(b.org_name || '').trim().slice(0, 120) || pub.name;
+  const title = String(b.title || '').trim().slice(0, 120);
+  if (title.length < 3) throw bad('اكتب عنوان المنصب (الوظيفة المطلوبة)');
+  const description = String(b.description || '').trim().slice(0, 2000) || null;
+  const contact = String(b.contact || '').trim().slice(0, 120) || null;
+  const image_fid = file ? await uploadToTg(env, file, 'job.jpg') : null;
+  const r = await env.DB.prepare(
+    `INSERT INTO job_offers(ref,scope,issuer,org_name,title,description,image_fid,contact,publisher_code,status,created_at)
+     VALUES(?,?,?,?,?,?,?,?,?,'published',?)`)
+    .bind('TMP-' + randHex(6), scope, issuer, orgName, title, description, image_fid, contact, pub.code, now()).run();
+  const id = r.meta.last_row_id, ref = JOB_REF(id);
+  await env.DB.prepare('UPDATE job_offers SET ref=? WHERE id=?').bind(ref, id).run();
+  try { await botSend(env, 'admin', `💼 <b>عرض توظيف جديد ${esc(ref)}</b>\n${JOB_ISSUERS[issuer]}\n${esc(orgName)}\n🏷 ${esc(title)}\n📍 ${JOB_SCOPES[scope]}`); } catch { }
+  return json({ ok: true, ref, id }, 201);
+}
+
+// 📝 التقديم على عرض توظيف (تصل ملفات المتقدمين لصاحب العرض والإدارة)
+async function jobApply(req, env) {
+  if (!(await limit(env, 'jap:' + ipOf(req), 15, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const jobId = Number(b.job_id);
+  if (!jobId) throw bad('حدّد العرض');
+  const job = await safeFirst(env, "SELECT id,ref,title,org_name,publisher_code FROM job_offers WHERE id=? AND status='published'", jobId);
+  if (!job) throw bad('هذا العرض غير متوفر', 404);
+  const fullName = String(b.full_name || '').trim().slice(0, 80);
+  const phone = normPhone(b.phone);
+  if (fullName.length < 2) throw bad('اكتب الاسم واللقب');
+  if (!phone) throw bad('اكتب رقم هاتفك');
+  await blockGuard(env, phone);
+  const education = String(b.education || '').trim().slice(0, 120) || null;
+  const experience = String(b.experience || '').trim().slice(0, 200) || null;
+  const note = String(b.note || '').trim().slice(0, 500) || null;
+  await env.DB.prepare("INSERT INTO job_applications(job_id,full_name,phone,education,experience,note,status,created_at) VALUES(?,?,?,?,?,?,'new',?)")
+    .bind(jobId, fullName, phone, education, experience, note, now()).run();
+  if (job.publisher_code) {
+    try {
+      await env.DB.prepare('INSERT INTO partner_notifications(seller_code,kind,title,body,ref_id,is_read,created_at) VALUES(?,?,?,?,?,0,?)')
+        .bind(job.publisher_code, 'job_apply', '📝 طلب ترشّح جديد على عرضك',
+          `${fullName} — ${education || 'المستوى غير محدّد'} — خبرة: ${experience || 'بدون'} — ${phone} (عرض: ${job.title})`, String(jobId), now()).run();
+    } catch { }
+  }
+  try { await botSend(env, 'admin', `📝 <b>ترشّح جديد — ${esc(job.ref || ('JOB-' + jobId))}</b>\n${esc(job.org_name || '')}\n🏷 ${esc(job.title)}\n👤 ${esc(fullName)} — ${intl(phone)}\n🎓 ${esc(education || '—')}\n💼 ${esc(experience || '—')}`); } catch { }
+  return json({ ok: true }, 201);
+}
+
+// 🙋 نشر طلب عمل «مطلوب عمل» من باحث عن شغل (يراه أصحاب المحلات والشركات) — يدعم صورة الشهادة
+async function jobSeekerCreate(req, env) {
+  if (!(await limit(env, 'jsk:' + ipOf(req), 15, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, file = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'cert' || k === 'img' || k === 'image') && v && v.size) file = v;
+    }
+  } else b = await req.json().catch(() => ({}));
+  const fullName = String(b.full_name || '').trim().slice(0, 80);
+  const phone = normPhone(b.phone);
+  if (fullName.length < 2) throw bad('اكتب الاسم واللقب');
+  if (!phone) throw bad('اكتب رقم هاتفك');
+  await blockGuard(env, phone);
+  const jobType = JOB_TYPES[b.job_type] ? b.job_type : 'other';
+  const education = String(b.education || '').trim().slice(0, 120) || null;
+  const skill = String(b.skill || b.experience || '').trim().slice(0, 160) || null;
+  const note = String(b.note || '').trim().slice(0, 500) || null;
+  // 🔒 الخصوصية الإلزامية الافتراضية: إخفاء رقم الهاتف مفعّل ما لم يُطلَب خلاف ذلك صراحةً
+  const hideRaw = String(b.hide_phone == null ? '' : b.hide_phone).trim();
+  const hidePhone = (hideRaw === '' || /^(1|true|on|yes|hide)$/i.test(hideRaw)) ? 1 : 0;
+  const cert_fid = file ? await uploadToTg(env, file, 'job-cert.jpg') : null;
+  const f = await flags(env);
+  let ins;
+  if (f.jobSeekCols) {
+    ins = await env.DB.prepare('INSERT INTO job_seekers(full_name,phone,education,skill,note,job_type,hide_phone,cert_fid,active,created_at) VALUES(?,?,?,?,?,?,?,?,1,?)')
+      .bind(fullName, phone, education, skill, note, jobType, hidePhone, cert_fid, now()).run();
+  } else {
+    ins = await env.DB.prepare('INSERT INTO job_seekers(full_name,phone,education,skill,note,active,created_at) VALUES(?,?,?,?,?,1,?)')
+      .bind(fullName, phone, education, skill, note, now()).run();
+  }
+  const sid = ins.meta.last_row_id;
+  try { await botSend(env, 'admin', `🙋 <b>طلب عمل جديد (مطلوب عمل)</b>\n👤 ${esc(fullName)} — ${intl(phone)}\n🧰 ${esc(JOB_TYPES[jobType] || '—')}\n🎓 ${esc(education || '—')}\n🛠 ${esc(skill || '—')}${cert_fid ? '\n📎 شهادة مرفقة' : ''}${hidePhone ? '\n🔒 الرقم مخفي (المراسلة عبر المحادثة الآمنة داخل التطبيق)' : ''}`); } catch { }
+  return json({ ok: true, id: sid, hide_phone: hidePhone }, 201);
+}
+
+// 🖼️ خدمة صورة إعلان التوظيف (من مخزن تيليغرام)
+async function jobPhoto(req, env, url) {
+  if (!(await limit(env, 'jph:' + ipOf(req), 300, 300))) throw bad('محاولات كثيرة', 429);
+  const fid = String(url.searchParams.get('fid') || '');
+  if (!fid) throw bad('لا توجد صورة', 404);
+  const f = await tg(env, 'getFile', { file_id: fid });
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+  if (!r.ok) throw bad('تعذر جلب الصورة', 502);
+  return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(f.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=86400', ...CORS } });
+}
+
+// 💼 لوحة المدير: التوظيف (العروض + الترشّحات + طلبات العمل) مع الإشراف
+async function adminJobs(env) {
+  const offers = await safeAll(env, 'SELECT * FROM job_offers ORDER BY id DESC LIMIT 300');
+  const applications = await safeAll(env, 'SELECT * FROM job_applications ORDER BY id DESC LIMIT 300');
+  const seekers = await safeAll(env, 'SELECT * FROM job_seekers ORDER BY id DESC LIMIT 300');
+  return json({ ok: true, offers, applications, seekers, scopes: JOB_SCOPES, issuers: JOB_ISSUERS });
+}
+async function adminJobModerate(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id);
+  const status = ['published', 'hidden', 'rejected'].includes(b.status) ? b.status : null;
+  if (!id || !status) throw bad('معطيات غير صالحة');
+  await env.DB.prepare('UPDATE job_offers SET status=? WHERE id=?').bind(status, id).run();
+  return json({ ok: true, id, status });
+}
+
+// =====================================================================
+//  🏛️ التوظيف الرسمي في الجزائر — ANEM (Wassit) · الوظيف العمومي DGFP · المسابقات
+//  جلب تلقائي (best-effort) + كاش في D1 (جدول job_official) مع رابط التسجيل الرسمي
+// =====================================================================
+const JOB_OFFICIAL_SOURCES = [
+  { key: 'anem', name_ar: '🏛️ الوكالة الوطنية للتشغيل (ANEM · Wassit)', home: 'https://wassitonline.anem.dz', reg: 'https://applicant.anem.dz/sinscrire/demandeur', list: 'https://wassitonline.anem.dz/SearchOffers', label: 'مرصد عروض العمل والتشغيل — التسجيل كباحث عن عمل (ANEM · Wassit)' },
+  { key: 'dgfp', name_ar: '🏛️ المديرية العامة للوظيف العمومي (DGFP)', home: 'https://www.dgfp.gov.dz/ar/concours.asp', reg: 'https://www.dgfp.gov.dz/ar/concours.asp', list: 'https://www.dgfp.gov.dz/ar/concours.asp', label: 'المسابقات والإعلانات الرسمية للوظيف العمومي (DGFP)' },
+  { key: 'concours', name_ar: '🏛️ المسابقات على أساس الشهادة (الوظيف العمومي)', home: 'http://concours-fonction-publique.gov.dz/ar/index.asp', reg: 'http://concours-fonction-publique.gov.dz/ar/index.asp', list: 'http://concours-fonction-publique.gov.dz/ar/index.asp', label: 'بوابة المسابقات على أساس الشهادة في الوظيف العمومي' }
+];
+
+// 🌐 كشط خفيف آمن لروابط العروض/المسابقات من صفحة رسمية (مع مهلة قصيرة) — يعيد [] عند أي فشل
+async function fetchOfficialLinks(src) {
+  const out = [], seen = new Set();
+  try {
+    const ctl = new AbortController();
+    const to = setTimeout(() => ctl.abort(), 7000);
+    let r;
+    try {
+      r = await fetch(src.list, { headers: { 'user-agent': 'ThenietGo/1.0 (+https://theniet-go)' }, signal: ctl.signal });
+    } finally { clearTimeout(to); }
+    if (!r || !r.ok) return out;
+    const html = (await r.text()).slice(0, 400000);
+    const re = /<a\s+[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]{0,180}?)<\/a>/gi;
+    let m;
+    while ((m = re.exec(html)) && out.length < 8) {
+      const href = m[1], text = m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!href || href.startsWith('#') || /^javascript:/i.test(href)) continue;
+      if (!/(concours|recrut|emploi|offre|poste|inscription|demandeur|actualit|تسجيل|توظيف|مسابقة|منصب|ترشح|إعلان)/i.test(href + ' ' + text)) continue;
+      if (text.length < 6) continue;
+      let abs;
+      try { abs = new URL(href, src.list).href; } catch { continue; }
+      if (seen.has(abs)) continue; seen.add(abs);
+      out.push({ title: text.slice(0, 140), url: abs });
+    }
+  } catch (e) { /* تجاهل: نكمل بروابط المنصّات الرسمية الثابتة */ }
+  return out;
+}
+
+// 🔄 تحديث مخزون عروض التوظيف الرسمية في D1 (كشط + ضمان روابط المنصّات الرسمية دائماً)
+async function refreshOfficialJobs(env) {
+  if (!(await tableOk(env, 'job_official'))) return 0;
+  const t = now();
+  let count = 0;
+  for (const src of JOB_OFFICIAL_SOURCES) {
+    const links = await fetchOfficialLinks(src);
+    try { await env.DB.prepare('DELETE FROM job_official WHERE source=?').bind(src.key).run(); } catch { }
+    const rows = links.length ? links : [{ title: src.label, url: src.reg }];
+    for (const l of rows) {
+      try {
+        await env.DB.prepare('INSERT INTO job_official(source,source_ar,title,org,info,url,deadline,fetched_at) VALUES(?,?,?,?,?,?,?,?)')
+          .bind(src.key, src.name_ar, l.title, src.name_ar, null, l.url, null, t).run();
+        count++;
+      } catch { }
+    }
+  }
+  try { await env.DB.prepare("INSERT INTO settings(key,value) VALUES('jobs_official_at',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(String(t)).run(); } catch { }
+  return count;
+}
+
+// 🏛️ القائمة العامة لعروض التوظيف والمسابقات الرسمية (كاش D1 يتجدّد كل 6 ساعات)
+async function jobsOfficialPublic(req, env, url) {
+  try {
+    const at = await safeFirst(env, "SELECT value FROM settings WHERE key='jobs_official_at'");
+    const last = at ? Number(at.value) || 0 : 0;
+    if (!last || (now() - last) > 6 * 3600) await refreshOfficialJobs(env);
+  } catch { }
+  let rows = await safeAll(env, 'SELECT id,source,source_ar,title,org,info,url,deadline,fetched_at FROM job_official ORDER BY id DESC LIMIT 60');
+  // ضمان عدم فراغ التبويب: روابط المنصّات الرسمية الثابتة دائماً (حتى قبل تشغيل الترحيل)
+  if (!rows.length) rows = JOB_OFFICIAL_SOURCES.map((s, i) => ({ id: 's' + i, source: s.key, source_ar: s.name_ar, title: s.label, org: s.name_ar, info: null, url: s.reg, deadline: null, fetched_at: 0 }));
+  const sources = JOB_OFFICIAL_SOURCES.map(s => ({ key: s.key, name_ar: s.name_ar, url: s.reg, home: s.home }));
+  return json({ ok: true, sources, jobs: rows, count: rows.length });
+}
+
+// =====================================================================
+//  💬 المحادثة الداخلية الآمنة (In-App Chat) — باحث عن عمل ↔ صاحب عمل/عرض
+//  تُخفى أرقام الهواتف عن العموم، ويجري التواصل داخلياً مع تنبيه 🔔 الطرف الآخر.
+// =====================================================================
+// 🔒 مفتاح محادثة موحّد ومتماثل بين الطرفين (نفس المفتاح من الجهتين) ضمن سياق محدّد
+function jobThreadKey(ctxTag, a, b) {
+  const pair = [String(a || ''), String(b || '')].sort().join('~');
+  return ctxTag + ':' + pair;
+}
+
+// 🎯 تحديد الطرف المستهدف للمحادثة (صاحب ملف باحث عن عمل أو صاحب عرض توظيف)
+async function jobChatTarget(env, b) {
+  const seId = Number(b.seeker_id) || 0;
+  const ofId = Number(b.offer_id) || 0;
+  if (seId) {
+    const s = await safeFirst(env, 'SELECT id,full_name,phone,job_type FROM job_seekers WHERE id=? AND active=1', seId);
+    if (!s || !s.phone) return null;
+    return { tag: 'S' + s.id, to_phone: s.phone, to_code: null, to_name: s.full_name, seeker_id: s.id, offer_id: null, subject: '🙋 باحث عن عمل: ' + (s.full_name || '') };
+  }
+  if (ofId) {
+    const o = await safeFirst(env, "SELECT id,ref,title,org_name,contact,publisher_code FROM job_offers WHERE id=? AND status='published'", ofId);
+    if (!o) return null;
+    let toPhone = normPhone(o.contact);
+    const toCode = o.publisher_code || null;
+    if (!toPhone && toCode) { const s = await sellerResolve(env, toCode); if (s) toPhone = normPhone(s.phone); }
+    if (!toPhone && !toCode) return null;
+    return { tag: 'O' + o.id, to_phone: toPhone, to_code: toCode, to_name: o.org_name || o.title, seeker_id: null, offer_id: o.id, subject: '📢 عرض توظيف: ' + (o.title || '') };
+  }
+  return null;
+}
+
+// 💬 إرسال رسالة آمنة داخل التطبيق (مع تنبيه 🔔 الطرف الآخر في جرس الإشعارات)
+async function jobChatSend(req, env) {
+  if (!(await limit(env, 'jch:' + ipOf(req), 40, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const from = normPhone(b.from_phone);
+  if (!from) throw bad('اكتب رقم هاتفك للتواصل');
+  await blockGuard(env, from);
+  const body = String(b.text || '').trim().slice(0, 1000);
+  if (!body) throw bad('اكتب رسالتك');
+  let tgt = await jobChatTarget(env, b);
+  let thread = null;
+  // ↩️ الردّ داخل خيط قائم (من قائمة «محادثاتي الآمنة»): استنتج الطرف الآخر والموضوع من الرسائل السابقة
+  if (!tgt && b.thread) {
+    const th = String(b.thread).trim().slice(0, 200);
+    const last = await safeFirst(env,
+      'SELECT ctx_tag,subject,seeker_id,offer_id,from_phone,to_phone,to_code FROM job_messages WHERE thread=? AND (from_phone=? OR to_phone=?) ORDER BY id DESC LIMIT 1',
+      th, from, from);
+    if (last) {
+      const other = (last.from_phone === from) ? last.to_phone : last.from_phone;
+      tgt = { tag: last.ctx_tag, to_phone: other, to_code: last.to_code, to_name: null, seeker_id: last.seeker_id, offer_id: last.offer_id, subject: last.subject };
+      thread = th;
+    }
+  }
+  if (!tgt) throw bad('تعذّر تحديد الطرف الآخر — قد يكون الإعلان محذوفاً', 404);
+  const fromName = String(b.from_name || '').trim().slice(0, 60) || null;
+  if (!thread) thread = jobThreadKey(tgt.tag, from, tgt.to_phone || tgt.to_code || tgt.tag);
+  const r = await env.DB.prepare(
+    'INSERT INTO job_messages(thread,ctx_tag,subject,seeker_id,offer_id,from_phone,from_name,to_phone,to_code,body,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,0,?)')
+    .bind(thread, tgt.tag, tgt.subject, tgt.seeker_id, tgt.offer_id, from, fromName, tgt.to_phone || null, tgt.to_code || null, body, now()).run();
+  // 🔔 إشعار الطرف الآخر
+  if (tgt.to_phone) {
+    try { await pushCustomer(env, tgt.to_phone, 'job_chat', '💬 رسالة آمنة جديدة', `${fromName || intl(from)}: ${body.slice(0, 80)}`, '/#jobsCard', thread); } catch { }
+  }
+  if (tgt.to_code) {
+    try {
+      await env.DB.prepare('INSERT INTO partner_notifications(seller_code,kind,title,body,ref_id,is_read,created_at) VALUES(?,?,?,?,?,0,?)')
+        .bind(tgt.to_code, 'job_chat', '💬 رسالة آمنة جديدة', `${fromName || intl(from)}: ${body.slice(0, 120)}`, thread, now()).run();
+    } catch { }
+  }
+  try { await botSend(env, 'admin', `💬 <b>رسالة محادثة آمنة (${esc(tgt.subject)})</b>\n👤 ${esc(fromName || '')} — ${intl(from)}\n${esc(body.slice(0, 200))}`); } catch { }
+  return json({ ok: true, thread, id: r.meta.last_row_id }, 201);
+}
+
+// 📥 قائمة محادثاتي الآمنة (كل الخيوط التي شارك فيها رقم هاتفي)
+async function jobChatList(req, env, url) {
+  const phone = normPhone(url.searchParams.get('phone'));
+  if (!phone) return json({ ok: true, threads: [], unread: 0 });
+  const rows = await safeAll(env,
+    'SELECT thread,ctx_tag,subject,from_phone,from_name,body,is_read,created_at FROM job_messages WHERE from_phone=? OR to_phone=? ORDER BY id DESC LIMIT 400', phone, phone);
+  const map = new Map();
+  for (const m of rows) {
+    let th = map.get(m.thread);
+    if (!th) { th = { thread: m.thread, subject: m.subject || '', counterpart: '', count: 0, unread: 0, last_body: '', last_at: 0 }; map.set(m.thread, th); }
+    th.count++;
+    if (!m.is_read && m.from_phone !== phone) th.unread++;
+    if ((m.created_at || 0) >= th.last_at) { th.last_at = m.created_at; th.last_body = m.body; }
+    if (m.from_phone !== phone && m.from_name && !th.counterpart) th.counterpart = m.from_name;
+  }
+  const threads = Array.from(map.values()).sort((a, b) => b.last_at - a.last_at);
+  const unread = threads.reduce((n, t) => n + t.unread, 0);
+  return json({ ok: true, threads, unread });
+}
+
+// 📜 رسائل خيط محادثة واحد (لا تُعرض إلا لطرفي المحادثة) + تعليم رسائل الطرف الآخر كمقروءة
+async function jobChatMessages(req, env, url) {
+  const phone = normPhone(url.searchParams.get('phone'));
+  const thread = String(url.searchParams.get('thread') || '').trim().slice(0, 200);
+  if (!phone || !thread) throw bad('معطيات ناقصة');
+  const part = await safeFirst(env, 'SELECT 1 AS x FROM job_messages WHERE thread=? AND (from_phone=? OR to_phone=?) LIMIT 1', thread, phone, phone);
+  if (!part) return json({ ok: true, messages: [] });
+  const rows = await safeAll(env, 'SELECT id,from_phone,from_name,body,is_read,created_at FROM job_messages WHERE thread=? ORDER BY id ASC LIMIT 300', thread);
+  try { await env.DB.prepare('UPDATE job_messages SET is_read=1 WHERE thread=? AND from_phone<>? AND is_read=0').bind(thread, phone).run(); } catch { }
+  return json({ ok: true, messages: rows.map(m => ({ id: m.id, mine: m.from_phone === phone, from_name: m.from_name, body: m.body, created_at: m.created_at })) });
+}
+
+// =====================================================================
+//  👥 منظومة تواصل الزبائن: الحساب الشخصي + الأصدقاء + المحادثة الخاصة + الحظر والبلاغات
+//   الهوية = رقم الهاتف (محميّ). لا يُعرض رقم الغرباء أبداً — التواصل داخل التطبيق فقط.
+// =====================================================================
+const USER_ONLINE_TTL = 120;   // ⏱ يُعتبر المستخدم 🟢 أونلاين إن نبض خلال آخر دقيقتين
+
+async function socialReady(env) { const f = await flags(env); return !!(f.userProfiles && f.friendReqs && f.friendMsgs && f.userReports); }
+function maskPhone(p) { const s = String(p || ''); return s.length >= 4 ? (s.slice(0, 2) + '••••' + s.slice(-2)) : '••'; }
+const pairKey = (a, b) => [String(a || ''), String(b || '')].sort().join('~');
+const friendThread = (a, b) => 'F:' + pairKey(a, b);
+
+async function userProfileRow(env, phone) {
+  return await safeFirst(env, 'SELECT phone,display_name,avatar_fid,bio,last_seen FROM user_profiles WHERE phone=?', phone);
+}
+async function userDisplayName(env, phone, fallback) {
+  const p = await userProfileRow(env, phone);
+  return (p && p.display_name) || fallback || null;
+}
+// 👤 الملف العام (بلا رقم هاتف — خصوصية كاملة)
+function publicUser(p, t) {
+  if (!p) return null;
+  return { name: p.display_name || null, avatar_fid: p.avatar_fid || null, bio: p.bio || null, masked: maskPhone(p.phone), online: (p.last_seen || 0) >= (t - USER_ONLINE_TTL) ? 1 : 0 };
+}
+// 🔗 العلاقة بين طرفين: none | pending_out | pending_in | friends | blocked
+async function friendRel(env, me, other) {
+  const a = await safeFirst(env, 'SELECT status FROM friend_requests WHERE from_phone=? AND to_phone=?', me, other);
+  const b = await safeFirst(env, 'SELECT status FROM friend_requests WHERE from_phone=? AND to_phone=?', other, me);
+  if ((a && a.status === 'blocked') || (b && b.status === 'blocked')) return 'blocked';
+  if ((a && a.status === 'accepted') || (b && b.status === 'accepted')) return 'friends';
+  if (a && a.status === 'pending') return 'pending_out';
+  if (b && b.status === 'pending') return 'pending_in';
+  return 'none';
+}
+async function isBlockedPair(env, a, b) {
+  const r = await safeFirst(env, "SELECT 1 AS x FROM friend_requests WHERE status='blocked' AND ((from_phone=? AND to_phone=?) OR (from_phone=? AND to_phone=?)) LIMIT 1", a, b, b, a);
+  return !!r;
+}
+
+// 👤 الملف الشخصي للزبون (قراءة) — يعمل بأمان قبل تشغيل الترحيل
+async function userProfileGet(req, env, url) {
+  const phone = normPhone(url.searchParams.get('phone'));
+  if (!phone) return json({ ok: true, found: false });
+  if (!(await socialReady(env))) return json({ ok: true, found: false, phone });
+  const p = await userProfileRow(env, phone);
+  return json({ ok: true, found: !!p, phone, profile: { phone, name: (p && p.display_name) || '', avatar_fid: (p && p.avatar_fid) || null, bio: (p && p.bio) || '', online: (p && (p.last_seen || 0) >= now() - USER_ONLINE_TTL) ? 1 : 0 } });
+}
+
+// 👤 حفظ الملف الشخصي (اسم ظاهر + نبذة + رفع صورة شخصية Avatar) — الرقم لا يظهر للغرباء
+async function userProfileSave(req, env) {
+  if (!(await limit(env, 'upsv:' + ipOf(req), 30, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await socialReady(env))) throw bad('منظومة الحسابات غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, file = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'avatar' || k === 'img' || k === 'image') && v && v.size) file = v;
+    }
+  } else b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم الهاتف غير صالح');
+  await blockGuard(env, phone);
+  const name = String(b.name || b.display_name || '').trim().slice(0, 60) || null;
+  const bio = String(b.bio || '').trim().slice(0, 200) || null;
+  const avatar = file ? await uploadToTg(env, file, 'avatar.jpg') : null;
+  const t = now();
+  const cur = await safeFirst(env, 'SELECT avatar_fid FROM user_profiles WHERE phone=?', phone);
+  const keepAvatar = b.remove_avatar === '1' ? null : (avatar || (cur && cur.avatar_fid) || null);
+  await env.DB.prepare(
+    `INSERT INTO user_profiles(phone,display_name,avatar_fid,bio,last_seen,created_at,updated_at) VALUES(?,?,?,?,?,?,?)
+     ON CONFLICT(phone) DO UPDATE SET display_name=COALESCE(excluded.display_name,display_name), avatar_fid=?, bio=COALESCE(excluded.bio,bio), last_seen=?, updated_at=?`)
+    .bind(phone, name, keepAvatar, bio, t, t, t, keepAvatar, t, t).run();
+  const p = await userProfileRow(env, phone);
+  return json({ ok: true, profile: { phone, name: (p && p.display_name) || '', avatar_fid: (p && p.avatar_fid) || null, bio: (p && p.bio) || '', online: 1 } });
+}
+
+// 🟢 نبضة الحضور (POST /api/users/ping كل 30 ثانية) — تحدّث last_seen للأصدقاء المقبولين
+async function userPing(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) return json({ ok: true, online: 0 });
+  if (!(await socialReady(env))) return json({ ok: true, online: 0 });
+  const t = now();
+  const nm = String(b.name || '').trim().slice(0, 60) || null;
+  try {
+    await env.DB.prepare(
+      `INSERT INTO user_profiles(phone,display_name,last_seen,created_at,updated_at) VALUES(?,?,?,?,?)
+       ON CONFLICT(phone) DO UPDATE SET last_seen=excluded.last_seen, display_name=COALESCE(display_name,excluded.display_name)`)
+      .bind(phone, nm, t, t, t).run();
+  } catch { }
+  return json({ ok: true, online: 1, ts: t });
+}
+
+// 🔍 البحث عن زبون بالاسم (أو بالرقم الكامل) — بلا كشف أرقام الغرباء
+async function usersSearch(req, env, url) {
+  const me = normPhone(url.searchParams.get('me'));
+  const q = String(url.searchParams.get('q') || '').trim().slice(0, 60);
+  if (q.length < 2 || !(await socialReady(env))) return json({ ok: true, users: [] });
+  const t = now();
+  const like = '%' + q.replace(/[%_]/g, '') + '%';
+  let rows = await safeAll(env, 'SELECT phone,display_name,avatar_fid,bio,last_seen FROM user_profiles WHERE display_name IS NOT NULL AND display_name LIKE ? ORDER BY last_seen DESC LIMIT 25', like);
+  const qp = normPhone(q);
+  if (qp && !rows.some(r => r.phone === qp)) { const ex = await userProfileRow(env, qp); if (ex && ex.display_name) rows.unshift(ex); }
+  rows = rows.filter(r => r.phone !== me).slice(0, 25);
+  const users = [];
+  for (const r of rows) {
+    const rel = me ? await friendRel(env, me, r.phone) : 'none';
+    users.push({ ...publicUser(r, t), rel });
+  }
+  return json({ ok: true, users });
+}
+
+// 👥 قائمة الأصدقاء + الطلبات الواردة/الصادرة + المحظورين (مع حضور 🟢 وعدّاد غير المقروء)
+async function friendsList(req, env, url) {
+  const phone = normPhone(url.searchParams.get('phone'));
+  if (!phone || !(await socialReady(env))) return json({ ok: true, friends: [], incoming: [], outgoing: [], blocked: [], online: 0 });
+  const t = now();
+  const rows = await safeAll(env, 'SELECT id,from_phone,to_phone,status,created_at FROM friend_requests WHERE from_phone=? OR to_phone=? ORDER BY id DESC LIMIT 400', phone, phone);
+  const friends = [], incoming = [], outgoing = [], blocked = [];
+  const seen = new Set();
+  for (const r of rows) {
+    const other = r.from_phone === phone ? r.to_phone : r.from_phone;
+    if (r.status === 'blocked') { if (r.from_phone === phone) blocked.push({ phone: other }); continue; }
+    if (r.status === 'accepted') {
+      if (seen.has(other)) continue; seen.add(other);
+      const p = await userProfileRow(env, other);
+      const un = await safeFirst(env, 'SELECT COUNT(*) AS n FROM friend_messages WHERE thread=? AND from_phone=? AND is_read=0', friendThread(phone, other), other);
+      friends.push({ ...publicUser(p, t), phone: other, unread: un ? (un.n || 0) : 0 });
+    } else if (r.status === 'pending') {
+      if (r.to_phone === phone) { const p = await userProfileRow(env, r.from_phone); incoming.push({ id: r.id, ...publicUser(p, t), phone: r.from_phone, created_at: r.created_at }); }
+      else { const p = await userProfileRow(env, r.to_phone); outgoing.push({ id: r.id, ...publicUser(p, t), phone: r.to_phone, created_at: r.created_at }); }
+    }
+  }
+  // المحظورون بلا ملف شخصي
+  for (const bk of blocked) { const p = await userProfileRow(env, bk.phone); Object.assign(bk, publicUser(p, t)); }
+  friends.sort((a, b) => (b.online - a.online) || String(a.name || '').localeCompare(String(b.name || '')));
+  const unreadTotal = friends.reduce((n, f) => n + (f.unread || 0), 0);
+  return json({ ok: true, friends, incoming, outgoing, blocked, online: friends.filter(f => f.online).length, unread: unreadTotal });
+}
+
+// ➕ إرسال طلب إضافة صديق (مع إشعار 🔔 للطرف الآخر)
+async function friendRequestSend(req, env) {
+  if (!(await limit(env, 'freq:' + ipOf(req), 40, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await socialReady(env))) throw bad('منظومة الأصدقاء غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const b = await req.json().catch(() => ({}));
+  const from = normPhone(b.from_phone), to = normPhone(b.to_phone);
+  if (!from || !to) throw bad('رقم غير صالح');
+  if (from === to) throw bad('لا يمكنك إضافة نفسك');
+  await blockGuard(env, from);
+  if (await isBlockedPair(env, from, to)) throw bad('تعذّر إرسال الطلب', 403);
+  const t = now();
+  const rel = await friendRel(env, from, to);
+  if (rel === 'friends') return json({ ok: true, status: 'friends' });
+  // طلب متماثل (الطرف الآخر أرسل قبلاً) ⇒ قبول تلقائي
+  if (rel === 'pending_in') {
+    await env.DB.prepare("UPDATE friend_requests SET status='accepted', updated_at=? WHERE from_phone=? AND to_phone=?").bind(t, to, from).run();
+    try { await pushCustomer(env, to, 'friend_accept', '✅ قبول الإضافة', `${(await userDisplayName(env, from, maskPhone(from)))} قَبِل طلب الإضافة — ابدأ المحادثة 🟢`, '#friends', from); } catch { }
+    return json({ ok: true, status: 'friends' });
+  }
+  await env.DB.prepare(
+    `INSERT INTO friend_requests(from_phone,to_phone,status,created_at,updated_at) VALUES(?,?,'pending',?,?)
+     ON CONFLICT(from_phone,to_phone) DO UPDATE SET status='pending', updated_at=excluded.updated_at`).bind(from, to, t, t).run();
+  const nm = await userDisplayName(env, from, maskPhone(from));
+  try { await pushCustomer(env, to, 'friend_req', '➕ طلب إضافة صديق', `${nm || 'مستخدم'} يريد إضافتك — اقبل أو ارفض من قسم تواصل الأصدقاء`, '#friends', from); } catch { }
+  return json({ ok: true, status: 'pending' });
+}
+
+// ✅ قبول / ❌ رفض / 🚫 حظر نهائي لطلب إضافة
+async function friendRequestRespond(req, env) {
+  if (!(await socialReady(env))) throw bad('منظومة الأصدقاء غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const me = normPhone(b.phone), from = normPhone(b.from_phone || b.other);
+  const action = ['accept', 'reject', 'block'].includes(b.action) ? b.action : null;
+  if (!me || !from || !action) throw bad('معطيات غير صالحة');
+  await blockGuard(env, me);
+  const t = now();
+  if (action === 'block') {
+    // 🚫 الحظر صارم ومباشر: يُسجَّل دائماً بصفّ (الحاظر=me → المحظور=from)
+    await env.DB.prepare(
+      `INSERT INTO friend_requests(from_phone,to_phone,status,created_at,updated_at) VALUES(?,?,'blocked',?,?)
+       ON CONFLICT(from_phone,to_phone) DO UPDATE SET status='blocked', updated_at=excluded.updated_at`).bind(me, from, t, t).run();
+    await env.DB.prepare("UPDATE friend_requests SET status='rejected', updated_at=? WHERE from_phone=? AND to_phone=? AND status='pending'").bind(t, from, me).run();
+    return json({ ok: true, status: 'blocked' });
+  }
+  const status = action === 'accept' ? 'accepted' : 'rejected';
+  await env.DB.prepare('UPDATE friend_requests SET status=?, updated_at=? WHERE from_phone=? AND to_phone=?').bind(status, t, from, me).run();
+  if (action === 'accept') {
+    const nm = await userDisplayName(env, me, maskPhone(me));
+    try { await pushCustomer(env, from, 'friend_accept', '✅ قبول الإضافة', `${nm || 'مستخدم'} قَبِل طلب الإضافة — ابدأ المحادثة 🟢`, '#friends', me); } catch { }
+  }
+  return json({ ok: true, status });
+}
+
+// 🚫 حظر مستخدم فوراً (يمنعه من المراسلة أو إرسال طلبات إضافة)
+async function friendBlock(req, env) {
+  if (!(await socialReady(env))) throw bad('منظومة الأصدقاء غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const me = normPhone(b.phone), target = normPhone(b.target);
+  if (!me || !target || me === target) throw bad('رقم غير صالح');
+  const t = now();
+  await env.DB.prepare(
+    `INSERT INTO friend_requests(from_phone,to_phone,status,created_at,updated_at) VALUES(?,?,'blocked',?,?)
+     ON CONFLICT(from_phone,to_phone) DO UPDATE SET status='blocked', updated_at=excluded.updated_at`).bind(me, target, t, t).run();
+  await env.DB.prepare("UPDATE friend_requests SET status='rejected', updated_at=? WHERE from_phone=? AND to_phone=? AND status='pending'").bind(t, target, me).run();
+  return json({ ok: true, status: 'blocked' });
+}
+
+// ↩️ إلغاء الحظر (رفع الحظر عن مستخدم)
+async function friendUnblock(req, env) {
+  if (!(await socialReady(env))) throw bad('منظومة الأصدقاء غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const me = normPhone(b.phone), target = normPhone(b.target);
+  if (!me || !target) throw bad('رقم غير صالح');
+  await env.DB.prepare("DELETE FROM friend_requests WHERE from_phone=? AND to_phone=? AND status='blocked'").bind(me, target).run();
+  return json({ ok: true });
+}
+
+// 💬 إرسال رسالة خاصة بين صديقين مقبولين (مع إشعار فوري 🔔 للطرف الآخر)
+async function friendChatSend(req, env) {
+  if (!(await limit(env, 'fch:' + ipOf(req), 60, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await socialReady(env))) throw bad('المحادثة الخاصة غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const from = normPhone(b.from_phone), to = normPhone(b.to_phone);
+  const body = String(b.text || '').trim().slice(0, 1000);
+  if (!from || !to) throw bad('رقم غير صالح');
+  if (!body) throw bad('اكتب رسالتك');
+  await blockGuard(env, from);
+  if (await isBlockedPair(env, from, to)) throw bad('تعذّر إرسال الرسالة', 403);
+  const rel = await friendRel(env, from, to);
+  if (rel !== 'friends') throw bad('المحادثة متاحة بين الأصدقاء المقبولين فقط', 403);
+  const thread = friendThread(from, to);
+  const fromName = String(b.from_name || '').trim().slice(0, 60) || await userDisplayName(env, from, maskPhone(from));
+  const r = await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,is_read,created_at) VALUES(?,?,?,?,?,0,?)')
+    .bind(thread, from, fromName, to, body, now()).run();
+  try { await pushCustomer(env, to, 'friend_msg', '💬 رسالة جديدة من صديق', `${fromName || 'صديق'}: ${body.slice(0, 80)}`, '#friends', thread); } catch { }
+  return json({ ok: true, thread, id: r.meta.last_row_id }, 201);
+}
+
+// 📜 رسائل خيط محادثة صديقين (تُعرض لطرفي المحادثة فقط) + تعليم مقروء + حالة الطرف الآخر
+async function friendChatMessages(req, env, url) {
+  const phone = normPhone(url.searchParams.get('phone'));
+  const other = normPhone(url.searchParams.get('with') || url.searchParams.get('other'));
+  if (!phone || !other) throw bad('معطيات ناقصة');
+  if (!(await socialReady(env))) return json({ ok: true, messages: [] });
+  const t = now();
+  const rel = await friendRel(env, phone, other);
+  const prof = await userProfileRow(env, other);
+  const head = { other: publicUser(prof, t), rel };
+  if (rel !== 'friends') return json({ ok: true, ...head, messages: [] });
+  const thread = friendThread(phone, other);
+  const rows = await safeAll(env, 'SELECT id,from_phone,from_name,body,is_read,created_at FROM friend_messages WHERE thread=? ORDER BY id ASC LIMIT 300', thread);
+  try { await env.DB.prepare('UPDATE friend_messages SET is_read=1 WHERE thread=? AND from_phone<>? AND is_read=0').bind(thread, phone).run(); } catch { }
+  return json({ ok: true, ...head, thread, messages: rows.map(m => ({ id: m.id, mine: m.from_phone === phone, from_name: m.from_name, body: m.body, created_at: m.created_at })) });
+}
+
+// 🛡️ إرسال شكوى/بلاغ مباشرة إلى المدير العام (مع اسم المُشتكي والمُشتكى منه ومحتوى البلاغ)
+async function userReportCreate(req, env) {
+  if (!(await limit(env, 'rep:' + ipOf(req), 15, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await socialReady(env))) throw bad('منظومة البلاغات غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const reporter = normPhone(b.reporter_phone);
+  const reported = normPhone(b.reported_phone);
+  const reason = String(b.reason || '').trim().slice(0, 300);
+  const context = String(b.context || '').trim().slice(0, 500) || null;
+  if (!reported) throw bad('رقم المُبلَّغ عنه غير صالح');
+  if (reason.length < 3) throw bad('اكتب سبب الشكوى (3 أحرف على الأقل)');
+  const reporterName = String(b.reporter_name || '').trim().slice(0, 60) || (reporter ? await userDisplayName(env, reporter, null) : null);
+  const reportedName = String(b.reported_name || '').trim().slice(0, 60) || await userDisplayName(env, reported, null);
+  const r = await env.DB.prepare('INSERT INTO user_reports(reporter_phone,reporter_name,reported_phone,reported_name,reason,context,status,created_at) VALUES(?,?,?,?,?,?,\'pending\',?)')
+    .bind(reporter || null, reporterName || null, reported, reportedName || null, reason, context, now()).run();
+  try {
+    await botSend(env, 'admin', `🛡️ <b>شكوى/بلاغ مستخدم جديد (#${r.meta.last_row_id})</b>\n👤 المُشتكي: ${esc(reporterName || 'زائر')} — ${reporter ? intl(reporter) : '—'}\n🎯 المُشتكى منه: ${esc(reportedName || 'مستخدم')} — ${intl(reported)}\n📝 السبب: ${esc(reason)}${context ? '\n📎 السياق: ' + esc(context) : ''}`);
+  } catch { }
+  return json({ ok: true, id: r.meta.last_row_id }, 201);
+}
+
+// 🖼️ خدمة الصورة الشخصية (Avatar) من مخزن تيليغرام
+async function userAvatar(req, env, url) {
+  if (!(await limit(env, 'uph:' + ipOf(req), 600, 300))) throw bad('محاولات كثيرة', 429);
+  const fid = String(url.searchParams.get('fid') || '');
+  if (!fid || fid.length > 400) throw bad('لا توجد صورة', 404);
+  const f = await tg(env, 'getFile', { file_id: fid });
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+  if (!r.ok) throw bad('تعذّر جلب الصورة', 502);
+  return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(f.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=86400', ...CORS } });
+}
+
 const PAGES = {
   '/': '/index.html', '/track': '/track.html', '/admin': '/admin.html', '/order': '/order.html', '/driver': '/driver.html',
   '/ps': '/ps.html', '/vtc': '/vtc.html', '/estate': '/estate.html', '/go': '/go.html', '/partner': '/partner.html',
@@ -9968,7 +10789,40 @@ export default {
         if (path === '/api/app-install' && req.method === 'POST') return await recordAppInstall(req, env);
         // 👁️📲 مسارات التحليلات الرسمية للواجهة (public/index.html)
         if (path === '/api/analytics/view' && req.method === 'POST') return await analyticsView(req, env);
+        if (path === '/api/analytics/visit' && req.method === 'POST') return await analyticsView(req, env);
         if (path === '/api/analytics/install' && req.method === 'POST') return await recordAppInstall(req, env);
+        if (path === '/api/analytics/stats' && req.method === 'GET') return await adminAnalytics(env);
+        // 💬 نظام التفاوض الذكي (طلب تخفيض في السعر)
+        if (path === '/api/price-request' && req.method === 'POST') return await priceRequestCreate(req, env);
+        if (path === '/api/price-request/status' && req.method === 'GET') return await priceRequestStatus(req, env, url);
+        if (path === '/api/partner/price-requests' && req.method === 'POST') return await priceRequestsForSeller(req, env);
+        if (path === '/api/partner/price-request/decide' && req.method === 'POST') return await priceRequestDecide(req, env);
+        // 💼 التوظيف وعروض العمل وطلبات الشغل
+        if (path === '/api/jobs' && req.method === 'GET') return await jobsPublic(req, env, url);
+        if (path === '/api/jobs/offer' && req.method === 'POST') return await jobOfferCreate(req, env);
+        if (path === '/api/jobs/apply' && req.method === 'POST') return await jobApply(req, env);
+        if (path === '/api/jobs/seeker' && req.method === 'POST') return await jobSeekerCreate(req, env);
+        if (path === '/api/job-photo' && req.method === 'GET') return await jobPhoto(req, env, url);
+        // 🏛️ عروض التوظيف والمسابقات الرسمية في الجزائر (ANEM · Wassit · DGFP) — كاش في D1
+        if (path === '/api/jobs/official' && req.method === 'GET') return await jobsOfficialPublic(req, env, url);
+        // 💬 المحادثة الداخلية الآمنة (مراسلة آمنة عبر التطبيق)
+        if (path === '/api/jobs/chat/send' && req.method === 'POST') return await jobChatSend(req, env);
+        if (path === '/api/jobs/chat/list' && req.method === 'GET') return await jobChatList(req, env, url);
+        if (path === '/api/jobs/chat/messages' && req.method === 'GET') return await jobChatMessages(req, env, url);
+        // 👥 منظومة تواصل الزبائن: الحساب الشخصي + الأصدقاء + المحادثة الخاصة + البلاغات (مع الحماية والرقابة)
+        if (path === '/api/users/profile' && req.method === 'GET') return await userProfileGet(req, env, url);
+        if (path === '/api/users/profile' && req.method === 'POST') return await userProfileSave(req, env);
+        if (path === '/api/users/ping' && req.method === 'POST') return await userPing(req, env);
+        if (path === '/api/users/search' && req.method === 'GET') return await usersSearch(req, env, url);
+        if (path === '/api/friends' && req.method === 'GET') return await friendsList(req, env, url);
+        if (path === '/api/friends/request' && req.method === 'POST') return await friendRequestSend(req, env);
+        if (path === '/api/friends/respond' && req.method === 'POST') return await friendRequestRespond(req, env);
+        if (path === '/api/friends/block' && req.method === 'POST') return await friendBlock(req, env);
+        if (path === '/api/friends/unblock' && req.method === 'POST') return await friendUnblock(req, env);
+        if (path === '/api/friends/chat/send' && req.method === 'POST') return await friendChatSend(req, env);
+        if (path === '/api/friends/chat/messages' && req.method === 'GET') return await friendChatMessages(req, env, url);
+        if (path === '/api/users/report' && req.method === 'POST') return await userReportCreate(req, env);
+        if (path === '/api/user-avatar' && req.method === 'GET') return await userAvatar(req, env, url);
       if (path === '/api/partner/topup' && req.method === 'POST') return await partnerGoRasidiTopup(req, env);
       if (path === '/api/partner/car' && req.method === 'POST') return await carPartner(req, env);
       if (path === '/api/partner/car/toggle' && req.method === 'POST') return await carPartnerToggle(req, env);
@@ -10141,6 +10995,8 @@ export default {
       try { await env.DB.prepare("UPDATE properties SET available=1, return_at=NULL WHERE kind='car_rent' AND available=0 AND return_at IS NOT NULL AND return_at<=?").bind(t).run(); } catch (e) { console.log('cron carReturn', e.message); }
       // كل 15 دقيقة: تذكيرات استرجاع البلايستيشن (قبل 30 دقيقة + متأخرات)
       if (m % 15 === 0) { try { await psReturnReminders(env); } catch (e) { console.log('cron psReminders', e.message); } }
+      // 🏛️ كل ساعة (الدقيقة 3): تحديث مخزون عروض التوظيف الرسمية في الجزائر (ANEM · Wassit · DGFP) في D1
+      if (m === 3) { try { await refreshOfficialJobs(env); } catch (e) { console.log('cron jobsOfficial', e.message); } }
       // 23:00–23:15 بتوقيت الجزائر: تجميد مستحقات الإدارة
       if (h === 23 && m < 15) { try { await freezeDues(env); } catch (e) { console.log('cron freezeDues', e.message); } }
       // 23:30–23:45 بتوقيت الجزائر: تقرير فريق الإدارة (بلا حصة المدير)
