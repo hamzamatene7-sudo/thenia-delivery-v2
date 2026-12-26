@@ -431,7 +431,8 @@ function cardHTML(p) {
   const blocked = p.kind === 'car_rent' && !p.available;
   const btn = blocked
     ? `<button class="req-btn" type="button" disabled>🔴 غير متاحة (مكريّة حالياً)</button>`
-    : `<button class="req-btn" type="button" data-req="${p.id}">${p.kind === 'car_rent' ? '🚗 اطلب كراء هذه السيارة عبر المنصة' : '📞 اطلب هذا العرض'}</button>`;
+    : `<button class="req-btn" type="button" data-req="${p.id}">${p.kind === 'car_rent' ? '🚗 اطلب كراء هذه السيارة عبر المنصة' : '📞 اطلب هذا العرض'}</button>
+       <button class="req-btn" type="button" data-ask="${p.id}" style="margin-top:8px;background:linear-gradient(135deg,#2563eb,#1e40af);color:#fff">💬 ممكن تنقصلي في السعر؟</button>`;
   return `<article class="card3" id="e-${p.id}">
     ${galleryHTML(p)}
     <div class="body3">
@@ -483,6 +484,11 @@ document.getElementById('grid').addEventListener('click', e => {
   }
   const rb = e.target.closest('[data-req]');
   if (rb) openReq(Number(rb.dataset.req));
+  const ab = e.target.closest('[data-ask]');
+  if (ab && window.TGPriceAsk) {
+    const p = byId(Number(ab.dataset.ask));
+    if (p) window.TGPriceAsk({ kind: 'estate', ref_id: p.id, item_title: p.title, list_price: (p.price || 0) });
+  }
 });
 
 // ---------- رفع الصور من الهاتف + ضغط + معاينة ----------

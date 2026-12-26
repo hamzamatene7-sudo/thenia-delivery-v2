@@ -494,6 +494,7 @@ function cardHTML(p) {
     : `<div class="price">${esc(p.price)} دج</div>`;
   const soldBand = p.sold ? `<div class="sold-band">🏷️ تم البيع عبر منصة Theniet Go</div>` : '';
   const actions = p.sold ? '' : `<button class="buy-btn" type="button" data-buy="${p.id}">🛒 أعجبني — أريد الشراء</button>
+      <button class="buy-btn" type="button" data-ask="${p.id}" style="background:linear-gradient(135deg,#2563eb,#1e40af);color:#fff">💬 ممكن تنقصلي في السعر؟</button>
       <button class="owner-sold-btn" type="button" data-sold="${p.id}">✅ تم البيع (تباعت) — لصاحب المنشور</button>`;
   return `<article class="card3${p.sold ? ' sold' : ''}" id="p-${p.id}">
     ${soldBand}
@@ -545,6 +546,12 @@ document.getElementById('grid').addEventListener('click', e => {
   if (st) return openStore(st.dataset.store);
   const bb = e.target.closest('[data-buy]');
   if (bb) return openBuy(Number(bb.dataset.buy));
+  const ab = e.target.closest('[data-ask]');
+  if (ab && window.TGPriceAsk) {
+    const p = byId(Number(ab.dataset.ask));
+    if (p) window.TGPriceAsk({ kind: 'market', ref_id: p.id, item_title: p.title, seller_code: p.seller_code || null, list_price: (p.price || 0) });
+    return;
+  }
   const sb = e.target.closest('[data-sold]');
   if (sb) markSold(Number(sb.dataset.sold));
 });

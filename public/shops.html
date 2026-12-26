@@ -490,7 +490,8 @@ function postHTML(p) {
       ${follow}
       ${shareRowHTML('🏪 ' + p.title + ' — ' + (p.shop_name || ''), '/shops#s-' + p.id)}
       ${(p.sold || p.locked) ? '' : `<button class="order-btn" type="button" data-order="${p.id}">🛒 اطلب هذا المنتج الآن</button>
-      <button class="order-btn" type="button" data-cart="${p.id}" style="margin-top:8px;background:rgba(212,175,55,.14);color:#f5d76e;border:1px solid rgba(212,175,55,.5)">➕ أضف إلى السلة الموحّدة</button>`}
+      <button class="order-btn" type="button" data-cart="${p.id}" style="margin-top:8px;background:rgba(212,175,55,.14);color:#f5d76e;border:1px solid rgba(212,175,55,.5)">➕ أضف إلى السلة الموحّدة</button>
+      <button class="order-btn" type="button" data-ask="${p.id}" style="margin-top:8px;background:linear-gradient(135deg,#2563eb,#1e40af);color:#fff">💬 ممكن تنقصلي في السعر؟</button>`}
     </div>
   </article>`;
 }
@@ -528,6 +529,12 @@ document.getElementById('feed').addEventListener('click', e => {
   if (st) { openStore(st.dataset.store); return; }
   const ob = e.target.closest('[data-order]');
   if (ob) openOrder(Number(ob.dataset.order));
+  const ab = e.target.closest('[data-ask]');
+  if (ab && window.TGPriceAsk) {
+    const p = byId(Number(ab.dataset.ask));
+    if (p) window.TGPriceAsk({ kind: 'promo', ref_id: p.id, item_title: p.title, shop_name: p.shop_name, seller_code: p.shop_code, list_price: (p.discount_pct > 0 ? p.promo_price : (p.promo_price || p.old_price || 0)) });
+    return;
+  }
   const cb = e.target.closest('[data-cart]');
   if (cb) addFeedToCart(byId(Number(cb.dataset.cart)));
 });

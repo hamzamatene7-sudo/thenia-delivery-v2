@@ -1452,12 +1452,29 @@
       // ————— التبويبات
       const tabs = stEl('div'); tabs.className = 'st-tabbar';
       const mk = (k, l) => { const b = stBtn(l, 'st-tab' + (ST_TAB === k ? ' on' : '')); b.onclick = () => { ST_TAB = k; storeRefresh(); }; return b; };
-      tabs.append(mk('stock', '🧾 المخزون والبيع'), mk('orders', '📦 الطلبيات' + ((d.orders || []).length ? ' (' + d.orders.length + ')' : '')), mk('money', '💰 الحسابات'), mk('story', '🎬 الستوريات'), mk('insights', '📊 الإحصائيات'), mk('reports', '📈 التقارير'), mk('code', '🔑 كودي'));
+      tabs.append(mk('stock', '🧾 المخزون والبيع'), mk('orders', '📦 الطلبيات' + ((d.orders || []).length ? ' (' + d.orders.length + ')' : '')), mk('money', '💰 الحسابات'), mk('story', '🎬 الستوريات'), mk('price', '💬 التخفيض'), mk('insights', '📊 الإحصائيات'), mk('reports', '📈 التقارير'), mk('code', '🔑 كودي'));
       body.append(tabs);
+      // 💬 تنبيه فوري أعلى المتجر عند وجود طلبات تخفيض في السعر بانتظار ردّ البائع
+      (async () => {
+        try {
+          const rr = await fetch('/api/partner/price-requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE }) });
+          const jj = await rr.json().catch(() => ({}));
+          const pend = (jj.requests || []).filter(x => x.status === 'pending');
+          if (!pend.length) return;
+          const alert = stEl('div');
+          alert.style.cssText = 'margin-top:10px;padding:11px 13px;border:1px solid rgba(37,99,235,.6);border-radius:12px;background:linear-gradient(135deg,rgba(37,99,235,.18),rgba(30,64,175,.1));color:#dbeafe;font-size:13px;font-weight:700';
+          alert.innerHTML = '💬 لديك <b style="color:#fff">' + pend.length + '</b> طلب تخفيض في السعر بانتظار ردّك.';
+          const goP = stBtn('💰 عرض طلبات التخفيض الآن', 'st-mini'); goP.style.marginTop = '8px';
+          goP.onclick = () => { ST_TAB = 'price'; storeRefresh(); };
+          alert.append(stEl('div'), goP);
+          body.insertBefore(alert, tabs);
+        } catch (e) { }
+      })();
       const pane = stEl('div'); body.append(pane);
       if (ST_TAB === 'orders') storeOrdersPane(pane, d);
       else if (ST_TAB === 'money') storeMoneyPane(pane, d);
       else if (ST_TAB === 'story') storeStoryPane(pane, d);
+      else if (ST_TAB === 'price') storePricePane(pane, d);
       else if (ST_TAB === 'insights') storeInsightsPane(pane, d);
       else if (ST_TAB === 'reports') storeReportsPane(pane, d);
       else if (ST_TAB === 'code') storeCodePane(pane, d);
@@ -1673,6 +1690,98 @@
           box.append(row);
         });
       } catch (e) { box.innerHTML = '<div class="st-sub">⚠️ تعذّر تحميل الستوريات</div>'; }
+    }
+    // 💬 تبويب طلبات التخفيض في السعر (التفاوض الذكي) — للبائع: ❌ لا / ✅ نعم + قيمة التخفيض
+    function phIntl(p) { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('0')) d = d.slice(1); if (!d.startsWith('213')) d = '213' + d; return d; }
+    function priceWaText(shopName, discount, itemTitle, newPrice) {
+      return '👑 منصة Theniet Go تُبشّرك! لقد وافق صاحب المحل/البائع ' + (shopName || '') + ' على طلبك وخفّض لك مبلغ ' + discount + ' دج في ' + (itemTitle || 'المنتج') + ' ليصبح السعر الجديد ' + newPrice + ' دج. تفضل بإتمام طلبك الآن عبر المنصة!';
+    }
+    function storePricePane(pane, d) {
+      const shopName = (d && d.seller && d.seller.name) || '';
+      const box = stEl('div'); box.innerHTML = '<div class="st-sub">⏳ جارٍ تحميل طلبات التخفيض…</div>'; pane.append(box);
+      async function load() {
+        try {
+          const r = await fetch('/api/partner/price-requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE }) });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j.error || 'خطأ');
+          const reqs = j.requests || [];
+          box.innerHTML = '';
+          if (!reqs.length) { const e = stEl('div', '', '📭 لا توجد طلبات تخفيض حالياً — سيصلك تنبيه فوري هنا عند إرسال أي زبون طلب تخفيض 💬'); e.className = 'st-sub'; box.append(e); return; }
+          const h = stEl('div', '', '💬 طلبات تخفيض السعر من الزبائن'); h.style.cssText = 'color:#e0b84a;font-weight:800;font-size:13px;margin-bottom:6px';
+          box.append(h);
+          reqs.forEach(rq => box.append(priceCard(rq, shopName, load)));
+        } catch (e) { box.innerHTML = '<div class="st-sub" style="color:#ffb4b4">❌ ' + stEsc(e.message) + '</div>'; }
+      }
+      load();
+    }
+    function priceCard(rq, shopName, reload) {
+      const card = stEl('div');
+      card.style.cssText = 'border:1px solid #253044;border-radius:12px;padding:11px;margin-bottom:10px;background:#0e1520';
+      const price = Number(rq.list_price || 0);
+      const st = rq.status;
+      const badge = { pending: '⏳ بانتظار ردّك', approved: '✅ وافقت على التخفيض', rejected: '❌ رفضت (السعر نهائي)' }[st] || st;
+      card.innerHTML = '<div style="font-weight:800;color:#eef2f8;font-size:14px">🛍️ ' + stEsc(rq.item_title || 'منتج') + '</div>' +
+        '<div class="st-sub">👤 ' + stEsc(rq.customer_name || 'زبون') + ' · 📞 ' + stEsc(rq.customer_phone || '') + '</div>' +
+        '<div class="st-sub">💰 السعر المعروض: <b>' + price + ' دج</b> · ' + badge + '</div>' +
+        (rq.note ? '<div class="st-sub">📝 ' + stEsc(rq.note) + '</div>' : '');
+      if (st === 'pending') {
+        const row = stEl('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap';
+        const no = stBtn('❌ لا (السعر نهائي)', 'st-mini');
+        const yes = stBtn('✅ نعم (موافق على التخفيض)');
+        row.append(no, yes); card.append(row);
+        const box = stEl('div'); box.style.cssText = 'margin-top:8px;display:none';
+        const inp = document.createElement('input'); inp.type = 'number'; inp.min = '1'; inp.inputMode = 'numeric'; inp.placeholder = 'قيمة التخفيض بالدج';
+        inp.style.cssText = 'width:100%;padding:10px;border-radius:10px;border:1px solid #253044;background:#0b0f17;color:#eef2f8;font-family:inherit;font-size:14px';
+        const calc = stEl('div'); calc.className = 'st-sub'; calc.style.marginTop = '6px';
+        const go = stBtn('📨 إرسال الموافقة بالتخفيض'); go.style.marginTop = '8px';
+        box.append(inp, calc, go); card.append(box);
+        const updateCalc = () => {
+          const dv = Math.max(0, Math.floor(Number(inp.value) || 0)); const nw = Math.max(0, price - dv);
+          calc.innerHTML = dv > 0 ? ('🎁 السعر الجديد بعد التخفيض: <b style="color:#25d366">' + nw + ' دج</b>') : '✍️ اكتب قيمة التخفيض ليُحسب السعر الجديد تلقائياً.';
+        };
+        inp.oninput = updateCalc; updateCalc();
+        yes.onclick = () => { box.style.display = 'block'; no.disabled = false; yes.disabled = true; updateCalc(); try { inp.focus(); } catch (e) { } };
+        no.onclick = async () => {
+          if (!confirm('تأكيد: السعر نهائي ورفض طلب التخفيض؟')) return;
+          no.disabled = yes.disabled = true;
+          try {
+            const r = await fetch('/api/partner/price-request/decide', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE, id: rq.id, action: 'reject' }) });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(j.error || 'خطأ');
+            reload();
+          } catch (e) { alert('❌ ' + e.message); no.disabled = yes.disabled = false; }
+        };
+        go.onclick = async () => {
+          const dv = Math.floor(Number(inp.value) || 0);
+          if (dv <= 0) { alert('اكتب قيمة التخفيض بالدج'); return; }
+          go.disabled = true;
+          try {
+            const r = await fetch('/api/partner/price-request/decide', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE, id: rq.id, action: 'approve', discount_dzd: dv }) });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(j.error || 'خطأ');
+            box.style.display = 'none'; row.style.display = 'none';
+            const ok = stEl('div'); ok.className = 'st-sub'; ok.style.color = '#25d366';
+            ok.innerHTML = '✅ تم إرسال الموافقة — السعر الجديد <b>' + (j.new_price || 0) + ' دج</b>، ووصل إشعار فوري لجرس الزبون 🔔';
+            card.append(ok);
+            appendWa(card, rq, shopName, j.discount_dzd || dv, j.new_price || 0);
+          } catch (e) { alert('❌ ' + e.message); go.disabled = false; }
+        };
+      } else if (st === 'approved') {
+        const info = stEl('div'); info.className = 'st-sub'; info.style.color = '#25d366';
+        info.innerHTML = '✅ وافقت على تخفيض <b>' + (rq.discount_dzd || 0) + ' دج</b> — السعر الجديد <b>' + (rq.new_price || 0) + ' دج</b> (وصل الإشعار للزبون 🔔)';
+        card.append(info);
+        appendWa(card, rq, shopName, rq.discount_dzd || 0, rq.new_price || 0);
+      }
+      return card;
+    }
+    function appendWa(card, rq, shopName, discount, newPrice) {
+      const txt = priceWaText(shopName, discount, rq.item_title, newPrice);
+      const a = stEl('a', ''); a.className = 'st-link';
+      a.href = 'https://wa.me/' + phIntl(rq.customer_phone) + '?text=' + encodeURIComponent(txt);
+      a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = '📲 إرسال رسالة التخفيض للزبون (واتساب)';
+      a.style.cssText = 'display:inline-block;margin-top:8px';
+      card.append(a);
     }
     // 📊 تبويب الإحصائيات: 👥 المتابعون + 🛍️ الزبائن الأوفياء + ❤️ إجمالي جادور
     function storeInsightsPane(pane, d) {
@@ -3044,5 +3153,8 @@
     })();
   </script>
   <script src="/js/install-bubble.js" defer></script>
+  <script>/* ⬇️ زرّ الهبوط العائم الشفاف */
+(function(){function i(){if(document.getElementById('tgScrollDown'))return;if(!document.getElementById('tgScrollDownCss')){var s=document.createElement('style');s.id='tgScrollDownCss';s.textContent='.tg-scrolldown{position:fixed;bottom:85px;left:14px;z-index:999;width:46px;height:46px;border-radius:50%;background:rgba(212,175,55,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(212,175,55,.5);color:#f5d76e;font-size:20px;line-height:1;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.3);transition:transform .18s ease,opacity .25s ease}.tg-scrolldown:hover{transform:translateY(2px)}.tg-scrolldown:active{transform:scale(.94)}.tg-scrolldown.hide{opacity:0;pointer-events:none;transform:translateY(8px)}';(document.head||document.documentElement).appendChild(s);}var b=document.createElement('button');b.type='button';b.id='tgScrollDown';b.className='tg-scrolldown';b.setAttribute('aria-label','النزول للأسفل');b.title='انزل للأسفل';b.textContent='⬇️';(document.body||document.documentElement).appendChild(b);function H(){return Math.max(document.body.scrollHeight,document.documentElement.scrollHeight);}function A(){return (window.scrollY||document.documentElement.scrollTop||0)+window.innerHeight>=H()-40;}function y(){b.classList.toggle('hide',!((H()-window.innerHeight)>120)||A());}b.addEventListener('click',function(){try{window.scrollBy({top:450,behavior:'smooth'});}catch(e){window.scrollBy(0,450);}setTimeout(y,550);});window.addEventListener('scroll',y,{passive:true});window.addEventListener('resize',y);setTimeout(y,400);setTimeout(y,1600);}if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',i);else setTimeout(i,0);window.addEventListener('load',function(){setTimeout(i,0);});})();
+  </script>
 </body>
 </html>

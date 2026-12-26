@@ -33,7 +33,12 @@
     font-weight: 900; font-size: 16px; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; background: rgba(212,175,55,.08); white-space: nowrap; }
   header.top .brand-mini .bm-logo { font-size: 19px; }
   /* 👈 الخانة اليسرى (نهاية السطر): جرس الإشعارات 🔔 + شارة العدد الذهبية (وقائمة الإشعارات المنسدلة بداخله) */
-  header.top #socBellMount { grid-column: 3; justify-self: end; position: relative; z-index: 5; display: flex; align-items: center; gap: 8px; }
+  header.top .head-right { grid-column: 3; justify-self: end; position: relative; z-index: 5; display: flex; align-items: center; gap: 6px; }
+  header.top #socBellMount { position: relative; display: flex; align-items: center; gap: 8px; }
+  header.top #socUserMount { display: flex; align-items: center; gap: 6px; }
+  header.top .soc-ubtn { position: relative; background: rgba(212,175,55,.1); border: 1px solid var(--line); color: #f5d76e; font-size: 19px; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  header.top .soc-ubtn img { width: 100%; height: 100%; object-fit: cover; }
+  header.top .soc-ubtn .bdg { position: absolute; top: -3px; right: -3px; background: #ef4444; color: #fff; border-radius: 999px; font-size: 10px; font-weight: 800; min-width: 17px; height: 17px; line-height: 17px; padding: 0 4px; text-align: center; }
   /* 🔍 شريط البحث الذكي — كما هو تماماً، يمتدّ بعرض كامل تحت الأعمدة الثلاثة */
   header.top #gsearch { grid-column: 1 / -1; min-width: 0; width: 100%; margin: 0 auto; text-align: center; }
   header.top .duty-bar { grid-column: 1 / -1; margin: 4px 0 0; text-align: center; }
@@ -557,7 +562,7 @@
 <header class="top">
   <div id="tbCartSlot"></div>
   <a class="brand-mini" href="/" title="Theniet Go — الرئيسية"><span class="bm-logo">👑</span><span>Theniet Go</span></a>
-  <div id="socBellMount"></div>
+  <div class="head-right"><div id="socUserMount"></div><div id="socBellMount"></div></div>
   <div id="gsearch" data-scope="all" data-compact="1"></div>
   <div class="duty-bar" id="dutyBar"></div>
 </header>
@@ -581,6 +586,7 @@
       <button class="hub-btn" type="button" data-hub="pry"><span class="hb-ico">🕌</span><span class="hb-txt">أوقات الصلاة</span></button>
       <button class="hub-btn" type="button" data-hub="medad"><img class="hb-thumb" src="https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Atlas%20cedar%20forest%20in%20Medad%20National%20Park%20Theniet%20El%20Had%20Algeria%2C%20green%20mountains%2C%20natural%20landscape%20photography&image_size=square" alt="المداد"><span class="hb-txt">المداد</span></button>
       <button class="hub-btn" type="button" data-hub="news"><span class="hb-ico">📰</span><span class="hb-txt">أخبار ووفيات</span></button>
+      <button class="hub-btn" type="button" data-hub="jobs"><span class="hb-ico">💼</span><span class="hb-txt">التوظيف والعمل</span></button>
       <button class="hub-btn danger" type="button" data-hub="blood"><span class="hb-ico">🩸</span><span class="hb-txt">تبرع بالدم</span></button>
     </div>
 
@@ -643,7 +649,192 @@
       <div class="blood-list" id="bloodList"><div class="blood-empty">⏳ جاري تحميل نداءات التبرع…</div></div>
     </section>
 
+    <!-- 6️⃣ قسم 💼 التوظيف وعروض العمل وطلبات الشغل (عروض التوظيف + مطلوب عمل) -->
+    <style>
+      .jobs-card .hub-head { }
+      .jobs-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 12px; }
+      .jobs-tab { cursor: pointer; font-family: inherit; font-size: 13.5px; font-weight: 800; color: var(--mut); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; transition: .16s; }
+      .jobs-tab:hover { color: var(--txt); }
+      .jobs-tab.on { color: #161206; background: linear-gradient(135deg, var(--gold), #b8912a); border-color: var(--gold); }
+      .jobs-pane { }
+      .jobs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 8px 0 14px; }
+      .job-offer { border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; display: flex; flex-direction: column; }
+      .job-offer .jo-img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: linear-gradient(160deg,#16221c,#0a0f0d); }
+      .job-offer .jo-ph { width: 100%; aspect-ratio: 16/9; display: flex; align-items: center; justify-content: center; font-size: 42px; opacity: .5; background: linear-gradient(160deg,#16221c,#0a0f0d); }
+      .job-offer .jo-b { padding: 11px 12px 13px; display: flex; flex-direction: column; gap: 5px; }
+      .job-offer .jo-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+      .job-offer .jo-tag { font-size: 11px; font-weight: 700; color: var(--gold2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; background: rgba(212,175,55,.07); }
+      .job-offer .jo-org { font-size: 12px; color: var(--mut); }
+      .job-offer .jo-title { font-size: 15px; font-weight: 800; color: var(--txt); }
+      .job-offer .jo-desc { font-size: 12.5px; color: var(--mut); line-height: 1.7; }
+      .job-offer .jo-ref { font-size: 11px; color: var(--mut); }
+      .job-offer .jo-apply { margin-top: 6px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 800; color: #fff; background: linear-gradient(135deg,#2563eb,#1e40af); border: 0; border-radius: 11px; padding: 9px 12px; }
+      .seek-card { border: 1px solid var(--line); border-radius: 16px; background: var(--card); padding: 12px 13px; display: flex; flex-direction: column; gap: 5px; }
+      .seek-card .sc-flag { font-size: 11.5px; font-weight: 800; color: #7dd3fc; }
+      .seek-card .sc-name { font-size: 15px; font-weight: 800; color: var(--txt); }
+      .seek-card .sc-row { font-size: 12.5px; color: var(--mut); }
+      .seek-card .sc-wa { margin-top: 5px; align-self: flex-start; text-decoration: none; cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 800; color: #fff; background: linear-gradient(135deg,#16a34a,#15803d); border: 0; border-radius: 10px; padding: 7px 12px; }
+      .jobs-list .loading-mini, .jobs-list .jobs-empty { grid-column: 1/-1; text-align: center; color: var(--mut); padding: 26px 0; }
+      .jobs-publish { margin: 4px 0 8px; border: 1px dashed var(--line); border-radius: 14px; padding: 10px 12px; background: rgba(255,255,255,.02); }
+      .jobs-publish > summary { cursor: pointer; font-size: 13.5px; font-weight: 800; color: var(--gold2); }
+      .jobs-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+      .jobs-form input, .jobs-form select, .jobs-form textarea { width: 100%; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--txt); font-family: inherit; font-size: 14px; }
+      .jobs-form textarea { min-height: 66px; resize: vertical; }
+      .jobs-form input:focus, .jobs-form select:focus, .jobs-form textarea:focus { outline: none; border-color: var(--gold); }
+      .jobs-go { cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 800; color: #161206; background: linear-gradient(135deg, var(--gold), #b8912a); border: 0; border-radius: 12px; padding: 11px 14px; }
+      .jobs-cancel { cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; color: var(--mut); background: transparent; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+      .jobs-apply { margin-top: 12px; border: 1px solid var(--gold); border-radius: 14px; padding: 12px; background: rgba(212,175,55,.06); display: flex; flex-direction: column; gap: 8px; }
+      .jobs-apply .ja-head { font-size: 14px; font-weight: 800; color: var(--gold2); }
+      .jobs-apply input, .jobs-apply textarea { width: 100%; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--txt); font-family: inherit; font-size: 14px; }
+      .jobs-apply textarea { min-height: 60px; resize: vertical; }
+      .jobs-apply .ja-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+      /* 🏛️ التوظيف الرسمي في الجزائر */
+      .jofficial-note { font-size: 12.5px; color: var(--mut); margin: 2px 0 10px; line-height: 1.7; }
+      .job-official { border: 1px solid var(--line); border-radius: 16px; background: var(--card); padding: 12px 13px; display: flex; flex-direction: column; gap: 6px; }
+      .job-official .oo-src { font-size: 11.5px; font-weight: 800; color: var(--gold2); }
+      .job-official .oo-title { font-size: 14px; font-weight: 800; color: var(--txt); }
+      .job-official .oo-org { font-size: 12px; color: var(--mut); }
+      .job-official .oo-reg { margin-top: 4px; align-self: flex-start; text-decoration: none; cursor: pointer; font-size: 12.5px; font-weight: 800; color: #161206; background: linear-gradient(135deg, var(--gold), #b8912a); border-radius: 10px; padding: 7px 12px; }
+      /* 🙋 نموذج الباحث عن عمل + الخصوصية */
+      .js-lbl { font-size: 12.5px; font-weight: 800; color: var(--gold2); }
+      .jobs-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--mut); line-height: 1.6; }
+      .jobs-check input { width: auto; }
+      .jobs-check.prive { font-weight: 700; color: #86efac; }
+      .jobs-go.sec { background: transparent; color: var(--gold2); border: 1px solid var(--line); }
+      .seek-card .sc-type { font-size: 12px; font-weight: 800; color: var(--gold2); }
+      .seek-card .sc-cert { font-size: 12px; color: #7dd3fc; }
+      .seek-card .sc-prot { font-size: 11.5px; color: #86efac; }
+      .seek-card .sc-chat { margin-top: 5px; align-self: flex-start; cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 800; color: #fff; background: linear-gradient(135deg,#0ea5e9,#0369a1); border: 0; border-radius: 10px; padding: 7px 12px; }
+      .job-offer .jo-chat { margin-top: 6px; cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 800; color: #fff; background: linear-gradient(135deg,#0ea5e9,#0369a1); border: 0; border-radius: 10px; padding: 8px 12px; }
+      /* 💬 نافذة المحادثة الآمنة (Private Chat Modal) */
+      .chat-modal { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.62); display: flex; align-items: flex-end; justify-content: center; }
+      .chat-modal.hide { display: none; }
+      .chat-box { width: 100%; max-width: 520px; max-height: 88vh; background: #0d1512; border: 1px solid var(--line); border-radius: 18px 18px 0 0; display: flex; flex-direction: column; overflow: hidden; }
+      .chat-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+      .chat-ttl { font-size: 14.5px; font-weight: 800; color: var(--gold2); }
+      .chat-x { cursor: pointer; background: transparent; border: 1px solid var(--line); color: var(--mut); border-radius: 10px; padding: 4px 10px; font-family: inherit; }
+      .chat-privacy { font-size: 11.5px; line-height: 1.7; color: #fbbf24; background: rgba(251,191,36,.08); border-bottom: 1px solid var(--line); padding: 8px 14px; }
+      .chat-body { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-height: 180px; }
+      .chat-bub { max-width: 82%; padding: 8px 11px; border-radius: 13px; font-size: 13.5px; line-height: 1.6; word-break: break-word; }
+      .chat-bub.me { align-self: flex-end; background: linear-gradient(135deg,#0ea5e9,#0369a1); color: #fff; }
+      .chat-bub.you { align-self: flex-start; background: rgba(255,255,255,.07); color: var(--txt); border: 1px solid var(--line); }
+      .chat-bub small { display: block; font-size: 10px; opacity: .75; margin-top: 3px; }
+      .chat-form { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+      .chat-form input, .chat-id input { flex: 1; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--txt); font-family: inherit; font-size: 14px; }
+      .chat-send { cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 800; color: #161206; background: linear-gradient(135deg, var(--gold), #b8912a); border: 0; border-radius: 11px; padding: 10px 16px; }
+      .chat-id { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+      .chat-id.hide { display: none; }
+    </style>
+    <section class="hub-card jobs-card hide" id="jobsCard" data-hub-panel="jobs">
+      <div class="hub-head">💼 التوظيف وعروض العمل وطلبات الشغل <span class="hub-badge">ثنية الحد · تيسمسيلت · وطني</span></div>
+      <div class="hub-sub">📢 عروض تشغيل من الدولة والشركات والمحلات، و🙋 طلبات الباحثين عن عمل — تواصل مباشر بين الطرفين بالهاتف/واتساب.</div>
+      <div class="jobs-tabs">
+        <button class="jobs-tab on" type="button" data-jtab="offers">📢 عروض التوظيف والعمل المتاحة</button>
+        <button class="jobs-tab" type="button" data-jtab="seekers">🙋‍♂️ باحثون عن عمل في ثنية الحد</button>
+        <button class="jobs-tab" type="button" data-jtab="official">🏛️ التوظيف الرسمي في الجزائر</button>
+      </div>
+
+      <!-- تبويب 1: عروض التوظيف -->
+      <div class="jobs-pane" data-jpane="offers">
+        <div class="jobs-list" id="jobsOffersList"><div class="loading-mini">⏳ جاري تحميل عروض التوظيف…</div></div>
+        <div class="jobs-apply hide" id="jobsApply">
+          <div class="ja-head">📝 التقديم على: <b id="ja_title"></b></div>
+          <input id="ja_name" maxlength="80" placeholder="👤 الاسم واللقب">
+          <input id="ja_phone" type="tel" maxlength="10" inputmode="tel" placeholder="📞 رقم الهاتف (05XXXXXXXX)">
+          <input id="ja_edu" maxlength="120" placeholder="🎓 المستوى الدراسي">
+          <input id="ja_exp" maxlength="200" placeholder="💼 سنوات / نوع الخبرة">
+          <textarea id="ja_note" maxlength="500" placeholder="📝 ملاحظة إضافية (اختياري)"></textarea>
+          <div class="ja-btns">
+            <button class="jobs-go" type="button" id="ja_submit">📝 إرسال طلبي</button>
+            <button class="jobs-cancel" type="button" id="ja_cancel">إلغاء</button>
+          </div>
+          <div class="msg" id="ja_msg"></div>
+        </div>
+        <details class="jobs-publish">
+          <summary>📢 نشر عرض توظيف (للمكلفين بالأخبار وأصحاب المحلات والشركات)</summary>
+          <div class="jobs-form">
+            <input id="jo_code" placeholder="🔑 كود النشر (NWS-XXXX أو كود محل/شركة معتمد)">
+            <select id="jo_scope">
+              <option value="commune">🏘️ بلدية ثنية الحد</option>
+              <option value="wilaya">🗺️ ولاية تيسمسيلت</option>
+              <option value="national">🇩🇿 عبر التراب الوطني</option>
+            </select>
+            <select id="jo_issuer">
+              <option value="shop">🏪 محل تجاري / ورشة</option>
+              <option value="private">🏢 شركة خاصة</option>
+              <option value="public">🏛️ قطاع الدولة / مسابقة عمومية</option>
+            </select>
+            <input id="jo_org" maxlength="120" placeholder="🏢 اسم الجهة المُعلِنة (اختياري)">
+            <input id="jo_title" maxlength="120" placeholder="🏷️ عنوان المنصب (الوظيفة المطلوبة)">
+            <textarea id="jo_desc" maxlength="2000" placeholder="📋 الشروط والمعلومات المرفقة (اختياري)"></textarea>
+            <input id="jo_contact" maxlength="120" placeholder="📞 رقم التواصل (اختياري)">
+            <input id="jo_img" type="file" accept="image/*">
+            <button class="jobs-go" type="button" id="jo_submit">📢 نشر العرض الآن</button>
+            <div class="msg" id="jo_msg"></div>
+          </div>
+        </details>
+      </div>
+
+      <!-- تبويب 2: باحثون عن عمل في ثنية الحد (لكل المهن والمهارات) -->
+      <div class="jobs-pane hide" data-jpane="seekers">
+        <div class="jobs-list" id="jobsSeekersList"><div class="loading-mini">⏳ جاري تحميل الباحثين عن عمل…</div></div>
+        <button class="jobs-go sec" type="button" id="js_myChats" style="margin:4px 0 10px;">💬 محادثاتي الآمنة</button>
+        <div class="jobs-list hide" id="myChatsList"></div>
+        <details class="jobs-publish">
+          <summary>🙋 نشر ملفّي «باحث عن عمل» — لكل المهن والمهارات (باحث/باحثة)</summary>
+          <div class="jobs-form">
+            <input id="js_name" maxlength="80" placeholder="👤 الاسم واللقب">
+            <input id="js_phone" type="tel" maxlength="10" inputmode="tel" placeholder="📞 رقمك (يبقى محمياً ولا يظهر للعموم)">
+            <label class="js-lbl">🧰 نوع العمل المطلوب</label>
+            <select id="js_type">
+              <option value="barber">✂️ حلاق / حلاقة</option>
+              <option value="cook">👨‍🍳 طباخ / طباخة (مطاعم وحلويات)</option>
+              <option value="cleaner">🧹 تنظيف بيوت (للعائلات)</option>
+              <option value="seller">🛍️ بائع / بائعة في محل</option>
+              <option value="worker" selected>🛠️ عامل / بدون مهنة محددة</option>
+              <option value="other">أخرى</option>
+            </select>
+            <input id="js_edu" maxlength="120" placeholder="🎓 المستوى الدراسي (اختياري)">
+            <input id="js_skill" maxlength="160" placeholder="🛠️ خبري / حرفتي (اكتب «بدون خبرة» إن لم تكن لديك)">
+            <label class="jobs-check"><input type="checkbox" id="js_nocert"> 🚫 بدون شهادة / بدون خبرة (تخطّي إرفاق الشهادة)</label>
+            <input id="js_cert" type="file" accept="image/*" aria-label="📎 إرفاق صورة الشهادة (اختياري)">
+            <textarea id="js_note" maxlength="500" placeholder="📝 تفاصيل إضافية (اختياري)"></textarea>
+            <label class="jobs-check prive"><input type="checkbox" id="js_hide" checked> 🔒 إخفاء رقم الهاتف (التواصل عبر محادثة التطبيق فقط) — لحمايتك من الإزعاج</label>
+            <button class="jobs-go" type="button" id="js_submit">🙋 نشر ملفّي الآن</button>
+            <div class="msg" id="js_msg"></div>
+          </div>
+        </details>
+      </div>
+
+      <!-- تبويب 3: 🏛️ التوظيف الرسمي في الجزائر (ANEM · Wassit · DGFP) -->
+      <div class="jobs-pane hide" data-jpane="official">
+        <div class="jofficial-note">🏛️ أحدث عروض التوظيف والمسابقات الرسمية في الجزائر (الوكالة الوطنية للتشغيل ANEM · Wassit · الوظيف العمومي DGFP) — تُجلب تلقائياً ويُعرض لكل عرض <b>رابط التسجيل الرسمي</b>.</div>
+        <div class="jobs-list" id="jobsOfficialList"><div class="loading-mini">⏳ جاري تحميل عروض التوظيف الرسمية…</div></div>
+      </div>
+    </section>
+
   </section>
+
+  <!-- 💬 نافذة المحادثة الآمنة داخل التطبيق (Private Chat Modal) -->
+  <div class="chat-modal hide" id="chatModal">
+    <div class="chat-box">
+      <div class="chat-head">
+        <span class="chat-ttl" id="chatTitle">💬 محادثة آمنة</span>
+        <button class="chat-x" type="button" id="chatClose" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="chat-privacy">🛡️ حماية الخصوصية: رقم هاتفك محمي ومخفي تلقائياً. في حال قررت مشاركة رقم هاتفك مع الطرف الآخر داخل المحادثة، فإن ذلك يتم باختيارك وعلى مسؤوليتك الشخصية.</div>
+      <div class="chat-body" id="chatBody"><div class="jobs-empty">💬 اكتب رسالتك الأولى لبدء المحادثة الآمنة.</div></div>
+      <div class="chat-id hide" id="chatIdRow">
+        <input id="chatMyPhone" type="tel" maxlength="10" inputmode="tel" placeholder="📞 رقم هاتفك للتواصل (يُحفظ على جهازك فقط)">
+        <button class="chat-send" type="button" id="chatIdSave">حفظ</button>
+      </div>
+      <div class="chat-form">
+        <input id="chatInput" maxlength="1000" placeholder="✍️ اكتب رسالتك هنا…">
+        <button class="chat-send" type="button" id="chatSend">➤ إرسال</button>
+      </div>
+      <div class="msg" id="chatMsg" style="padding:0 14px 12px;"></div>
+    </div>
+  </div>
 
   <!-- 📥 زرّ تحميل تطبيقنا الرسمي على أندرويد + تثبيت سريع لآيفون -->
   <section class="pwa-install" id="pwaInstall">
@@ -1290,7 +1481,8 @@ function vipStop() { if (vipTimer) { clearInterval(vipTimer); vipTimer = null; }
             <span class="vip-new">${dzd(p.promo_price)}</span>
             ${save ? `<span class="vip-save">وفّر ${dzd(save)}</span>` : ''}
           </div>
-          <button class="vip-btn" type="button" data-order="${p.id}" data-title="${escH(p.title)}" data-price="${p.promo_price}">🛒 اطلب هذا العرض</button>`;
+          <button class="vip-btn" type="button" data-order="${p.id}" data-title="${escH(p.title)}" data-price="${p.promo_price}">🛒 اطلب هذا العرض</button>
+          <button class="vip-btn" type="button" data-ask="${p.id}" data-title="${escH(p.title)}" data-shop="${escH(p.shop_name || '')}" data-code="${escH(p.shop_code || '')}" data-price="${p.promo_price}" style="margin-top:8px;background:linear-gradient(135deg,#2563eb,#1e40af);color:#fff">💬 ممكن تنقصلي في السعر؟</button>`;
       return `<div class="vip-slide"><div class="vip-card">
         ${badge}
         ${gal}
@@ -1307,6 +1499,7 @@ function vipStop() { if (vipTimer) { clearInterval(vipTimer); vipTimer = null; }
     }).join('');
     bindShareCopy(box);
     box.querySelectorAll('[data-order]').forEach(b => b.onclick = () => vipOrderForm(b.dataset.order, b.dataset.title, b.dataset.price));
+    box.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => { if (window.TGPriceAsk) window.TGPriceAsk({ kind: 'promo', ref_id: b.dataset.ask, item_title: b.dataset.title, shop_name: b.dataset.shop || null, seller_code: b.dataset.code || null, list_price: Number(b.dataset.price) || 0 }); });
     if (window.SOC) SOC.wire(box);
     vipCount = list.length;
     vipGo(0); vipStart();
@@ -2053,15 +2246,316 @@ document.getElementById('bloodPublish').onclick = async () => {
   } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
   btn.disabled = false;
 };
+
+// ============================================================
+//  💼 التوظيف وعروض العمل وطلبات الشغل (§4) — عروض متاحة + مطلوب عمل
+//  • التبويب 1: عروض التوظيف (نطاق جغرافي + الجهة المُعلِنة + صورة + تقديم مباشر)
+//  • التبويب 2: طلبات العمل «مطلوب عمل» (نشر مباشر + تواصل واتساب)
+// ============================================================
+(function jobsWire() {
+  const card = document.getElementById('jobsCard');
+  if (!card) return;
+  let JOBS = { offers: [], seekers: [] }, APPLY_ID = 0, OFFICIAL = [], OFFICIAL_LOADED = false;
+  const CHAT = { ctx: null, thread: null, timer: null };
+  const escJ = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // تبويبات الرواق
+  card.querySelectorAll('[data-jtab]').forEach(t => {
+    t.onclick = () => {
+      card.querySelectorAll('[data-jtab]').forEach(x => x.classList.remove('on'));
+      t.classList.add('on');
+      card.querySelectorAll('[data-jpane]').forEach(p => p.classList.toggle('hide', p.dataset.jpane !== t.dataset.jtab));
+      if (t.dataset.jtab === 'official' && !OFFICIAL_LOADED) loadOfficial();
+    };
+  });
+
+  function offerHTML(o) {
+    const img = (o.has_image && o.image_fid)
+      ? `<img class="jo-img" src="/api/job-photo?fid=${encodeURIComponent(o.image_fid)}" alt="${escJ(o.title || '')}" loading="lazy">`
+      : `<div class="jo-ph">💼</div>`;
+    return `<div class="job-offer">${img}<div class="jo-b">
+      <div class="jo-tags"><span class="jo-tag">${escJ(o.scope_ar || '')}</span><span class="jo-tag">${escJ(o.issuer_ar || '')}</span></div>
+      <div class="jo-title">🏷️ ${escJ(o.title || '')}</div>
+      <div class="jo-org">🏢 ${escJ(o.org_name || '')}</div>
+      ${o.description ? `<div class="jo-desc">${escJ(o.description)}</div>` : ''}
+      ${o.contact ? `<div class="jo-ref">📞 ${escJ(o.contact)}</div>` : ''}
+      <div class="jo-ref">🔖 ${escJ(o.ref || '')}</div>
+      <button class="jo-apply" type="button" data-apply="${o.id}" data-title="${escJ(o.title || '')}">📝 قدّم طلبك الآن</button>
+      <button class="jo-chat" type="button" data-chat-offer="${o.id}" data-subj="📢 عرض توظيف: ${escJ(o.title || '')}">💬 مراسلة آمنة عبر التطبيق</button>
+    </div></div>`;
+  }
+  function seekerHTML(s) {
+    const wa = s.phone ? `https://wa.me/213${String(s.phone).slice(1)}?text=${encodeURIComponent('مرحباً ' + (s.name || '') + ' 👋 شاهدت ملفّك للعمل عبر منصة Theniet Go ونرغب في التواصل معك.')}` : '';
+    const cert = s.cert_fid ? `<a class="sc-cert" href="/api/job-photo?fid=${encodeURIComponent(s.cert_fid)}" target="_blank" rel="noopener">📎 عرض صورة الشهادة</a>` : '';
+    const prot = s.hide_phone ? '<div class="sc-prot">🔒 الرقم محمي — تواصل عبر المحادثة الآمنة</div>' : '';
+    return `<div class="seek-card">
+      <span class="sc-flag">🔍 باحث/ة عن عمل</span>
+      <div class="sc-name">👤 ${escJ(s.name || '')}</div>
+      ${s.job_type_ar ? `<div class="sc-type">🧰 ${escJ(s.job_type_ar)}</div>` : ''}
+      ${s.education ? `<div class="sc-row">🎓 ${escJ(s.education)}</div>` : ''}
+      ${s.skill ? `<div class="sc-row">🛠 ${escJ(s.skill)}</div>` : ''}
+      ${s.note ? `<div class="sc-row">📝 ${escJ(s.note)}</div>` : ''}
+      ${cert}
+      ${prot}
+      <button class="sc-chat" type="button" data-chat-seeker="${s.id}" data-subj="🙋 باحث عن عمل: ${escJ(s.name || '')}">💬 مراسلة آمنة عبر التطبيق</button>
+      ${wa ? `<a class="sc-wa" href="${wa}" target="_blank" rel="noopener">📲 تواصل واتساب</a>` : ''}
+    </div>`;
+  }
+  function officialHTML(o) {
+    return `<div class="job-official">
+      <span class="oo-src">${escJ(o.source_ar || '🏛️ جهة رسمية')}</span>
+      <div class="oo-title">🏷️ ${escJ(o.title || '')}</div>
+      ${o.org ? `<div class="oo-org">🏢 ${escJ(o.org)}</div>` : ''}
+      ${o.info ? `<div class="oo-org">${escJ(o.info)}</div>` : ''}
+      ${o.deadline ? `<div class="oo-org">⏳ آخر أجل: ${escJ(o.deadline)}</div>` : ''}
+      <a class="oo-reg" href="${escJ(o.url || '')}" target="_blank" rel="noopener">🔗 رابط التسجيل الرسمي</a>
+    </div>`;
+  }
+  function render() {
+    const ob = document.getElementById('jobsOffersList');
+    const sb = document.getElementById('jobsSeekersList');
+    if (ob) {
+      ob.innerHTML = JOBS.offers.length ? JOBS.offers.map(offerHTML).join('')
+        : '<div class="jobs-empty">📭 لا توجد عروض توظيف منشورة حالياً — كن أول من ينشر عرضاً.</div>';
+      ob.querySelectorAll('[data-apply]').forEach(b => b.onclick = () => openApply(Number(b.dataset.apply), b.dataset.title));
+      ob.querySelectorAll('[data-chat-offer]').forEach(b => b.onclick = () => openChat({ offer_id: Number(b.dataset.chatOffer), title: b.dataset.subj }));
+    }
+    if (sb) {
+      sb.innerHTML = JOBS.seekers.length ? JOBS.seekers.map(seekerHTML).join('')
+        : '<div class="jobs-empty">📭 لا يوجد باحثون عن عمل منشورون حالياً.</div>';
+      sb.querySelectorAll('[data-chat-seeker]').forEach(b => b.onclick = () => openChat({ seeker_id: Number(b.dataset.chatSeeker), title: b.dataset.subj }));
+    }
+  }
+  async function loadJobs() {
+    try { const d = await api('jobs'); JOBS = { offers: d.offers || [], seekers: d.seekers || [] }; render(); }
+    catch {
+      const ob = document.getElementById('jobsOffersList');
+      if (ob) ob.innerHTML = '<div class="jobs-empty">تعذّر تحميل عروض التوظيف الآن</div>';
+    }
+  }
+  // 🏛️ تحميل عروض التوظيف الرسمية في الجزائر (ANEM · Wassit · DGFP)
+  async function loadOfficial() {
+    OFFICIAL_LOADED = true;
+    const box = document.getElementById('jobsOfficialList');
+    if (!box) return;
+    try {
+      const d = await api('jobs/official');
+      OFFICIAL = d.jobs || [];
+      box.innerHTML = OFFICIAL.length ? OFFICIAL.map(officialHTML).join('')
+        : '<div class="jobs-empty">📭 تعذّر جلب عروض التوظيف الرسمية الآن — أعد المحاولة لاحقاً.</div>';
+    } catch {
+      box.innerHTML = '<div class="jobs-empty">تعذّر تحميل عروض التوظيف الرسمية الآن</div>';
+    }
+  }
+
+  // نموذج التقديم المباشر على عرض
+  const ap = document.getElementById('jobsApply');
+  function openApply(id, title) {
+    APPLY_ID = id;
+    document.getElementById('ja_title').textContent = title || '';
+    ap.classList.remove('hide');
+    try {
+      document.getElementById('ja_name').value = localStorage.getItem('th_cust_name') || '';
+      document.getElementById('ja_phone').value = localStorage.getItem('th_cust_phone') || '';
+    } catch (e) { }
+    try { ap.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { }
+  }
+  document.getElementById('ja_cancel').onclick = () => { ap.classList.add('hide'); };
+  document.getElementById('ja_submit').onclick = async () => {
+    const m = document.getElementById('ja_msg');
+    const full_name = document.getElementById('ja_name').value.trim();
+    const phone = document.getElementById('ja_phone').value.trim();
+    if (!full_name) { m.className = 'msg err'; m.textContent = '👤 اكتب الاسم واللقب'; return; }
+    if (!phone) { m.className = 'msg err'; m.textContent = '📞 اكتب رقم الهاتف'; return; }
+    const btn = document.getElementById('ja_submit'); btn.disabled = true;
+    m.className = 'msg'; m.textContent = '⏳ جارٍ إرسال طلبك…';
+    try {
+      await api('jobs/apply', { json: {
+        job_id: APPLY_ID, full_name, phone,
+        education: document.getElementById('ja_edu').value.trim(),
+        experience: document.getElementById('ja_exp').value.trim(),
+        note: document.getElementById('ja_note').value.trim()
+      } });
+      m.className = 'msg ok'; m.textContent = '✅ تم إرسال ترشّحك بنجاح — سيصل لصاحب العرض والإدارة مباشرة 💼';
+      document.getElementById('ja_edu').value = ''; document.getElementById('ja_exp').value = ''; document.getElementById('ja_note').value = '';
+      setTimeout(() => { ap.classList.add('hide'); }, 1800);
+    } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+    btn.disabled = false;
+  };
+
+  // نشر عرض توظيف
+  document.getElementById('jo_submit').onclick = async () => {
+    const m = document.getElementById('jo_msg');
+    const code = document.getElementById('jo_code').value.trim();
+    const title = document.getElementById('jo_title').value.trim();
+    if (!code) { m.className = 'msg err'; m.textContent = '🔑 أدخل كود النشر المعتمد'; return; }
+    if (title.length < 3) { m.className = 'msg err'; m.textContent = '🏷️ اكتب عنوان المنصب'; return; }
+    const btn = document.getElementById('jo_submit'); btn.disabled = true;
+    m.className = 'msg'; m.textContent = '⏳ جارٍ نشر العرض…';
+    try {
+      const fd = new FormData();
+      fd.append('code', code);
+      fd.append('scope', document.getElementById('jo_scope').value);
+      fd.append('issuer', document.getElementById('jo_issuer').value);
+      fd.append('org_name', document.getElementById('jo_org').value.trim());
+      fd.append('title', title);
+      fd.append('description', document.getElementById('jo_desc').value.trim());
+      fd.append('contact', document.getElementById('jo_contact').value.trim());
+      const f = document.getElementById('jo_img').files[0];
+      if (f) fd.append('img', f, f.name || 'job.jpg');
+      const d = await api('jobs/offer', { body: fd });
+      m.className = 'msg ok'; m.textContent = `✅ تم نشر عرض التوظيف برقم ${d.ref} — سيظهر الآن للباحثين 💼`;
+      ['jo_code', 'jo_org', 'jo_title', 'jo_desc', 'jo_contact'].forEach(id => { document.getElementById(id).value = ''; });
+      document.getElementById('jo_img').value = '';
+      loadJobs();
+    } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+    btn.disabled = false;
+  };
+
+  // 🙋 نشر ملف «باحث عن عمل» (مع نوع العمل + الخبرة/الشهادة + الخصوصية المفعّلة افتراضياً)
+  document.getElementById('js_submit').onclick = async () => {
+    const m = document.getElementById('js_msg');
+    const full_name = document.getElementById('js_name').value.trim();
+    const phone = document.getElementById('js_phone').value.trim();
+    if (!full_name) { m.className = 'msg err'; m.textContent = '👤 اكتب الاسم واللقب'; return; }
+    if (!phone) { m.className = 'msg err'; m.textContent = '📞 اكتب رقم الهاتف'; return; }
+    const btn = document.getElementById('js_submit'); btn.disabled = true;
+    m.className = 'msg'; m.textContent = '⏳ جارٍ نشر ملفّك…';
+    try {
+      const fd = new FormData();
+      fd.append('full_name', full_name);
+      fd.append('phone', phone);
+      fd.append('job_type', document.getElementById('js_type').value);
+      fd.append('education', document.getElementById('js_edu').value.trim());
+      fd.append('skill', document.getElementById('js_skill').value.trim());
+      fd.append('note', document.getElementById('js_note').value.trim());
+      fd.append('hide_phone', document.getElementById('js_hide').checked ? '1' : '0');
+      const noCert = document.getElementById('js_nocert').checked;
+      const cf = document.getElementById('js_cert').files[0];
+      if (cf && !noCert) fd.append('cert', cf, cf.name || 'cert.jpg');
+      const d = await api('jobs/seeker', { body: fd });
+      m.className = 'msg ok'; m.textContent = '✅ تم نشر ملفّك «باحث عن عمل» — سيظهر لأصحاب المحلات والشركات 🙋' + (d.hide_phone ? ' 🔒 رقمك محمي (المحادثة الآمنة فقط).' : '');
+      ['js_name', 'js_phone', 'js_edu', 'js_skill', 'js_note'].forEach(id => { document.getElementById(id).value = ''; });
+      document.getElementById('js_cert').value = '';
+      document.getElementById('js_nocert').checked = false;
+      document.getElementById('js_hide').checked = true;
+      loadJobs();
+    } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+    btn.disabled = false;
+  };
+
+  // ============================================================
+  //  💬 المحادثة الداخلية الآمنة (In-App Private Chat)
+  // ============================================================
+  function myPhone() { try { return (localStorage.getItem('th_cust_phone') || '').trim(); } catch { return ''; } }
+  function myName() { try { return (localStorage.getItem('th_cust_name') || '').trim(); } catch { return ''; } }
+  function fmtTime(t) { try { return new Date((t || 0) * 1000).toLocaleString('ar-DZ', { hour: '2-digit', minute: '2-digit' }); } catch { return ''; } }
+
+  function openChat(ctx) {
+    CHAT.ctx = ctx || {}; CHAT.thread = null;
+    document.getElementById('chatTitle').textContent = (ctx && ctx.title) || '💬 محادثة آمنة';
+    document.getElementById('chatBody').innerHTML = '<div class="jobs-empty">💬 اكتب رسالتك الأولى لبدء المحادثة الآمنة.</div>';
+    document.getElementById('chatInput').value = '';
+    const cm = document.getElementById('chatMsg'); cm.className = 'msg'; cm.textContent = '';
+    const mp = myPhone();
+    document.getElementById('chatIdRow').classList.toggle('hide', !!mp);
+    document.getElementById('chatMyPhone').value = mp;
+    document.getElementById('chatModal').classList.remove('hide');
+    if (CHAT.timer) clearInterval(CHAT.timer);
+    CHAT.timer = setInterval(loadThread, 8000);
+  }
+  function openThread(threadKey, title) {
+    openChat({ title: title || '💬 محادثة آمنة' });
+    CHAT.thread = threadKey;
+    loadThread();
+  }
+  function closeChat() {
+    document.getElementById('chatModal').classList.add('hide');
+    if (CHAT.timer) { clearInterval(CHAT.timer); CHAT.timer = null; }
+  }
+  async function loadThread() {
+    const phone = myPhone();
+    if (!phone || !CHAT.thread) return;
+    try {
+      const d = await api('jobs/chat/messages?thread=' + encodeURIComponent(CHAT.thread) + '&phone=' + encodeURIComponent(phone));
+      const msgs = d.messages || [];
+      const body = document.getElementById('chatBody');
+      body.innerHTML = msgs.length ? msgs.map(x =>
+        `<div class="chat-bub ${x.mine ? 'me' : 'you'}">${escJ(x.body)}<small>${x.mine ? 'أنا' : escJ(x.from_name || 'الطرف الآخر')} · ${fmtTime(x.created_at)}</small></div>`
+      ).join('') : '<div class="jobs-empty">💬 اكتب رسالتك الأولى لبدء المحادثة الآمنة.</div>';
+      body.scrollTop = body.scrollHeight;
+    } catch (e) { }
+  }
+  async function chatSend() {
+    const m = document.getElementById('chatMsg');
+    const phone = myPhone();
+    const txt = document.getElementById('chatInput').value.trim();
+    if (!phone) { document.getElementById('chatIdRow').classList.remove('hide'); m.className = 'msg err'; m.textContent = '📞 أدخل رقم هاتفك أولاً (يُحفظ على جهازك)، ثم أعد الإرسال'; return; }
+    if (!txt) { m.className = 'msg err'; m.textContent = '✍️ اكتب رسالتك'; return; }
+    const btn = document.getElementById('chatSend'); btn.disabled = true;
+    m.className = 'msg'; m.textContent = '⏳ جارٍ الإرسال…';
+    try {
+      const payload = { from_phone: phone, from_name: myName(), text: txt };
+      if (CHAT.ctx && CHAT.ctx.seeker_id) payload.seeker_id = CHAT.ctx.seeker_id;
+      if (CHAT.ctx && CHAT.ctx.offer_id) payload.offer_id = CHAT.ctx.offer_id;
+      if (CHAT.thread) payload.thread = CHAT.thread;   // ↩️ الردّ داخل خيط قائم (من محادثاتي)
+      const d = await api('jobs/chat/send', { json: payload });
+      CHAT.thread = d.thread;
+      document.getElementById('chatInput').value = '';
+      m.className = 'msg ok'; m.textContent = '✅ أُرسلت — سيصل تنبيه 🔔 للطرف الآخر';
+      await loadThread();
+    } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+    btn.disabled = false;
+  }
+  document.getElementById('chatClose').onclick = closeChat;
+  document.getElementById('chatModal').onclick = ev => { if (ev.target && ev.target.id === 'chatModal') closeChat(); };
+  document.getElementById('chatSend').onclick = chatSend;
+  document.getElementById('chatInput').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); chatSend(); } });
+  document.getElementById('chatIdSave').onclick = () => {
+    const v = document.getElementById('chatMyPhone').value.trim();
+    if (!v) return;
+    try { localStorage.setItem('th_cust_phone', v); } catch (e) { }
+    document.getElementById('chatIdRow').classList.add('hide');
+    const m = document.getElementById('chatMsg'); m.className = 'msg ok'; m.textContent = '✅ تم حفظ رقمك — يمكنك الإرسال الآن';
+  };
+
+  // 💬 محادثاتي الآمنة (كل المحادثات التي شارك فيها رقمي)
+  async function loadMyChats() {
+    const box = document.getElementById('myChatsList');
+    const phone = myPhone();
+    if (!phone) { box.innerHTML = '<div class="jobs-empty">📞 لم نجد رقمك على الجهاز — سيُطلب منك عند المراسلة ويُحفظ تلقائياً.</div>'; box.classList.remove('hide'); return; }
+    box.classList.remove('hide');
+    box.innerHTML = '<div class="loading-mini">⏳ جارٍ تحميل محادثاتك…</div>';
+    try {
+      const d = await api('jobs/chat/list?phone=' + encodeURIComponent(phone));
+      const ts = d.threads || [];
+      box.innerHTML = ts.length ? ts.map(t =>
+        `<div class="seek-card" data-thread="${escJ(t.thread)}" data-subj="${escJ(t.subject || 'محادثة آمنة')}">
+          <span class="sc-flag">💬 محادثة آمنة${t.unread ? ` · <b style="color:#fbbf24">${t.unread} جديد</b>` : ''}</span>
+          <div class="sc-name">${escJ(t.subject || 'محادثة آمنة')}</div>
+          ${t.counterpart ? `<div class="sc-row">👤 ${escJ(t.counterpart)}</div>` : ''}
+          <div class="sc-row">${escJ((t.last_body || '').slice(0, 90))}</div>
+          <button class="sc-chat" type="button" data-open="${escJ(t.thread)}" data-subj="${escJ(t.subject || '')}">💬 فتح المحادثة</button>
+        </div>`).join('') : '<div class="jobs-empty">📭 لا توجد محادثات بعد.</div>';
+      box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openThread(b.dataset.open, b.dataset.subj));
+    } catch (e) { box.innerHTML = '<div class="jobs-empty">تعذّر تحميل المحادثات</div>'; }
+  }
+  const myChatsBtn = document.getElementById('js_myChats');
+  if (myChatsBtn) myChatsBtn.onclick = loadMyChats;
+
+  loadJobs();
+  setInterval(loadJobs, 90000);
+})();
 </script>
 <script src="/js/global-search.js?v=20261225" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 <script src="/js/social.js?v=20261225" defer></script>
 <script>
-// 👁️ عدّاد الزوار الحيّ (§2): طلب تلقائي واحد لتسجيل الزيارة عند فتح أي زائر للمنصة (page_views)
+// 👁️ عدّاد الزوار الحيّ (§2): طلب تلقائي خفيف غير محظور لتسجيل الزيارة عند فتح أي زائر للمنصة
 (function () {
   try {
-    var url = '/api/analytics/view';
+    var base = String(window.API_BASE || '').replace(/\/+$/, '');
+    var url = base + '/api/analytics/visit';
     if (navigator.sendBeacon && navigator.sendBeacon(url)) return;
     fetch(url, { method: 'POST', keepalive: true }).catch(function () {});
   } catch (e) {}

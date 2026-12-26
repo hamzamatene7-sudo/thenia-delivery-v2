@@ -83,6 +83,11 @@
      <div class="an-t" id="an-todayinstalls">تثبيتات اليوم: —</div>
     </div>
    </div>
+   <div class="row" style="margin-top:10px">
+    <button class="btn blue" id="anRefresh" type="button">🔄 تحديث الإحصائيات الآن</button>
+    <span class="msg" id="anMsg" style="margin:0"></span>
+   </div>
+   <div class="sec-note">يُسجَّل كل فتح لصفحة المنصة تلقائياً كزيارة (GET /api/analytics/stats للقراءة · POST /api/analytics/visit للزيارة · POST /api/analytics/install للتثبيت).</div>
   </div>
   <div class="card">
    <h3>🎮 إدارة كراء الألعاب (PS & Xbox)</h3>
@@ -596,6 +601,24 @@
     <table id="bloodTable"></table>
    </div>
   </section>
+  <!-- 💼 التوظيف وعروض العمل وطلبات الشغل — إشراف المدير العام -->
+  <section id="t-jobs" class="hide">
+   <div class="card">
+    <h3>📢 عروض التوظيف والعمل المتاحة (JOB-XXXX)</h3>
+    <div class="sec-note">كل عرض توظيف ينشره المنشور المعتمد (NWS-XXXX) أو صاحب محل/شركة يظهر هنا. يمكنك إخفاء أي عرض مخالف («🚫 إخفاء») أو إعادة نشره («↩ نشر») — يُخفى فوراً عن الزوّار.</div>
+    <table id="jobsOffersTable"></table>
+   </div>
+   <div class="card">
+    <h3>📝 طلبات الترشّح على العروض</h3>
+    <div class="sec-note">كل من قدّم طلباً على عرض توظيف يظهر هنا ببياناته (الاسم، الهاتف، المستوى الدراسي، الخبرة) ليتم التواصل معه مباشرة.</div>
+    <table id="jobsAppsTable"></table>
+   </div>
+   <div class="card">
+    <h3>🙋‍♂️ طلبات العمل «مطلوب عمل»</h3>
+    <div class="sec-note">كل باحث عن عمل نشر طلبه مباشرة من الرواق المجتمعي يظهر هنا للتواصل معه بالهاتف/واتساب.</div>
+    <table id="jobsSeekersTable"></table>
+   </div>
+  </section>
   <section id="t-artisans" class="hide">
    <div class="card">
     <h3>🛠️ إعدادات الحرفيين والمهنيين (الوضع المجاني / تفعيل الدفع)</h3>
@@ -680,6 +703,15 @@
     <table id="cmpTable"></table>
    </div>
   </section>
+  <!-- ⛔ شكاوى وبلاغات المستخدمين (منظومة تواصل الزبائن) -->
+  <section id="t-reports" class="hide">
+   <div class="card">
+    <h3>🛡️ شكاوى وبلاغات المستخدمين</h3>
+    <div class="sec-note">كل بلاغ يقدّمه زبون ضدّ زبون آخر من منظومة تواصل الأصدقاء يصل هنا فوراً: المُشتكي، المُشتكى منه، سبب الشكوى وتفاصيلها. اضغط <b>⛔ حظر الحساب المخالف</b> لمنعه نهائياً من المنصة كلها، أو <b>✅ تسوية</b> / <b>🗑 رفض</b> البلاغ.</div>
+    <div class="msg" id="rpCount"></div>
+    <table id="rpTable"></table>
+   </div>
+  </section>
   <section id="t-partners" class="hide">
    <div class="card">
     <h3>⚠️ تنبيهات استرجاع الكود (شريك أخطأ في الكود وطلب استرجاعه)</h3>
@@ -733,6 +765,7 @@ const ADMIN_TABS = [
   { t: 'market',    icon: '🛍️', label: 'رواق المنشورات' },
   { t: 'news',      icon: '📰', label: 'الأخبار وإعلانات الوفيات' },
   { t: 'blood',     icon: '🩸', label: 'نداءات الدم' },
+  { t: 'jobs',      icon: '💼', label: 'التوظيف والعمل' },
   { t: 'medad',     icon: '🌲', label: 'صور المداد' },
   { t: 'mdad',      icon: '🚐', label: 'رحلات المداد بالدور' },
   { t: 'vtc',       icon: '🚖', label: 'سيارات الأجرة عبر الولايات' },
@@ -741,6 +774,7 @@ const ADMIN_TABS = [
   { t: 'go',        icon: '💳', label: 'محفظة Go' },
   { t: 'sourcing',  icon: '🔍', label: 'خدمة التوريد' },
   { t: 'complaints', icon: '🛡️', label: 'شكاوى الزبائن والرقابة' },
+  { t: 'reports',   icon: '⛔', label: 'شكاوى وبلاغات المستخدمين' },
   { t: 'cgo',       icon: '💼', label: 'رصيد C.Go' },
   { t: 'partners',  icon: '🤝', label: 'الشركاء والحسابات المسجّلة' },
   { t: 'agents',    icon: '🧑‍💼', label: 'مندوب رصيد Go' },
