@@ -23,16 +23,22 @@
   * { box-sizing: border-box; }
   html { overflow-x: hidden; }
   body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; overflow-x: hidden; max-width: 100%; }
-  /* 👑 الهيدر الرسمي: الشعار المصغّر متمركز في منتصف أعلى الشاشة + شريط البحث الذكي متمركز تحته */
-  header.top { position: relative; max-width: 520px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; text-align: center; gap: 10px; padding: 10px 14px;
+  /* 👑 الهيدر الرسمي المتناظر (3 أعمدة متساوية رياضياً): 🛒 السلة يميناً — الشعار وسطاً — 🔔 الإشعارات يساراً، ثم شريط البحث الذكي كما هو تحتهم بعرض كامل */
+  header.top { position: relative; max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px 10px; padding: 10px 14px; text-align: center;
     border-bottom: 1px solid var(--line); background: rgba(10,15,13,.82); backdrop-filter: blur(14px); }
-  header.top .brand-mini { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0 auto; text-decoration: none; color: var(--gold2);
+  /* 👉 الخانة اليمنى (بداية السطر في RTL): سلة المشتريات 🛒 + شارة العدد الذهبية */
+  header.top #tbCartSlot { grid-column: 1; justify-self: start; display: flex; align-items: center; gap: 8px; }
+  /* 👑 كبسولة الشعار Theniet Go — في المنتصف تماماً */
+  header.top .brand-mini { grid-column: 2; justify-self: center; display: flex; align-items: center; justify-content: center; gap: 7px; text-decoration: none; color: var(--gold2);
     font-weight: 900; font-size: 16px; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; background: rgba(212,175,55,.08); white-space: nowrap; }
   header.top .brand-mini .bm-logo { font-size: 19px; }
-  /* 🔔 جرس الإشعارات: خارج تدفّق الهيدر في الزاوية حتى لا يزيح الشعار عن مركزه */
-  header.top #socBellMount { position: absolute; top: 10px; left: 14px; z-index: 5; }
-  header.top #gsearch { flex: 1 1 100%; min-width: 0; margin: 0 auto; text-align: center; }
-  header.top .duty-bar { flex: 1 1 100%; margin: 4px 0 0; text-align: center; }
+  /* 👈 الخانة اليسرى (نهاية السطر): جرس الإشعارات 🔔 + شارة العدد الذهبية (وقائمة الإشعارات المنسدلة بداخله) */
+  header.top #socBellMount { grid-column: 3; justify-self: end; position: relative; z-index: 5; display: flex; align-items: center; gap: 8px; }
+  /* 🔍 شريط البحث الذكي — كما هو تماماً، يمتدّ بعرض كامل تحت الأعمدة الثلاثة */
+  header.top #gsearch { grid-column: 1 / -1; min-width: 0; width: 100%; margin: 0 auto; text-align: center; }
+  header.top .duty-bar { grid-column: 1 / -1; margin: 4px 0 0; text-align: center; }
+  /* 🟡 شارتا العدد (السلة 🛒 + الإشعارات 🔔): دائرة ذهبية بخط داكن تعرض العدد الفعلي تلقائياً */
+  header.top #tgCartBdg, header.top #socBellBdg { background: #D4AF37; color: #0B0D12; font-weight: 800; border-radius: 50%; min-width: 18px; height: 18px; line-height: 18px; padding: 0; font-size: 11px; text-align: center; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
   main { max-width: 520px; margin: 0 auto; padding: 18px 14px 8px; }
   /* الشعار الذهبي الدوّار */
   .logo-wrap { display: flex; flex-direction: column; align-items: center; margin: 24px 0 10px; text-align: center; }
@@ -541,11 +547,15 @@
   @keyframes hpZoom{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
   @media(max-width:420px){ .hero-promo{height:150px} }
   @media(prefers-reduced-motion:reduce){ .hp-zoom,.hp-pan{animation:none} .hp-pan{object-position:50% 50%} }
+  /* 🛟 احتياطي (onerror): إن تعذّر تحميل صورة الإشهار فلا تظهر أيقونة صورة مكسورة أبداً — خلفية ذهبية أنيقة بدل الصورة */
+  .hero-promo .hp-fallback{background:linear-gradient(135deg,#1a1408,#0a0f0d 55%,#1a1408)}
+  .hero-promo .hp-fallback::after{content:'👑 Theniet Go — ثنية الحد';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#f5d876;font-weight:900;font-size:16px;letter-spacing:.3px;padding:0 10px;text-align:center}
 </style>
 </head>
 <body>
 <!-- 👑 الهيدر الرسمي: الشعار المصغّر + شريط البحث الذكي الشامل -->
 <header class="top">
+  <div id="tbCartSlot"></div>
   <a class="brand-mini" href="/" title="Theniet Go — الرئيسية"><span class="bm-logo">👑</span><span>Theniet Go</span></a>
   <div id="socBellMount"></div>
   <div id="gsearch" data-scope="all" data-compact="1"></div>
@@ -555,7 +565,7 @@
 <main>
   <!-- 🎬 إطار الإشهار البصري الجديد (Hero Promo Banner) — استعراض بانورامي ذكي (Ken Burns) على أجزاء الإعلان + زرّ عرض الإعلان كاملاً -->
   <section id="heroPromoBanner" class="hero-promo" aria-label="الإشهار البصري">
-    <div class="hp-zoom"><img id="hpImg" class="hp-pan" src="/ads/main-promo.png" alt="إشهار Theniet Go — ثنية الحد" loading="eager"></div>
+    <div class="hp-zoom"><img id="hpImg" class="hp-pan" src="/ads/main-promo.png" alt="إشهار Theniet Go — ثنية الحد" loading="eager" onerror="this.onerror=null;if(this.parentNode)this.parentNode.classList.add('hp-fallback');this.style.display='none'"></div>
     <button class="hp-full" type="button" id="hpFull" title="عرض الإعلان كاملاً">🔍 عرض الإعلان كاملاً</button>
   </section>
   <!-- 🎬 شريط الستوريات (24h) + ❤️ متابَعاتي — المنظومة التفاعلية -->
@@ -2340,8 +2350,10 @@ window.addEventListener('appinstalled', function () { try { window.thPingInstall
     var vid = frame.querySelector('video'); if (vid) vid.remove();
     var zoom = frame.querySelector('.hp-zoom');
     if (!zoom) { zoom = document.createElement('div'); zoom.className = 'hp-zoom'; frame.insertBefore(zoom, frame.firstChild); }
+    zoom.classList.remove('hp-fallback');
     zoom.innerHTML = '<img id="hpImg" class="hp-pan" src="' + esc(src) + '" alt="إشهار Theniet Go — ثنية الحد" loading="eager">';
     img = frame.querySelector('#hpImg');
+    if (img) img.onerror = function () { this.onerror = null; if (this.parentNode) this.parentNode.classList.add('hp-fallback'); this.style.display = 'none'; };
     if (fullBtn) fullBtn.style.display = '';
   }
 
@@ -2354,6 +2366,22 @@ window.addEventListener('appinstalled', function () { try { window.thPingInstall
       if (ad.mode === 'image' && ad.image) { renderImage(ad.image); }
     })
     .catch(function () { });
+})();
+</script>
+<script>
+// ============================================================
+//  🧭 تثبيت الشريط العلوي المتناظر: نقل زرّ 🛒 السلة إلى خانة اليمين (#tbCartSlot)
+//  (يبقى زرّ 🔔 الجرس وقائمته المنسدلة في مكانهما داخل #socBellMount على اليسار — دون أي مساس بالجرس)
+// ============================================================
+(function () {
+  function place() {
+    var cart = document.getElementById('tgCartBtn');
+    var slot = document.getElementById('tbCartSlot');
+    if (cart && slot && cart.parentNode !== slot) slot.appendChild(cart);
+  }
+  function boot() { place(); setTimeout(place, 200); setTimeout(place, 700); setTimeout(place, 1600); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  window.addEventListener('load', place);
 })();
 </script>
 </body>
