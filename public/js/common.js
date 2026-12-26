@@ -348,3 +348,112 @@ async function loadAvailability(box) {
   if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);
   window.addEventListener('load', init);
 })();
+
+// ============================================================
+//  ⬇️ زرّ الهبوط العائم الشفاف (Floating Translucent Scroll-Down Button)
+//  زرّ دائري أنيق شفاف مثبّت أسفل يسار الشاشة، عند الضغط عليه ينزل الصفحة
+//  بسلاسة (450px) لتسهيل التصفّح بيد واحدة، ويختفي تلقائياً عند آخر الصفحة.
+//  محميّ بالكامل: لا يعطّل أي ميزة، ويظهر فقط إن كانت الصفحة قابلة للتمرير.
+// ============================================================
+(function () {
+  function thScrollDownInit() {
+    if (document.getElementById('tgScrollDown')) return;
+    if (!document.getElementById('tgScrollDownCss')) {
+      var st = document.createElement('style'); st.id = 'tgScrollDownCss';
+      st.textContent = '.tg-scrolldown{position:fixed;bottom:85px;left:14px;z-index:999;width:46px;height:46px;border-radius:50%;'
+        + 'background:rgba(212,175,55,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);'
+        + 'border:1px solid rgba(212,175,55,.5);color:#f5d76e;font-size:20px;line-height:1;cursor:pointer;padding:0;'
+        + 'display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.3);'
+        + 'transition:transform .18s ease,opacity .25s ease}'
+        + '.tg-scrolldown:hover{transform:translateY(2px)}.tg-scrolldown:active{transform:scale(.94)}'
+        + '.tg-scrolldown.hide{opacity:0;pointer-events:none;transform:translateY(8px)}';
+      (document.head || document.documentElement).appendChild(st);
+    }
+    var b = document.createElement('button');
+    b.type = 'button'; b.id = 'tgScrollDown'; b.className = 'tg-scrolldown';
+    b.setAttribute('aria-label', 'النزول للأسفل'); b.title = 'انزل للأسفل'; b.textContent = '⬇️';
+    (document.body || document.documentElement).appendChild(b);
+    function pageH() { return Math.max(document.body.scrollHeight, document.documentElement.scrollHeight); }
+    function atBottom() { return (window.scrollY || document.documentElement.scrollTop || 0) + window.innerHeight >= pageH() - 40; }
+    function sync() { var canScroll = (pageH() - window.innerHeight) > 120; b.classList.toggle('hide', !canScroll || atBottom()); }
+    b.addEventListener('click', function () { try { window.scrollBy({ top: 450, behavior: 'smooth' }); } catch (e) { window.scrollBy(0, 450); } setTimeout(sync, 550); });
+    window.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    setTimeout(sync, 400); setTimeout(sync, 1600);
+  }
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', thScrollDownInit); else setTimeout(thScrollDownInit, 0);
+  window.addEventListener('load', function () { setTimeout(thScrollDownInit, 0); });
+})();
+
+// ============================================================
+//  💬 نظام «طلب تخفيض في السعر (التفاوض الذكي)» — زرّ الزبون المشترك
+//  يُنشئ نافذة لإدخال الاسم والهاتف (يُجلبان تلقائياً من حساب الزبون) ثم يُرسل
+//  الطلب إلى POST /api/price-request ليصل لصاحب المحل/البائع (بوابة partner.html).
+//  الاستعمال: window.TGPriceAsk({ kind, ref_id, item_title, shop_name, seller_code, list_price })
+// ============================================================
+(function () {
+  'use strict';
+  if (window.TGPriceAsk) return;
+  var LS_P = 'th_cust_phone', LS_N = 'th_cust_name';
+  var lsGet = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+  var lsSet = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var CSS = '.tga-ov{position:fixed;inset:0;z-index:100002;background:rgba(5,8,7,.85);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:Cairo,system-ui,sans-serif}'
+    + '.tga-card{width:100%;max-width:440px;max-height:92vh;overflow:auto;background:#141b27;border:1px solid rgba(212,175,55,.4);border-radius:18px;padding:18px;color:#f4f4f0;box-shadow:0 18px 60px rgba(0,0,0,.5)}'
+    + '.tga-card h3{margin:0 0 6px;font-size:18px;color:#f5d76e}'
+    + '.tga-item{font-size:13.5px;color:#cbd5c9;margin:8px 0;line-height:1.8}'
+    + '.tga-fld{width:100%;box-sizing:border-box;margin-top:8px;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:#f4f4f0;font-family:inherit;font-size:15px}'
+    + '.tga-go{width:100%;margin-top:12px;padding:13px;border:0;border-radius:12px;font-weight:800;font-size:15px;cursor:pointer;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206}'
+    + '.tga-dismiss{width:100%;margin-top:8px;padding:11px;border:1px solid rgba(212,175,55,.3);border-radius:12px;font-weight:700;cursor:pointer;background:transparent;color:#f4f4f0}'
+    + '.tga-msg{font-size:13px;min-height:18px;margin-top:8px;color:#9aa8a0}';
+  var ensureCss = function () { if (document.getElementById('tgaCss')) return; var s = document.createElement('style'); s.id = 'tgaCss'; s.textContent = CSS; (document.head || document.documentElement).appendChild(s); };
+  var apiRoot = function () { return ((window.API_BASE || '').replace(/\/+$/, '')) + '/api/'; };
+  window.TGPriceAsk = function (opts) {
+    opts = opts || {};
+    if (document.getElementById('tgaOv')) return;
+    ensureCss();
+    var ov = document.createElement('div'); ov.id = 'tgaOv'; ov.className = 'tga-ov';
+    ov.innerHTML = '<div class="tga-card">'
+      + '<h3>💬 ممكن تنقصلي في السعر؟</h3>'
+      + '<div class="tga-item">أرسل طلب تخفيض إلى صاحب المحل/البائع حول:<br><b>' + esc(opts.item_title || 'هذا المنتج') + '</b>'
+      + (opts.shop_name ? ' — 🏪 ' + esc(opts.shop_name) : '')
+      + (opts.list_price ? '<br>السعر الحالي: <b>' + Math.round(opts.list_price) + ' دج</b>' : '') + '</div>'
+      + '<input class="tga-fld" id="tgaName" placeholder="اسمك" value="' + esc(lsGet(LS_N)) + '">'
+      + '<input class="tga-fld" id="tgaPhone" type="tel" inputmode="tel" placeholder="05XXXXXXXX — رقم هاتفك" style="direction:ltr;text-align:center" value="' + esc(lsGet(LS_P)) + '">'
+      + '<div class="tga-msg" id="tgaMsg"></div>'
+      + '<button class="tga-go" id="tgaSend" type="button">📨 إرسال طلب التخفيض للبائع</button>'
+      + '<button class="tga-dismiss" id="tgaClose" type="button">إغلاق</button>'
+      + '</div>';
+    document.body.appendChild(ov);
+    var msg = ov.querySelector('#tgaMsg');
+    var close = function () { if (ov.parentNode) ov.parentNode.removeChild(ov); };
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    ov.querySelector('#tgaClose').onclick = close;
+    ov.querySelector('#tgaSend').onclick = async function () {
+      var nm = ov.querySelector('#tgaName').value.trim();
+      var rawP = ov.querySelector('#tgaPhone').value.trim();
+      var ph = window.normPhone ? window.normPhone(rawP) : String(rawP).replace(/\D/g, '');
+      if (nm.length < 2) { msg.style.color = '#f87171'; msg.textContent = '❌ اكتب اسمك'; return; }
+      if (!ph) { msg.style.color = '#f87171'; msg.textContent = '❌ رقم هاتف صحيح (05XXXXXXXX)'; return; }
+      var btn = ov.querySelector('#tgaSend'); btn.disabled = true;
+      msg.style.color = '#9aa8a0'; msg.textContent = '⏳ جارٍ إرسال طلبك للبائع…';
+      try {
+        var r = await fetch(apiRoot() + 'price-request', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+            kind: opts.kind || 'shop', ref_id: opts.ref_id != null ? String(opts.ref_id) : null,
+            item_title: opts.item_title || null, shop_name: opts.shop_name || null,
+            seller_code: opts.seller_code || null, list_price: opts.list_price || 0,
+            customer_name: nm, customer_phone: ph, note: opts.note || null
+          })
+        });
+        var d = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(d.error || 'تعذّر الإرسال');
+        lsSet(LS_P, ph); lsSet(LS_N, nm);
+        msg.style.color = '#34d399'; msg.textContent = '✅ أُرسل طلبك لصاحب المحل/البائع — سيصلك إشعار 🔔 بالرد فوراً.';
+        btn.style.display = 'none';
+        setTimeout(close, 2300);
+      } catch (e) { msg.style.color = '#f87171'; msg.textContent = '❌ ' + e.message; btn.disabled = false; }
+    };
+  };
+})();
+

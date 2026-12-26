@@ -2473,6 +2473,53 @@ async function cmpDecide(id, action) {
 }
 window.SERVICE_LOADERS['complaints'] = loadComplaints;
 
+// ---------- ⛔ شكاوى وبلاغات المستخدمين (منظومة تواصل الزبائن) ----------
+const RP_ST = { pending: '⏳ بانتظار المعالجة', resolved: '✅ تمّت المعالجة', rejected: '🗑 مرفوض' };
+async function loadReports() {
+  const t = $('rpTable'); if (!t) return;
+  try {
+    const d = await A('reports');
+    const c = d.counts || {}, list = d.reports || [];
+    const cc = $('rpCount'); if (cc) cc.textContent = `الإجمالي: ${list.length} · ⏳ بانتظار المعالجة: ${c.pending || 0} · ✅ معالَجة: ${c.resolved || 0} · 🗑 مرفوضة: ${c.rejected || 0}`;
+    t.textContent = '';
+    t.append(el('tr', {}, ...['#', 'المُشتكي', 'المُشتكى منه', 'سبب الشكوى وتفاصيلها', 'الحالة', 'إجراءات'].map(x => el('th', { textContent: x }))));
+    list.forEach(q => {
+      const rep = el('td');
+      rep.append(el('div', { textContent: q.reporter_name || 'زائر' }));
+      if (q.reporter_phone) rep.append(el('a', { href: 'tel:' + q.reporter_phone, style: 'direction:ltr', textContent: q.reporter_phone }));
+      const repd = el('td');
+      repd.append(el('div', { textContent: q.reported_name || 'مستخدم' }));
+      if (q.reported_phone) repd.append(el('a', { href: 'tel:' + q.reported_phone, style: 'direction:ltr', textContent: q.reported_phone }));
+      const det = el('td');
+      det.append(el('div', { className: 'msg', textContent: q.reason }));
+      if (q.context) det.append(el('div', { className: 'msg', textContent: '📎 ' + q.context }));
+      if (q.admin_note) det.append(el('div', { className: 'msg', textContent: '📝 ' + q.admin_note }));
+      const acts = el('td');
+      if (q.status === 'pending') {
+        acts.append(el('button', { type: 'button', className: 'btn sm red', textContent: '⛔ حظر الحساب المخالف', onclick: () => rpBlock(q.id, q.reported_name, q.reported_phone) }), ' ');
+        acts.append(el('button', { type: 'button', className: 'btn sm', textContent: '✅ تسوية', onclick: () => rpDecide(q.id, 'resolve') }), ' ');
+        acts.append(el('button', { type: 'button', className: 'btn sm', textContent: '🗑 رفض', onclick: () => rpDecide(q.id, 'dismiss') }));
+      }
+      t.append(el('tr', {},
+        el('td', { style: 'direction:ltr', textContent: '#' + q.id }),
+        rep, repd, det,
+        el('td', { textContent: RP_ST[q.status] || q.status }),
+        acts));
+    });
+    if (!list.length) t.append(el('tr', {}, el('td', { colSpan: 6, textContent: 'لا بلاغات حتى الآن — الحمد لله.' })));
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+}
+async function rpBlock(id, name, phone) {
+  if (!confirm('تأكيد: ⛔ حظر الحساب المخالف «' + (name || phone || '') + '» نهائياً من منصة Theniet Go؟\nسيُمنع من الدخول والمراسلة وإرسال طلبات الإضافة في كل الخدمات.')) return;
+  try { await A('reports/action', jbody('POST', { id, action: 'block_user' })); alert('✅ تمّ حظر الحساب المخالف نهائياً.'); loadReports(); }
+  catch (e) { alert('❌ ' + e.message); }
+}
+async function rpDecide(id, action) {
+  try { await A('reports/action', jbody('POST', { id, action })); loadReports(); }
+  catch (e) { alert('❌ ' + e.message); }
+}
+window.SERVICE_LOADERS['reports'] = loadReports;
+
 // ---------- 💼 محفظة التجار المغلقة «رصيد C.Go» (CGO-XXXX) ----------
 let CGO_KINDS = {};
 async function loadCgo() {
@@ -2517,10 +2564,13 @@ $('cgoSave').onclick = async () => {
   catch (e) { em.className = 'msg err'; em.textContent = '❌ ' + e.message; }
 };
 
-// 📊 شريط الإحصائيات الحيّة أعلى لوحة الإدارة (زوار المنصة + تثبيتات الهواتف) — تحديث كل 8 ثوانٍ
+// 📊 شريط الإحصائيات الحيّة أعلى لوحة الإدارة (زوار المنصة + تثبيتات الهواتف)
+//  يقرأ الأرقام الحقيقية من GET /api/analytics/stats (مع رجوع احتياطي إلى /api/admin/analytics) — تحديث كل 8 ثوانٍ
 async function loadAnalytics() {
   try {
-    const d = await A('analytics');
+    let d = null;
+    try { d = await api('analytics/stats'); } catch (e) { d = null; }
+    if (!d) d = await A('analytics');
     const tv = $('an-todayviews'), tt = $('an-totalviews'), ti = $('an-totalinstalls'), it = $('an-todayinstalls');
     if (tv) tv.textContent = String(d.today_views || 0);
     if (tt) tt.textContent = 'إجمالي الزوار الكلي: ' + String(d.total_views || 0);
@@ -2528,6 +2578,8 @@ async function loadAnalytics() {
     if (it) it.textContent = 'تثبيتات اليوم: ' + String(d.today_installs || 0);
   } catch (e) { /* تجاهل الخطأ المؤقت */ }
 }
+// 🔄 زرّ تحديث الإحصائيات يدوياً (GET /api/analytics/stats)
+{ const anBtn = $('anRefresh'), anMsg = $('anMsg'); if (anBtn) anBtn.onclick = async () => { if (anMsg) { anMsg.className = 'msg'; anMsg.textContent = '⏳ جارٍ تحديث الإحصائيات…'; } await loadAnalytics(); await loadViews(); if (anMsg) { anMsg.className = 'msg'; anMsg.textContent = '✅ تم تحديث الإحصائيات الحيّة'; } }; }
 
 // 👁️ بطاقة عدّاد الزوار الحيّ (أعلى لوحة الإدارة)
 async function loadViews() {
@@ -2651,6 +2703,67 @@ async function loadBlood() {
   if (!(d.calls || []).length) t.append(el('tr', {}, el('td', { colSpan: 7, textContent: 'لا نداءات تبرع بالدم بعد.' })));
 }
 window.SERVICE_LOADERS['blood'] = loadBlood;
+
+// ---------- 💼 التوظيف وعروض العمل وطلبات الشغل (إشراف المدير العام) ----------
+const jobModerate = (id, status) => A('jobs/moderate', jbody('POST', { id, status })).then(loadJobs).catch(e => alert('❌ ' + e.message));
+async function loadJobs() {
+  const ot = $('jobsOffersTable'), at = $('jobsAppsTable'), st = $('jobsSeekersTable');
+  if (ot) ot.textContent = ''; if (at) at.textContent = ''; if (st) st.textContent = '';
+  let d; try { d = await A('jobs'); } catch (e) { if (ot) ot.textContent = '❌ ' + e.message; return; }
+  // 📢 عروض التوظيف
+  if (ot) {
+    ot.append(el('tr', {}, ...['المرجع', 'النطاق', 'الجهة', 'المنصب', 'الجهة المُعلِنة', 'التواصل', 'الحالة', 'إجراءات'].map(x => el('th', { textContent: x }))));
+    (d.offers || []).forEach(o => {
+      const pub = o.status === 'published';
+      ot.append(el('tr', {},
+        el('td', { style: 'direction:ltr', textContent: o.ref || '—' }),
+        el('td', { textContent: (d.scopes || {})[o.scope] || o.scope || '—' }),
+        el('td', { textContent: (d.issuers || {})[o.issuer] || o.issuer || '—' }),
+        el('td', { textContent: o.title || '—' }),
+        el('td', { textContent: o.org_name || '—' }),
+        el('td', { style: 'direction:ltr', textContent: o.contact || '—' }),
+        el('td', { textContent: pub ? '✅ منشور' : (o.status === 'hidden' ? '🚫 مخفي' : (o.status || '—')) }),
+        el('td', {},
+          el('button', { type: 'button', className: 'btn sm ' + (pub ? 'red' : 'green'), textContent: pub ? '🚫 إخفاء' : '↩ نشر', onclick: () => jobModerate(o.id, pub ? 'hidden' : 'published') }),
+          ' ',
+          el('button', { type: 'button', className: 'btn sm red', textContent: '🗑 رفض', onclick: () => { if (confirm('رفض هذا العرض وإخفاؤه؟')) jobModerate(o.id, 'rejected'); } }))));
+    });
+    if (!(d.offers || []).length) ot.append(el('tr', {}, el('td', { colSpan: 8, textContent: 'لا عروض توظيف بعد.' })));
+  }
+  // 📝 طلبات الترشّح على العروض
+  if (at) {
+    at.append(el('tr', {}, ...['رقم العرض', 'الاسم واللقب', 'الهاتف', 'المستوى الدراسي', 'الخبرة', 'ملاحظة', 'الوقت'].map(x => el('th', { textContent: x }))));
+    (d.applications || []).forEach(a => {
+      at.append(el('tr', {},
+        el('td', { style: 'direction:ltr', textContent: String(a.job_id || '—') }),
+        el('td', { textContent: a.full_name || '—' }),
+        el('td', {}, el('a', { href: 'tel:' + a.phone, style: 'direction:ltr', textContent: a.phone || '—' })),
+        el('td', { textContent: a.education || '—' }),
+        el('td', { textContent: a.experience || '—' }),
+        el('td', { textContent: a.note || '—' }),
+        el('td', { textContent: hhmm(a.created_at) })));
+    });
+    if (!(d.applications || []).length) at.append(el('tr', {}, el('td', { colSpan: 7, textContent: 'لا ترشّحات بعد.' })));
+  }
+  // 🙋 طلبات العمل «مطلوب عمل»
+  if (st) {
+    st.append(el('tr', {}, ...['الاسم واللقب', 'الهاتف', 'المستوى الدراسي', 'الحرفة / الخبرة', 'ملاحظة', 'الوقت', 'تواصل'].map(x => el('th', { textContent: x }))));
+    (d.seekers || []).forEach(s => {
+      const nm = s.full_name || s.name || '';
+      const wa = s.phone ? ('https://wa.me/213' + String(s.phone).replace(/^0/, '') + '?text=' + encodeURIComponent('مرحباً ' + nm + ' 👋 من منصة Theniet Go — بخصوص طلبك للعمل.')) : '';
+      st.append(el('tr', {},
+        el('td', { textContent: nm || '—' }),
+        el('td', {}, el('a', { href: 'tel:' + s.phone, style: 'direction:ltr', textContent: s.phone || '—' })),
+        el('td', { textContent: s.education || '—' }),
+        el('td', { textContent: s.skill || '—' }),
+        el('td', { textContent: s.note || '—' }),
+        el('td', { textContent: hhmm(s.created_at) }),
+        el('td', {}, wa ? el('a', { className: 'btn sm green', href: wa, target: '_blank', rel: 'noopener', textContent: '💬 واتساب' }) : el('span', { textContent: '—' }))));
+    });
+    if (!(d.seekers || []).length) st.append(el('tr', {}, el('td', { colSpan: 7, textContent: 'لا طلبات عمل بعد.' })));
+  }
+}
+window.SERVICE_LOADERS['jobs'] = loadJobs;
 
 $('nwp-add').onclick = async () => {
   const em = $('nwp-err'); em.textContent = '';
