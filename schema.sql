@@ -240,6 +240,10 @@ CREATE TABLE IF NOT EXISTS property_requests (
   booking_status TEXT NOT NULL DEFAULT 'new',   -- new | confirmed | declined
   status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','notified','closed')),
   owner_notified INTEGER NOT NULL DEFAULT 0,    -- هل أُشعر المالك (بدون كشف رقم الزبون)؟
+  return_km INTEGER,                            -- ⏱ الكيلومترات المُدخلة عند الإرجاع
+  extra_km INTEGER,                             -- 🚨 الكيلومترات الزائدة عن السقف المتفق
+  extra_dzd INTEGER,                            -- 💰 المبلغ الإضافي المستحق (دج)
+  returned_at INTEGER,                          -- 🏁 وقت الإرجاع الفعلي
   created_at INTEGER NOT NULL
 );
 
@@ -1582,6 +1586,24 @@ CREATE TABLE IF NOT EXISTS partner_notifications (
 );
 CREATE INDEX IF NOT EXISTS idx_partner_notifications ON partner_notifications(seller_code, is_read, id DESC);
 
+-- 🔔 28) مركز الإشعارات الذكي للزبون (Notifications Center) — إشعارات مباشرة لرقم الزبون
+--  customer_notifications : تأكيد الطلب + زرّ التتبّع (GPS) · التتبّع الحيّ والوصول · عقد كراء السيارة ·
+--                            تجاوز الكيلومترات والمبلغ الإضافي المستحق بالدج.
+--  تُدمج مع app_notifications في جرس 🔔 نفسه عبر /api/notifications (لا تختلط بإشعارات التاجر).
+CREATE TABLE IF NOT EXISTS customer_notifications (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone       TEXT    NOT NULL,                  -- هاتف الزبون المستلم
+  kind        TEXT    NOT NULL DEFAULT 'order',  -- order=تأكيد الطلب · track=التتبّع الحيّ · arrived=الوصول · rental=عقد الكراء · mileage=تجاوز الكيلومترات · system=عام
+  title       TEXT,                              -- عنوان الإشعار
+  body        TEXT,                              -- نصّ الإشعار (يشمل رمز الوصول/المبلغ الإضافي عند الحاجة)
+  link_url    TEXT,                              -- رابط الإجراء (مثال /track?id=TH-101&k=...)
+  ref_id      TEXT,                              -- مرجع العنصر (TH-101 / STO-XXXX / MTN-XXXX)
+  is_read     INTEGER NOT NULL DEFAULT 0,        -- 0 = غير مقروء · 1 = مقروء
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_customer_notifications ON customer_notifications(phone, is_read, id DESC);
+CREATE INDEX IF NOT EXISTS idx_customer_notifications_phone ON customer_notifications(phone, id DESC);
+
 -- =====================================================================
 --  🎨 ترقية قاعدة قائمة: أعمدة المنظومة التفاعلية (نفّذها مرة واحدة على قاعدة موجودة)
 --  SQLite/D1 لا يدعم ADD COLUMN IF NOT EXISTS — تجاهل الخطأ إن كان العمود موجوداً.
@@ -1709,3 +1731,20 @@ CREATE INDEX IF NOT EXISTS idx_artisan_logo_reqs ON artisan_logo_requests(status
 -- ALTER TABLE artisans ADD COLUMN rating_down INTEGER NOT NULL DEFAULT 0;
 -- ALTER TABLE artisans ADD COLUMN logo_requested INTEGER NOT NULL DEFAULT 0;
 -- ALTER TABLE artisan_requests ADD COLUMN pledge_ok INTEGER NOT NULL DEFAULT 0;
+
+-- =====================================================================
+--  📢 32) مساحة الإشهار الذكية القابلة للتغيير (Smart Editable Ad Banner)
+--  إشهار بأعلى الصفحة الرئيسية، يعرض افتراضياً شرائح فخمة (أسود/ذهبي) عند الفراغ،
+--  ويمكن للمدير العام تغييره بأحد 3 أوضاع: 🎞️ فيديو · 🖼️ صورة/بانر · ✨ الافتراضي.
+--  ad_mode      : default = الإشهار الافتراضي للمنصة · video = فيديو · image = صورة/بانر
+--  ad_video_url : رابط فيديو خارجي (MP4) — يُستعمل إن لم يُرفع ملف
+--  ad_video_fid : file_id فيديو مرفوع إلى تيليغرام (sendVideo)
+--  ad_image_fid : file_id صورة إعلان مرفوعة إلى تيليغرام (sendPhoto)
+--  ad_text      : نص البانر (وضع الصورة) · ad_link : رابط عند الضغط
+-- =====================================================================
+INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_mode','default');
+INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_text','');
+INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_link','');
+INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_video_url','');
+INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_video_fid','');
+INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_image_fid','');

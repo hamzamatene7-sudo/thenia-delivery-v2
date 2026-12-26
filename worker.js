@@ -161,7 +161,78 @@ async function getSettings(env) {
   // 🛠️ الحرفيون والمهنيون: الوضع المجاني (1) أو تفعيل الدفع/رصيد Go (0) + قيمة الاشتراك بالدج
   out.artisans_free_mode = num(S.artisans_free_mode ?? 1) ? 1 : 0;
   out.artisans_fee_dzd = Math.max(0, Math.floor(num(S.artisans_fee_dzd)));
+  // 📢 الإشهار العلوي القابل للتغيير (Smart Editable Ad Banner) — أوضاع: default | video | image
+  out.ad_mode = (S.ad_mode === 'video' || S.ad_mode === 'image') ? S.ad_mode : 'default';
+  out.ad_text = String(S.ad_text || '');
+  out.ad_link = String(S.ad_link || '');
+  out.ad_video_url = String(S.ad_video_url || '');
+  out.ad_video_set = S.ad_video_fid ? 1 : 0;
+  out.ad_image_set = S.ad_image_fid ? 1 : 0;
   return out;
+}
+
+// 📢 الإشهار العلوي العام — يُقرأ من الإعدادات ويعود للافتراضي دائماً عند الفراغ (لا تبقى المساحة فارغة)
+async function getAd(env) {
+  const rows = (await env.DB.prepare('SELECT key,value FROM settings').all()).results || [];
+  const S = {}; for (const r of rows) S[r.key] = r.value;
+  const mode = (S.ad_mode === 'video' || S.ad_mode === 'image') ? S.ad_mode : 'default';
+  return {
+    mode,
+    video: S.ad_video_fid ? '/api/ad-media?k=video' : String(S.ad_video_url || ''),
+    image: S.ad_image_fid ? '/api/ad-media?k=image' : '',
+    text: String(S.ad_text || ''),
+    link: String(S.ad_link || '')
+  };
+}
+
+// 📢 تحديث الإشهار العلوي من لوحة المدير (3 أوضاع: 🎞️ فيديو · 🖼️ صورة · ✨ افتراضي)
+//  • يقبل JSON أو multipart (رفع ملف فيديو advid / صورة adimg إلى تيليغرام).
+async function adminAdUpdate(req, env) {
+  const { b, files } = await parseBody(req);
+  const put = (k, v) => env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(k, String(v == null ? '' : v));
+  const st = [];
+  // 🎞️ رفع ملف فيديو جديد (MP4) → تيليغرام
+  const vid = (files.advid || [])[0];
+  if (vid && vid.size > 0) {
+    if (vid.size > 19 * 1024 * 1024) throw bad('حجم الفيديو كبير جداً (الحد 19 ميغا عبر تيليغرام) — استعمل رابط فيديو خارجي (MP4) للأحجام الأكبر');
+    const fid = await uploadVideoToTg(env, vid, vid.name || 'ad.mp4');
+    if (fid) st.push(put('ad_video_fid', fid));
+  }
+  // 🖼️ رفع صورة إعلان جديدة → تيليغرام
+  const img = (files.adimg || [])[0];
+  if (img && img.size > 0) {
+    const fid = await uploadToTg(env, img, img.name || 'ad.jpg');
+    if (fid) st.push(put('ad_image_fid', fid));
+  }
+  // 🗑️ إزالة الوسائط المرفوعة عند الطلب
+  if ('clear_video' in b && num(b.clear_video)) st.push(put('ad_video_fid', ''));
+  if ('clear_image' in b && num(b.clear_image)) st.push(put('ad_image_fid', ''));
+  // 🔗 رابط فيديو خارجي (يُستعمل إن لم يُرفع ملف)
+  if ('video_url' in b) {
+    const u = String(b.video_url || '').trim();
+    if (u && !/^https?:\/\/[^\s]+$/i.test(u)) throw bad('رابط الفيديو غير صالح (يجب أن يبدأ بـ http)');
+    st.push(put('ad_video_url', u));
+  }
+  // 📝 نص البانر (وضع الصورة)
+  if ('text' in b) st.push(put('ad_text', String(b.text || '').trim().slice(0, 200)));
+  // 🔗 رابط عند الضغط على البانر
+  if ('link' in b) {
+    const u = String(b.link || '').trim();
+    if (u && !/^https?:\/\/[^\s]+$/i.test(u) && !/^\//.test(u)) throw bad('الرابط غير صالح');
+    st.push(put('ad_link', u));
+  }
+  // 🎛️ الوضع المختار
+  if ('mode' in b) st.push(put('ad_mode', ['video', 'image', 'default'].includes(String(b.mode)) ? String(b.mode) : 'default'));
+  if (st.length) await env.DB.batch(st);
+  const S = await getSettings(env);
+  return json({
+    ok: true,
+    ad: await getAd(env),
+    settings: {
+      ad_mode: S.ad_mode, ad_text: S.ad_text, ad_link: S.ad_link, ad_video_url: S.ad_video_url,
+      ad_video_set: S.ad_video_set, ad_image_set: S.ad_image_set
+    }
+  });
 }
 
 // 💳 باقات الاشتراك + موقع مكتب Theniet Go — تُبنى من الإعدادات وتُرسَل للواجهات
@@ -395,6 +466,17 @@ async function setStatus(env, o, status, actor) {
   const altState = (o.alt_state === 'proposed' && status !== 'alt_proposed') ? 'withdrawn' : o.alt_state;
   await env.DB.prepare('UPDATE orders SET status=?, alt_state=?, updated_at=? WHERE id=?').bind(status, altState, now(), o.id).run();
   await ev(env, o.id, actor, 'status', status);
+  // 🔔 إشعارات التتبّع الحيّ والوصول للزبون (توصيل / طاكسي)
+  try {
+    if (status === 'on_the_way' && o.status !== 'on_the_way' && o.customer_phone) {
+      await pushCustomer(env, o.customer_phone, 'track', '🚖 السائق/الطاكسي في الطريق إليك',
+        `طلبك ${o.code} انطلق مع السائق الآن — اضغط هنا للتتبّع المباشر على الخريطة (GPS).`, orderTrackLink(o), o.code);
+    } else if (status === 'delivered' && o.status !== 'delivered' && o.customer_phone) {
+      const rcode = '#' + String(o.code || '').replace(/\D/g, '');
+      await pushCustomer(env, o.customer_phone, 'arrived', '📍 وصل السائق/الطاكسي إلى موقعك الآن',
+        `طلبك ${o.code} وصل — الرمز: ${rcode}. شكراً لاستعمالك Theniet Go.`, orderTrackLink(o), o.code);
+    }
+  } catch { }
   // 🎁 مكافأة C.Go Bonus: عند إتمام كل طلبية ناجحة لمحل (يُمنح +100 دج كل 10 طلبيات)
   if (status === 'delivered' && o.status !== 'delivered' && o.shop_id) {
     try { await cgoOnOrderDelivered(env, o.shop_id); } catch (e) { console.log('cgo bonus', e.message); }
@@ -542,6 +624,10 @@ async function createOrder(req, env, url) {
   await ev(env, id, 'customer', 'created', service);
 
   let o = await getOrder(env, code);
+  // 🔔 إشعار تأكيد الطلبية + زرّ التتبّع المباشر على الخريطة (GPS) — يصل فور تسجيل أي طلبية
+  try { await pushCustomer(env, phone, 'order', '✅ تم تسجيل طلبيتك بنجاح',
+    `طلبك ${code} (${SERVICES[service]}) قيد المعالجة — اضغط هنا لتتبّع موقع الطلبية على الخريطة (GPS).`,
+    orderTrackLink(o), code); } catch { }
   const base = siteBase(env, S, req);
   let tgOk = false;
   if (await tgConfigured(env)) {
@@ -834,6 +920,9 @@ async function adminAssignOrder(req, env, code) {
   const S = await getSettings(env), base = siteBase(env, S, req);
   const fresh = await getOrder(env, o.code);
   await refreshTg(env, fresh, S, base);
+  // 🔔 إشعار الزبون بتعيين السائق والانطلاق نحو موقعه (مع رابط التتبّع المباشر)
+  try { if (fresh.customer_phone) await pushCustomer(env, fresh.customer_phone, 'track', '🚖 السائق/الطاكسي في الطريق إليك',
+    `طلبك ${fresh.code} أُسند للسائق وانطلق نحوك — اضغط هنا للتتبّع المباشر على الخريطة (GPS).`, orderTrackLink(fresh), fresh.code); } catch { }
   if (await tgConfigured(env)) {
     await tg(env, 'sendMessage', {
       chat_id: env.TELEGRAM_CHAT_ID, parse_mode: 'HTML', disable_web_page_preview: true,
@@ -1134,10 +1223,10 @@ async function parseBody(req) {
   const ct = req.headers.get('content-type') || '';
   if (!ct.includes('multipart/form-data')) {
     const b = await req.json().catch(() => ({}));
-    return { b, files: { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [], art: [], avt: [], story: [] } };
+    return { b, files: { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [], art: [], avt: [], story: [], advid: [], adimg: [] } };
   }
   const fd = await req.formData();
-  const b = {}, files = { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [], art: [], avt: [], story: [] }, amens = [];
+  const b = {}, files = { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [], art: [], avt: [], story: [], advid: [], adimg: [] }, amens = [];
   for (const [k, v] of fd.entries()) {
     if (typeof v === 'string') {
       if (k === 'amenities') amens.push(v);
@@ -1158,6 +1247,8 @@ async function parseBody(req) {
     else if (k === 'art') files.art.push(v);
     else if (k === 'avt') files.avt.push(v);
     else if (k === 'story') files.story.push(v);
+    else if (k === 'advid') files.advid.push(v);
+    else if (k === 'adimg') files.adimg.push(v);
   }
   if (amens.length) b.amenities = amens;
   return { b, files };
@@ -1180,6 +1271,38 @@ async function uploadMany(env, files, name = 'img.jpg') {
     try { const fid = await uploadToTg(env, f, name); if (fid) out.push(fid); } catch (e) { console.log('upload', e.message); }
   }
   return out;
+}
+
+// 🎞️ رفع فيديو الإشهار إلى تيليغرام (مخزن الوسائط) واسترجاع file_id — يدعم البثّ (supports_streaming)
+async function uploadVideoToTg(env, blob, name = 'ad.mp4') {
+  if (!env.TELEGRAM_CHAT_ID) return null;
+  const fd = new FormData();
+  fd.append('chat_id', env.TELEGRAM_CHAT_ID);
+  fd.append('disable_notification', 'true');
+  fd.append('supports_streaming', 'true');
+  fd.append('video', blob, name);
+  const m = await tg(env, 'sendVideo', fd);
+  return (m && m.video && m.video.file_id) ? m.video.file_id : null;
+}
+
+// 📢 تقديم وسائط الإشهار العلوي (فيديو/صورة) المرفوعة إلى تيليغرام — بثّ مباشر مع نوع المحتوى الصحيح
+async function adMedia(req, env, url) {
+  if (!(await limit(env, 'admed:' + ipOf(req), 600, 300))) throw bad('محاولات كثيرة، انتظر قليلاً', 429);
+  const k = url.searchParams.get('k') === 'video' ? 'video' : 'image';
+  const row = await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind(k === 'video' ? 'ad_video_fid' : 'ad_image_fid').first();
+  const fid = row ? String(row.value || '') : '';
+  if (!fid || fid.length > 400) throw bad('لا توجد وسائط إشهار', 404);
+  const f = await tg(env, 'getFile', { file_id: fid });
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+  if (!r.ok) throw bad('تعذّر جلب وسائط الإشهار', 502);
+  const p = String(f.file_path || '');
+  const ct = /\.mp4$/i.test(p) ? 'video/mp4'
+    : /\.png$/i.test(p) ? 'image/png'
+      : /\.webp$/i.test(p) ? 'image/webp'
+        : /\.gif$/i.test(p) ? 'image/gif'
+          : /\.(jpe?g)$/i.test(p) ? 'image/jpeg'
+            : (/video\//.test(f.mime_type || '') ? (f.mime_type || 'video/mp4') : 'image/jpeg');
+  return new Response(r.body, { headers: { 'content-type': ct, 'cache-control': 'public, max-age=3600', ...CORS } });
 }
 
 // عرض عام للعقار — بلا أي بيانات تخصّ المالك إطلاقاً (وساطة محمية)
@@ -1354,6 +1477,17 @@ async function carPartner(req, env) {
     `SELECT id,car_days,note,booking_status,status,created_at FROM property_requests
       WHERE property_id=? ORDER BY id DESC LIMIT 50`).bind(p.id).all()).results || [];
   const gross = reqs.filter(r => r.booking_status === 'confirmed').reduce((s, r) => s + (r.car_days || 1) * (p.price || 0), 0);
+  // 📊 تقارير المعاملات (يومي/شهري) + 💡 مساعد الذكاء التجاري لصاحب كراء السيارة
+  const today = dayKey(), month = today.slice(0, 7), tNow = now();
+  const conf = reqs.filter(r => r.booking_status === 'confirmed');
+  const rentOf = r => (r.car_days || 1) * (p.price || 0);
+  const sameDay = r => { try { return algiers(r.created_at).date === today; } catch { return false; } };
+  const sameMonth = r => { try { return algiers(r.created_at).date.slice(0, 7) === month; } catch { return false; } };
+  const dayR = conf.filter(sameDay), monR = conf.filter(sameMonth);
+  const recent14 = conf.filter(r => (r.created_at || 0) >= tNow - 14 * 86400).length;
+  let advAlert = 0, advReason = '';
+  if (conf.length > 0 && recent14 === 0) { advAlert = 1; advReason = 'لا توجد كراءات جديدة خلال الأسبوعين الأخيرين'; }
+  else if (reqs.length > 0 && conf.length === 0) { advAlert = 1; advReason = 'لم يتم تأكيد أي كراء لسيارتك بعد'; }
   return json({
     car: {
       ref: p.ref, title: p.title, car_model: p.car_model, car_year: p.car_year, fuel: p.fuel,
@@ -1366,6 +1500,17 @@ async function carPartner(req, env) {
       note: r.note, booking_status: r.booking_status, status: r.status,
       estimate_dzd: (r.car_days || 1) * (p.price || 0)
     })),
+    reports: {
+      day_count: dayR.length, day_amount: dayR.reduce((s, r) => s + rentOf(r), 0),
+      month_count: monR.length, month_amount: monR.reduce((s, r) => s + rentOf(r), 0),
+      total_count: conf.length, gross_dzd: gross
+    },
+    advisor: {
+      alert: advAlert, reason: advReason, title: '💡 تنبيه لزيادة كراءاتك',
+      message: advAlert
+        ? `${advReason ? advReason + '! ' : ''}ننصحك بنشر سيارة جديدة أو إطلاق تخفيض (بروموسيون) لجذب الزبائن والمتابعين.`
+        : 'أداء سيارتك مستقرّ — واصل التحديث والعروض لجذب المزيد من الكراءات! 🚀'
+    },
     gross_dzd: gross, commission_dzd: p.commission_dzd || 0, net_dzd: Math.max(0, gross - (p.commission_dzd || 0))
   });
 }
@@ -4050,6 +4195,9 @@ async function partnerStoreOrder(req, env) {
   if (!upd.meta.changes) throw bad('تغيّر المخزون — حدّث الصفحة وحاول مجدداً', 409);
   await env.DB.prepare("UPDATE storefront_orders SET status='confirmed', updated_at=? WHERE id=?").bind(t, id).run();
   await posRecord(env, s.code, p, o.qty, 'online', 'كوموند أونلاين ' + o.ref);
+  // 🔔 إشعار الزبون بتأكيد طلبيته من صاحب المحل (يظهر في جرس 🔔)
+  try { await pushCustomer(env, o.phone, 'order', '✅ تم تأكيد طلبيتك',
+    `طلبية ${o.ref} (${p.name} × ${o.qty} = ${money(o.amount_dzd)}) تم تأكيدها من ${s.name} — ${o.fulfillment === 'delivery' ? 'سيتواصل معك فريق التوصيل 🛵' : 'يمكنك استلامها من المحل 🏪'}.`, null, o.ref); } catch { }
   const after = p.stock_qty - o.qty;
   try { await botSend(env, 'admin', `✅ <b>أكّد البائع طلبية متجره — ${esc(o.ref)}</b>\n🏪 ${esc(s.name)} (${esc(s.code)})\n🏷 ${esc(p.name)} × ${o.qty} = ${money(o.amount_dzd)}\n📦 ${o.fulfillment === 'delivery' ? '🛵 توصيل لباب الدار' : '🏪 استلام من المتجر'}\n👤 ${esc(o.customer_name)} — ${intl(o.phone)}\n📉 المخزون المتبقّي: ${after}`); } catch { }
   return json({ ok: true, status: 'confirmed', stock_qty: after, low_stock: (after > 0 && after < STORE_LOW_STOCK) ? 1 : 0, sold_out: after <= 0 ? 1 : 0 });
@@ -4169,6 +4317,9 @@ async function storefrontOrder(req, env) {
   const ref = 'STO-' + randHex(4).toUpperCase(), ts = now();
   await env.DB.prepare('INSERT INTO storefront_orders(ref,seller_code,seller_kind,product_id,product_name,qty,unit_price,amount_dzd,fulfillment,customer_name,phone,address,note,status,day,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,\'pending\',?,?,?)')
     .bind(ref, s.code, s.kind, p.id, p.name, qty, p.price_dzd, amount, fulfillment, name, phone, address, note, dayKey(ts), ts, ts).run();
+  // 🔔 إشعار تأكيد الطلبية للزبون (يظهر في جرس 🔔 بمركز الإشعارات)
+  try { await pushCustomer(env, phone, 'order', '✅ تم تسجيل طلبيتك بنجاح',
+    `طلبك ${ref} من ${s.name} (${p.name} × ${qty}) قيد المراجعة — ستصلك تحديثات الحالة هنا.`, null, ref); } catch { }
   try { await botSend(env, 'admin', `🛒 <b>كوموند جديد من متجر ${esc(s.name)} — ${esc(ref)}</b>\n🏷 ${esc(p.name)} × ${qty} = ${money(amount)}\n📦 ${fulfillment === 'delivery' ? '🛵 توصيل لباب الدار' : '🏪 استلام من المتجر'}\n👤 ${esc(name)} — ${intl(phone)}${address ? '\n📍 ' + esc(address) : ''}${note ? '\n💬 ' + esc(note) : ''}\n🛡️ بانتظار تأكيد البائع من تبويب الكاشير.`); } catch { }
   return json({ ok: true, ref, seller: sellerPublicView(s), product: p.name, qty, amount_dzd: amount, fulfillment, has_location: (s.lat != null && s.lng != null) }, 201);
 }
@@ -4260,6 +4411,21 @@ async function notifyFollowers(env, seller, kind, title, body, refId) {
   try { await env.DB.batch(stmts); } catch { return 0; }
   return stmts.length;
 }
+
+// 🔔 مركز الإشعارات الذكي للزبون — إشعار مباشر لرقم الزبون
+//    (تأكيد الطلب + زرّ التتبّع · التتبّع الحيّ والوصول · عقد كراء السيارة · تجاوز الكيلومترات)
+//    يُخزَّن في جدول customer_notifications ويُدمج مع إشعارات المتابعة في جرس 🔔 نفسه.
+async function pushCustomer(env, phone, kind, title, body, linkUrl, refId) {
+  const p = normPhone(phone);
+  if (!p) return 0;
+  try {
+    await env.DB.prepare('INSERT INTO customer_notifications(phone,kind,title,body,link_url,ref_id,is_read,created_at) VALUES(?,?,?,?,?,?,0,?)')
+      .bind(p, kind || 'system', title || null, body || null, linkUrl || null, refId != null ? String(refId) : null, now()).run();
+    return 1;
+  } catch { return 0; }
+}
+// 🔗 رابط التتبّع المباشر لطلبية (يفتح الخريطة مباشرة بلا إدخال يدوي — يحتوي مرجع الطلب ورمزه السرّي)
+const orderTrackLink = o => (o && o.code) ? `/track?id=${encodeURIComponent(o.code)}${o.track_token ? '&k=' + encodeURIComponent(o.track_token) : ''}` : null;
 
 // ❤️ متابعة / إلغاء متابعة محل — المعرّف = كود المحل + هاتف الزبون
 async function shopFollow(req, env) {
@@ -4526,7 +4692,7 @@ async function storyOrder(req, env) {
   await env.DB.prepare('INSERT INTO storefront_orders(ref,seller_code,seller_kind,product_id,product_name,qty,unit_price,amount_dzd,fulfillment,customer_name,phone,address,note,status,day,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,\'pending\',?,?,?)')
     .bind(ref, s.code, s.kind, p.id, p.name, qty, p.price_dzd, amount, fulfillment, name, phone, address, note, dayKey(ts), ts, ts).run();
   // 🛵 التوصيل للمنزل ⇒ إنشاء طلبية توصيل فورية في نظام التوصيل
-  let delivery_code = null;
+  let delivery_code = null, delivery_link = null;
   if (fulfillment === 'delivery') {
     try {
       const S = await getSettings(env);
@@ -4536,8 +4702,15 @@ async function storyOrder(req, env) {
         shopName: s.name, itemTitle: p.name, note: '🎬 كوموند من ستوري ' + s.name
       });
       delivery_code = o ? o.code : null;
+      delivery_link = o ? orderTrackLink(o) : null;
     } catch (e) { console.log('story delivery', e.message); }
   }
+  // 🔔 إشعار تأكيد الطلبية للزبون (مع زرّ التتبّع على الخريطة عند اختيار التوصيل)
+  try { await pushCustomer(env, phone, 'order', '✅ تم تسجيل طلبيتك بنجاح',
+    delivery_code
+      ? `طلبك ${ref} من ${s.name} — طلبية توصيل ${delivery_code} قيد المعالجة. اضغط هنا لتتبّع موقع الطلبية على الخريطة (GPS).`
+      : `طلبك ${ref} من ${s.name} (${p.name} × ${qty}) قيد المراجعة — ستصلك تحديثات الحالة هنا.`,
+    delivery_link, ref); } catch { }
   try {
     await botSend(env, 'admin', `🛍️ <b>طلب فوري من ستوري ${esc(s.name)} — ${esc(ref)}</b>\n🏷 ${esc(p.name)} × ${qty} = ${money(amount)}\n📦 ${fulfillment === 'delivery' ? '🛵 توصيل لباب الدار' : '🏪 استلام من المحل'}\n👤 ${esc(name)} — ${intl(phone)}${address ? '\n📍 ' + esc(address) : ''}\n🎬 من الستوري ${esc(story.ref)}${delivery_code ? '\n🛵 طلبية التوصيل: ' + esc(delivery_code) : ''}\n🛡️ بانتظار تأكيد صاحب المحل.`);
   } catch { }
@@ -4572,21 +4745,71 @@ async function partnerInsights(req, env) {
   });
 }
 
-// 🔔 قائمة الإشعارات داخل التطبيق لزبون (جرس 🔔)
+// 📊 تقارير المعاملات والأداء الذكي للتاجر (لوحة partner.html): سجل يومي/شهري + مساعد الذكاء التجاري
+async function partnerReports(req, env) {
+  if (!(await limit(env, 'prp:' + ipOf(req), 90, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const today = dayKey(), month = today.slice(0, 7);
+  const one = async (sql, ...a) => { const r = await safeFirst(env, sql, ...a); return { count: r ? (r.n || 0) : 0, amount: r ? (r.amt || 0) : 0 }; };
+  // 💵 سجل المعاملات: اليوم (إجمالي المداخيل + عدد العمليات)
+  const dayS = await one('SELECT COUNT(*) AS n, COALESCE(SUM(amount_dzd),0) AS amt FROM pos_sales WHERE seller_code=? AND day=?', s.code, today);
+  const dayO = await one("SELECT COUNT(*) AS n, COALESCE(SUM(amount_dzd),0) AS amt FROM storefront_orders WHERE seller_code=? AND day=? AND status IN ('pending','confirmed','delivered')", s.code, today);
+  // 📆 سجل المعاملات الشهري
+  const monS = await one("SELECT COUNT(*) AS n, COALESCE(SUM(amount_dzd),0) AS amt FROM pos_sales WHERE seller_code=? AND day LIKE ?", s.code, month + '%');
+  const monO = await one("SELECT COUNT(*) AS n, COALESCE(SUM(amount_dzd),0) AS amt FROM storefront_orders WHERE seller_code=? AND day LIKE ? AND status IN ('pending','confirmed','delivered')", s.code, month + '%');
+  // 📈 إجمالي كل الفترات
+  const totS = await one('SELECT COUNT(*) AS n, COALESCE(SUM(amount_dzd),0) AS amt FROM pos_sales WHERE seller_code=?', s.code);
+  // 🔎 اتجاه المبيعات: آخر 7 أيام مقابل الـ7 السابقة (لكشف التراجع وإطلاق التنبيه التحفيزي)
+  const t = now();
+  const d0 = t - 7 * 86400, d1 = t - 14 * 86400;
+  const last7 = await safeFirst(env, 'SELECT COALESCE(SUM(amount_dzd),0) AS amt FROM pos_sales WHERE seller_code=? AND created_at>=?', s.code, d0);
+  const prev7 = await safeFirst(env, 'SELECT COALESCE(SUM(amount_dzd),0) AS amt FROM pos_sales WHERE seller_code=? AND created_at>=? AND created_at<?', s.code, d1, d0);
+  const last3 = await safeFirst(env, 'SELECT COUNT(*) AS n FROM pos_sales WHERE seller_code=? AND created_at>=?', s.code, t - 3 * 86400);
+  const prodA = await safeFirst(env, 'SELECT COUNT(*) AS n FROM seller_products WHERE seller_code=? AND active=1', s.code);
+  const products_active = prodA ? (prodA.n || 0) : 0;
+  const last7amt = last7 ? (last7.amt || 0) : 0, prev7amt = prev7 ? (prev7.amt || 0) : 0;
+  const sellers = { today: dayS.count, today_amount: dayS.amount, month: monS.count, month_amount: monS.amount,
+    orders_today: dayO.count, orders_month: monO.count, total: totS.count, total_amount: totS.amount };
+  // 💡 مساعد الذكاء التجاري: يراقب الحركة ويقترح إجراءً تحفيزياً عند التراجع
+  let alert = 0, pct = 0, reason = '';
+  if (!products_active) { alert = 1; reason = 'لا توجد أي منتجات منشورة في متجرك بعد'; }
+  else if (prev7amt > 0 && last7amt < prev7amt * 0.7) { alert = 1; pct = Math.round((1 - last7amt / prev7amt) * 100); reason = `تراجع المبيعات بنسبة ${pct}% مقارنة بالأسبوع الماضي`; }
+  else if (prev7amt > 0 && last7amt === 0) { alert = 1; reason = 'لا توجد أي مبيعات خلال الأسبوع الأخير'; }
+  else if (totS.count > 0 && (!last3 || (last3.n || 0) === 0)) { alert = 1; reason = 'لا توجد مبيعات خلال آخر 3 أيام'; }
+  const advisor = {
+    alert,
+    pct,
+    reason,
+    title: '💡 تنبيه لزيادة مبيعاتك',
+    message: alert
+      ? `${reason ? reason + '! ' : ''}ننصحك بنشر سلعة/سيارة جديدة الآن أو إطلاق تخفيض (بروموسيون) لجذب الزبائن والمتابعين.`
+      : 'أداؤك مستقرّ — واصل النشر والعروض لجذب المزيد من الزبائن! 🚀'
+  };
+  return json({ ok: true, seller: sellerPublicView(s), stats: sellers, advisor, last7_amount: last7amt, prev7_amount: prev7amt });
+}
+
+// 🔔 قائمة الإشعارات داخل التطبيق لزبون (جرس 🔔) — إشعارات المتابعة + إشعارات الطلبات الذكية
 async function notificationsList(req, env, url) {
   const phone = normPhone(url.searchParams.get('phone'));
   if (!phone) return json({ ok: true, items: [], unread: 0 });
-  const items = await safeAll(env, 'SELECT id,seller_code,seller_name,kind,title,body,ref_id,is_read,created_at FROM app_notifications WHERE phone=? ORDER BY id DESC LIMIT 40', phone);
-  const u = await safeFirst(env, 'SELECT COUNT(*) AS n FROM app_notifications WHERE phone=? AND is_read=0', phone);
-  return json({ ok: true, items, unread: u ? (u.n || 0) : 0 });
+  const follow = await safeAll(env, 'SELECT id,seller_code,seller_name,kind,title,body,ref_id,is_read,created_at FROM app_notifications WHERE phone=? ORDER BY id DESC LIMIT 40', phone);
+  const smart = await safeAll(env, 'SELECT id,kind,title,body,link_url,ref_id,is_read,created_at FROM customer_notifications WHERE phone=? ORDER BY id DESC LIMIT 40', phone);
+  const items = follow
+    .concat(smart.map(x => ({ id: 'c' + x.id, kind: x.kind, title: x.title, body: x.body, link: x.link_url, ref_id: x.ref_id, is_read: x.is_read, created_at: x.created_at })))
+    .sort((a, b) => (b.created_at || 0) - (a.created_at || 0)).slice(0, 40);
+  const ua = await safeFirst(env, 'SELECT COUNT(*) AS n FROM app_notifications WHERE phone=? AND is_read=0', phone);
+  const uc = await safeFirst(env, 'SELECT COUNT(*) AS n FROM customer_notifications WHERE phone=? AND is_read=0', phone);
+  return json({ ok: true, items, unread: (ua ? (ua.n || 0) : 0) + (uc ? (uc.n || 0) : 0) });
 }
 
-// ✅ تعليم كل إشعارات الزبون كمقروءة
+// ✅ تعليم كل إشعارات الزبون كمقروءة (المتابعة + الطلبات الذكية)
 async function notificationsRead(req, env) {
   const b = await req.json().catch(() => ({}));
   const phone = normPhone(b.phone);
   if (!phone) return json({ ok: true });
   await env.DB.prepare('UPDATE app_notifications SET is_read=1 WHERE phone=? AND is_read=0').bind(phone).run().catch(() => { });
+  await env.DB.prepare('UPDATE customer_notifications SET is_read=1 WHERE phone=? AND is_read=0').bind(phone).run().catch(() => { });
   return json({ ok: true });
 }
 
@@ -5154,6 +5377,8 @@ async function adminRoutes(req, env, url, path) {
     }
     if (method === 'DELETE') { await env.DB.prepare('DELETE FROM neighborhoods WHERE id=?').bind(m[1]).run(); return json({ ok: true }); }
   }
+  // 📢 إدارة الإشهار العلوي القابل للتغيير (Main Ad Banner) — 🎞️ فيديو · 🖼️ صورة · ✨ افتراضي
+  if (path === '/api/admin/ad' && (method === 'PUT' || method === 'POST')) return await adminAdUpdate(req, env);
   if (path === '/api/admin/settings') {
     if (method === 'GET') return json({ settings: await getSettings(env) });
     if (method === 'PUT') {
@@ -5364,16 +5589,71 @@ async function adminRoutes(req, env, url, path) {
     const b = await req.json().catch(() => ({}));
     const st = ['new', 'confirmed', 'declined'].includes(b.booking_status) ? b.booking_status : null;
     if (!st) throw bad('حالة حجز غير صالحة');
-    const rq = await env.DB.prepare('SELECT r.id,r.property_id,r.car_days,p.kind FROM property_requests r LEFT JOIN properties p ON p.id=r.property_id WHERE r.id=?').bind(id).first();
+    const rq = await env.DB.prepare(
+      `SELECT r.id,r.property_id,r.car_days,r.phone,r.customer_name,p.kind,p.ref AS prop_ref,p.title,
+              p.car_model,p.price,p.mileage_mode,p.km_per_day,p.caution_dzd
+         FROM property_requests r LEFT JOIN properties p ON p.id=r.property_id WHERE r.id=?`).bind(id).first();
     if (!rq) throw bad('الطلب غير موجود', 404);
     await env.DB.prepare('UPDATE property_requests SET booking_status=? WHERE id=?').bind(st, id).run();
     // اعتماد حجز سيارة ⇒ تصبح السيارة غير متاحة (🔴 مكريّة) تلقائياً + حساب ⏳ وقت العودة من عدد أيام الكراء
-    if (st === 'confirmed' && rq.kind === 'car_rent' && rq.property_id) {
+    if (st === 'confirmed' && rq.kind === 'car_rent') {
       const days = Math.min(90, Math.max(1, Math.floor(num(rq.car_days, 1))));
-      const retAt = now() + days * 86400;
-      await env.DB.prepare('UPDATE properties SET available=0, return_at=? WHERE id=?').bind(retAt, rq.property_id).run();
+      if (rq.property_id) {
+        const retAt = now() + days * 86400;
+        await env.DB.prepare('UPDATE properties SET available=0, return_at=? WHERE id=?').bind(retAt, rq.property_id).run();
+      }
+      // 📝 إشعار عقد كراء السيارة: ملخّص الاتفاقية الكاملة (السيارة · المدة · السعر · سقف الكيلومترات) — إشعار دائم للزبون
+      try {
+        const limited = (rq.mileage_mode === 'limited' && num(rq.km_per_day, 0) > 0);
+        const cap = limited ? Math.floor(num(rq.km_per_day, 0)) * days : 0;
+        const kmTxt = limited ? `🛣️ سقف الكيلومترات: ${cap} كم (${rq.km_per_day} كم/يوم × ${days} يوم)` : '🛣️ الكيلومترات: غير محدودة (Unlimited)';
+        const priceTxt = rq.price ? `💰 السعر المتفق عليه: ${money(rq.price)}${limited ? ' / يوم' : ''}` : '💰 السعر: يُتفق عليه عند الاستلام';
+        await pushCustomer(env, rq.phone, 'rental', '📝 عقد كراء السيارة — ملخّص الاتفاقية',
+          `🚗 السيارة: ${rq.car_model || rq.title || ''}\n⏱ مدة الكراء: ${days} يوم\n${priceTxt}\n${kmTxt}\n🔒 الضمان: ${money(rq.caution_dzd || 0)}\n📄 مرجع العرض: ${rq.prop_ref || ''}`,
+          null, rq.prop_ref || ('RENT-' + rq.id));
+      } catch { }
     }
     return json({ ok: true, booking_status: st });
+  }
+  // 🚗 تسجيل إرجاع سيارة الكراء + احتساب تجاوز الكيلومترات وإشعار الزبون تلقائياً
+  if ((m = path.match(/^\/api\/admin\/properties\/requests\/(\d+)\/return$/)) && method === 'POST') {
+    const id = Number(m[1]);
+    const b = await req.json().catch(() => ({}));
+    const km = Math.max(0, Math.floor(num(b.km, 0)));   // 📏 عدد الكيلومترات المقطوعة الفعليّة (عدّاد العودة)
+    const rq = await env.DB.prepare(
+      `SELECT r.id,r.property_id,r.car_days,r.phone,r.customer_name,p.kind,p.ref AS prop_ref,p.title,
+              p.car_model,p.mileage_mode,p.km_per_day
+         FROM property_requests r LEFT JOIN properties p ON p.id=r.property_id WHERE r.id=?`).bind(id).first();
+    if (!rq) throw bad('الطلب غير موجود', 404);
+    const days = Math.min(90, Math.max(1, Math.floor(num(rq.car_days, 1))));
+    const limited = (rq.kind === 'car_rent' && rq.mileage_mode === 'limited' && num(rq.km_per_day, 0) > 0);
+    const cap = limited ? Math.floor(num(rq.km_per_day, 0)) * days : 0;
+    const S = await getSettings(env);
+    const perKm = Math.max(0, Math.floor(num(S.km_extra_price, 0)));   // 💵 سعر الكيلومتر الإضافي (دج/كم) — يتحكّم به المدير
+    const extraKm = (limited && km > cap) ? (km - cap) : 0;
+    const extraDzd = extraKm * perKm;
+    const t = now();
+    try {
+      await env.DB.prepare('UPDATE property_requests SET return_km=?, extra_km=?, extra_dzd=?, returned_at=? WHERE id=?')
+        .bind(km, extraKm, extraDzd, t, id).run();
+    } catch { /* تجاهل إن لم تُطبَّق الترقية بعد */ }
+    // 🔄 إعادة السيارة إلى 🟢 متاحة للكراء
+    if (rq.property_id) await env.DB.prepare('UPDATE properties SET available=1, return_at=NULL WHERE id=?').bind(rq.property_id).run();
+    // ⚠️ إشعار الزبون بتجاوز الكيلومترات والمبلغ الإضافي المستحق بالدج
+    try {
+      if (extraKm > 0) {
+        await pushCustomer(env, rq.phone, 'mileage', '⚠️ تجاوز الكيلومترات المتفق عليها',
+          `🚗 ${rq.car_model || rq.title || 'سيارة الكراء'}\n🛣️ السقف المتفق: ${cap} كم · المقطوع فعليّاً: ${km} كم\n➕ الكيلومترات الزائدة: ${extraKm} كم\n💵 المبلغ الإضافي المستحق: ${money(extraDzd)} (بسعر ${perKm} دج/كم)\n📄 مرجع العرض: ${rq.prop_ref || ''}`,
+          null, rq.prop_ref || ('RENT-' + id));
+      } else {
+        await pushCustomer(env, rq.phone, 'rental', '✅ تم إرجاع سيارة الكراء بنجاح',
+          limited
+            ? `🚗 ${rq.car_model || rq.title || ''}\n🛣️ المقطوع: ${km} كم من أصل سقف ${cap} كم — لا توجد أي مبالغ إضافية. شكراً لك!`
+            : `🚗 ${rq.car_model || rq.title || ''}\n🛣️ المقطوع: ${km} كم — لا توجد قيود على الكيلومترات. شكراً لك!`,
+          null, rq.prop_ref || ('RENT-' + id));
+      }
+    } catch { }
+    return json({ ok: true, km, cap, extra_km: extraKm, extra_dzd: extraDzd, per_km: perKm });
   }
   if ((m = path.match(/^\/api\/admin\/properties\/(\d+)\/toggle$/)) && method === 'POST') {
     const id = Number(m[1]);
@@ -6893,6 +7173,9 @@ async function workerAssign(req, env) {
   const S = await getSettings(env), base = siteBase(env, S, req);
   const fresh = await getOrder(env, o.code);
   await refreshTg(env, fresh, S, base);
+  // 🔔 إشعار الزبون بانطلاق السائق نحوه (مع رابط التتبّع المباشر)
+  try { if (fresh.customer_phone) await pushCustomer(env, fresh.customer_phone, 'track', '🚖 السائق/الطاكسي في الطريق إليك',
+    `طلبك ${fresh.code} أُسند للسائق وانطلق نحوك — اضغط هنا للتتبّع المباشر على الخريطة (GPS).`, orderTrackLink(fresh), fresh.code); } catch { }
   if (await tgConfigured(env)) {
     await tg(env, 'sendMessage', {
       chat_id: env.TELEGRAM_CHAT_ID, parse_mode: 'HTML', disable_web_page_preview: true,
@@ -9574,8 +9857,10 @@ export default {
         if (path === '/api/config' && req.method === 'GET') {
           const S = await getSettings(env);
           const hoods = (await loadHoods(env)).map(h => ({ id: h.id, name: h.name, lat: h.lat, lng: h.lng, fee: h.fee }));
-          return json({ neighborhoods: hoods, settings: S, currency: 'دج' });
+          return json({ neighborhoods: hoods, settings: S, ad: await getAd(env), currency: 'دج' });
         }
+        // 📢 وسائط الإشهار العلوي (فيديو/صورة) المرفوعة إلى تيليغرام — عامّة لكل الزوّار
+        if (path === '/api/ad-media' && req.method === 'GET') return await adMedia(req, env, url);
         if (path === '/api/customer' && req.method === 'GET') {
           if (!(await limit(env, 'cust:' + ipOf(req), 20, 60))) throw bad('محاولات كثيرة', 429);
           const phone = normPhone(url.searchParams.get('phone'));
@@ -9754,6 +10039,7 @@ export default {
       if (path === '/api/partner/notifications' && req.method === 'POST') return await partnerNotifications(req, env);
       if (path === '/api/partner/notifications/read' && req.method === 'POST') return await partnerNotificationsRead(req, env);
       if (path === '/api/partner/insights' && req.method === 'POST') return await partnerInsights(req, env);
+      if (path === '/api/partner/reports' && req.method === 'POST') return await partnerReports(req, env);
       if (path === '/api/notifications' && req.method === 'GET') return await notificationsList(req, env, url);
       if (path === '/api/notifications/read' && req.method === 'POST') return await notificationsRead(req, env);
       // 🛠️ الحرفيون والمهنيون: القائمة العامة + بطاقة الحرفيّ + معرض الأعمال + الطلب بالخريطة + فضاء الحرفيّ + الصور

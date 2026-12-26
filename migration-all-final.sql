@@ -1792,3 +1792,52 @@ CREATE INDEX IF NOT EXISTS idx_artisan_logo_reqs ON artisan_logo_requests(status
 -- ALTER TABLE artisans ADD COLUMN rating_down INTEGER NOT NULL DEFAULT 0;
 -- ALTER TABLE artisans ADD COLUMN logo_requested INTEGER NOT NULL DEFAULT 0;
 -- ALTER TABLE artisan_requests ADD COLUMN pledge_ok INTEGER NOT NULL DEFAULT 0;
+
+-- =====================================================================
+--  🔔 30) مركز الإشعارات الذكي للزبون (customer_notifications)
+--  إشعارات حيّة للزبون: تأكيد الطلبية + زرّ التتبّع (GPS) · التتبّع الحيّ والوصول ·
+--  عقد كراء السيارات + تجاوز الكيلومترات. تُدمج مع app_notifications في جرس 🔔 نفسه.
+--  kind : order | track | arrived | rental | mileage | system
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS customer_notifications (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone       TEXT    NOT NULL,                  -- هاتف الزبون المستهدف
+  kind        TEXT    NOT NULL DEFAULT 'order',  -- order|track|arrived|rental|mileage|system
+  title       TEXT,
+  body        TEXT,
+  link_url    TEXT,                              -- 🔗 رابط التتبّع المباشر (مثال: /track?id=TH-101&k=...)
+  ref_id      TEXT,                              -- مرجع الطلبية/العقد
+  is_read     INTEGER NOT NULL DEFAULT 0,
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_customer_notifications ON customer_notifications(phone, is_read, id DESC);
+CREATE INDEX IF NOT EXISTS idx_customer_notifications_phone ON customer_notifications(phone, id DESC);
+
+-- =====================================================================
+--  📊 31) كراء السيارات: تسجيل الإرجاع واحتساب تجاوز الكيلومترات
+--  تُضاف إلى property_requests (سقف الكيلومترات = km_per_day × car_days).
+-- =====================================================================
+-- ALTER TABLE property_requests ADD COLUMN return_km INTEGER;      -- ⏱ الكيلومترات المُدخلة عند الإرجاع
+-- ALTER TABLE property_requests ADD COLUMN extra_km INTEGER;       -- 🚨 عدد الكيلومترات الزائدة عن السقف
+-- ALTER TABLE property_requests ADD COLUMN extra_dzd INTEGER;      -- 💰 المبلغ الإضافي المستحق (دج)
+-- ALTER TABLE property_requests ADD COLUMN returned_at INTEGER;    -- 🏁 وقت الإرجاع الفعلي
+
+-- ⚙️ سعر الكيلومتر الإضافي (يتحكّم به المدير العام لاحتساب تجاوز الكيلومترات في كراء السيارات)
+INSERT OR IGNORE INTO settings(key,value) VALUES ('km_extra_price','0');
+
+-- =====================================================================
+--  📢 32) مساحة الإشهار الذكية القابلة للتغيير (Smart Editable Ad Banner)
+--  إشهار بأعلى الصفحة الرئيسية، يعرض افتراضياً شرائح فخمة (أسود/ذهبي) عند الفراغ،
+--  ويمكن للمدير العام تغييره بأحد 3 أوضاع: 🎞️ فيديو · 🖼️ صورة/بانر · ✨ الافتراضي.
+--  ad_mode      : default = الإشهار الافتراضي للمنصة · video = فيديو · image = صورة/بانر
+--  ad_video_url : رابط فيديو خارجي (MP4) — يُستعمل إن لم يُرفع ملف
+--  ad_video_fid : file_id فيديو مرفوع إلى تيليغرام (sendVideo)
+--  ad_image_fid : file_id صورة إعلان مرفوعة إلى تيليغرام (sendPhoto)
+--  ad_text      : نص البانر (وضع الصورة) · ad_link : رابط عند الضغط
+-- =====================================================================
+INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_mode','default');
+INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_text','');
+INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_link','');
+INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_video_url','');
+INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_video_fid','');
+INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_image_fid','');
