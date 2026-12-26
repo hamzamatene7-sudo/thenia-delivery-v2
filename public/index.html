@@ -124,58 +124,6 @@
   .services-grid-8 .s8-card { position: relative; }
   .services-grid-8 .s8-card .live { position: absolute; top: 6px; left: 6px; font-size: 10px; background: rgba(16,185,129,.15); color: #34d399; border-radius: 999px; padding: 1px 7px; font-weight: 700; }
   .services-grid-8 .s8-card .live.zero { background: rgba(239,68,68,.15); color: #f87171; }
-  /* 🎬🛵 مشهد الهيدر السينمائي المستمر (infinite loop):
-     تنطلق الدراجة 🛵 من اليمين نحو التاج 👑 في المنتصف → يرتفع التاج بنعومة لتمرّ من تحته،
-     ثم يظهر اسم المنصة تحت التاج والشريط الشبابي فوقه، وتكمل الدراجة حتى الزبون 🧍‍♂️ أمام المنزل 🏠
-     فتتوقّف ثانية (تسليم الطلبية) ثم تختفي بنعومة وتُعيد الدورة. */
-  .delivery-scene { position: relative; max-width: 520px; margin: 8px auto 2px; height: 120px; border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
-    background: radial-gradient(130% 150% at 50% 130%, rgba(212,175,55,.18), rgba(10,15,13,.92) 68%); }
-  .delivery-scene .ds-stars { position: absolute; inset: 0; opacity: .5;
-    background-image: radial-gradient(2px 2px at 20% 30%, rgba(255,255,255,.5), transparent), radial-gradient(2px 2px at 70% 20%, rgba(245,215,110,.5), transparent), radial-gradient(1.5px 1.5px at 45% 60%, rgba(255,255,255,.35), transparent); }
-  .delivery-scene .ds-road { position: absolute; left: 0; right: 0; bottom: 24px; height: 2px; background: linear-gradient(90deg, transparent, rgba(212,175,55,.55), transparent); }
-  /* 👑 التاج: يبقى في مكانه المتمركز على محور المنتصف (left:50% + translateX(-50%))،
-     وعند وصول سيارة الطاكسي 🚖 للمنتصف يرتفع -16px مع اهتزاز متوهّج خفيف (Shimmer) ليفتح الطريق، ثم يستقر مكانه */
-  .delivery-scene .ds-crown { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); z-index: 10; animation: dsCrown 7.6s ease-in-out infinite; }
-  .delivery-scene .ds-logo { display: block; font-size: 34px; filter: drop-shadow(0 0 14px rgba(212,175,55,.8)); animation: dsPulse 2.6s ease-in-out infinite; }
-  @keyframes dsCrown {
-    0%, 32%   { transform: translateX(-50%); filter: drop-shadow(0 0 14px rgba(212,175,55,.8)); }
-    36%       { transform: translate(calc(-50% + 1px), -16px); filter: drop-shadow(0 0 26px rgba(245,215,110,1)); }
-    40%       { transform: translate(calc(-50% - 1px), -16px); filter: drop-shadow(0 0 26px rgba(245,215,110,1)); }
-    44%       { transform: translate(calc(-50% + 1px), -16px); filter: drop-shadow(0 0 24px rgba(245,215,110,1)); }
-    48%       { transform: translate(calc(-50% - .5px), -16px); filter: drop-shadow(0 0 24px rgba(245,215,110,1)); }
-    53%, 100% { transform: translateX(-50%); filter: drop-shadow(0 0 14px rgba(212,175,55,.8)); }
-  }
-  @keyframes dsPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.13); } }
-  /* ✨ اسم المنصة Theniet Go: متمركز تماماً على محور المنتصف، فوق الخط الذهبي الأرضي مباشرة (يظهر بعد مرور الطاكسي) */
-  .delivery-scene .ds-name { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); text-align: center; z-index: 2; font-size: 15px; font-weight: 900; letter-spacing: .5px; white-space: nowrap;
-    color: #ffe9a8; text-shadow: 0 0 10px rgba(212,175,55,.9), 0 0 22px rgba(212,175,55,.5); opacity: 0; animation: dsName 7.6s ease-in-out infinite; }
-  @keyframes dsName { 0%, 34% { opacity: 0; transform: translate(-50%, 10px); } 46%, 86% { opacity: 1; transform: translateX(-50%); } 96%, 100% { opacity: 0; transform: translate(-50%, 10px); } }
-  /* 🏷️ الشريط الشبابي الفخم: متمركز رياضياً في المنتصف تماماً (left:50% + translateX(-50%)) فوق التاج بمسافة مريحة */
-  .delivery-scene .ds-strip { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); width: max-content; text-align: center; z-index: 2; white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: .3px;
-    padding: 3px 11px; border-radius: 999px; border: 1px solid rgba(212,175,55,.5);
-    background: linear-gradient(120deg, rgba(212,175,55,.3), rgba(245,215,110,.12) 60%, rgba(212,175,55,.24));
-    color: #ffeec2; opacity: 0; animation: dsStrip 7.6s ease-in-out infinite; }
-  @keyframes dsStrip { 0%, 38% { opacity: 0; transform: translate(-50%, -8px); } 52%, 86% { opacity: 1; transform: translateX(-50%); } 96%, 100% { opacity: 0; transform: translate(-50%, -8px); } }
-  /* 🏠 المنزل + 🧍‍♂️ الزبون المنتظر على اليسار */
-  .delivery-scene .ds-house { position: absolute; left: 10px; bottom: 22px; font-size: 30px; filter: drop-shadow(0 0 9px rgba(16,185,129,.55)); }
-  .delivery-scene .ds-house span { font-size: 14px; margin-inline-start: 1px; }
-  .delivery-scene .ds-man { position: absolute; left: 40px; bottom: 22px; font-size: 24px; z-index: 3; animation: dsWait 2.2s ease-in-out infinite; }
-  @keyframes dsWait { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-  /* 🚖 سيارة الطاكسي: من اليمين → تمرّ تحت التاج (بعد أن يرتفع) → الزبون، توقّف ثانية ثم تختفي وتُعيد الدورة */
-  .delivery-scene .ds-bike { position: absolute; bottom: 22px; left: 100%; font-size: 27px; z-index: 12; animation: dsRide 7.6s linear infinite; }
-  .delivery-scene .ds-bike::after { content: ''; position: absolute; top: 50%; right: 100%; width: 74px; height: 7px; transform: translateY(-50%); border-radius: 6px; background: linear-gradient(270deg, rgba(245,215,110,.9), rgba(212,175,55,.25), transparent); filter: blur(2px); animation: dsTrail 7.6s linear infinite; }
-  @keyframes dsRide {
-    0%   { left: 100%; opacity: 0; }
-    5%   { opacity: 1; }
-    40%  { left: calc(50% - 14px); }
-    47%  { left: calc(50% - 26px); }
-    80%  { left: 66px; opacity: 1; }
-    93%  { left: 66px; opacity: 1; }
-    98%  { left: 66px; opacity: 0; }
-    100% { left: 100%; opacity: 0; }
-  }
-  @keyframes dsTrail { 0%, 8% { opacity: 0; } 14%, 78% { opacity: 1; } 84%, 100% { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .delivery-scene .ds-bike, .delivery-scene .ds-bike::after, .delivery-scene .ds-logo, .delivery-scene .ds-crown, .delivery-scene .ds-man { animation: none; } .delivery-scene .ds-name, .delivery-scene .ds-strip { opacity: 1; animation: none; } }
   /* 🛠️ قسم الحرفيون والمهنيون */
   .artisans-sec { margin: 14px 0 6px; border: 1px solid var(--line); border-radius: 20px; padding: 16px; background: linear-gradient(150deg, rgba(212,175,55,.1), rgba(10,15,13,.4) 70%, transparent); }
   .artisans-sec .art-head { font-size: 19px; font-weight: 900; color: var(--gold2); display: flex; align-items: center; gap: 8px; }
@@ -569,13 +517,30 @@
   .cmp-thanks-ref { margin-top: 10px; color: #f5d76e; font-weight: 800; font-size: 13px; }
   /* ===== 🎨 الموجة السادسة: تنقية التصميم ليطابق أسلوب التطبيقات الرسمية (Official Native App UI) ===== */
   /* بطاقات نظيفة بحواف ناعمة موحّدة 16px + ظل أنيق خفيف بدل التوهّج المبالغ فيه */
-  .svc-card, .hub-card, .join-box, .cmp-cta, .artisans-sec, .vip-sec, .phm-card, .news-sec, .delivery-scene { border-radius: 16px; }
+  .svc-card, .hub-card, .join-box, .cmp-cta, .artisans-sec, .vip-sec, .phm-card, .news-sec { border-radius: 16px; }
   .svc-card, .hub-card { border-color: rgba(212,175,55,.2); box-shadow: 0 4px 16px rgba(0,0,0,.25); }
   .svc-card:hover, .hub-card:hover { border-color: var(--gold); box-shadow: 0 10px 26px rgba(0,0,0,.32); }
   /* مسافات متوازنة وأكثر تناسقاً بين الأقسام */
   main { padding-bottom: 26px; }
   .sec-title { margin: 22px 2px 8px; letter-spacing: .2px; }
   .services-grid-8 { gap: 12px !important; }
+
+  /* ===== 🎬 إطار الإشهار البصري الجديد (Hero Promo Banner) — استعراض بانورامي ذكي Ken Burns ===== */
+  .hero-promo{position:relative;width:100%;height:190px;margin:2px 0 6px;border-radius:18px;overflow:hidden;border:1.5px solid #D4AF37;background:#0a0a0f;box-shadow:0 10px 30px rgba(0,0,0,.42),inset 0 0 0 1px rgba(212,175,55,.16)}
+  .hp-zoom{position:absolute;inset:0;animation:hpZoom 26s ease-in-out infinite;will-change:transform}
+  .hp-pan{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0%;animation:hpPan 26s ease-in-out infinite alternate;will-change:object-position;display:block}
+  .hp-full{position:absolute;top:8px;left:8px;z-index:6;background:rgba(0,0,0,.55);border:1px solid rgba(212,175,55,.6);color:#f5d876;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+  .hp-full:hover{background:rgba(0,0,0,.78)}
+  .hp-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#000}
+  .hp-link{position:absolute;inset:0;z-index:4;text-decoration:none}
+  .hp-viewer{position:fixed;inset:0;z-index:2147483500;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(3,6,5,.92);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .hp-viewer[hidden]{display:none}
+  .hp-viewer img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;border:1px solid rgba(212,175,55,.55);background:#000}
+  .hp-viewer-x{position:absolute;top:14px;left:14px;width:38px;height:38px;border-radius:50%;border:1px solid rgba(212,175,55,.55);background:rgba(0,0,0,.55);color:#f5d876;font-size:18px;font-weight:900;cursor:pointer;line-height:1;padding:0}
+  @keyframes hpPan{0%,10%{object-position:50% 0%}45%,55%{object-position:50% 50%}90%,100%{object-position:50% 100%}}
+  @keyframes hpZoom{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  @media(max-width:420px){ .hero-promo{height:150px} }
+  @media(prefers-reduced-motion:reduce){ .hp-zoom,.hp-pan{animation:none} .hp-pan{object-position:50% 50%} }
 </style>
 </head>
 <body>
@@ -588,16 +553,10 @@
 </header>
 
 <main>
-  <!-- 🎬🚖 المشهد السينمائي المستمر: سيارة الطاكسي من اليمين → يرتفع التاج 👑 لتمرّ تحته → ظهور الاسم والشريط → الزبون 🧍‍♂️ أمام المنزل 🏠 → تكرار لا نهائي -->
-  <section class="delivery-scene" aria-hidden="true">
-    <div class="ds-stars"></div>
-    <div class="ds-strip">تطبيق إلكتروني • ثنية الحد • خدمات 24/24</div>
-    <div class="ds-road"></div>
-    <div class="ds-crown"><div class="ds-logo">👑</div></div>
-    <div class="ds-name">Theniet Go</div>
-    <div class="ds-house">🏠<span>📍</span></div>
-    <div class="ds-man">🧍‍♂️</div>
-    <div class="ds-bike">🚖</div>
+  <!-- 🎬 إطار الإشهار البصري الجديد (Hero Promo Banner) — استعراض بانورامي ذكي (Ken Burns) على أجزاء الإعلان + زرّ عرض الإعلان كاملاً -->
+  <section id="heroPromoBanner" class="hero-promo" aria-label="الإشهار البصري">
+    <div class="hp-zoom"><img id="hpImg" class="hp-pan" src="/ads/main-promo.png" alt="إشهار Theniet Go — ثنية الحد" loading="eager"></div>
+    <button class="hp-full" type="button" id="hpFull" title="عرض الإعلان كاملاً">🔍 عرض الإعلان كاملاً</button>
   </section>
   <!-- 🎬 شريط الستوريات (24h) + ❤️ متابَعاتي — المنظومة التفاعلية -->
   <div id="socStories"></div>
@@ -608,7 +567,7 @@
 
     <!-- 🎛️ الصفّ المضغوط للأزرار السريعة — الأقسام مغلقة افتراضياً ومربعات الخدمات تبقى الواجهة البارزة -->
     <div class="hub-bar" id="hubBar">
-      <button class="hub-btn" type="button" data-hub="wx"><span class="hb-ico">🌤️</span><span class="hb-txt">طقس 15 يوم</span></button>
+      <button class="hub-btn" type="button" data-hub="wx"><span class="hb-ico">🌤️</span><span class="hb-txt">طقس 4 أيام</span></button>
       <button class="hub-btn" type="button" data-hub="pry"><span class="hb-ico">🕌</span><span class="hb-txt">أوقات الصلاة</span></button>
       <button class="hub-btn" type="button" data-hub="medad"><img class="hb-thumb" src="https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Atlas%20cedar%20forest%20in%20Medad%20National%20Park%20Theniet%20El%20Had%20Algeria%2C%20green%20mountains%2C%20natural%20landscape%20photography&image_size=square" alt="المداد"><span class="hb-txt">المداد</span></button>
       <button class="hub-btn" type="button" data-hub="news"><span class="hb-ico">📰</span><span class="hb-txt">أخبار ووفيات</span></button>
@@ -617,7 +576,7 @@
 
     <!-- 1️⃣ قسم الطقس: أحوال طقس ثنية الحد (15 يوماً) -->
     <section class="hub-card wx-card hide" id="wxCard" data-hub-panel="wx">
-      <div class="hub-head">🌤️ أحوال طقس ثنية الحد <span class="hub-badge">توقعات 15 يوماً</span></div>
+      <div class="hub-head">🌤️ أحوال طقس ثنية الحد <span class="hub-badge">توقعات 4 أيام</span></div>
       <div class="weather-panel" id="wxBar"><div class="wx-load">⏳ جاري جلب الأحوال الجوية…</div></div>
       <div class="wx-days" id="wxDays"></div>
     </section>
@@ -1606,7 +1565,7 @@ function wxDayHTML(d, i) {
 function wxPaint(payload, box, daysBox) {
   if (box) renderWeather(box, payload.temp, payload.code);
   if (daysBox && payload.daily && payload.daily.time) {
-    const n = Math.min(15, payload.daily.time.length);
+    const n = Math.min(4, payload.daily.time.length);
     let html = '';
     for (let i = 0; i < n; i++) {
       html += wxDayHTML({
@@ -1631,9 +1590,9 @@ function wxPaint(payload, box, daysBox) {
   try { cached = JSON.parse(sessionStorage.getItem(WX_KEY) || 'null'); } catch { }
   if (cached && cached.t && (Date.now() - cached.t) < 30 * 60 * 1000) { wxPaint(cached, box, daysBox); return; }
   try {
-    // 🌤️ Open-Meteo — إحداثيات ثنية الحد (35.8711, 1.9281) + توقعات 15 يوماً
+    // 🌤️ Open-Meteo — إحداثيات ثنية الحد (35.8711, 1.9281) + توقعات 4 أيام
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=35.8711&longitude=1.9281&current_weather=true' +
-      '&timezone=Africa%2FAlgiers&forecast_days=16' +
+      '&timezone=Africa%2FAlgiers&forecast_days=4' +
       '&daily=weathercode,temperature_2m_max,temperature_2m_min,rain_sum,snowfall_sum,windspeed_10m_max';
     const r = await fetch(url);
     const d = await r.json();
@@ -2322,6 +2281,79 @@ window.addEventListener('appinstalled', function () { try { window.thPingInstall
         .then(function (j) { if (j && j.found && j.name && !fn.value.trim()) fn.value = j.name; }).catch(function () { });
     });
   });
+})();
+</script>
+<script>
+// ============================================================
+//  🎬 إطار الإشهار البصري (Hero Promo Banner) — استعراض بانورامي ذكي (Smooth Pan & Zoom / Ken Burns)
+//  • يعرض فوراً صورة الإعلان الفخمة /ads/main-promo.png مع حركة استعراض ناعمة مستمرة.
+//  • زرّ «🔍 عرض الإعلان كاملاً» في الزاوية يفتح الصورة بحجمها الكامل في نافذة عرض.
+//  • قابل للتغيير من لوحة الإدارة (/api/config → ad): 🎞️ فيديو / 🖼️ صورة / ✨ افتراضي.
+// ============================================================
+(function () {
+  var frame = document.getElementById('heroPromoBanner');
+  var img = document.getElementById('hpImg');
+  var fullBtn = document.getElementById('hpFull');
+  if (!frame || !img) return;
+  var API = String(window.API_BASE || '').replace(/\/+$/, '') + '/api/';
+  var DEFAULT_SRC = '/ads/main-promo.png';
+  var curSrc = img.getAttribute('src') || DEFAULT_SRC, curVideo = false;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+
+  // 🔍 نافذة عرض الإعلان بالحجم الكامل
+  var viewer = null;
+  function closeViewer() { if (!viewer) return; viewer.setAttribute('hidden', ''); document.body.style.overflow = ''; }
+  function openViewer(src) {
+    if (!viewer) {
+      viewer = document.createElement('div');
+      viewer.className = 'hp-viewer';
+      viewer.setAttribute('hidden', '');
+      viewer.innerHTML = '<button class="hp-viewer-x" type="button" title="إغلاق">✕</button><img alt="إشهار Theniet Go — ثنية الحد">';
+      viewer.querySelector('.hp-viewer-x').onclick = closeViewer;
+      viewer.onclick = function (e) { if (e.target === viewer) closeViewer(); };
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeViewer(); });
+      document.body.appendChild(viewer);
+    }
+    viewer.querySelector('img').src = src || DEFAULT_SRC;
+    viewer.removeAttribute('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+  if (fullBtn) fullBtn.onclick = function () { if (!curVideo) openViewer(curSrc); };
+
+  // 🎞️ وضع الفيديو (من لوحة الإدارة)
+  function renderVideo(src) {
+    curVideo = true;
+    var old = frame.querySelector('video'); if (old) old.remove();
+    var zoom = frame.querySelector('.hp-zoom'); if (zoom) zoom.remove();
+    var vid = document.createElement('video');
+    vid.className = 'hp-video'; vid.autoplay = true; vid.muted = true; vid.loop = true; vid.playsInline = true;
+    vid.setAttribute('playsinline', ''); vid.preload = 'metadata'; vid.src = src;
+    frame.insertBefore(vid, frame.firstChild);
+    if (fullBtn) fullBtn.style.display = 'none';
+    try { var p = vid.play(); if (p && p.catch) p.catch(function () { }); } catch (e) { }
+  }
+
+  // 🖼️ وضع صورة مخصّص (من لوحة الإدارة) — بنفس حركة الاستعراض البانورامي
+  function renderImage(src) {
+    curVideo = false; curSrc = src;
+    var vid = frame.querySelector('video'); if (vid) vid.remove();
+    var zoom = frame.querySelector('.hp-zoom');
+    if (!zoom) { zoom = document.createElement('div'); zoom.className = 'hp-zoom'; frame.insertBefore(zoom, frame.firstChild); }
+    zoom.innerHTML = '<img id="hpImg" class="hp-pan" src="' + esc(src) + '" alt="إشهار Theniet Go — ثنية الحد" loading="eager">';
+    img = frame.querySelector('#hpImg');
+    if (fullBtn) fullBtn.style.display = '';
+  }
+
+  // 🚀 العرض الفوري للصورة الافتراضية، ثم جلب إشهار الإدارة (إن وُجد)
+  fetch(API + 'config').then(function (r) { return r.json(); })
+    .then(function (d) {
+      var ad = d && d.ad;
+      if (!ad || !ad.mode || ad.mode === 'default') return;
+      if (ad.mode === 'video' && ad.video) { renderVideo(ad.video); return; }
+      if (ad.mode === 'image' && ad.image) { renderImage(ad.image); }
+    })
+    .catch(function () { });
 })();
 </script>
 </body>

@@ -979,7 +979,8 @@ function stProdRow(p) {
       ${p.details ? `<div class="st-pdet">${esc(p.details)}</div>` : ''}
       ${stock}
     </div>
-    <div class="st-order"><button type="button" data-buy2="${p.id}"${p.sold_out ? ' disabled' : ''}>🛒 اطلب</button></div>
+    <div class="st-order"><button type="button" data-buy2="${p.id}"${p.sold_out ? ' disabled' : ''}>🛒 اطلب</button>
+      <button type="button" data-scart2="${p.id}"${p.sold_out ? ' disabled' : ''} style="margin-top:6px;background:rgba(212,175,55,.14);color:#f5d76e;border:1px solid rgba(212,175,55,.5)">➕ سلة</button></div>
   </div>`;
 }
 function drawStore() {
@@ -999,6 +1000,13 @@ function drawStore() {
     : `<div class="st-empty">لا توجد منتجات معروضة حالياً.</div>`;
   box.innerHTML = head + prodsHTML + `<div id="stForm"></div>`;
   box.querySelectorAll('[data-buy2]').forEach(b => b.onclick = () => storeOrderForm(Number(b.dataset.buy2)));
+  box.querySelectorAll('[data-scart2]').forEach(b => b.onclick = () => storeAddCart(Number(b.dataset.scart2)));
+}
+// ➕ إضافة منتج من متجر البائع إلى السلة الموحّدة
+function storeAddCart(pid) {
+  const prod = (STORE.products || []).find(p => p.id === pid);
+  if (!prod || !window.TGCart) return;
+  window.TGCart.add({ shop_code: (STORE.seller || {}).code, seller_kind: 'shop', product_id: prod.id, name: prod.name, price: Number(prod.price) || 0, shop_name: (STORE.seller || {}).name || '' });
 }
 function storeOrderForm(pid) {
   const prod = (STORE.products || []).find(p => p.id === pid); if (!prod) return;

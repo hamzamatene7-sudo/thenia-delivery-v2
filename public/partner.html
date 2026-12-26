@@ -1287,6 +1287,17 @@
 
       out.append(crCard(`<b style="color:#b8f5c4">💵 صافي مستحقاتك حتى الآن: ${d.net_dzd} دج</b>\n📈 إجمالي الحجوزات المعتمدة: ${d.gross_dzd} دج\n🧾 عمولة المنصة: ${d.commission_dzd} دج`));
 
+      // 📊 تقارير المعاملات الذكية لصاحب كراء السيارة (يومي/شهري/إجمالي) + 💡 مساعد الذكاء التجاري
+      if (d.reports) {
+        const rp = d.reports;
+        out.append(crCard(`📊 <b style="color:#e0b84a">تقارير كراء السيارة</b>\n📅 اليوم: ${rp.day_count} كراء — ${rp.day_amount} دج\n🗓️ هذا الشهر: ${rp.month_count} كراء — ${rp.month_amount} دج\n🏁 الإجمالي: ${rp.total_count} كراء — ${rp.gross_dzd} دج`));
+      }
+      if (d.advisor) {
+        const ad = crCard(`<b style="color:${d.advisor.alert ? '#ffb4b4' : '#6ee7b7'}">${d.advisor.title || '💡 مساعد الذكاء التجاري'}</b>\n${d.advisor.message || ''}`);
+        ad.style.borderColor = d.advisor.alert ? 'rgba(248,113,113,.5)' : 'rgba(16,185,129,.45)';
+        out.append(ad);
+      }
+
       if (!d.requests.length) { const e = crCard('لا طلبات على سيارتك بعد.'); e.style.color = '#8d9ab0'; out.append(e); return; }
       d.requests.forEach(q => out.append(crCard(
         `<b style="color:#e0b84a">${q.label}</b>\n📅 عدد أيام الكراء: ${q.car_days}\n💵 المستحق التقديري: ${q.estimate_dzd} دج\n📌 الحالة: ${BOOK_AR[q.booking_status] || q.booking_status || '—'}${q.note ? '\n💬 ملاحظة الإدارة: ' + q.note : ''}`)));
@@ -1441,13 +1452,14 @@
       // ————— التبويبات
       const tabs = stEl('div'); tabs.className = 'st-tabbar';
       const mk = (k, l) => { const b = stBtn(l, 'st-tab' + (ST_TAB === k ? ' on' : '')); b.onclick = () => { ST_TAB = k; storeRefresh(); }; return b; };
-      tabs.append(mk('stock', '🧾 المخزون والبيع'), mk('orders', '📦 الطلبيات' + ((d.orders || []).length ? ' (' + d.orders.length + ')' : '')), mk('money', '💰 الحسابات'), mk('story', '🎬 الستوريات'), mk('insights', '📊 الإحصائيات'), mk('code', '🔑 كودي'));
+      tabs.append(mk('stock', '🧾 المخزون والبيع'), mk('orders', '📦 الطلبيات' + ((d.orders || []).length ? ' (' + d.orders.length + ')' : '')), mk('money', '💰 الحسابات'), mk('story', '🎬 الستوريات'), mk('insights', '📊 الإحصائيات'), mk('reports', '📈 التقارير'), mk('code', '🔑 كودي'));
       body.append(tabs);
       const pane = stEl('div'); body.append(pane);
       if (ST_TAB === 'orders') storeOrdersPane(pane, d);
       else if (ST_TAB === 'money') storeMoneyPane(pane, d);
       else if (ST_TAB === 'story') storeStoryPane(pane, d);
       else if (ST_TAB === 'insights') storeInsightsPane(pane, d);
+      else if (ST_TAB === 'reports') storeReportsPane(pane, d);
       else if (ST_TAB === 'code') storeCodePane(pane, d);
       else storeStockPane(pane, d);
     }
@@ -1699,6 +1711,36 @@
             const wa = stEl('a', 'st-link'); wa.href = 'https://wa.me/213' + String(c.phone || '').replace(/^0/, ''); wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = '💬 مراسلة';
             row.append(rw, wa); box.append(row);
           });
+        })
+        .catch(e => { box.innerHTML = '<div class="st-sub" style="color:#ffb4b4">❌ ' + stEsc(e.message || 'تعذّر التحميل') + '</div>'; });
+    }
+    // 📈 تبويب التقارير الذكية: 📊 تقارير المعاملات (يومي/شهري/إجمالي) + 💡 مساعد الذكاء التجاري
+    function storeReportsPane(pane, d) {
+      const box = stEl('div'); box.innerHTML = '<div class="st-sub">⏳ جارٍ تحميل التقارير…</div>'; pane.append(box);
+      fetch('/api/partner/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: ST_CODE }) })
+        .then(r => r.json().then(j => ({ ok: r.ok, j })))
+        .then(({ ok, j }) => {
+          if (!ok) throw new Error(j.error || 'خطأ');
+          box.innerHTML = '';
+          const st = j.stats || {};
+          const sum = stEl('div'); sum.className = 'st-sum';
+          sum.innerHTML =
+            `<div class="b"><b>${st.today_amount || 0} دج</b><span>مداخيل اليوم (${st.today || 0} عملية)</span></div>` +
+            `<div class="b"><b>${st.month_amount || 0} دج</b><span>مداخيل الشهر (${st.month || 0} عملية)</span></div>` +
+            `<div class="b"><b>${st.total_amount || 0} دج</b><span>إجمالي المداخيل (${st.total || 0} عملية)</span></div>` +
+            `<div class="b"><b>${st.orders_today || 0} / ${st.orders_month || 0}</b><span>طلبيات المتجر: اليوم / الشهر</span></div>`;
+          box.append(sum);
+          // 💡 مساعد الذكاء التجاري (Smart Merchant Advisor)
+          const adv = j.advisor || {};
+          const card = stEl('div'); card.style.cssText = 'margin-top:12px;padding:12px;border-radius:12px;border:1px solid ' + (adv.alert ? 'rgba(248,113,113,.5)' : 'rgba(16,185,129,.45)') + ';background:' + (adv.alert ? 'rgba(248,113,113,.1)' : 'rgba(16,185,129,.08)');
+          card.innerHTML = '<div style="font-weight:800;font-size:14px;color:' + (adv.alert ? '#ffb4b4' : '#6ee7b7') + ';margin-bottom:5px">' + stEsc(adv.title || '💡 مساعد الذكاء التجاري') + '</div>' +
+            '<div style="font-size:13.5px;line-height:1.8;color:#e8eef5">' + stEsc(adv.message || '') + '</div>';
+          box.append(card);
+          if (adv.alert) {
+            const go = stBtn('🔥 أطلق تخفيضاً الآن', 'st-sell'); go.style.marginTop = '8px';
+            go.onclick = () => { ST_TAB = 'stock'; storeRefresh(); };
+            box.append(go);
+          }
         })
         .catch(e => { box.innerHTML = '<div class="st-sub" style="color:#ffb4b4">❌ ' + stEsc(e.message || 'تعذّر التحميل') + '</div>'; });
     }

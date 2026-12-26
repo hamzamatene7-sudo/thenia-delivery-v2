@@ -41,6 +41,18 @@
   .an-card .an-l{font-size:13px;font-weight:800;opacity:.94;margin:6px 0}
   .an-card .an-a{font-size:32px;font-weight:900;line-height:1.1}
   .an-card .an-t{font-size:12.5px;font-weight:800;opacity:.92;margin-top:5px}
+  /* 📢 إدارة الإشهار العلوي */
+  .ad-mode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+  .ad-mode{border:1.5px solid #dbe3f2;border-radius:14px;padding:12px;text-align:center;cursor:pointer;background:#fff;transition:.2s}
+  .ad-mode:hover{border-color:var(--blue)}
+  .ad-mode.on{border-color:#d4af37;background:linear-gradient(135deg,#0a0a0f,#1a1305);color:#f8ecc8;box-shadow:0 8px 20px rgba(212,175,55,.22)}
+  .ad-mode .ad-m-ico{font-size:26px;line-height:1}
+  .ad-mode .ad-m-t{font-weight:800;font-size:13px;margin-top:6px}
+  .ad-mode .ad-m-d{font-size:11.5px;opacity:.8;margin-top:4px}
+  .ad-prev{margin-top:10px;border-radius:14px;overflow:hidden;background:#0a0a0f;border:1px solid rgba(212,175,55,.4);min-height:60px;display:flex;align-items:center;justify-content:center}
+  .ad-prev img,.ad-prev video{width:100%;max-height:180px;object-fit:cover;display:block}
+  .ad-prev .ad-empty{color:#8a93a8;font-weight:700;font-size:13px;padding:16px}
+  .ad-chip{display:inline-block;background:#eef3fd;color:var(--blue);font-weight:800;font-size:12px;border-radius:999px;padding:3px 10px;margin-inline-start:6px}
 </style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>window.API_BASE = '';</script>
@@ -622,6 +634,8 @@
    </div>
   </section>
   <section id="t-settings" class="hide"><div class="card" id="sbox"></div></section>
+  <!-- 📢 إدارة الإشهار العلوي القابل للتغيير (Main Ad Banner) — 3 أوضاع: فيديو · صورة · افتراضي -->
+  <section id="t-adband" class="hide"><div class="card" id="adbox"></div></section>
   <section id="t-finance" class="hide">
    <div class="card">
     <h3>📊 المداخيل وتقسيم الأرباح اليومية</h3>
@@ -740,6 +754,7 @@ const ADMIN_TABS = [
   { t: 'clinics',   icon: '🩺', label: 'الأطباء ومخابر التحاليل' },
   { t: 'artisans',  icon: '🛠️', label: 'إدارة الحرفيين والمهنيين' },
   { t: 'stories',   icon: '📸', label: 'مراقبة الستوريات' },
+  { t: 'adband',    icon: '📢', label: 'إدارة الإشهار العلوي' },
   { t: 'settings',  icon: '⚙️', label: 'الإعدادات' },
   { t: 'customers', icon: '👥', label: 'الزبائن' }
 ];

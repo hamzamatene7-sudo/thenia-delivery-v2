@@ -489,7 +489,8 @@ function postHTML(p) {
       <div class="trust">🛡️ عبر منصة Theniet Go — الطلب مضمون ويصل مباشرة إلى صاحب المحل</div>
       ${follow}
       ${shareRowHTML('🏪 ' + p.title + ' — ' + (p.shop_name || ''), '/shops#s-' + p.id)}
-      ${(p.sold || p.locked) ? '' : `<button class="order-btn" type="button" data-order="${p.id}">🛒 اطلب هذا المنتج الآن</button>`}
+      ${(p.sold || p.locked) ? '' : `<button class="order-btn" type="button" data-order="${p.id}">🛒 اطلب هذا المنتج الآن</button>
+      <button class="order-btn" type="button" data-cart="${p.id}" style="margin-top:8px;background:rgba(212,175,55,.14);color:#f5d76e;border:1px solid rgba(212,175,55,.5)">➕ أضف إلى السلة الموحّدة</button>`}
     </div>
   </article>`;
 }
@@ -527,7 +528,15 @@ document.getElementById('feed').addEventListener('click', e => {
   if (st) { openStore(st.dataset.store); return; }
   const ob = e.target.closest('[data-order]');
   if (ob) openOrder(Number(ob.dataset.order));
+  const cb = e.target.closest('[data-cart]');
+  if (cb) addFeedToCart(byId(Number(cb.dataset.cart)));
 });
+// ➕ إضافة منتج من رواق العروض إلى السلة الموحّدة
+function addFeedToCart(p) {
+  if (!p || !window.TGCart) return;
+  const price = Number(p.discount_pct > 0 ? p.promo_price : (p.promo_price || p.price || 0)) || 0;
+  window.TGCart.add({ shop_code: p.shop_code || '', seller_kind: 'shop', product_id: p.id, name: p.title, price, shop_name: p.shop_name || '' });
+}
 
 function openZoom(src) {
   document.getElementById('zoomImg').src = src;
@@ -830,7 +839,8 @@ function stProdRow(p) {
       ${p.details ? `<div class="st-pdet">${esc(p.details)}</div>` : ''}
       ${stock}
     </div>
-    <div class="st-order"><button type="button" data-buy="${p.id}"${(p.sold_out || p.locked) ? ' disabled' : ''}>${p.locked ? '🔒' : '🛒 اطلب'}</button></div>
+    <div class="st-order"><button type="button" data-buy="${p.id}"${(p.sold_out || p.locked) ? ' disabled' : ''}>${p.locked ? '🔒' : '🛒 اطلب'}</button>
+      <button type="button" data-scart="${p.id}"${(p.sold_out || p.locked) ? ' disabled' : ''} style="margin-top:6px;background:rgba(212,175,55,.14);color:#f5d76e;border:1px solid rgba(212,175,55,.5)">➕ سلة</button></div>
   </div>`;
 }
 function drawStore() {
@@ -853,6 +863,14 @@ function drawStore() {
   box.innerHTML = head + prodsHTML + `<div id="stForm"></div>`;
   if (window.SOC) SOC.wire(box);
   box.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => storeOrderForm(Number(b.dataset.buy)));
+  box.querySelectorAll('[data-scart]').forEach(b => b.onclick = () => storeAddCart(Number(b.dataset.scart)));
+}
+// ➕ إضافة منتج من متجر البائع إلى السلة الموحّدة
+function storeAddCart(pid) {
+  const prod = (STORE.products || []).find(p => p.id === pid);
+  if (!prod || !window.TGCart) return;
+  const price = Number(prod.promo_price > 0 ? prod.promo_price : prod.price) || 0;
+  window.TGCart.add({ shop_code: STORE.seller.code, seller_kind: 'shop', product_id: prod.id, name: prod.name, price, shop_name: STORE.seller.name || '' });
 }
 function storeOrderForm(pid) {
   const prod = (STORE.products || []).find(p => p.id === pid); if (!prod) return;
