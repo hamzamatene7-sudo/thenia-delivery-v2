@@ -191,3 +191,160 @@ async function loadAvailability(box) {
   box.textContent = '⏳ جاري التحميل...';
   await run(); setInterval(run, 60000);
 }
+
+// ===== 🛒 السلة الموحّدة + 🔔 مركز إشعارات الزبون (متاحان في كافة الصفحات) =====
+(function () {
+  'use strict';
+  if (window.__tgTopActions) return; window.__tgTopActions = true;
+  const LS_CART = 'tg_cart_v1', LS_P = 'th_cust_phone', LS_N = 'th_cust_name';
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const readCart = () => { try { const a = JSON.parse(localStorage.getItem(LS_CART) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const saveCart = a => { try { localStorage.setItem(LS_CART, JSON.stringify(a)); } catch (e) { } };
+  const custPhone = () => { try { return window.normPhone ? window.normPhone(localStorage.getItem(LS_P)) : null; } catch (e) { return null; } };
+  const custName = () => { try { return (localStorage.getItem(LS_N) || '').trim(); } catch (e) { return ''; } };
+  const moneyTxt = n => Math.round(n || 0) + ' دج';
+
+  const CSS = `
+  .tg-acts{display:inline-flex;gap:6px;align-items:center;margin-inline-start:auto;vertical-align:middle}
+  .tg-ic{position:relative;background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.35);border-radius:999px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;color:#f5d76e;padding:0;flex:0 0 auto}
+  .tg-ic .bdg{position:absolute;top:-3px;right:-3px;background:#ef4444;color:#fff;border-radius:999px;font-size:10px;font-weight:800;min-width:17px;height:17px;line-height:17px;padding:0 4px;text-align:center;font-family:Cairo,system-ui,sans-serif}
+  .tg-ic .bdg.hide{display:none}
+  .tg-sheet{position:fixed;inset:0;z-index:99998;background:rgba(5,8,7,.8);backdrop-filter:blur(5px);display:flex;align-items:flex-end;justify-content:center}
+  .tg-sheet.hide{display:none}
+  .tg-card{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:#121a23;border:1px solid rgba(212,175,55,.35);border-bottom:0;border-radius:18px 18px 0 0;padding:16px;color:#f4f4f0;font-family:Cairo,system-ui,sans-serif;direction:rtl}
+  .tg-card h3{margin:0 0 10px;font-size:17px;color:#f5d76e}
+  .tg-x{float:left;background:none;border:0;color:#9aa8a0;font-size:22px;cursor:pointer}
+  .tg-item{display:flex;gap:10px;align-items:center;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:9px 10px;margin-bottom:8px}
+  .tg-item .tgi-t{flex:1;min-width:0}
+  .tg-item b{font-size:14px;display:block}
+  .tg-item small{color:#9aa8a0;font-size:11.5px}
+  .tg-q{display:flex;align-items:center;gap:6px}
+  .tg-q button{width:26px;height:26px;border-radius:8px;border:1px solid rgba(212,175,55,.4);background:rgba(212,175,55,.12);color:#f5d76e;font-size:16px;font-weight:800;cursor:pointer;line-height:1}
+  .tg-rm{background:none;border:0;color:#f87171;font-size:17px;cursor:pointer}
+  .tg-fld{width:100%;box-sizing:border-box;margin-top:7px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:#f4f4f0;font-family:inherit;font-size:15px}
+  .tg-fld.hide{display:none}
+  .tg-go{width:100%;margin-top:10px;padding:12px;border:0;border-radius:12px;font-weight:800;font-size:15px;cursor:pointer;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206}
+  .tg-tot{display:flex;justify-content:space-between;font-weight:800;font-size:15px;margin:10px 0 2px;color:#f5d76e}
+  .tg-empty{padding:18px;text-align:center;color:#9aa8a0;line-height:1.9}
+  .tg-msg{font-size:13px;min-height:16px;margin-top:6px;color:#9aa8a0}
+  .tg-flash{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#10241b;border:1px solid rgba(16,185,129,.5);color:#6ee7b7;padding:9px 16px;border-radius:999px;z-index:100000;font-family:Cairo,system-ui;font-size:13px;font-weight:700}`;
+  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+
+  function flash(t) { const d = document.createElement('div'); d.className = 'tg-flash'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 1800); }
+
+  const CART = window.TGCart = {
+    items: readCart,
+    count() { return readCart().reduce((s, i) => s + (Number(i.qty) || 1), 0); },
+    total() { return readCart().reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0); },
+    add(it) {
+      const a = readCart();
+      const key = String(it.shop_code || '') + '|' + String(it.product_id != null ? it.product_id : (it.name || ''));
+      const f = a.find(x => x._k === key);
+      if (f) f.qty = Math.min(99, (Number(f.qty) || 1) + (Number(it.qty) || 1));
+      else a.push(Object.assign({ qty: 1, fulfillment: 'pickup' }, it, { _k: key }));
+      saveCart(a); paintCart(); flash('🛒 أُضيف إلى السلة');
+    },
+    setQty(k, q) { const a = readCart(); const f = a.find(x => x._k === k); if (f) f.qty = Math.max(1, Math.min(99, Number(q) || 1)); saveCart(a); paintCart(); renderCart(); },
+    remove(k) { saveCart(readCart().filter(x => x._k !== k)); paintCart(); renderCart(); },
+    clear() { saveCart([]); paintCart(); renderCart(); },
+    open() { openSheet('cart'); },
+    close() { closeSheet(); }
+  };
+  function paintCart() { const b = document.getElementById('tgCartBdg'); if (b) { const n = CART.count(); b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n); } }
+
+  function sheetEl() {
+    let ov = document.getElementById('tgSheet');
+    if (!ov) { ov = document.createElement('div'); ov.id = 'tgSheet'; ov.className = 'tg-sheet hide'; ov.innerHTML = '<div class="tg-card" id="tgSheetCard"></div>'; ov.addEventListener('click', e => { if (e.target === ov) closeSheet(); }); document.body.appendChild(ov); }
+    return ov;
+  }
+  function closeSheet() { const o = document.getElementById('tgSheet'); if (o) o.classList.add('hide'); }
+  function openSheet(kind) { sheetEl(); if (kind === 'cart') renderCart(); else renderNotes(); document.getElementById('tgSheet').classList.remove('hide'); }
+
+  function renderCart() {
+    const c = document.getElementById('tgSheetCard'); if (!c) return; const items = readCart();
+    if (!items.length) {
+      c.innerHTML = '<button class="tg-x" id="tgX">✕</button><h3>🛒 سلّة المشتريات الموحّدة</h3><div class="tg-empty">سلّتك فارغة — أضف منتجات من مختلف المحلات والرواقات لتظهر هنا.</div>';
+      c.querySelector('#tgX').onclick = closeSheet; return;
+    }
+    const rows = items.map(i => `<div class="tg-item"><div class="tgi-t"><b>${esc(i.name || 'منتج')}</b><small>${esc(i.shop_name || '')} · ${moneyTxt(i.price)}</small></div><div class="tg-q"><button data-q="-" data-k="${esc(i._k)}">−</button><span>${Number(i.qty) || 1}</span><button data-q="+" data-k="${esc(i._k)}">+</button></div><button class="tg-rm" data-rm="${esc(i._k)}">🗑️</button></div>`).join('');
+    c.innerHTML = '<button class="tg-x" id="tgX">✕</button><h3>🛒 سلّة المشتريات الموحّدة</h3>' + rows +
+      '<div class="tg-tot"><span>الإجمالي</span><span>' + moneyTxt(CART.total()) + '</span></div>' +
+      '<input class="tg-fld" id="tgName" placeholder="اسمك" value="' + esc(custName()) + '">' +
+      '<input class="tg-fld" id="tgPhone" type="tel" inputmode="tel" placeholder="05XXXXXXXX" style="direction:ltr;text-align:center" value="' + esc(custPhone() || '') + '">' +
+      '<select class="tg-fld" id="tgFul"><option value="pickup">🏪 استلام من المحل</option><option value="delivery">🛵 توصيل لباب الدار</option></select>' +
+      '<input class="tg-fld hide" id="tgAddr" placeholder="الحي / عنوان التوصيل">' +
+      '<button class="tg-go" id="tgCheckout">✅ إتمام الطلب</button>' +
+      '<button class="tg-go" id="tgClear" style="background:transparent;color:#f87171;border:1px solid rgba(248,113,113,.4);margin-top:6px">🧹 إفراغ السلة</button>' +
+      '<div class="tg-msg" id="tgMsg"></div>';
+    c.querySelector('#tgX').onclick = closeSheet;
+    c.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => CART.remove(b.dataset.rm));
+    c.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const cur = (readCart().find(x => x._k === b.dataset.k) || {}).qty || 1; CART.setQty(b.dataset.k, cur + (b.dataset.q === '+' ? 1 : -1)); });
+    const ful = c.querySelector('#tgFul'); ful.onchange = () => c.querySelector('#tgAddr').classList.toggle('hide', ful.value !== 'delivery');
+    c.querySelector('#tgClear').onclick = () => CART.clear();
+    c.querySelector('#tgCheckout').onclick = () => checkout(c);
+  }
+
+  async function checkout(c) {
+    const items = readCart(); if (!items.length) return;
+    const msg = c.querySelector('#tgMsg');
+    const nm = c.querySelector('#tgName').value.trim();
+    const ph = window.normPhone ? window.normPhone(c.querySelector('#tgPhone').value.trim()) : null;
+    const ful = c.querySelector('#tgFul').value, addr = c.querySelector('#tgAddr').value.trim();
+    const say = (t, col) => { msg.style.color = col || '#9aa8a0'; msg.textContent = t; };
+    if (nm.length < 2) return say('❌ اكتب اسمك', '#f87171');
+    if (!ph) return say('❌ رقم هاتف صحيح (05XXXXXXXX)', '#f87171');
+    if (ful === 'delivery' && addr.length < 3) return say('❌ اكتب عنوان التوصيل', '#f87171');
+    say('⏳ جارٍ إرسال طلبياتك…');
+    const refs = [];
+    try {
+      for (const it of items) {
+        const d = await api('storefront/order', { json: { code: it.shop_code, seller_kind: it.seller_kind || 'shop', product_id: it.product_id, qty: it.qty, customer_name: nm, phone: ph, fulfillment: ful, address: ful === 'delivery' ? addr : null, note: '' } });
+        refs.push(d.ref || '');
+      }
+      try { localStorage.setItem(LS_P, ph); localStorage.setItem(LS_N, nm); } catch (e) { }
+      CART.clear();
+      c.innerHTML = '<button class="tg-x" id="tgX">✕</button><h3>✅ تم إرسال طلبياتك بنجاح</h3><div class="tg-empty">المراجع: ' + esc(refs.filter(Boolean).join('، ')) + '<br><br>تابعها من 🔔 مركز الإشعارات.</div>';
+      c.querySelector('#tgX').onclick = closeSheet;
+    } catch (e) { say('❌ ' + e.message, '#f87171'); }
+  }
+
+  // 🔔 مركز إشعارات الزبون
+  async function loadNotes() {
+    const ph = custPhone(); if (!ph) { const b0 = document.getElementById('tgBellBdg'); if (b0) b0.classList.add('hide'); return; }
+    let d; try { d = await api('notifications?phone=' + encodeURIComponent(ph)); } catch (e) { return; }
+    const b = document.getElementById('tgBellBdg'); if (b) { b.textContent = (d.unread || 0) > 99 ? '99+' : (d.unread || 0); b.classList.toggle('hide', !d.unread); }
+    window.__tgNotes = d.items || [];
+  }
+  // 🔗 الرابط الدقيق للإشعار: رابط التتبّع المباشر (GPS) إن وُجد، وإلا حسب نوع الإشعار
+  const nurl = n => (n && n.link) ? n.link : ((n && (n.kind === 'order' || n.kind === 'track' || n.kind === 'arrived')) ? '/track' : '/shops.html');
+  function renderNotes() {
+    const c = document.getElementById('tgSheetCard'); if (!c) return; const items = window.__tgNotes || [];
+    c.innerHTML = '<button class="tg-x" id="tgX">✕</button><h3>🔔 مركز الإشعارات الذكي</h3>' +
+      (items.length ? items.map(n => `<div class="tg-item" style="cursor:pointer" data-nurl="${esc(nurl(n))}"><div class="tgi-t"><b>${esc(n.title || '🔔 جديد')}</b><small>${esc(n.body || '')}</small></div></div>`).join('')
+        : '<div class="tg-empty">🔔 لا إشعارات بعد — تابع المحلات أو أنشئ طلبية لتصلك التحديثات.</div>');
+    c.querySelector('#tgX').onclick = closeSheet;
+    c.querySelectorAll('[data-nurl]').forEach(x => x.onclick = () => { const ph = custPhone(); if (ph) api('notifications/read', { json: { phone: ph } }).catch(() => { }); if (x.dataset.nurl) location.href = x.dataset.nurl; });
+  }
+  async function openNotes() { await loadNotes(); openSheet('notes'); }
+
+  function buildBtn(ico, badgeId) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tg-ic'; b.innerHTML = ico + '<span class="bdg hide" id="' + badgeId + '">0</span>'; return b; }
+  function init() {
+    if (document.getElementById('tgCartBtn')) return;
+    const socialBell = document.getElementById('socBellMount');
+    if (socialBell) {
+      const cartBtn = buildBtn('🛒', 'tgCartBdg'); cartBtn.id = 'tgCartBtn'; cartBtn.style.width = '32px'; cartBtn.style.height = '32px';
+      cartBtn.onclick = () => openSheet('cart');
+      socialBell.appendChild(cartBtn);
+      paintCart(); return;
+    }
+    const header = document.querySelector('header.top') || document.querySelector('header');
+    const cluster = document.createElement('div'); cluster.className = 'tg-acts'; cluster.id = 'tgActs';
+    const bellBtn = buildBtn('🔔', 'tgBellBdg'); bellBtn.id = 'tgBellBtn'; bellBtn.onclick = openNotes;
+    const cartBtn = buildBtn('🛒', 'tgCartBdg'); cartBtn.id = 'tgCartBtn'; cartBtn.onclick = () => openSheet('cart');
+    cluster.append(bellBtn, cartBtn);
+    (header || document.body).appendChild(cluster);
+    paintCart(); loadNotes(); setInterval(loadNotes, 45000);
+  }
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);
+  window.addEventListener('load', init);
+})();

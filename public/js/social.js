@@ -445,8 +445,9 @@
     if (!el) return;
     el.classList.add('soc-bell-wrap');
     el.style.position = 'relative';
-    el.innerHTML = `<button type="button" class="soc-bell" id="socBellBtn" aria-label="الإشعارات">🔔<span class="bdg hide" id="socBellBdg">0</span></button>
-      <div class="soc-drop hide" id="socDrop"><div class="soc-empty">🔔 لا إشعارات بعد</div></div>`;
+    // afterbegin: يحافظ على زرّ 🛒 السلة الذي أضافه common.js بجانب الجرس
+    el.insertAdjacentHTML('afterbegin', `<button type="button" class="soc-bell" id="socBellBtn" aria-label="الإشعارات">🔔<span class="bdg hide" id="socBellBdg">0</span></button>
+      <div class="soc-drop hide" id="socDrop"><div class="soc-empty">🔔 لا إشعارات بعد</div></div>`);
     $('socBellBtn').onclick = () => { const d = $('socDrop'); d.classList.toggle('hide'); if (!d.classList.contains('hide')) SOC.loadNotifs(true); };
     document.addEventListener('click', e => { if (!el.contains(e.target)) $('socDrop').classList.add('hide'); });
     SOC.loadNotifs(false);
@@ -459,11 +460,11 @@
     const bdg = $('socBellBdg'); if (bdg) { bdg.textContent = unread; bdg.classList.toggle('hide', !unread); }
     const drop = $('socDrop');
     if (drop) {
-      drop.innerHTML = items.length ? items.map(n => `<div class="soc-note${n.is_read ? '' : ' unread'}" data-nk="${esc(n.kind)}" data-nref="${esc(n.ref_id || '')}">
+      drop.innerHTML = items.length ? items.map(n => `<div class="soc-note${n.is_read ? '' : ' unread'}" data-nk="${esc(n.kind)}" data-nref="${esc(n.ref_id || '')}" data-nurl="${esc(n.link || '')}">
         <b>${esc(n.title || '🔔 جديد')}</b><small>${esc(n.body || '')}</small>
         <small style="color:#9aa8a0">${relTime(n.created_at)}${n.seller_name ? ' · ' + esc(n.seller_name) : ''}</small></div>`).join('')
         : '<div class="soc-empty">🔔 لا إشعارات بعد — تابع المحلات لتصلك أخبارها!</div>';
-      drop.querySelectorAll('[data-nk]').forEach(b => b.onclick = () => { SOC.markRead(); if (b.dataset.nk === 'story') { $('socDrop').classList.add('hide'); SOC.openStory(null); } else { location.href = '/shops.html'; } });
+      drop.querySelectorAll('[data-nk]').forEach(b => b.onclick = () => { SOC.markRead(); const u = b.dataset.nurl; if (b.dataset.nk === 'story') { $('socDrop').classList.add('hide'); SOC.openStory(null); } else { location.href = u || '/shops.html'; } });
     }
     // إشعار محلي للعنصر الأحدث (مرّة واحدة)
     const top = items[0];

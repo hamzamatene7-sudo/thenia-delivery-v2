@@ -226,6 +226,99 @@ async function loadSettings() {
       e.target.disabled = true; try { const r = await A('telegram/setup', { method: 'POST' }); m.className = 'msg'; m.textContent = r.test_message === true ? '✔ تم الربط، وصلت رسالة الاختبار إلى تيليغرام' : '⚠️ تم الربط لكن رسالة الاختبار فشلت: ' + r.test_message; } catch (er) { m.className = 'msg err'; m.textContent = '❌ ' + er.message; } e.target.disabled = false; } }));
 }
 
+// ---------- 📢 إدارة الإشهار العلوي (Main Ad Banner) ----------
+async function loadAdband() {
+  const d = await A('settings'); const S = d.settings || {};
+  const b = $('adbox'); b.textContent = '';
+  let mode = ['video', 'image', 'default'].includes(S.ad_mode) ? S.ad_mode : 'default';
+  let clearVid = false, clearImg = false;
+  const ADV = k => '/api/ad-media?k=' + k;
+
+  b.append(el('h3', { textContent: '📢 إدارة الإشهار العلوي (Main Ad Banner)' }),
+    el('div', { className: 'sec-note', textContent: 'تحكّم في الإشهار الظاهر بأعلى الصفحة الرئيسية (index.html). عند أي فراغ يعرض النظام تلقائياً صورة الإشهار الفخمة للمنصة (Ads/main-promo) حتى لا تبقى المساحة فارغة أبداً.' }));
+
+  // 🎛️ اختيار الوضع (3 أوضاع)
+  const MODES = [
+    { k: 'video', ico: '🎞️', t: 'إشهار فيديو', d: 'MP4 أو رابط فيديو — يشتغل تلقائياً (صامت، حلقة)' },
+    { k: 'image', ico: '🖼️', t: 'إشهار صورة / بانر', d: 'صورة إعلان + نص ورابط عند الضغط' },
+    { k: 'default', ico: '✨', t: 'الإشهار الافتراضي', d: 'صورة الإشهار الفخمة للمنصة (main-promo)' }
+  ];
+  const grid = el('div', { className: 'ad-mode-grid' }), cards = {};
+  MODES.forEach(M => {
+    const c = el('div', { className: 'ad-mode' + (mode === M.k ? ' on' : '') });
+    c.onclick = () => { mode = M.k; Object.keys(cards).forEach(k => cards[k].classList.toggle('on', k === mode)); vis(); };
+    c.append(el('div', { className: 'ad-m-ico', textContent: M.ico }), el('div', { className: 'ad-m-t', textContent: M.t }), el('div', { className: 'ad-m-d', textContent: M.d }));
+    cards[M.k] = c; grid.append(c);
+  });
+  b.append(grid);
+
+  // 🎞️ قسم الفيديو
+  const vSec = el('div');
+  const vFile = el('input', { type: 'file', accept: 'video/*' });
+  const vUrl = el('input', { type: 'url', value: S.ad_video_url || '', placeholder: 'https://.../ad.mp4', style: 'direction:ltr' });
+  const vClear = el('button', { className: 'btn sm red', type: 'button', textContent: '🗑️ حذف الفيديو المرفوع' });
+  vClear.onclick = () => { clearVid = true; vClear.textContent = '✔ سيُحذف عند الحفظ'; vClear.disabled = true; vis(); };
+  const vPrev = el('div', { className: 'ad-prev' });
+  vSec.append(el('h4', { textContent: '🎞️ إشهار الفيديو' }),
+    el('label', { className: 'l', textContent: 'ارفع ملف فيديو MP4 (حتى 19 ميغا — للأكبر استعمل رابطاً خارجياً)' }), vFile,
+    el('label', { className: 'l', textContent: 'أو ضع رابط فيديو خارجي (MP4) — يُستعمل إن لم ترفع ملفاً' }), vUrl,
+    vClear, vPrev);
+
+  // 🖼️ قسم الصورة / البانر
+  const iSec = el('div');
+  const iFile = el('input', { type: 'file', accept: 'image/*' });
+  const iText = el('input', { type: 'text', value: S.ad_text || '', placeholder: 'مثال: تخفيض 20% على كل الطلبيات اليوم', maxLength: 200 });
+  const iLink = el('input', { type: 'url', value: S.ad_link || '', placeholder: 'https://... أو /shops.html', style: 'direction:ltr' });
+  const iClear = el('button', { className: 'btn sm red', type: 'button', textContent: '🗑️ حذف الصورة المرفوعة' });
+  iClear.onclick = () => { clearImg = true; iClear.textContent = '✔ سيُحذف عند الحفظ'; iClear.disabled = true; vis(); };
+  const iPrev = el('div', { className: 'ad-prev' });
+  iSec.append(el('h4', { textContent: '🖼️ إشهار الصورة / البانر' }),
+    el('label', { className: 'l', textContent: 'ارفع صورة الإعلان (بانر عريض يُفضّل)' }), iFile,
+    el('label', { className: 'l', textContent: 'نص الإشهار (يظهر فوق الصورة)' }), iText,
+    el('label', { className: 'l', textContent: 'رابط عند الضغط على البانر (اختياري)' }), iLink,
+    iClear, iPrev);
+  b.append(vSec, iSec);
+
+  // 💾 الحفظ
+  const m = el('div', { className: 'msg' });
+  b.append(el('button', { className: 'btn green big', type: 'button', style: 'margin-top:12px', textContent: '💾 حفظ الإشهار', onclick: async () => {
+    const fd = new FormData();
+    fd.append('mode', mode);
+    if (clearVid) fd.append('clear_video', '1');
+    if (clearImg) fd.append('clear_image', '1');
+    fd.append('video_url', vUrl.value.trim());
+    fd.append('text', iText.value.trim());
+    fd.append('link', iLink.value.trim());
+    const vf = vFile.files && vFile.files[0], fimg = iFile.files && iFile.files[0];
+    if (vf) fd.append('advid', vf, vf.name);
+    if (fimg) fd.append('adimg', fimg, fimg.name);
+    m.className = 'msg'; m.textContent = '⏳ جارٍ الحفظ…';
+    try { await A('ad', { method: 'PUT', body: fd }); m.className = 'msg'; m.textContent = '✔ تم حفظ الإشهار بنجاح'; loadAdband(); }
+    catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+  } }), m,
+    el('hr'), el('div', { className: 'sec-note', textContent: 'ℹ️ يظهر الإشهار مباشرة للزوّار في أعلى الصفحة الرئيسية (index.html).' }));
+
+  // 👁️ إظهار الأقسام حسب الوضع + معاينة الوسائط الحالية
+  function vis() {
+    vSec.style.display = (mode === 'video') ? '' : 'none';
+    iSec.style.display = (mode === 'image') ? '' : 'none';
+    vPrev.textContent = ''; iPrev.textContent = '';
+    if (mode === 'video') {
+      const pick = vFile.files && vFile.files[0];
+      const src = pick ? URL.createObjectURL(pick) : (!clearVid && S.ad_video_set) ? ADV('video') : (!clearVid ? vUrl.value.trim() : '');
+      if (src) vPrev.append(el('video', { src, controls: true, muted: true, playsinline: true })); else vPrev.append(el('div', { className: 'ad-empty', textContent: 'لا يوجد فيديو إشهار — ستظهر صورة الإشهار الافتراضية للمنصة' }));
+    } else if (mode === 'image') {
+      const pick = iFile.files && iFile.files[0];
+      const src = pick ? URL.createObjectURL(pick) : (!clearImg && S.ad_image_set) ? ADV('image') : '';
+      if (src) iPrev.append(el('img', { src, alt: 'معاينة الإشهار' })); else iPrev.append(el('div', { className: 'ad-empty', textContent: 'لا توجد صورة إشهار — ستظهر صورة الإشهار الافتراضية للمنصة' }));
+    }
+  }
+  vFile.onchange = vis; iFile.onchange = vis; vUrl.oninput = vis;
+  vis();
+}
+window.SERVICE_LOADERS = window.SERVICE_LOADERS || {};
+window.SERVICE_LOADERS.adband = loadAdband;
+
 // ---------- الزبائن ----------
 async function loadCustomers() {
   const d = await A('customers'), t = $('ctable'); t.textContent = '';
