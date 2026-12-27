@@ -24,7 +24,7 @@ function start() {
   clearInterval(timer); loadOrders(true); refreshDrivers(); loadRecov(); loadViews(); loadAnalytics();
   timer = setInterval(() => { loadOrders(false); refreshDrivers(); loadRecov(); loadViews(); loadAnalytics(); if (!$('t-night').classList.contains('hide') && !$('npools').querySelector('.dispres')) loadNight(); }, 8000);
 }
-const TAB_LOADERS = { hoods: loadHoods, settings: loadSettings, customers: loadCustomers, orders: () => loadOrders(true), drivers: refreshDrivers, night: loadNight };
+const TAB_LOADERS = { hoods: loadHoods, settings: loadSettings, customers: loadCustomers, users: loadUsers, orders: () => loadOrders(true), drivers: refreshDrivers, night: loadNight };
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('hide', s.id !== 't-' + b.dataset.t));
@@ -324,6 +324,75 @@ async function loadCustomers() {
   const d = await A('customers'), t = $('ctable'); t.textContent = '';
   t.append(el('tr', {}, ...['الاسم', 'الهاتف', 'الحي', 'طلبات'].map(x => el('th', { textContent: x }))));
   d.customers.forEach(c => t.append(el('tr', {}, el('td', { textContent: c.name }), el('td', {}, el('a', { href: 'tel:' + c.phone, textContent: c.phone })), el('td', { textContent: c.hood || '—' }), el('td', { textContent: c.orders_count }))));
+}
+
+// ---------- 👥 حسابات الزبائن والمستخدمين (استرجاع كلمة السر + الحظر/التفعيل + رصيد Go) ----------
+let USERS_CACHE = [];
+function usersCopy(text, btn) {
+  const done = () => { const o = btn.textContent; btn.textContent = '✅'; setTimeout(() => { btn.textContent = o; }, 1200); };
+  try { navigator.clipboard.writeText(text).then(done, () => { window.prompt('انسخ كلمة السر يدوياً:', text); done(); }); }
+  catch { window.prompt('انسخ كلمة السر يدوياً:', text); done(); }
+}
+function usersRender() {
+  const t = $('utable'); if (!t) return; t.textContent = '';
+  const q = ((($('usersSearch') || {}).value) || '').trim().toLowerCase();
+  const rows = USERS_CACHE.filter(u => !q || (u.name || '').toLowerCase().includes(q) || (u.phone || '').includes(q));
+  const m = $('usersMsg');
+  if (m) m.textContent = '👥 الحسابات المعروضة: ' + rows.length + ' من ' + USERS_CACHE.length + (q ? ' (بحث: «' + q + '»)' : '');
+  t.append(el('tr', {}, ...['الصورة', 'الاسم واللقب', 'الجنس', 'رقم الهاتف', 'كلمة السر (للاسترجاع)', 'تاريخ الميلاد', 'رصيد Go', 'تعديل الرصيد', 'حالة الحساب'].map(x => el('th', { textContent: x }))));
+  if (!rows.length) { t.append(el('tr', {}, el('td', { colSpan: 9, textContent: q ? 'لا توجد حسابات مطابقة للبحث.' : 'لا توجد حسابات مسجّلة بعد.' }))); return; }
+  rows.forEach(u => {
+    const av = u.avatar_fid ? el('img', { src: '/api/user-avatar?fid=' + encodeURIComponent(u.avatar_fid), style: 'width:34px;height:34px;border-radius:50%;object-fit:cover' }) : el('span', { textContent: '👤' });
+    const g = u.gender === 'm' ? '👨 ذكر' : u.gender === 'f' ? '👩 أنثى' : '—';
+    // 🔐 خلية كلمة السر: إظهار/إخفاء + نسخ سريع (نسخة نصية للمدير العام فقط)
+    const pwTd = el('td');
+    if (u.plain_password) {
+      const val = el('span', { textContent: '••••••', style: 'font-family:monospace;letter-spacing:1px' });
+      let shown = false;
+      const eye = el('button', { className: 'btn sm grey', type: 'button', textContent: '👁️', title: 'إظهار/إخفاء كلمة السر' });
+      eye.onclick = () => { shown = !shown; val.textContent = shown ? u.plain_password : '••••••'; eye.textContent = shown ? '🙈' : '👁️'; };
+      const cp = el('button', { className: 'btn sm blue', type: 'button', textContent: '📋', title: 'نسخ كلمة السر' });
+      cp.onclick = () => usersCopy(u.plain_password, cp);
+      pwTd.append(el('div', { style: 'display:flex;gap:6px;align-items:center;white-space:nowrap' }, val, eye, cp));
+    } else {
+      pwTd.append(el('span', { textContent: u.pass_hint || '—', style: 'color:#98a2b3' }));
+    }
+    // 💰 زرّ تعديل الرصيد (كما كان سابقاً)
+    const balBtn = el('button', { className: 'btn sm blue', type: 'button', textContent: '💰 تعديل الرصيد' });
+    balBtn.onclick = async () => {
+      const raw = window.prompt('اكتب العملية والمبلغ:\n• set 1000 (تعيين الرصيد)\n• add 500 (إضافة)\n• sub 200 (خصم)\n(الرصيد الحالي: ' + u.go_balance + ' دج)', 'set ' + u.go_balance);
+      if (raw == null) return;
+      const parts = String(raw).trim().split(/\s+/);
+      const mode = ['set', 'add', 'sub'].includes((parts[0] || '').toLowerCase()) ? parts[0].toLowerCase() : 'set';
+      const amount = Math.floor(Number(parts[1]));
+      if (!(amount >= 0)) { alert('❌ مبلغ غير صحيح'); return; }
+      try { const r = await A('users/balance', { json: { phone: u.phone, mode, amount } }); alert('✅ تم التعديل — الرصيد الجديد: ' + r.balance + ' دج'); loadUsers(); }
+      catch (e) { alert('⚠️ ' + (e.message || 'تعذّر التعديل')); }
+    };
+    // ⛔ خلية حالة الحساب: حظر/تفعيل بقرار المدير العام
+    const blocked = !!u.blocked;
+    const stTd = el('td');
+    stTd.append(el('span', { textContent: blocked ? '⛔ محظور' : '🟢 مفعّل', style: 'font-weight:800;color:' + (blocked ? '#e11d48' : '#16a34a') }));
+    const bb = el('button', { className: 'btn sm ' + (blocked ? 'green' : 'grey'), type: 'button', textContent: blocked ? '✅ تفعيل' : '⛔ حظر', style: 'margin-inline-start:6px' });
+    bb.onclick = async () => {
+      let body;
+      if (blocked) { if (!confirm('تفعيل حساب ' + (u.name || u.phone) + ' وإعادته للمنصة؟')) return; body = { phone: u.phone, blocked: 0 }; }
+      else { const r = window.prompt('⛔ سبب حظر حساب ' + (u.name || u.phone) + ' (اختياري):', 'قرار إداري — إدارة Theniet Go'); if (r == null) return; body = { phone: u.phone, blocked: 1, reason: r }; }
+      try { const res = await A('users/block', { json: body }); alert(res.blocked ? '⛔ تم حظر الحساب' : '✅ تم تفعيل الحساب'); loadUsers(); }
+      catch (e) { alert('⚠️ ' + (e.message || 'تعذّر التعديل')); }
+    };
+    stTd.append(bb);
+    t.append(el('tr', {}, el('td', {}, av), el('td', { textContent: u.name || '—' }), el('td', { textContent: g }), el('td', {}, el('a', { href: 'tel:' + u.phone, textContent: u.phone })), pwTd, el('td', { textContent: u.birthdate || '—' }), el('td', { textContent: (u.go_balance || 0) + ' دج' }), el('td', {}, balBtn), stTd));
+  });
+}
+async function loadUsers() {
+  const m = $('usersMsg'); if (m) m.textContent = '⏳ جارٍ التحميل…';
+  let d;
+  try { d = await A('users'); } catch (e) { if (m) m.textContent = '❌ ' + (e.message || 'تعذّر التحميل'); return; }
+  USERS_CACHE = d.users || [];
+  usersRender();
+  const s = $('usersSearch');
+  if (s && !s._bound) { s._bound = 1; s.addEventListener('input', usersRender); }
 }
 
 // ---------- السائقون (حضور + أونلاين الآن) ----------
@@ -2475,6 +2544,7 @@ window.SERVICE_LOADERS['complaints'] = loadComplaints;
 
 // ---------- ⛔ شكاوى وبلاغات المستخدمين (منظومة تواصل الزبائن) ----------
 const RP_ST = { pending: '⏳ بانتظار المعالجة', resolved: '✅ تمّت المعالجة', rejected: '🗑 مرفوض' };
+const rpImg = fid => API_ROOT + 'report-photo?fid=' + encodeURIComponent(fid) + '&t=' + encodeURIComponent(TOKEN);
 async function loadReports() {
   const t = $('rpTable'); if (!t) return;
   try {
@@ -2482,7 +2552,7 @@ async function loadReports() {
     const c = d.counts || {}, list = d.reports || [];
     const cc = $('rpCount'); if (cc) cc.textContent = `الإجمالي: ${list.length} · ⏳ بانتظار المعالجة: ${c.pending || 0} · ✅ معالَجة: ${c.resolved || 0} · 🗑 مرفوضة: ${c.rejected || 0}`;
     t.textContent = '';
-    t.append(el('tr', {}, ...['#', 'المُشتكي', 'المُشتكى منه', 'سبب الشكوى وتفاصيلها', 'الحالة', 'إجراءات'].map(x => el('th', { textContent: x }))));
+    t.append(el('tr', {}, ...['#', 'المُشتكي', 'المُشتكى منه', 'سبب الشكوى وتفاصيلها', '📸 الدليل (لقطة شاشة)', 'الحالة', 'إجراءات'].map(x => el('th', { textContent: x }))));
     list.forEach(q => {
       const rep = el('td');
       rep.append(el('div', { textContent: q.reporter_name || 'زائر' }));
@@ -2494,6 +2564,12 @@ async function loadReports() {
       det.append(el('div', { className: 'msg', textContent: q.reason }));
       if (q.context) det.append(el('div', { className: 'msg', textContent: '📎 ' + q.context }));
       if (q.admin_note) det.append(el('div', { className: 'msg', textContent: '📝 ' + q.admin_note }));
+      // 📸 لقطة الشاشة كدليل (من جدول report_evidence)
+      const shot = el('td');
+      if (q.screenshot_fid) {
+        shot.append(el('a', { href: rpImg(q.screenshot_fid), target: '_blank', rel: 'noopener', title: 'افتح لقطة الشاشة بالحجم الكامل' },
+          el('img', { src: rpImg(q.screenshot_fid), alt: 'لقطة شاشة', style: 'width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #d4af37;display:block' })));
+      } else shot.append(el('span', { className: 'msg', textContent: '—' }));
       const acts = el('td');
       if (q.status === 'pending') {
         acts.append(el('button', { type: 'button', className: 'btn sm red', textContent: '⛔ حظر الحساب المخالف', onclick: () => rpBlock(q.id, q.reported_name, q.reported_phone) }), ' ');
@@ -2502,11 +2578,11 @@ async function loadReports() {
       }
       t.append(el('tr', {},
         el('td', { style: 'direction:ltr', textContent: '#' + q.id }),
-        rep, repd, det,
+        rep, repd, det, shot,
         el('td', { textContent: RP_ST[q.status] || q.status }),
         acts));
     });
-    if (!list.length) t.append(el('tr', {}, el('td', { colSpan: 6, textContent: 'لا بلاغات حتى الآن — الحمد لله.' })));
+    if (!list.length) t.append(el('tr', {}, el('td', { colSpan: 7, textContent: 'لا بلاغات حتى الآن — الحمد لله.' })));
   } catch (e) { t.textContent = '❌ ' + e.message; }
 }
 async function rpBlock(id, name, phone) {
@@ -2519,6 +2595,125 @@ async function rpDecide(id, action) {
   catch (e) { alert('❌ ' + e.message); }
 }
 window.SERVICE_LOADERS['reports'] = loadReports;
+
+// ---------- 💎 محفظة المجوهرات وكبار الداعمين VIP (توقيع matene) ----------
+let JW_WIRED = false;
+async function loadJewels() {
+  const t = $('jwTable'); if (!t) return;
+  if (!JW_WIRED) {
+    JW_WIRED = true;
+    const rb = $('jwRecharge'); if (rb) rb.onclick = jwRecharge;
+    const rl = $('jwReload'); if (rl) rl.onclick = () => loadJewels();
+    const sb = $('jwSearch'); if (sb) sb.addEventListener('keydown', e => { if (e.key === 'Enter') loadJewels(); });
+  }
+  const q = (($('jwSearch') && $('jwSearch').value) || '').trim();
+  try {
+    const d = await A('jewels' + (q ? '?q=' + encodeURIComponent(q) : ''));
+    const msg = $('jwMsg'); if (msg) msg.textContent = d.enabled ? '' : '⚠️ منظومة المجوهرات غير مفعّلة بعد — طبّق ملف الترحيل migration-all-final.sql.';
+    const list = d.wallets || [];
+    t.textContent = '';
+    t.append(el('tr', {}, ...['الحساب (الهاتف)', '💎 رصيد المجوهرات', 'آخر تحديث', 'إجراء'].map(x => el('th', { textContent: x }))));
+    list.forEach(w => {
+      const c = el('td');
+      c.append(el('button', { type: 'button', className: 'btn sm', textContent: '➕ شحن', onclick: () => { if ($('jwPhone')) $('jwPhone').value = w.phone; if ($('jwAmount')) $('jwAmount').focus(); } }));
+      t.append(el('tr', {},
+        el('td', { style: 'direction:ltr', textContent: w.phone }),
+        el('td', { style: 'font-weight:800;color:#d4af37', textContent: '💎 ' + (w.jewels || 0) }),
+        el('td', { className: 'msg', textContent: w.updated_at ? new Date(w.updated_at * 1000).toLocaleString('ar') : '—' }),
+        c));
+    });
+    if (!list.length) t.append(el('tr', {}, el('td', { colSpan: 4, textContent: 'لا أرصدة بعد.' })));
+    const tt = $('jwTop');
+    if (tt) {
+      tt.textContent = '';
+      tt.append(el('tr', {}, ...['الترتيب', 'الحساب', '💎 مجموع الدعم'].map(x => el('th', { textContent: x }))));
+      const top = d.top || [];
+      top.forEach((r, i) => tt.append(el('tr', {},
+        el('td', { textContent: (i === 0 ? '👑 ' : '') + '#' + (i + 1) }),
+        el('td', { style: 'direction:ltr', textContent: r.phone }),
+        el('td', { style: 'font-weight:800;color:#d4af37', textContent: '💎 ' + (r.jewels || 0) }))));
+      if (!top.length) tt.append(el('tr', {}, el('td', { colSpan: 3, textContent: '—' })));
+    }
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+}
+async function jwRecharge() {
+  const phone = (($('jwPhone') && $('jwPhone').value) || '').trim();
+  const amount = Number(($('jwAmount') && $('jwAmount').value) || 0);
+  if (!phone) { alert('أدخل رقم هاتف الحساب'); return; }
+  if (!amount) { alert('أدخل عدد المجوهرات (موجب للشحن أو سالب للخصم)'); return; }
+  try {
+    const d = await A('jewels/recharge', jbody('POST', { phone, amount, note: (($('jwNote') && $('jwNote').value) || '').trim() }));
+    if ($('jwAmount')) $('jwAmount').value = ''; if ($('jwNote')) $('jwNote').value = '';
+    const msg = $('jwMsg'); if (msg) msg.textContent = '✅ رصيد الحساب الآن: 💎 ' + d.jewels;
+    loadJewels();
+  } catch (e) { alert('❌ ' + e.message); }
+}
+window.SERVICE_LOADERS['jewels'] = loadJewels;
+
+// ---------- 💬 رسائل الحساب الرسمي Theniet Go (ردّ المدير باسم المنصة) ----------
+let OF_PHONE = null, OF_WIRED = false;
+async function loadOfficial() {
+  const t = $('ofList'); if (!t) return;
+  if (!OF_WIRED) {
+    OF_WIRED = true;
+    const sb = $('ofSend'); if (sb) sb.onclick = ofSend;
+    const inp = $('ofInput'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ofSend(); } });
+  }
+  try {
+    const d = await A('official/conversations');
+    const list = d.conversations || [];
+    const cc = $('ofCount'); if (cc) cc.textContent = `عدد المحادثات: ${list.length}`;
+    t.textContent = '';
+    t.append(el('tr', {}, ...['الزبون', 'آخر رسالة', 'غير مقروء', 'إجراءات'].map(x => el('th', { textContent: x }))));
+    list.forEach(q => {
+      const who = el('td');
+      who.append(el('div', { textContent: (q.online ? '🟢 ' : '⚪ ') + (q.name || 'زبون') }));
+      who.append(el('div', { className: 'msg', style: 'direction:ltr;font-size:11px', textContent: q.phone || '' }));
+      const last = el('td', { className: 'msg', textContent: (q.last_mine ? '👑 ' : '') + (q.last_body || '') });
+      const un = el('td', { textContent: q.unread ? '🔴 ' + q.unread : '—' });
+      const acts = el('td');
+      acts.append(el('button', { type: 'button', className: 'btn sm', textContent: '💬 فتح', onclick: () => openOfficial(q) }), ' ');
+      acts.append(el('button', { type: 'button', className: 'btn sm red', textContent: '⛔ حظر', onclick: () => ofBlock(q) }));
+      t.append(el('tr', {}, who, last, un, acts));
+    });
+    if (!list.length) t.append(el('tr', {}, el('td', { colSpan: 4, textContent: 'لا محادثات مع الحساب الرسمي حتى الآن — الحمد لله.' })));
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+}
+async function openOfficial(q) {
+  OF_PHONE = q.phone;
+  const head = $('ofChatHead');
+  if (head) { head.textContent = ''; head.append(el('b', { style: 'color:#f5d76e', textContent: '👑 Theniet Go' }), document.createTextNode(` — محادثة مع ${q.name || 'زبون'} `), el('span', { style: 'direction:ltr;color:#9aa8a0', textContent: q.phone || '' })); }
+  const inp = $('ofInput'), sb = $('ofSend');
+  if (inp) inp.disabled = false;
+  if (sb) sb.disabled = false;
+  await ofLoadMsgs();
+  if (inp) inp.focus();
+}
+async function ofLoadMsgs() {
+  const box = $('ofMsgs'); if (!box || !OF_PHONE) return;
+  try {
+    const d = await A('official/messages?phone=' + encodeURIComponent(OF_PHONE));
+    box.textContent = '';
+    (d.messages || []).forEach(m => {
+      box.append(el('div', { style: m.mine ? 'align-self:flex-end;background:rgba(212,175,55,.2);border-radius:10px 10px 2px 10px;padding:6px 10px;max-width:80%;white-space:pre-wrap' : 'align-self:flex-start;background:rgba(255,255,255,.07);border-radius:10px 10px 10px 2px;padding:6px 10px;max-width:80%;white-space:pre-wrap', textContent: (m.mine ? '👑 ' : '') + m.body }));
+    });
+    box.scrollTop = box.scrollHeight;
+  } catch (e) { box.textContent = '❌ ' + e.message; }
+}
+async function ofSend() {
+  const inp = $('ofInput'); if (!inp || !OF_PHONE) return;
+  const text = (inp.value || '').trim(); if (!text) return;
+  const sb = $('ofSend'); if (sb) sb.disabled = true;
+  try { await A('official/reply', jbody('POST', { phone: OF_PHONE, text })); inp.value = ''; await ofLoadMsgs(); }
+  catch (e) { alert('❌ ' + e.message); }
+  finally { if (sb) sb.disabled = false; }
+}
+async function ofBlock(q) {
+  if (!confirm('تأكيد: ⛔ حظر «' + (q.name || q.phone) + '» نهائياً من منصة Theniet Go؟\nسيُمنع من الدخول والمراسلة والمكالمات وطلبات الإضافة في كل الخدمات.')) return;
+  try { await A('official/block', jbody('POST', { phone: q.phone })); alert('✅ تمّ حظر الحساب المخالف نهائياً.'); loadOfficial(); }
+  catch (e) { alert('❌ ' + e.message); }
+}
+window.SERVICE_LOADERS['official'] = loadOfficial;
 
 // ---------- 💼 محفظة التجار المغلقة «رصيد C.Go» (CGO-XXXX) ----------
 let CGO_KINDS = {};

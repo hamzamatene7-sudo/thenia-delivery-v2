@@ -9,6 +9,9 @@ async function load(phone) {
   try {
     const d = await api('track?id=' + encodeURIComponent(ID) + (K ? '&k=' + encodeURIComponent(K) : '&phone=' + encodeURIComponent(phone || '')));
     if (!K && d.order.k) { K = d.order.k; history.replaceState(null, '', `/track?id=${ID}&k=${K}`); }
+    // 🔗 نحفظ رقم الزبون ليتمكّن من مكالمة السائق داخل التطبيق (POST /api/calls/start بمعرّف رمزي)
+    const ph = window.normPhone ? window.normPhone(phone) : null;
+    if (ph) { try { localStorage.setItem('th_cust_phone', ph); } catch (e) { } }
     $('verify').classList.add('hide'); $('err').classList.add('hide'); $('view').classList.remove('hide');
     if (d.order.rated) $('rateCard').classList.add('hide');
     draw(d.order);
@@ -115,6 +118,7 @@ function draw(o) {
   }
   drawRate(o);
   drawActions(o);
+  drawCall(o);
 }
 
 // ===== بطاقة التقييم بعد التسليم =====
@@ -174,6 +178,25 @@ function drawActions(o) {
     el('button', { type: 'button', className: 'btn blue', textContent: '✏️ تعديل الطلب أو الملاحظات', onclick: () => { editing = true; form.classList.remove('hide'); btns.classList.add('hide'); } }),
     el('button', { type: 'button', className: 'btn red', textContent: '❌ إلغاء الطلب', onclick: () => act({ action: 'cancel' }, 'هل أنت متأكد من إلغاء الطلب؟') }));
   a.append(el('div', { className: 'msg', textContent: 'يمكنك التعديل أو الإلغاء ما دام الطلب قيد المراجعة.' }), btns, form);
+}
+
+// ===== 📞 مكالمة صوتية مجانية مع سائق الطلبية (WebRTC داخل التطبيق) — دون كشف أي رقم هاتف =====
+function drawCall(o) {
+  const c = $('callCard'); if (!c) return;
+  const active = (o.status === 'accepted' || o.status === 'on_the_way');
+  if (!active) { c.classList.add('hide'); c.textContent = ''; return; }
+  c.classList.remove('hide'); c.textContent = '';
+  c.append(el('h3', { textContent: '📞 مكالمة السائق — مجانية داخل التطبيق' }));
+  c.append(el('div', { className: 'msg', textContent: 'تحدّث مع سائق طلبيتك مباشرة بضغطة واحدة، عبر مكالمة صوتية مشفّرة داخل التطبيق — دون كشف أو استعمال أي رقم هاتف.' }));
+  c.append(el('button', {
+    type: 'button', className: 'btn big', style: 'width:100%;background:linear-gradient(135deg,#10b981,#059669);color:#fff',
+    textContent: '📞 اتصل بالسائق الآن', onclick: async () => {
+      if (!window.SOC || !SOC.startCall) { alert('⚠️ خدمة المكالمات غير متاحة الآن — حدّث الصفحة.'); return; }
+      if (!SOC.phone()) { await SOC.ensurePhone({ title: '📞 مكالمة السائق', note: 'أكّد رقم هاتفك المستعمل في الطلب لربط المكالمة بطلبيتك بأمان.' }); }
+      if (!SOC.phone()) return;
+      SOC.startCall(null, { to_alias: 'ord:' + ID + ':driver', context: 'order', name: 'سائق الطلبية' });
+    }
+  }));
 }
 
 async function act(body, confirmText) {
