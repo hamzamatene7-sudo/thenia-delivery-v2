@@ -77,6 +77,7 @@
 </main>
 
 <script src="/js/common.js"></script>
+<script src="/js/social.js" defer></script>
 <script>
 const post = (p, j) => api(p, { json: j });
 
@@ -115,7 +116,8 @@ function atRender() {
       ${atCond(o)}<br>
       💰 <span class="price">${o.price_dzd} دج</span><br>
       👤 صاحب السيارة: ${o.owner_label}
-      </div>`;
+      </div>
+      ${(window.SOC && o.code) ? `<div class="soc-row-actions">${SOC.chatBtn(o.code, o.owner_label, { type: 'vtc' })}</div>` : ''}`;
     const btn = document.createElement('button'); btn.className = 'btn-g'; btn.type = 'button'; btn.textContent = '📩 احجز مع هذه السيارة';
     btn.onclick = () => atBook(o);
     c.append(btn); box.append(c);
@@ -174,6 +176,20 @@ function atBook(o) {
       const dmin = d.dispatch_secs ? Math.round(Number(d.dispatch_secs) / 60) : 30;
       m.className = 'msg2 ok';
       m.textContent = `✅ تم إرسال حجزك للإدارة — رقم المتابعة: ${d.ref}\n💰 ${d.price_dzd} دج · ${d.trip_ar}${depLine}\n⏱ يصل طلبك الآن إلى إدارة Theniet Go مع عدّاد ${dmin}:00 دقيقة — إن لم تُسند الرحلة يدوياً خلالها تُحوَّل تلقائياً لأحد أصحاب سيارات الأجرة الذين يغطّون ولايتك.\n📩 ستُبلَّغ سيارة الأجرة بعد موافقة إدارة Theniet Go.`;
+      // 🔗 نحفظ رقم الزبون لتمكين مكالمة السائق داخل التطبيق (POST /api/calls/start بمعرّف رمزي)
+      try { const ph = window.normPhone ? window.normPhone($('ab-p').value) : null; if (ph) localStorage.setItem('th_cust_phone', ph); } catch (e) { }
+      // 📞 زرّ مكالمة صوتية مباشرة مع سائق الرحلة (WebRTC داخل التطبيق) — دون كشف أي رقم هاتف
+      if (d.ref && window.SOC && SOC.startCall) {
+        const callBtn = document.createElement('button'); callBtn.className = 'btn-g'; callBtn.type = 'button';
+        callBtn.style.cssText = 'width:100%;margin-top:10px;background:linear-gradient(135deg,#10b981,#059669);color:#fff';
+        callBtn.textContent = '📞 مكالمة صوتية مع سائق الرحلة (مجانية — دون كشف الأرقام)';
+        callBtn.onclick = async () => {
+          if (!SOC.phone()) { await SOC.ensurePhone({ title: '📞 مكالمة سائق الرحلة', note: 'أكّد رقم هاتفك المستعمل في الحجز لربط المكالمة بحجزك بأمان.' }); }
+          if (!SOC.phone()) return;
+          SOC.startCall(null, { to_alias: 'vob:' + d.ref, context: 'vtc', name: 'صاحب سيارة الأجرة' });
+        };
+        box.append(callBtn);
+      }
     } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
   };
 }

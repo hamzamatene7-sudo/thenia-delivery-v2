@@ -112,6 +112,7 @@
       </div>
       <div class="msg2" id="ok-rate-msg"></div>
     </div>
+    <button class="btn-o" id="ok-call" type="button" style="width:100%;margin-top:10px">📞 مكالمة صوتية مع الحرفيّ</button>
     <button class="btn-danger" id="ok-complaint" type="button" style="width:100%;margin-top:10px">🛡️ تقديم شكوى</button>
   </div>
 
@@ -165,6 +166,7 @@
 </div>
 
 <script src="/js/common.js"></script>
+<script src="/js/social.js" defer></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 (function () {
@@ -239,7 +241,7 @@
       '</div>' +
       (a.bio ? '<div class="art-meta" style="margin-top:8px">📝 ' + esc(a.bio) + '</div>' : '') +
       gallery(a) +
-      '<div class="actions"><button class="btn-g" type="button" data-req="' + esc(a.ref) + '">🤝 اطلب هذا الحرفي</button></div>' +
+      '<div class="actions"><button class="btn-g" type="button" data-req="' + esc(a.ref) + '">🤝 اطلب هذا الحرفي</button>' + (window.SOC ? SOC.chatBtn(a.ref, a.name, { type: 'artisan' }) : '') + '</div>' +
     '</div>';
   }
 
@@ -427,6 +429,12 @@
     $id('req-submit').onclick = submitRequest;
     $id('req-cancel').onclick = function () { $id('req-modal').classList.add('hide'); };
     $id('ok-complaint').onclick = openComplaint;
+    // 📞 مكالمة صوتية مجانية مع الحرفيّ (WebRTC داخل التطبيق بمعرّف رمزي) — دون كشف أي رقم هاتف
+    $id('ok-call').onclick = function () {
+      if (!window.SOC || !SOC.startCall) { alert('⚠️ خدمة المكالمات غير متاحة الآن — حدّث الصفحة.'); return; }
+      if (!STATE.cur) { alert('⚠️ لم يتم اختيار حرفيّ بعد.'); return; }
+      SOC.startCall(null, { to_alias: 'art:' + STATE.cur.ref, context: 'artisan', name: STATE.cur.name || 'حرفيّ' });
+    };
     $id('ok-up').onclick = function () { sendRating(1); };
     $id('ok-dn').onclick = function () { sendRating(-1); };
     $id('cmp-send').onclick = sendComplaint;

@@ -507,6 +507,7 @@ function cardHTML(p) {
       ${p.details ? `<div class="details3">${esc(p.details)}</div>` : ''}
       ${price}
       ${shareRowHTML('🛍️ ' + p.title, '/market#p-' + p.id)}
+      ${(p.seller_code && window.SOC) ? `<div class="soc-row-actions">${SOC.chatBtn(p.seller_code, p.seller_name, { type: 'market' })}</div>` : ''}
       ${actions}
     </div>
   </article>`;
@@ -1075,6 +1076,7 @@ async function storeSend(pid) {
 loadMarket();
 </script>
 <script src="/js/global-search.js" defer></script>
+<script src="/js/social.js" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 </body>
 </html>

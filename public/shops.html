@@ -488,6 +488,7 @@ function postHTML(p) {
       ${priceHTML}
       <div class="trust">🛡️ عبر منصة Theniet Go — الطلب مضمون ويصل مباشرة إلى صاحب المحل</div>
       ${follow}
+      ${(p.shop_code && window.SOC) ? `<div class="soc-row-actions">${SOC.chatBtn(p.shop_code, p.shop_name, { type: 'shop' })}</div>` : ''}
       ${shareRowHTML('🏪 ' + p.title + ' — ' + (p.shop_name || ''), '/shops#s-' + p.id)}
       ${(p.sold || p.locked) ? '' : `<button class="order-btn" type="button" data-order="${p.id}">🛒 اطلب هذا المنتج الآن</button>
       <button class="order-btn" type="button" data-cart="${p.id}" style="margin-top:8px;background:rgba(212,175,55,.14);color:#f5d76e;border:1px solid rgba(212,175,55,.5)">➕ أضف إلى السلة الموحّدة</button>
@@ -847,7 +848,8 @@ function stProdRow(p) {
       ${stock}
     </div>
     <div class="st-order"><button type="button" data-buy="${p.id}"${(p.sold_out || p.locked) ? ' disabled' : ''}>${p.locked ? '🔒' : '🛒 اطلب'}</button>
-      <button type="button" data-scart="${p.id}"${(p.sold_out || p.locked) ? ' disabled' : ''} style="margin-top:6px;background:rgba(212,175,55,.14);color:#f5d76e;border:1px solid rgba(212,175,55,.5)">➕ سلة</button></div>
+      <button type="button" data-scart="${p.id}"${(p.sold_out || p.locked) ? ' disabled' : ''} style="margin-top:6px;background:rgba(212,175,55,.14);color:#f5d76e;border:1px solid rgba(212,175,55,.5)">➕ سلة</button>
+      ${(window.SOC && STORE && STORE.seller && STORE.seller.code) ? SOC.chatBtn(STORE.seller.code, STORE.seller.name, { type: 'shop' }) : ''}</div>
   </div>`;
 }
 function drawStore() {
@@ -941,6 +943,6 @@ loadSellers();
 </script>
 <script src="/js/global-search.js" defer></script>
 <script src="/js/install-bubble.js" defer></script>
-<script src="/js/social.js?v=20261225" defer></script>
+<script src="/js/social.js?v=20261227c" defer></script>
 </body>
 </html>

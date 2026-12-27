@@ -445,6 +445,7 @@ function cardHTML(p) {
       ${p.location_label ? `<div class="loc">📍 ${esc(p.location_label)}</div>` : ''}
       ${price}
       ${shareRowHTML((p.kind === 'car_rent' ? '🚗 ' : '🏠 ') + p.title, '/estate#e-' + p.id)}
+      ${(p.contact_code && window.SOC) ? `<div class="soc-row-actions">${SOC.chatBtn(p.contact_code, (p.owner_name || p.title), { type: 'estate' })}</div>` : ''}
       ${mapHTML(p)}
       ${cdHTML(p)}
       ${btn}
@@ -710,6 +711,7 @@ setInterval(() => {
 loadProps();
 </script>
 <script src="/js/global-search.js" defer></script>
+<script src="/js/social.js" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 </body>
 </html>

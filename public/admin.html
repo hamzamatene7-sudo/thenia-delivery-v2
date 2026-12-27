@@ -694,6 +694,15 @@
    </div>
   </section>
   <section id="t-customers" class="hide"><div class="card"><table id="ctable"></table></div></section>
+  <section id="t-users" class="hide">
+   <div class="card">
+    <h3>👥 حسابات الزبائن والمستخدمين</h3>
+    <div class="sec-note">كل حساب مسجّل على المنصة بمعلوماته الكاملة: الصورة، الاسم واللقب، الجنس، رقم الهاتف، كلمة السر (للاسترجاع عند نسيانها)، تاريخ الميلاد، ورصيد Go الحالي. ابحث بالاسم أو الرقم، انسخ كلمة السر بضغطة، واحظر/فعّل أي حساب بقرار المدير العام.</div>
+    <input id="usersSearch" type="search" placeholder="🔎 ابحث بالاسم أو رقم الهاتف…" style="margin:8px 0 4px;padding:10px 12px;border-radius:10px;border:1px solid #dbe3f2;width:100%;font:inherit;box-sizing:border-box">
+    <div class="msg" id="usersMsg"></div>
+    <div style="overflow-x:auto"><table id="utable"></table></div>
+   </div>
+  </section>
   <!-- 🛡️ شكاوى الزبائن والرقابة -->
   <section id="t-complaints" class="hide">
    <div class="card">
@@ -710,6 +719,51 @@
     <div class="sec-note">كل بلاغ يقدّمه زبون ضدّ زبون آخر من منظومة تواصل الأصدقاء يصل هنا فوراً: المُشتكي، المُشتكى منه، سبب الشكوى وتفاصيلها. اضغط <b>⛔ حظر الحساب المخالف</b> لمنعه نهائياً من المنصة كلها، أو <b>✅ تسوية</b> / <b>🗑 رفض</b> البلاغ.</div>
     <div class="msg" id="rpCount"></div>
     <table id="rpTable"></table>
+   </div>
+  </section>
+  <!-- 💎 محفظة المجوهرات وصندوق الهدايا الـ7 + 👑 كبار الداعمين (توقيع matene) -->
+  <section id="t-jewels" class="hide">
+   <div class="card">
+    <h3>💎 محفظة المجوهرات وصندوق الهدايا (توقيع matene)</h3>
+    <div class="sec-note">كل حساب جديد يحصل تلقائياً على رصيد ترحيبي <b>10,000 💎</b>. من هنا يشحن المدير العام الرصيد أو يخصم منه لأي حساب، ويتابع أرصدة الجميع وكبار الداعمين <b>👑 VIP</b>. صندوق الهدايا الـ7 في المحادثات وغرف الألعاب يُظهر شعار Theniet Go 👑 وتوقيع <b>matene</b>.</div>
+    <div class="row">
+      <input id="jwPhone" type="tel" inputmode="numeric" placeholder="هاتف الحساب 05XXXXXXXX" style="direction:ltr">
+      <input id="jwAmount" type="number" placeholder="عدد المجوهرات (+ شحن / - خصم)">
+      <input id="jwNote" placeholder="ملاحظة (اختياري)">
+      <button class="btn green" id="jwRecharge" type="button">💎 شحن الرصيد</button>
+    </div>
+    <div class="row">
+      <input id="jwSearch" type="search" placeholder="🔎 ابحث بمفتاح رقم الهاتف…" style="flex:1">
+      <button class="btn grey" id="jwReload" type="button">🔄 تحديث</button>
+    </div>
+    <div class="msg" id="jwMsg"></div>
+    <div style="overflow-x:auto"><table id="jwTable"></table></div>
+   </div>
+   <div class="card">
+    <h3>👑 لوحة كبار الداعمين VIP</h3>
+    <div class="sec-note">ترتيب الحسابات حسب مجموع ما أهدوه بالمجوهرات 💎 — تكريماً لكبار داعمي منصة Theniet Go.</div>
+    <div style="overflow-x:auto"><table id="jwTop"></table></div>
+   </div>
+  </section>
+  <!-- 💬 رسائل الحساب الرسمي Theniet Go (ردّ المدير باسم المنصة) -->
+  <section id="t-official" class="hide">
+   <div class="card">
+    <h3>💬 رسائل الحساب الرسمي Theniet Go 👑</h3>
+    <div class="sec-note">كل محادثة يجريها زبون مع الحساب الرسمي الموثّق <b>Theniet Go 👑</b> تظهر هنا فوراً. اختر المحادثة، اقرأ رسائل الزبون، ثم اكتب ردّك ليصله باسم الحساب الرسمي مع إشعار فوري في تطبيقه. يمكنك أيضاً ⛔ حظر الحساب المخالف نهائياً من المنصة.</div>
+    <div class="msg" id="ofCount"></div>
+    <div class="row" style="gap:12px;align-items:stretch;flex-wrap:wrap">
+      <div style="flex:1 1 300px;min-width:260px">
+        <table id="ofList"></table>
+      </div>
+      <div id="ofChatWrap" style="flex:1 1 380px;min-width:280px;border:1px solid var(--line,#2a2a2a);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px">
+        <div id="ofChatHead" class="msg" style="font-weight:800"><span style="color:#f5d76e">👑 Theniet Go</span> — اختر محادثة من القائمة لعرض الرسائل.</div>
+        <div id="ofMsgs" style="flex:1;overflow:auto;max-height:420px;display:flex;flex-direction:column;gap:6px;padding:6px;background:rgba(255,255,255,.03);border-radius:10px"></div>
+        <div class="row" style="gap:8px">
+          <input id="ofInput" placeholder="اكتب ردّك باسم الحساب الرسمي Theniet Go 👑…" style="flex:1" disabled>
+          <button class="btn" id="ofSend" type="button" disabled>📨 إرسال</button>
+        </div>
+      </div>
+    </div>
    </div>
   </section>
   <section id="t-partners" class="hide">
@@ -775,6 +829,8 @@ const ADMIN_TABS = [
   { t: 'sourcing',  icon: '🔍', label: 'خدمة التوريد' },
   { t: 'complaints', icon: '🛡️', label: 'شكاوى الزبائن والرقابة' },
   { t: 'reports',   icon: '⛔', label: 'شكاوى وبلاغات المستخدمين' },
+  { t: 'jewels',    icon: '💎', label: 'محفظة المجوهرات وكبار الداعمين' },
+  { t: 'official',  icon: '💬', label: 'رسائل الحساب الرسمي Theniet Go' },
   { t: 'cgo',       icon: '💼', label: 'رصيد C.Go' },
   { t: 'partners',  icon: '🤝', label: 'الشركاء والحسابات المسجّلة' },
   { t: 'agents',    icon: '🧑‍💼', label: 'مندوب رصيد Go' },
@@ -790,12 +846,13 @@ const ADMIN_TABS = [
   { t: 'stories',   icon: '📸', label: 'مراقبة الستوريات' },
   { t: 'adband',    icon: '📢', label: 'إدارة الإشهار العلوي' },
   { t: 'settings',  icon: '⚙️', label: 'الإعدادات' },
-  { t: 'customers', icon: '👥', label: 'الزبائن' }
+  { t: 'customers', icon: '👥', label: 'الزبائن' },
+  { t: 'users', icon: '👥', label: 'حسابات الزبائن والمستخدمين' }
 ];
 window.SERVICE_LOADERS = {};
 document.getElementById('tabs').innerHTML = ADMIN_TABS.map((s, i) =>
   `<button data-t="${s.t}"${i === 0 ? ' class="on"' : ''}>${s.icon} ${s.label}</button>`).join('');
 </script>
-<script src="/js/admin.js"></script>
+<script src="/js/admin.js?v=20261227c"></script>
 </body>
 </html>

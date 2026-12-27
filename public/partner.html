@@ -575,6 +575,17 @@
   <script>
     const $ = (id) => document.getElementById(id);
 
+    // 📞 نحفظ رقم الحساب (تاجر/حرفيّ/صاحب سيارة) لتمكينه من استقبال مكالمات الزبائن داخل التطبيق (WebRTC — دون كشف الأرقام)
+    window.storeMyPhone = function (raw) {
+      try {
+        let x = String(raw == null ? '' : raw).replace(/\D/g, '');
+        if (x.startsWith('00213')) x = '0' + x.slice(5);
+        else if (x.startsWith('213')) x = '0' + x.slice(3);
+        else if (/^[567]\d{8}$/.test(x)) x = '0' + x;
+        if (/^0\d{8,9}$/.test(x)) localStorage.setItem('th_cust_phone', x);
+      } catch (e) { }
+    };
+
     // ===== 🤝 «ادخل معنا» — التسجيل الذاتي + بطاقة 💳 باقات الاشتراك وموقع Go =====
     const JQ = id => document.getElementById(id);
     let JOIN_OPTS = null, JOIN_ACT = null, JOIN_GPS = null;
@@ -1211,6 +1222,7 @@
       if (nm.length < 2) { m.className = 'err'; m.textContent = 'اكتب اسمك ولقبك أولاً.'; return; }
       m.className = ''; m.textContent = '⏳ جارٍ التحقّق…'; $('txo-out').textContent = '';
       TXO_PHONE = phone;
+      storeMyPhone(phone);
       try {
         const r = await fetch('/api/partner/taxi-offer/list', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone }) });
         const d = await r.json().catch(() => ({}));
@@ -1452,8 +1464,18 @@
       // ————— التبويبات
       const tabs = stEl('div'); tabs.className = 'st-tabbar';
       const mk = (k, l) => { const b = stBtn(l, 'st-tab' + (ST_TAB === k ? ' on' : '')); b.onclick = () => { ST_TAB = k; storeRefresh(); }; return b; };
-      tabs.append(mk('stock', '🧾 المخزون والبيع'), mk('orders', '📦 الطلبيات' + ((d.orders || []).length ? ' (' + d.orders.length + ')' : '')), mk('money', '💰 الحسابات'), mk('story', '🎬 الستوريات'), mk('price', '💬 التخفيض'), mk('insights', '📊 الإحصائيات'), mk('reports', '📈 التقارير'), mk('code', '🔑 كودي'));
+      const msgsTab = mk('msgs', '💬 الرسائل');
+      tabs.append(mk('stock', '🧾 المخزون والبيع'), mk('orders', '📦 الطلبيات' + ((d.orders || []).length ? ' (' + d.orders.length + ')' : '')), msgsTab, mk('money', '💰 الحسابات'), mk('story', '🎬 الستوريات'), mk('price', '💬 التخفيض'), mk('insights', '📊 الإحصائيات'), mk('reports', '📈 التقارير'), mk('code', '🔑 كودي'));
       body.append(tabs);
+      // 💬 عدّاد حيّ لغير المقروء على تبويب الرسائل — لا يكسر التبويبات إن فشل الطلب
+      (async () => {
+        try {
+          const ri = await fetch('/api/contact/inbox?seller_code=' + encodeURIComponent(ST_CODE));
+          const ji = await ri.json().catch(() => ({}));
+          const u = Number(ji.unread || 0);
+          if (u > 0) msgsTab.textContent = '💬 الرسائل (' + u + ')';
+        } catch (e) { }
+      })();
       // 💬 تنبيه فوري أعلى المتجر عند وجود طلبات تخفيض في السعر بانتظار ردّ البائع
       (async () => {
         try {
@@ -1472,6 +1494,7 @@
       })();
       const pane = stEl('div'); body.append(pane);
       if (ST_TAB === 'orders') storeOrdersPane(pane, d);
+      else if (ST_TAB === 'msgs') storeMsgsPane(pane, d);
       else if (ST_TAB === 'money') storeMoneyPane(pane, d);
       else if (ST_TAB === 'story') storeStoryPane(pane, d);
       else if (ST_TAB === 'price') storePricePane(pane, d);
@@ -1879,6 +1902,118 @@
         if (!r.ok) throw new Error(dd.error || 'خطأ');
         storeRefresh();
       } catch (e) { alert('❌ ' + e.message); btn.disabled = false; }
+    }
+    // ===== 💬 صندوق الرسائل الواردة من الزبائن (محادثات الزبون↔البائع): ردّ نصّي + 📞 مكالمة صوتية =====
+    function stRelTime(ts) {
+      const t = Number(ts || 0); if (!t) return '';
+      const diff = Math.max(0, Math.floor(Date.now() / 1000 - t));
+      if (diff < 60) return 'الآن';
+      if (diff < 3600) return Math.floor(diff / 60) + ' د';
+      if (diff < 86400) return Math.floor(diff / 3600) + ' س';
+      return Math.floor(diff / 86400) + ' ي';
+    }
+    function stLastPreview(t) {
+      if (t.last_body) return String(t.last_body);
+      if (t.last_kind === 'image') return '📷 صورة';
+      if (t.last_kind === 'voice') return '🎙️ تسجيل صوتي';
+      if (t.last_kind === 'location') return '📍 موقع على الخريطة';
+      return '';
+    }
+    async function storeMsgsPane(pane, d) {
+      pane.textContent = '';
+      const head = stEl('div', 'color:#e0b84a;font-weight:900;font-size:15px;margin-top:10px', '💬 صندوق الرسائل الواردة من الزبائن');
+      pane.append(head);
+      const listBox = stEl('div'); listBox.style.marginTop = '8px'; pane.append(listBox);
+      const info = stEl('div', '', '⏳ جارٍ تحميل الرسائل…'); info.className = 'st-sub'; listBox.append(info);
+      let box = null;
+      try {
+        const r = await fetch('/api/contact/inbox?seller_code=' + encodeURIComponent(ST_CODE));
+        box = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(box.error || 'خطأ');
+      } catch (e) {
+        info.style.color = '#ffb4b4'; info.textContent = '❌ ' + ((e && e.message) || 'تعذّر تحميل الرسائل');
+        return;
+      }
+      const unread = Number(box.unread || 0);
+      head.textContent = '💬 صندوق الرسائل الواردة من الزبائن' + (unread > 0 ? ' — غير المقروء: ' + unread : '');
+      listBox.textContent = '';
+      const threads = box.threads || [];
+      if (!threads.length) { const e = stEl('div', '', 'لا رسائل واردة بعد.'); e.className = 'st-sub'; e.style.marginTop = '10px'; listBox.append(e); return; }
+      threads.forEach(t => {
+        const row = stEl('div'); row.className = 'st-ord'; row.style.cursor = 'pointer';
+        const top = stEl('div', 'display:flex;align-items:center;gap:8px;justify-content:space-between');
+        top.append(stEl('div', 'font-weight:800;color:#e0b84a;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', t.buyer_label || 'زبون'));
+        const right = stEl('div', 'display:flex;align-items:center;gap:6px;flex:0 0 auto');
+        if (Number(t.unread || 0) > 0) right.append(stEl('div', 'background:#dc2626;color:#fff;font-weight:900;font-size:11.5px;border-radius:10px;padding:1px 7px;min-width:18px;text-align:center', String(t.unread)));
+        right.append(stEl('span', 'color:#8d9ab0;font-size:11.5px', stRelTime(t.last_at)));
+        top.append(right);
+        row.append(top, stEl('div', 'margin-top:4px;color:#c7d2e0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', (t.last_sender === 'seller' ? 'أنت: ' : '') + stLastPreview(t)));
+        row.onclick = () => openThread(t.buyer_key, t.buyer_label || 'زبون');
+        listBox.append(row);
+      });
+      function openThread(buyerKey, label) {
+        listBox.textContent = '';
+        listBox.append(stEl('div', 'color:#e0b84a;font-weight:800;margin:2px 0 6px', '💬 ' + String(label || '')));
+        const bar = stEl('div', 'display:flex;align-items:center;gap:8px;margin-bottom:6px');
+        const back = stBtn('⬅️ رجوع', 'st-mini'); back.onclick = () => storeMsgsPane(pane, d);
+        const call = stBtn('📞 مكالمة', 'st-mini');
+        call.onclick = () => {
+          if (window.SOC && SOC.startCall) SOC.startCall(null, { to_alias: 'ctc:' + ST_CODE + ':' + buyerKey, context: 'contact', name: label });
+          else alert('⚠️ خدمة المكالمات غير متاحة الآن — حدّث الصفحة.');
+        };
+        bar.append(back, call);
+        const msgBox = stEl('div', 'max-height:340px;overflow:auto;padding:6px;border:1px solid #253044;border-radius:12px;background:#0b0f17;display:flex;flex-direction:column');
+        const foot = stEl('div', 'display:flex;gap:6px;margin-top:8px');
+        const inp = stEl('input'); inp.placeholder = 'اكتب ردّك…'; inp.maxLength = 1000; inp.style.flex = '1';
+        const send = stBtn('➤ إرسال', 'st-mini');
+        const stt = stEl('div', '', ''); stt.className = 'st-sub'; stt.style.marginTop = '6px';
+        foot.append(inp, send); listBox.append(bar, msgBox, foot, stt);
+        async function loadMsgs() {
+          try {
+            const r = await fetch('/api/contact/thread?seller_code=' + encodeURIComponent(ST_CODE) + '&buyer_phone=' + encodeURIComponent(buyerKey) + '&side=seller');
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(j.error || 'خطأ');
+            msgBox.textContent = '';
+            const msgs = j.messages || [];
+            if (!msgs.length) msgBox.append(stEl('div', 'color:#8d9ab0;font-size:13px;text-align:center;padding:10px', 'لا رسائل في هذه المحادثة بعد.'));
+            msgs.forEach(m => msgBox.append(msgEl(m, label)));
+            msgBox.scrollTop = msgBox.scrollHeight;
+          } catch (e) { msgBox.textContent = ''; msgBox.append(stEl('div', 'color:#ffb4b4;font-size:13px', '❌ ' + ((e && e.message) || 'تعذّر تحميل المحادثة'))); }
+        }
+        async function doSend() {
+          const text = (inp.value || '').trim(); if (!text) return;
+          inp.value = ''; send.disabled = true; stt.textContent = ''; stt.style.color = '';
+          try {
+            const r = await fetch('/api/contact/send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seller_code: ST_CODE, buyer_phone: buyerKey, sender: 'seller', kind: 'text', body: text }) });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(j.error || 'خطأ');
+            await loadMsgs();
+          } catch (e) { stt.style.color = '#ffb4b4'; stt.textContent = '❌ ' + ((e && e.message) || 'تعذّر الإرسال'); }
+          send.disabled = false; inp.focus();
+        }
+        send.onclick = doSend;
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') doSend(); });
+        loadMsgs();
+      }
+      function msgEl(m, label) {
+        const mine = Number(m.mine) === 1 || m.sender === 'seller';
+        const row = stEl('div', 'display:flex;margin:5px 0;' + (mine ? 'justify-content:flex-end' : 'justify-content:flex-start'));
+        const bubble = stEl('div', 'max-width:78%;padding:7px 10px;border-radius:12px;font-size:13px;line-height:1.6;' + (mine ? 'background:rgba(224,184,74,.16);border:1px solid rgba(224,184,74,.5);color:#f4e4b0' : 'background:#16221c;border:1px solid #253044;color:#dfe9f5'));
+        if (m.kind === 'image' && m.media_fid) {
+          const im = document.createElement('img'); im.src = '/api/contact/media?fid=' + encodeURIComponent(m.media_fid);
+          im.alt = ''; im.style.cssText = 'max-width:100%;border-radius:8px;display:block'; im.onerror = () => im.remove(); bubble.append(im);
+        } else if (m.kind === 'voice' && m.media_fid) {
+          const au = document.createElement('audio'); au.controls = true; au.src = '/api/contact/media?fid=' + encodeURIComponent(m.media_fid);
+          au.style.maxWidth = '100%'; bubble.append(au);
+        } else if (m.kind === 'location' && m.lat != null && m.lng != null) {
+          const a = document.createElement('a'); a.className = 'link-gold'; a.target = '_blank'; a.rel = 'noopener';
+          a.href = 'https://www.google.com/maps?q=' + m.lat + ',' + m.lng; a.textContent = '📍 موقع على الخريطة'; bubble.append(a);
+        }
+        if (m.body) bubble.append(stEl('div', '', String(m.body)));
+        bubble.append(stEl('div', 'margin-top:3px;font-size:10.5px;color:#8d9ab0', (mine ? 'أنا' : String(label || '')) + ' · ' + stRelTime(m.created_at)));
+        row.append(bubble);
+        return row;
+      }
     }
     function storeMoneyPane(pane, d) {
       const s = d.summary || {};
@@ -2925,6 +3060,7 @@
           const d = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error(d.error || 'كود غير صالح');
           CODE = code; amsg('✅ أهلاً ' + d.artisan.name);
+          storeMyPhone(d.owner_phone);
           paint(d);
         } catch (e) { amsg('❌ ' + e.message, 1); }
       };
@@ -3152,6 +3288,7 @@
       function relogin() { const c = CODE; if (!c) return; $('art-code').value = c; $('art-go').click(); }
     })();
   </script>
+  <script src="/js/social.js" defer></script>
   <script src="/js/install-bubble.js" defer></script>
   <script>/* ⬇️ زرّ الهبوط العائم الشفاف */
 (function(){function i(){if(document.getElementById('tgScrollDown'))return;if(!document.getElementById('tgScrollDownCss')){var s=document.createElement('style');s.id='tgScrollDownCss';s.textContent='.tg-scrolldown{position:fixed;bottom:85px;left:14px;z-index:999;width:46px;height:46px;border-radius:50%;background:rgba(212,175,55,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(212,175,55,.5);color:#f5d76e;font-size:20px;line-height:1;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.3);transition:transform .18s ease,opacity .25s ease}.tg-scrolldown:hover{transform:translateY(2px)}.tg-scrolldown:active{transform:scale(.94)}.tg-scrolldown.hide{opacity:0;pointer-events:none;transform:translateY(8px)}';(document.head||document.documentElement).appendChild(s);}var b=document.createElement('button');b.type='button';b.id='tgScrollDown';b.className='tg-scrolldown';b.setAttribute('aria-label','النزول للأسفل');b.title='انزل للأسفل';b.textContent='⬇️';(document.body||document.documentElement).appendChild(b);function H(){return Math.max(document.body.scrollHeight,document.documentElement.scrollHeight);}function A(){return (window.scrollY||document.documentElement.scrollTop||0)+window.innerHeight>=H()-40;}function y(){b.classList.toggle('hide',!((H()-window.innerHeight)>120)||A());}b.addEventListener('click',function(){try{window.scrollBy({top:450,behavior:'smooth'});}catch(e){window.scrollBy(0,450);}setTimeout(y,550);});window.addEventListener('scroll',y,{passive:true});window.addEventListener('resize',y);setTimeout(y,400);setTimeout(y,1600);}if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',i);else setTimeout(i,0);window.addEventListener('load',function(){setTimeout(i,0);});})();
