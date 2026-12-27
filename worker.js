@@ -4393,6 +4393,10 @@ async function flags(env) {
   SCHEMA_FLAGS.gameRooms = await tableOk(env, 'game_rooms');                     // 🎮 صالة الألعاب العامة — الغرف
   SCHEMA_FLAGS.gamePlayers = await tableOk(env, 'game_room_players');            // 🎮 لاعبو الغرف العامة (الحضور والمقاعد)
   SCHEMA_FLAGS.userPosts = await tableOk(env, 'user_posts');                     // 🧱 جدار المنشورات الشخصية
+  SCHEMA_FLAGS.postAudience = await colOk(env, 'user_posts', 'audience');        // 🌍/👥 جمهور المنشور (عام/أصدقاء)
+  SCHEMA_FLAGS.postVideo = await colOk(env, 'user_posts', 'video_url');          // 🎬 رابط فيديو المنشور (مشغّل نظيف)
+  SCHEMA_FLAGS.friendGroups = await tableOk(env, 'friend_groups');               // 👥 مجموعات الأصدقاء
+  SCHEMA_FLAGS.groupMsgs = await tableOk(env, 'group_messages');                 // 💬 رسائل المجموعات
   SCHEMA_FLAGS.postReact = await tableOk(env, 'post_reactions');                 // ❤️👍😂😢 تفاعلات المنشورات
   SCHEMA_FLAGS.postComments = await tableOk(env, 'post_comments');               // 💬 تعليقات المنشورات
   SCHEMA_FLAGS.contactMsgs = await tableOk(env, 'contact_messages');             // 💬 محادثة الزبون مع البائع/صاحب الإعلان
@@ -10604,15 +10608,22 @@ async function isBlockedPair(env, a, b) {
 }
 
 // 👤 الملف الشخصي للزبون (قراءة) — يعمل بأمان قبل تشغيل الترحيل
+//   👑 إذا كان الطالب هو المدير العام (Theniet Go) يرى الملف الكامل (الرقم/الميلاد...) مهما كانت إعدادات الخصوصية.
 async function userProfileGet(req, env, url) {
   const raw = String(url.searchParams.get('phone') || '');
   if (isOfficial(raw)) return json({ ok: true, found: true, phone: OFFICIAL_PHONE, profile: { phone: OFFICIAL_PHONE, ...officialPublic() } });
   const phone = normPhone(raw);
   if (!phone) return json({ ok: true, found: false });
   if (!(await socialReady(env))) return json({ ok: true, found: false, phone });
+  const me = officialId(normPhone(url.searchParams.get('me')));
   const p = await userProfileRow(env, phone);
+  if (isOfficial(me) && p) {
+    // 👑 المدير العام: الملف الكامل مع كل الحقول المحميّة (تجاوز الخصوصية) — للعرض في بوابة الإدارة
+    const full = ownProfile(p) || {};
+    return json({ ok: true, found: true, phone, admin: 1, profile: { ...full, phone, name: (p.display_name || ''), birthdate: p.birthdate || null } });
+  }
   const pub = p ? publicUser(p, now()) : null;
-  return json({ ok: true, found: !!p, phone, profile: { phone, name: (p && p.display_name) || '', avatar_fid: (p && p.avatar_fid) || null, bio: (p && p.bio) || '', online: (p && (p.last_seen || 0) >= now() - USER_ONLINE_TTL) ? 1 : 0, gender: (pub && pub.gender) || null, birthdate: (pub && pub.birthdate) || null } });
+  return json({ ok: true, found: !!p, phone, profile: { phone: pub && pub.phone ? pub.phone : undefined, name: (p && p.display_name) || '', avatar_fid: (p && p.avatar_fid) || null, bio: (p && p.bio) || '', online: (p && (p.last_seen || 0) >= now() - USER_ONLINE_TTL) ? 1 : 0, gender: (pub && pub.gender) || null, birthdate: (pub && pub.birthdate) || null, phone_visible: (pub && pub.phone) ? 1 : 0 } });
 }
 
 // 👤 حفظ الملف الشخصي (اسم ظاهر + نبذة + رفع صورة شخصية Avatar) — الرقم لا يظهر للغرباء
@@ -10848,10 +10859,15 @@ async function friendRequestRespond(req, env) {
   if (!(await socialReady(env))) throw bad('منظومة الأصدقاء غير مفعّلة بعد', 503);
   const b = await req.json().catch(() => ({}));
   const me = normPhone(b.phone), from = normPhone(b.from_phone || b.other);
-  const action = ['accept', 'reject', 'block'].includes(b.action) ? b.action : null;
+  const action = ['accept', 'reject', 'block', 'cancel'].includes(b.action) ? b.action : null;
   if (!me || !from || !action) throw bad('معطيات غير صالحة');
   await blockGuard(env, me);
   const t = now();
+  if (action === 'cancel') {
+    // ↩️ إلغاء طلب إضافة صادر منّي (طلباتي المرسلة) — يُحذف الطلب المعلّق
+    await env.DB.prepare("DELETE FROM friend_requests WHERE from_phone=? AND to_phone=? AND status='pending'").bind(me, from).run();
+    return json({ ok: true, status: 'cancelled' });
+  }
   if (action === 'block') {
     // 🚫 الحظر صارم ومباشر: يُسجَّل دائماً بصفّ (الحاظر=me → المحظور=from)
     await env.DB.prepare(
@@ -10930,6 +10946,119 @@ async function friendChatMessages(req, env, url) {
   const rows = await safeAll(env, 'SELECT id,from_phone,from_name,body,is_read,created_at FROM friend_messages WHERE thread=? ORDER BY id ASC LIMIT 300', thread);
   try { await env.DB.prepare('UPDATE friend_messages SET is_read=1 WHERE thread=? AND from_phone<>? AND is_read=0').bind(thread, phone).run(); } catch { }
   return json({ ok: true, ...head, thread, messages: rows.map(m => ({ id: m.id, mine: m.from_phone === phone, from_name: m.from_name, body: m.body, created_at: m.created_at })) });
+}
+
+// 👥 مجموعات الأصدقاء — قائمة مجموعات العضو (مع آخر رسالة وعدد غير المقروء)
+async function friendGroupsList(req, env, url) {
+  const phone = officialId(normPhone(url.searchParams.get('phone')));
+  if (!phone || !(await socialReady(env))) return json({ ok: true, groups: [] });
+  const f = await flags(env);
+  if (!f.friendGroups) return json({ ok: true, groups: [] });
+  const rows = await safeAll(env, 'SELECT id,name,owner_phone,members,created_at,updated_at FROM friend_groups ORDER BY updated_at DESC LIMIT 100');
+  const groups = [];
+  for (const g of rows) {
+    const mem = String(g.members || '').split(',').map(x => isOfficial(x) ? OFFICIAL_PHONE : normPhone(x)).filter(Boolean);
+    if (!mem.includes(phone)) continue;
+    let last = null, unread = 0;
+    if (f.groupMsgs) {
+      last = await safeFirst(env, 'SELECT from_phone,from_name,body,created_at FROM group_messages WHERE group_id=? ORDER BY id DESC LIMIT 1', g.id);
+      const un = await safeFirst(env, 'SELECT COUNT(*) AS n FROM group_messages WHERE group_id=? AND from_phone<>? AND is_read=0', g.id, phone);
+      unread = un ? (un.n || 0) : 0;
+    }
+    groups.push({
+      id: g.id, name: g.name, owner_phone: g.owner_phone, mine: g.owner_phone === phone,
+      member_count: mem.length, last_body: last ? last.body : '',
+      last_from: last ? (last.from_name || maskPhone(last.from_phone)) : '',
+      last_at: last ? last.created_at : g.created_at, unread
+    });
+  }
+  groups.sort((a, b) => (b.last_at || 0) - (a.last_at || 0));
+  return json({ ok: true, groups });
+}
+
+// 👥 إنشاء مجموعة أصدقاء جديدة (المُنشئ + أصدقاؤه المقبولون فقط)
+async function friendGroupCreate(req, env) {
+  if (!(await limit(env, 'fgc:' + ipOf(req), 20, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await socialReady(env))) throw bad('منظومة المجموعات غير مفعّلة بعد', 503);
+  const f = await flags(env);
+  if (!f.friendGroups) throw bad('منظومة المجموعات غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const owner = officialId(normPhone(b.phone || b.from_phone));
+  const name = String(b.name || '').trim().slice(0, 60);
+  if (!owner) throw bad('رقم غير صالح');
+  if (!name) throw bad('اكتب اسم المجموعة');
+  await blockGuard(env, owner);
+  const rawList = Array.isArray(b.members) ? b.members : String(b.members || '').split(',');
+  const members = [owner];
+  for (const raw of rawList) {
+    const m = isOfficial(raw) ? OFFICIAL_PHONE : normPhone(raw);
+    if (!m || members.includes(m)) continue;
+    const rel = await friendRel(env, owner, m);          // الأصدقاء المقبولون فقط يُضافون للمجموعة
+    if (rel === 'friends') members.push(m);
+  }
+  if (members.length < 2) throw bad('اختر صديقاً واحداً على الأقل');
+  const t = now();
+  const r = await env.DB.prepare('INSERT INTO friend_groups(name,owner_phone,members,created_at,updated_at) VALUES(?,?,?,?,?)')
+    .bind(name, owner, members.join(','), t, t).run();
+  const gid = r.meta.last_row_id;
+  const nm = await userDisplayName(env, owner, maskPhone(owner));
+  for (const m of members) {
+    if (m === owner) continue;
+    try { await pushCustomer(env, m, 'group_new', '👥 مجموعة جديدة', `${nm || 'صديق'} أنشأ مجموعة «${name}» وأضافك مع أصدقائكم`, '#friends', String(gid)); } catch { }
+  }
+  return json({ ok: true, id: gid, members }, 201);
+}
+
+// 💬 إرسال رسالة داخل مجموعة (لأعضائها فقط) مع إشعار 🔔 لبقية الأعضاء
+async function friendGroupChatSend(req, env) {
+  if (!(await limit(env, 'fgm:' + ipOf(req), 90, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await socialReady(env))) throw bad('منظومة المجموعات غير مفعّلة بعد', 503);
+  const f = await flags(env);
+  if (!f.friendGroups || !f.groupMsgs) throw bad('منظومة المجموعات غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const from = officialId(normPhone(b.from_phone || b.phone));
+  const gid = Number(b.group_id || b.group || 0);
+  const body = String(b.text || '').trim().slice(0, 1000);
+  if (!from || !gid) throw bad('معطيات غير صالحة');
+  if (!body) throw bad('اكتب رسالتك');
+  await blockGuard(env, from);
+  const g = await safeFirst(env, 'SELECT id,name,owner_phone,members FROM friend_groups WHERE id=?', gid);
+  if (!g) throw bad('المجموعة غير موجودة', 404);
+  const mem = String(g.members || '').split(',').map(x => isOfficial(x) ? OFFICIAL_PHONE : normPhone(x)).filter(Boolean);
+  if (!mem.includes(from)) throw bad('لست عضواً في هذه المجموعة', 403);
+  const fromName = isOfficial(from) ? OFFICIAL_NAME : (String(b.from_name || '').trim().slice(0, 60) || await userDisplayName(env, from, maskPhone(from)));
+  const t = now();
+  const r = await env.DB.prepare('INSERT INTO group_messages(group_id,from_phone,from_name,body,is_read,created_at) VALUES(?,?,?,?,0,?)')
+    .bind(gid, from, fromName, body, t).run();
+  await env.DB.prepare('UPDATE friend_groups SET updated_at=? WHERE id=?').bind(t, gid).run();
+  for (const m of mem) {
+    if (m === from) continue;
+    try { await pushCustomer(env, m, 'group_msg', `💬 ${g.name}`, `${fromName || 'عضو'}: ${body.slice(0, 80)}`, '#friends', String(gid)); } catch { }
+  }
+  return json({ ok: true, id: r.meta.last_row_id }, 201);
+}
+
+// 📜 رسائل مجموعة (تُعرض لأعضائها فقط) + تعليم مقروء + بيانات الأعضاء
+async function friendGroupChatMessages(req, env, url) {
+  const phone = officialId(normPhone(url.searchParams.get('phone')));
+  const gid = Number(url.searchParams.get('group') || url.searchParams.get('group_id') || 0);
+  if (!phone || !gid) throw bad('معطيات ناقصة');
+  if (!(await socialReady(env))) return json({ ok: true, messages: [] });
+  const f = await flags(env);
+  if (!f.friendGroups) return json({ ok: true, messages: [] });
+  const g = await safeFirst(env, 'SELECT id,name,owner_phone,members FROM friend_groups WHERE id=?', gid);
+  if (!g) return json({ ok: true, found: false, messages: [] });
+  const mem = String(g.members || '').split(',').map(x => isOfficial(x) ? OFFICIAL_PHONE : normPhone(x)).filter(Boolean);
+  if (!mem.includes(phone)) return json({ ok: true, found: false, messages: [] });
+  const t = now();
+  const members = [];
+  for (const m of mem) members.push({ ...(publicUser(await userProfileRow(env, m), t) || {}) });
+  let rows = [];
+  if (f.groupMsgs) {
+    rows = await safeAll(env, 'SELECT id,from_phone,from_name,body,created_at FROM group_messages WHERE group_id=? ORDER BY id ASC LIMIT 400', gid);
+    try { await env.DB.prepare('UPDATE group_messages SET is_read=1 WHERE group_id=? AND from_phone<>? AND is_read=0').bind(gid, phone).run(); } catch { }
+  }
+  return json({ ok: true, found: true, group: { id: g.id, name: g.name, owner_phone: g.owner_phone, mine: g.owner_phone === phone, member_count: mem.length, members }, messages: rows.map(m => ({ id: m.id, mine: m.from_phone === phone, from_name: m.from_name, body: m.body, created_at: m.created_at })) });
 }
 
 // 🛡️ إرسال شكوى/بلاغ مباشرة إلى المدير العام (مع اسم المُشتكي والمُشتكى منه ومحتوى البلاغ)
@@ -11263,6 +11392,13 @@ async function userTransferBalance(req, env) {
 }
 
 // 🧱 عرض منشور واحد (التفاعلات + عدّاد التعليقات + صلاحية التعليق + إمكانية الحذف)
+// 🎬 تنظيف/تحقق رابط الفيديو المُشارَك (نُخزّن فقط روابط http(s) نظيفة)
+function cleanVideoUrl(u) {
+  const s = String(u == null ? '' : u).trim();
+  if (!s || s.length > 500) return null;
+  if (!/^https?:\/\//i.test(s)) return null;
+  return s;
+}
 async function postView(env, p, me, t) {
   const f = await flags(env);
   const counts = { love: 0, like: 0, haha: 0, sad: 0 };
@@ -11279,7 +11415,9 @@ async function postView(env, p, me, t) {
     author_name: p.author_name || (prof && prof.display_name) || maskPhone(p.phone),
     author_avatar: p.author_avatar || (prof && prof.avatar_fid) || null,
     body: p.body || '', photo: p.photo_fid || null,
+    video: p.video_url || null,                                    // 🎬 فيديو المنشور (يُعرض بمشغّل نظيف باسم/صورة الناشر فقط)
     comment_policy: p.comment_policy || 'all',
+    audience: (p.audience === 'friends') ? 'friends' : 'public',
     shared_from_id: p.shared_from_id || null, shared_from_name: p.shared_from_name || null,
     created_at: p.created_at, reactions: counts, my_reaction: my, comments,
     can_comment: me ? (await canComment(env, p, me) ? 1 : 0) : 0
@@ -11293,8 +11431,17 @@ async function canComment(env, p, me) {
   if (pol === 'friends') return (await friendRel(env, p.phone, me)) === 'friends';
   return true;
 }
+// 🔒 هل يُسمح لهذا المستخدم برؤية هذا المنشور حسب جمهوره؟ (🌍 عام للجميع · 👥 للأصدقاء المقبولين فقط)
+async function canSeePost(env, p, me) {
+  const aud = (p.audience === 'friends') ? 'friends' : 'public';
+  if (aud === 'public') return true;                          // 🌍 عام ⇒ يظهر للجميع
+  if (!me) return false;
+  if (isOfficial(me)) return true;                            // 👑 المدير العام يرى كل شيء
+  if (p.phone === me) return true;                            // صاحب المنشور يرى منشوره دائماً
+  return (await friendRel(env, p.phone, me)) === 'friends';   // 👥 أصدقاء فقط
+}
 
-// 🧱 جدار المنشورات (كل منشورات المنصة أو منشورات مستخدم بعينه)
+// 🧱 جدار المنشورات (كل منشورات المنصة أو منشورات مستخدم بعينه) — محكوم بجمهور كل منشور
 async function postsFeed(req, env, url) {
   if (!(await flags(env)).userPosts) return json({ ok: true, posts: [] });
   const me = officialId(normPhone(url.searchParams.get('me')));
@@ -11304,7 +11451,10 @@ async function postsFeed(req, env, url) {
     ? await safeAll(env, 'SELECT * FROM user_posts WHERE phone=? AND is_deleted=0 ORDER BY id DESC LIMIT 50', who)
     : await safeAll(env, 'SELECT * FROM user_posts WHERE is_deleted=0 ORDER BY id DESC LIMIT 40');
   const posts = [];
-  for (const p of rows) posts.push(await postView(env, p, me, t));
+  for (const p of rows) {
+    if (!(await canSeePost(env, p, me))) continue;   // 👥 إخفاء منشورات «الأصدقاء فقط» عن غير الأصدقاء
+    posts.push(await postView(env, p, me, t));
+  }
   return json({ ok: true, posts });
 }
 
@@ -11327,8 +11477,10 @@ async function postCreate(req, env) {
   if (!phone) throw bad('رقم غير صالح');
   await blockGuard(env, phone);
   const policy = ['all', 'friends', 'none'].includes(String(b.comment_policy)) ? String(b.comment_policy) : 'all';
+  const audience = String(b.audience || b.post_audience) === 'friends' ? 'friends' : 'public';   // 🌍 عام | 👥 للأصدقاء فقط
   let body = String(b.body || b.text || '').trim().slice(0, 2000);
   let photo = file ? await uploadToTg(env, file, 'post.jpg') : null;
+  let video = cleanVideoUrl(b.video_url || b.video || b.url);     // 🎬 رابط فيديو مُشارَك (فيسبوك/ريلز · يوتيوب · MP4)
   let sharedFromId = null, sharedFromName = null;
   const sfid = Math.floor(num(b.shared_from_id, 0));
   if (sfid) {
@@ -11338,13 +11490,20 @@ async function postCreate(req, env) {
       sharedFromName = src.author_name || (await userDisplayName(env, src.phone, maskPhone(src.phone)));
       if (!body) body = src.body || '';
       if (!photo) photo = src.photo_fid || null;
+      if (!video) video = src.video_url || null;                  // 🔁 نقل الفيديو عند مشاركة منشور
     }
   }
-  if (!body && !photo) throw bad('اكتب نصّاً أو أضف صورة');
+  if (!body && !photo && !video) throw bad('اكتب نصّاً أو أضف صورة أو رابط فيديو');
   const prof = await userProfileRow(env, phone);
   const t = now();
-  const r = await env.DB.prepare('INSERT INTO user_posts(phone,author_name,author_avatar,body,photo_fid,comment_policy,shared_from_id,shared_from_name,is_deleted,created_at) VALUES(?,?,?,?,?,?,?,?,0,?)')
-    .bind(phone, (prof && prof.display_name) || null, (prof && prof.avatar_fid) || null, body, photo, policy, sharedFromId, sharedFromName, t).run();
+  // 🧩 بناء الإدراج ديناميكياً حسب توفّر الأعمدة (audience / video_url) — تدرّج آمن بلا تكرار فروع
+  const cols = ['phone', 'author_name', 'author_avatar', 'body', 'photo_fid', 'comment_policy'];
+  const vals = [phone, (prof && prof.display_name) || null, (prof && prof.avatar_fid) || null, body, photo, policy];
+  if (f.postAudience) { cols.push('audience'); vals.push(audience); }
+  if (f.postVideo) { cols.push('video_url'); vals.push(video); }
+  cols.push('shared_from_id', 'shared_from_name', 'is_deleted', 'created_at');
+  vals.push(sharedFromId, sharedFromName, 0, t);
+  const r = await env.DB.prepare(`INSERT INTO user_posts(${cols.join(',')}) VALUES(${cols.map(() => '?').join(',')})`).bind(...vals).run();
   return json({ ok: true, id: r.meta.last_row_id }, 201);
 }
 
@@ -11862,17 +12021,19 @@ async function giftsReceivedFor(env, phone, limit) {
 // 👤 ملف اللاعب: النيفو + الإحصائيات + 👑 أفضل 3 داعمين + الهدايا (مع احترام خيار الخصوصية)
 async function gameProfileGet(req, env, url) {
   const phone = normPhone(url.searchParams.get('phone'));
-  const me = normPhone(url.searchParams.get('me'));
+  const meRaw = String(url.searchParams.get('me') || '');
+  const me = normPhone(meRaw) || (isOfficial(meRaw) ? OFFICIAL_PHONE : null);
   if (!phone) throw bad('رقم غير صالح');
   if (!(await gameStatsReady(env))) return json({ ok: true, enabled: false });
   const row = await gameStatEnsure(env, phone, null);
   const isMine = !!me && me === phone;
+  const isOfficialViewer = isOfficial(meRaw) || isOfficial(me);
   const showGifts = row ? num(row.show_gifts, 1) === 1 : true;
-  const reveal = isMine || showGifts;
+  const reveal = isMine || showGifts || isOfficialViewer;    // 👑 المدير العام يرى السجل دائماً
   const gifters = reveal ? await giftsTopFor(env, phone) : [];
   const gifts = reveal ? await giftsReceivedFor(env, phone, 30) : [];
   return json({
-    ok: true, enabled: true, is_mine: isMine, phone: isMine ? phone : maskPhone(phone),
+    ok: true, enabled: true, is_mine: isMine, phone: (isMine || isOfficialViewer) ? phone : maskPhone(phone),
     name: (row && row.name) || null, level: num(row && row.level, 1) || 1, xp: num(row && row.xp),
     wins: num(row && row.wins), losses: num(row && row.losses),
     xp_per_level: GAME_XP_PER_LEVEL,
@@ -12206,6 +12367,10 @@ export default {
         if (path === '/api/friends/unblock' && req.method === 'POST') return await friendUnblock(req, env);
         if (path === '/api/friends/chat/send' && req.method === 'POST') return await friendChatSend(req, env);
         if (path === '/api/friends/chat/messages' && req.method === 'GET') return await friendChatMessages(req, env, url);
+        if (path === '/api/friends/groups' && req.method === 'GET') return await friendGroupsList(req, env, url);          // 👥 مجموعاتي
+        if (path === '/api/friends/groups/create' && req.method === 'POST') return await friendGroupCreate(req, env);      // 👥 إنشاء مجموعة
+        if (path === '/api/friends/groups/send' && req.method === 'POST') return await friendGroupChatSend(req, env);      // 💬 إرسال داخل مجموعة
+        if (path === '/api/friends/groups/messages' && req.method === 'GET') return await friendGroupChatMessages(req, env, url); // 📜 رسائل المجموعة
         // 🎮 صالة الألعاب العامة: غرف عامة + مطابقة أونلاين + مزامنة حالة اللعب (لودو · 8 بول · أونو)
         if (path === '/api/games/join' && req.method === 'POST') return await gameJoin(req, env);
         if (path === '/api/games/switch' && req.method === 'POST') return await gameSwitch(req, env);

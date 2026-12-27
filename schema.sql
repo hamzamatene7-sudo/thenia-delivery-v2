@@ -1940,6 +1940,30 @@ CREATE INDEX IF NOT EXISTS idx_friend_messages_thread ON friend_messages(thread,
 CREATE INDEX IF NOT EXISTS idx_friend_messages_to     ON friend_messages(to_phone, is_read, id DESC);
 CREATE INDEX IF NOT EXISTS idx_friend_messages_from   ON friend_messages(from_phone, id DESC);
 
+-- 👥 مجموعات الأصدقاء (Group Chats): ينشئها الأصدقاء للتواصل والمحادثة الجماعية
+--   الأعضاء يُخزَّنون كمفاتيح أرقام مفصولة بفاصلة في عمود members (مثال: 0551112233,0664445566)
+CREATE TABLE IF NOT EXISTS friend_groups (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  name        TEXT    NOT NULL,                    -- اسم المجموعة
+  owner_phone TEXT    NOT NULL,                    -- مُنشئ المجموعة
+  members     TEXT    NOT NULL DEFAULT '',         -- قائمة أرقام الأعضاء مفصولة بفواصل
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_friend_groups_owner ON friend_groups(owner_phone, id DESC);
+
+-- 💬 رسائل المجموعات (محادثة جماعية بين أعضاء المجموعة)
+CREATE TABLE IF NOT EXISTS group_messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  group_id   INTEGER NOT NULL,                     -- معرّف المجموعة
+  from_phone TEXT    NOT NULL,                     -- رقم المُرسِل
+  from_name  TEXT,                                 -- اسم المُرسِل الظاهر
+  body       TEXT    NOT NULL,                     -- نصّ الرسالة
+  is_read    INTEGER NOT NULL DEFAULT 0,           -- 1 = قرأها الأعضاء
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_group_messages_group ON group_messages(group_id, id DESC);
+
 -- 🛡️ شكاوى وبلاغات المستخدمين ضد مستخدمين آخرين (تُعرض في لوحة المدير العام)
 CREATE TABLE IF NOT EXISTS user_reports (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1967,6 +1991,8 @@ CREATE TABLE IF NOT EXISTS user_posts (
   body           TEXT    NOT NULL DEFAULT '',    -- نصّ المنشور
   photo_fid      TEXT,                           -- 📷 صورة المنشور (Telegram file_id)
   comment_policy TEXT    NOT NULL DEFAULT 'all', -- all مفتوح للجميع | friends للأصدقاء فقط | none ممنوع
+  audience       TEXT    NOT NULL DEFAULT 'public',-- 🌍 public عام للجميع | 👥 friends للأصدقاء المقبولين فقط
+  video_url      TEXT,                           -- 🎬 رابط فيديو (فيسبوك/ريلز · يوتيوب · MP4) يُعرض بمشغّل نظيف داخل التطبيق
   shared_from_id INTEGER,                        -- 🔁 إن كان مشاركة: معرّف المنشور الأصلي
   shared_from_name TEXT,                         -- 🔁 اسم صاحب المنشور الأصلي
   is_deleted     INTEGER NOT NULL DEFAULT 0,     -- 🗑️ حذف ناعم
@@ -1974,6 +2000,10 @@ CREATE TABLE IF NOT EXISTS user_posts (
 );
 CREATE INDEX IF NOT EXISTS idx_user_posts_phone ON user_posts(phone, id DESC);
 CREATE INDEX IF NOT EXISTS idx_user_posts_feed  ON user_posts(is_deleted, id DESC);
+-- 🔼 ترقية قاعدة قائمة (نفّذها مرة واحدة يدوياً إن كان user_posts موجوداً مسبقاً — D1 لا يدعم ADD COLUMN IF NOT EXISTS):
+-- ALTER TABLE user_posts ADD COLUMN audience TEXT NOT NULL DEFAULT 'public';   -- 🌍 عام | 👥 للأصدقاء فقط
+-- ALTER TABLE user_posts ADD COLUMN video_url TEXT;                              -- 🎬 رابط فيديو المنشور
+-- ALTER TABLE group_messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0;     -- 💬 حالة قراءة رسائل المجموعات
 
 CREATE TABLE IF NOT EXISTS post_reactions (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
