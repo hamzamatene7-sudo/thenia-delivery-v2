@@ -973,7 +973,7 @@ async function driverDashboard(req, env) {
   const debt = Math.max(0, Math.floor(num(d.debt_dzd, 0)));
   const ledger = (await env.DB.prepare('SELECT amount_dzd,kind,reason,created_at FROM driver_ledger WHERE driver_id=? ORDER BY id DESC LIMIT 20').bind(d.id).all()).results || [];
   return json({
-    ok: true, name: d.name, today,
+    ok: true, name: d.name, phone: d.phone, today,
     gps_frozen: d.gps_frozen === 1, gps_frozen_at: d.gps_frozen ? (d.gps_frozen_at || null) : null,
     summary: { done_count: done.length, earned_dzd: Math.round(earned), dues_dzd: Math.round(dues), rating: rate ? Math.round(rate * 10) / 10 : null },
     wallet: {
@@ -1320,7 +1320,9 @@ function publicPropView(p) {
     min_age: p.min_age, min_license_years: p.min_license_years, caution_dzd: p.caution_dzd,
     available: p.kind === 'car_rent' ? (p.available ? 1 : 0) : 1,
     return_at: (p.kind === 'car_rent' && p.return_at) ? p.return_at : null,
-    price: p.price, price_on_talk: p.price_on_talk, created_at: p.created_at
+    price: p.price, price_on_talk: p.price_on_talk, created_at: p.created_at,
+    // 💬 كود المحادثة العام (مرجع العرض) — يُمكّن زرّ «💬 محادثة» في بطاقة العرض بلا كشف أي بيانات خاصة
+    contact_code: p.ref || p.owner_code || null
   };
 }
 
@@ -4016,6 +4018,15 @@ async function sellerResolve(env, code) {
     lat: su.lat, lng: su.lng, specialization: su.specialization || null,
     logo_file_id: su.logo_file_id || null, frozen: su.frozen ? 1 : 0, active: su.active ? 1 : 0
   };
+  // 🏠 عرض عقاري/كراء سيارة (بلا حساب تاجر): يُحلّ بمرجع العرض (MTN-XXXX) لدعم «💬 محادثة» في رواق العقارات
+  const prop = await env.DB.prepare(
+    'SELECT id,ref,title,owner_name,contact_phone,kind,active FROM properties WHERE (ref=? OR owner_code=?)').bind(c, c).first();
+  if (prop) return {
+    table: 'properties', id: prop.id, code: prop.ref, kind: 'estate', name: prop.owner_name || prop.title || null,
+    phone: prop.contact_phone || null, area: null, street: null, lat: null, lng: null,
+    specialization: prop.kind || null, logo_file_id: null, frozen: 0, active: prop.active ? 1 : 0,
+    owner_name: prop.owner_name || null
+  };
   return null;
 }
 
@@ -4373,9 +4384,31 @@ async function flags(env) {
   SCHEMA_FLAGS.jobMsgs = await tableOk(env, 'job_messages');                      // 💬 المحادثة الداخلية الآمنة
   SCHEMA_FLAGS.jobOfficial = await tableOk(env, 'job_official');                  // 🏛️ كاش عروض التوظيف الرسمية
   SCHEMA_FLAGS.userProfiles = await tableOk(env, 'user_profiles');               // 👤 الحساب الشخصي (صورة + اسم + حضور)
+  SCHEMA_FLAGS.userPass = await colOk(env, 'user_profiles', 'password_hash');    // 🔑 كلمة السر (تسجيل الدخول/إنشاء الحساب) — SHA-256
+  SCHEMA_FLAGS.userOfficial = await colOk(env, 'user_profiles', 'is_official');  // 👑 الحساب الرسمي الموثّق (Theniet Go 👑)
+  SCHEMA_FLAGS.userMeta = await colOk(env, 'user_profiles', 'gender');           // ⚧ الجنس + 🎂 الميلاد + خصوصية الرقم/الميلاد
+  SCHEMA_FLAGS.userGoBal = await colOk(env, 'user_profiles', 'go_balance');      // 💰 رصيد Go بالدج (محفظة الحساب)
+  SCHEMA_FLAGS.userPlainPass = await colOk(env, 'user_profiles', 'plain_password'); // 🔐 استرجاع الحساب (كلمة السر النصية للمدير العام فقط)
+  SCHEMA_FLAGS.userBlocked = await colOk(env, 'user_profiles', 'is_blocked');    // ⛔ حظر/تفعيل الحساب من لوحة الإدارة
+  SCHEMA_FLAGS.gameRooms = await tableOk(env, 'game_rooms');                     // 🎮 صالة الألعاب العامة — الغرف
+  SCHEMA_FLAGS.gamePlayers = await tableOk(env, 'game_room_players');            // 🎮 لاعبو الغرف العامة (الحضور والمقاعد)
+  SCHEMA_FLAGS.userPosts = await tableOk(env, 'user_posts');                     // 🧱 جدار المنشورات الشخصية
+  SCHEMA_FLAGS.postReact = await tableOk(env, 'post_reactions');                 // ❤️👍😂😢 تفاعلات المنشورات
+  SCHEMA_FLAGS.postComments = await tableOk(env, 'post_comments');               // 💬 تعليقات المنشورات
+  SCHEMA_FLAGS.contactMsgs = await tableOk(env, 'contact_messages');             // 💬 محادثة الزبون مع البائع/صاحب الإعلان
+  SCHEMA_FLAGS.goTransfers = await tableOk(env, 'go_transfers');                 // 💸 تحويلات رصيد Go بين الأصدقاء
   SCHEMA_FLAGS.friendReqs = await tableOk(env, 'friend_requests');               // ➕👥 طلبات الإضافة والحظر
   SCHEMA_FLAGS.friendMsgs = await tableOk(env, 'friend_messages');               // 💬 المحادثة الخاصة بين الأصدقاء
   SCHEMA_FLAGS.userReports = await tableOk(env, 'user_reports');                 // 🛡️ شكاوى وبلاغات المستخدمين
+  SCHEMA_FLAGS.calls = await tableOk(env, 'calls');                              // 📞 المكالمات الصوتية (WebRTC)
+  SCHEMA_FLAGS.callSignals = await tableOk(env, 'call_signals');                 // 📡 إشارات الاتصال (offer/answer/ice)
+  SCHEMA_FLAGS.jewelWallets = await tableOk(env, 'jewel_wallets');             // 💎 محفظة المجوهرات
+  SCHEMA_FLAGS.jewelLedger  = await tableOk(env, 'jewel_ledger');              // 💎 سجل حركات المجوهرات
+  SCHEMA_FLAGS.giftsTable   = await tableOk(env, 'gifts');                     // 🎁 صندوق الهدايا الـ7
+  SCHEMA_FLAGS.gameEvents   = await tableOk(env, 'game_events');               // 💬 أحداث غرفة اللعب (دردشة/تفاعل/مايك/WebRTC)
+  SCHEMA_FLAGS.reportEvidence = await tableOk(env, 'report_evidence');         // 🛡️ لقطة الشاشة كدليل بلاغ
+  SCHEMA_FLAGS.gameStats    = await tableOk(env, 'game_player_stats');         // ⭐ Theniet Games — ملف اللاعب (نيفو/ربح/خسارة + خصوصية الهدايا)
+  SCHEMA_FLAGS.gameSpectators = await tableOk(env, 'game_spectators');         // 👁️ مشاهدو غرف اللعب الحيّة
   SCHEMA_FLAGS.loaded = true;
   return SCHEMA_FLAGS;
 }
@@ -5047,6 +5080,7 @@ async function artisanLogin(req, env) {
   return json({
     ok: true,
     artisan: artisanPublicView(a, artisanWorksView(works)),
+    owner_phone: a.phone || null,
     requests: (requests || []).map(r => artisanReqForArtisan(r, a)),
     settings: await artisanSettingsView(env),
     approved: a.approved ? 1 : 0, blocked: a.blocked ? 1 : 0, active: a.active ? 1 : 0
@@ -5485,6 +5519,10 @@ async function adminRoutes(req, env, url, path) {
       `SELECT c.*, n.name AS hood FROM customers c LEFT JOIN neighborhoods n ON n.id=c.neighborhood_id ORDER BY c.updated_at DESC LIMIT 300`).all()).results || [];
     return json({ customers: rows });
   }
+  // 👑 إدارة المستخدمين: كل الحسابات المسجّلة (الصورة، الاسم، الجنس، الرقم، تاريخ الميلاد، رصيد Go) + شحن/تعديل الرصيد
+  if (path === '/api/admin/users' && method === 'GET') return await adminUsers(env);
+  if (path === '/api/admin/users/balance' && method === 'POST') return await adminUserBalance(req, env);
+  if (path === '/api/admin/users/block' && method === 'POST') return await adminUserBlock(req, env);
   if (path === '/api/admin/telegram/setup' && method === 'POST') {
     if (!env.TELEGRAM_WEBHOOK_SECRET) throw bad('أضف السر TELEGRAM_WEBHOOK_SECRET أولاً');
     const hook = new URL(req.url).origin + '/telegram/webhook';
@@ -6108,6 +6146,14 @@ async function adminRoutes(req, env, url, path) {
   // ---- 🛡️ شكاوى وبلاغات المستخدمين (منظومة تواصل الزبائن) — عرض + ⛔ حظر الحساب المخالف نهائياً
   if (path === '/api/admin/reports' && method === 'GET') return adminUserReports(env);
   if (path === '/api/admin/reports/action' && method === 'POST') return adminUserReportAction(req, env);
+  // ---- 💎 محفظة المجوهرات وصندوق الهدايا: عرض الأرصدة + شحن إداري (توقيع matene)
+  if (path === '/api/admin/jewels' && method === 'GET') return adminJewelsData(req, env, url);
+  if (path === '/api/admin/jewels/recharge' && method === 'POST') return adminJewelRecharge(req, env);
+  // ---- 👑 رسائل الحساب الرسمي Theniet Go (عرض كل محادثات + قراءة + الرد باسم المنصة)
+  if (path === '/api/admin/official/conversations' && method === 'GET') return adminOfficialConversations(env);
+  if (path === '/api/admin/official/messages' && method === 'GET') return adminOfficialMessages(req, env, url);
+  if (path === '/api/admin/official/reply' && method === 'POST') return adminOfficialReply(req, env);
+  if (path === '/api/admin/official/block' && method === 'POST') return adminOfficialBlock(req, env);
   // ---- 💼 محفظة التجار C.Go (شحن/تعديل + كشف الحركات)
   if (path === '/api/admin/cgo' && method === 'GET') return adminCgoList(env);
   if (path === '/api/admin/cgo/adjust' && method === 'POST') return adminCgoAdjust(req, env);
@@ -9254,6 +9300,23 @@ async function complaintPhoto(req, env, url) {
   return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(f.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'private, max-age=3600', ...CORS } });
 }
 
+// 📸 لوحة المدير: عرض لقطة شاشة دليل البلاغ (من جدول report_evidence) — للمدير فقط
+async function reportPhoto(req, env, url) {
+  if (!(await limit(env, 'repp:' + ipOf(req), 400, 300))) throw bad('محاولات كثيرة', 429);
+  const f = await flags(env);
+  if (!f.reportEvidence) throw bad('لا توجد صورة', 404);
+  const fid = String(url.searchParams.get('fid') || '');
+  if (!fid || fid.length > 400) throw bad('لا توجد صورة', 404);
+  const row = await env.DB.prepare('SELECT report_id FROM report_evidence WHERE screenshot_fid=? LIMIT 1').bind(fid).first();
+  if (!row) throw bad('لا توجد صورة', 404);
+  const tk = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '') || url.searchParams.get('t') || '';
+  if (!safeEq(tk, await adminToken(env))) throw bad('غير مصرح', 403);
+  const gf = await tg(env, 'getFile', { file_id: fid });
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${gf.file_path}`);
+  if (!r.ok) throw bad('تعذر جلب الصورة', 502);
+  return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(gf.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'private, max-age=3600', ...CORS } });
+}
+
 // 🛡️ لوحة المدير: عرض جميع الشكاوى (الأحدث والمعلّقة أولاً)
 async function adminComplaints(env) {
   const rows = (await env.DB.prepare(
@@ -9324,10 +9387,13 @@ async function adminComplaintAction(req, env) {
   throw bad('إجراء غير معروف');
 }
 
-// 🛡️ لوحة المدير: كل شكاوى/بلاغات المستخدمين الواردة (الأحدث والمعلّقة أولاً)
+// 🛡️ لوحة المدير: كل شكاوى/بلاغات المستخدمين الواردة (الأحدث والمعلّقة أولاً) + 🖼️ لقطة الشاشة كدليل
 async function adminUserReports(env) {
-  const rows = (await env.DB.prepare(
-    "SELECT * FROM user_reports ORDER BY (status='pending') DESC, id DESC LIMIT 400").all()).results || [];
+  const f = await flags(env);
+  const sql = f.reportEvidence
+    ? "SELECT ur.*, re.screenshot_fid AS screenshot_fid FROM user_reports ur LEFT JOIN report_evidence re ON re.report_id=ur.id ORDER BY (ur.status='pending') DESC, ur.id DESC LIMIT 400"
+    : "SELECT * FROM user_reports ORDER BY (status='pending') DESC, id DESC LIMIT 400";
+  const rows = (await env.DB.prepare(sql).all()).results || [];
   const counts = {}; for (const r of rows) counts[r.status] = (counts[r.status] || 0) + 1;
   return json({ ok: true, reports: rows, counts });
 }
@@ -9365,6 +9431,70 @@ async function adminUserReportAction(req, env) {
     return json({ ok: true, status: 'rejected' });
   }
   throw bad('إجراء غير معروف');
+}
+
+// 👑 لوحة المدير: كل محادثات الحساب الرسمي Theniet Go مع الزبائن (الأحدث أولاً)
+async function adminOfficialConversations(env) {
+  const rows = await safeAll(env,
+    'SELECT thread, MAX(id) AS last_id FROM friend_messages WHERE from_phone=? OR to_phone=? GROUP BY thread ORDER BY last_id DESC LIMIT 200',
+    OFFICIAL_PHONE, OFFICIAL_PHONE);
+  const conv = [];
+  for (const r of rows) {
+    const last = await safeFirst(env, 'SELECT from_phone,body,created_at FROM friend_messages WHERE id=?', r.last_id);
+    const parts = String(r.thread).replace(/^F:/, '').split('~');
+    const user = parts.find(x => x && x !== OFFICIAL_PHONE) || null;
+    if (!user) continue;
+    const prof = await userProfileRow(env, user);
+    const un = await safeFirst(env, 'SELECT COUNT(*) AS n FROM friend_messages WHERE thread=? AND from_phone=? AND is_read=0', r.thread, user);
+    conv.push({
+      thread: r.thread, phone: user, name: (prof && prof.display_name) || maskPhone(user),
+      avatar_fid: (prof && prof.avatar_fid) || null, online: (prof && (prof.last_seen || 0) >= now() - USER_ONLINE_TTL) ? 1 : 0,
+      last_body: last && last.body, last_at: last && last.created_at, last_mine: !!(last && last.from_phone === OFFICIAL_PHONE),
+      unread: un ? (un.n || 0) : 0
+    });
+  }
+  return json({ ok: true, conversations: conv });
+}
+
+// 👑 لوحة المدير: قراءة محادثة زبون مع الحساب الرسمي Theniet Go
+async function adminOfficialMessages(req, env, url) {
+  const phone = normPhone(url.searchParams.get('phone'));
+  if (!phone) throw bad('رقم غير صالح');
+  const thread = friendThread(phone, OFFICIAL_PHONE);
+  const rows = await safeAll(env, 'SELECT id,from_phone,from_name,body,created_at FROM friend_messages WHERE thread=? ORDER BY id ASC LIMIT 300', thread);
+  try { await env.DB.prepare('UPDATE friend_messages SET is_read=1 WHERE thread=? AND from_phone<>? AND is_read=0').bind(thread, OFFICIAL_PHONE).run(); } catch { }
+  const prof = await userProfileRow(env, phone);
+  return json({ ok: true, phone, name: (prof && prof.display_name) || maskPhone(phone), messages: rows.map(m => ({ id: m.id, mine: m.from_phone === OFFICIAL_PHONE, from_name: m.from_name, body: m.body, created_at: m.created_at })) });
+}
+
+// 👑 لوحة المدير: الرد باسم الحساب الرسمي Theniet Go 👑 على الزبون
+async function adminOfficialReply(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  const body = String(b.text || '').trim().slice(0, 1000);
+  if (!phone || !body) throw bad('اكتب نصّ الرد');
+  const t = now();
+  const thread = friendThread(phone, OFFICIAL_PHONE);
+  await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,is_read,created_at) VALUES(?,?,?,?,?,0,?)')
+    .bind(thread, OFFICIAL_PHONE, OFFICIAL_NAME, phone, body, t).run();
+  try { await pushCustomer(env, phone, 'official_msg', '👑 Theniet Go — الحساب الرسمي', body.slice(0, 90), '#messages', OFFICIAL_PHONE); } catch { }
+  return json({ ok: true }, 201);
+}
+
+// 👑 لوحة المدير: ⛔ حظر الحساب المخالف نهائياً من المنصة انطلاقاً من محادثة الحساب الرسمي
+async function adminOfficialBlock(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم غير صالح');
+  const reason = String(b.reason || '').trim().slice(0, 300) || 'حظر من محادثة الحساب الرسمي Theniet Go';
+  const ts = now();
+  await env.DB.prepare(
+    `INSERT INTO blocked_users(phone,reason,section,ref,active,created_at,updated_at) VALUES(?,?,?,?,1,?,?)
+     ON CONFLICT(phone) DO UPDATE SET reason=excluded.reason, section=excluded.section, ref=excluded.ref, active=1, updated_at=excluded.updated_at`
+  ).bind(phone, reason, 'users', 'OFF-ADMIN', ts, ts).run();
+  try { await env.DB.prepare('UPDATE user_profiles SET is_blocked=1, blocked_reason=?, updated_at=? WHERE phone=?').bind(reason, ts, phone).run(); } catch { }
+  await botSend(env, 'admin', `⛔ <b>تمّ حظر حساب مخالف نهائياً من المنصة</b>\n🎯 ${intl(phone)}\n📝 ${esc(reason)}`).catch(() => { });
+  return json({ ok: true, phone });
 }
 
 // =====================================================================
@@ -10370,21 +10500,95 @@ async function socialReady(env) { const f = await flags(env); return !!(f.userPr
 function maskPhone(p) { const s = String(p || ''); return s.length >= 4 ? (s.slice(0, 2) + '••••' + s.slice(-2)) : '••'; }
 const pairKey = (a, b) => [String(a || ''), String(b || '')].sort().join('~');
 const friendThread = (a, b) => 'F:' + pairKey(a, b);
+// 👑 الحساب الرسمي الموثّق للمنصة (يظهر مثبّتاً في أعلى الرسائل ويردّ باسم المنصة عبر لوحة المدير)
+const OFFICIAL_PHONE = '__theniet_go__';                                       // المعرّف المحجوز داخلياً (لا يُدخل به أحد)
+const OFFICIAL_NAME = 'Theniet Go 👑';
+const OFFICIAL_ACCOUNT_PHONE = '0774748484';                                   // 📱 رقم دخول الحساب الرسمي (Cloud Account Sync)
+const OFFICIAL_ACCOUNT_PASS = 'hamzahamza123';                                 // 🔑 كلمة سر الحساب الرسمي (تُخزَّن مُجزَّأة SHA-256 فقط)
+const OFFICIAL_ACCOUNT_BIO = 'الحساب الرسمي الموثّق لمنصة Theniet Go — ثنية الحد · خدمة 24/24';
+const OFFICIAL_WELCOME = '👑 مرحباً بك في عائلة Theniet Go — ثنية الحد! يسعدنا انضمامك إلينا. جميع خدمات مدينتك من توصيل، طاكسي، محلات، وحرفيين أصبحت بين يديك 24/24 ساعة. إذا احتجت لأي مساعدة أو استفسار، راسلنا هنا مباشرة في أي وقت!';
+// 👑 الحساب الرسمي يُعرَّف بالمعرّف المحجوز أو برقم الدخول الرسمي (يُعالَج دوماً كمستخدم خاص موثّق)
+const isOfficial = p => { const s = String(p || ''); return s === OFFICIAL_PHONE || s === OFFICIAL_ACCOUNT_PHONE; };
+// 🔁 توحيد هوية الحساب الرسمي: أي دخول بالرقم الرسمي يُعرَّف داخلياً بالمعرّف المحجوز (تبقى كل المحادثات والمكالمات مرتبطة بالحساب الرسمي)
+const officialId = p => (isOfficial(p) ? OFFICIAL_PHONE : p);
+function officialPublic() { return { name: OFFICIAL_NAME, avatar_fid: null, bio: OFFICIAL_ACCOUNT_BIO, masked: 'حساب موثّق 🔒', online: 1, official: 1, verified: 1 }; }
+// 🔐 تجزئة كلمة السر (SHA-256) — لا تُخزَّن كلمة السر كنصّ صريح أبداً
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(str)));
+  return hex(new Uint8Array(buf));
+}
+// 👑 ضمان وجود صفّ الحساب الرسمي (Theniet Go 👑) في قاعدة البيانات وضبط كلمة سرّه مُجزَّأة (SHA-256)
+async function officialEnsure(env) {
+  try {
+    const f = await flags(env);
+    if (!f.userProfiles || !f.userPass || !f.userOfficial) return false;
+    const pass = await sha256Hex(OFFICIAL_ACCOUNT_PASS);
+    const t = now();
+    await env.DB.prepare(
+      `INSERT INTO user_profiles(phone,display_name,avatar_fid,bio,password_hash,is_official,last_seen,created_at,updated_at)
+       VALUES(?,?,NULL,?,?,1,0,?,?)
+       ON CONFLICT(phone) DO UPDATE SET display_name=excluded.display_name, password_hash=excluded.password_hash, is_official=1, updated_at=excluded.updated_at`)
+      .bind(OFFICIAL_ACCOUNT_PHONE, OFFICIAL_NAME, OFFICIAL_ACCOUNT_BIO, pass, t, t).run();
+    return true;
+  } catch { return false; }
+}
+// 👑 رسالة الترحيب التلقائية لكل مستخدم جديد (من الحساب الرسمي + إشعار 🔔)
+async function sendOfficialWelcome(env, phone, name) {
+  const p = normPhone(phone); if (!p) return;
+  const t = now();
+  try {
+    await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,is_read,created_at) VALUES(?,?,?,?,?,0,?)')
+      .bind(friendThread(p, OFFICIAL_PHONE), OFFICIAL_PHONE, OFFICIAL_NAME, p, OFFICIAL_WELCOME, t).run();
+  } catch { }
+  try { await pushCustomer(env, p, 'official_welcome', '👑 مرحباً بك في عائلة Theniet Go', 'يسعدنا انضمامك إلينا! راسلنا في أي وقت لأي مساعدة أو استفسار — خدمة 24/24.', '#messages', OFFICIAL_PHONE); } catch { }
+}
 
 async function userProfileRow(env, phone) {
-  return await safeFirst(env, 'SELECT phone,display_name,avatar_fid,bio,last_seen FROM user_profiles WHERE phone=?', phone);
+  const f = await flags(env);
+  const cols = ['phone', 'display_name', 'avatar_fid', 'bio', 'last_seen'];
+  if (f.userOfficial) cols.push('is_official');
+  if (f.userMeta) cols.push('gender', 'birthdate', 'show_phone', 'show_birthdate');
+  if (f.userGoBal) cols.push('go_balance');
+  return await safeFirst(env, 'SELECT ' + cols.join(',') + ' FROM user_profiles WHERE phone=?', phone);
 }
 async function userDisplayName(env, phone, fallback) {
   const p = await userProfileRow(env, phone);
   return (p && p.display_name) || fallback || null;
 }
-// 👤 الملف العام (بلا رقم هاتف — خصوصية كاملة)
+// ⚧🎂 استخراج حقول الجنس/الميلاد/الخصوصية من جسم الطلب (يعمل بأمان قبل/بعد الترحيل)
+function metaFromBody(b) {
+  const g = String(b.gender || '').trim().toLowerCase();
+  const gender = (g === 'm' || g === 'male' || g === 'ذكر') ? 'm' : ((g === 'f' || g === 'female' || g === 'أنثى') ? 'f' : null);
+  let bd = String(b.birthdate || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(bd)) bd = null;
+  return { gender, birthdate: bd, show_phone: num(b.show_phone) ? 1 : 0, show_birthdate: num(b.show_birthdate) ? 1 : 0 };
+}
+const hasMetaKeys = b => ('gender' in b) || ('birthdate' in b) || ('show_phone' in b) || ('show_birthdate' in b);
+// 🎭 رمز مجهول ثابت لرقم (زبون #XXXX — هوية محمية) بلا كشف أي جزء من الرقم
+function anonLabel(phone) { let h = 0; for (const ch of String(phone || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 'زبون #' + String(h % 9000 + 1000) + ' — هوية محمية 🔒'; }
+// 👤 الملف العام (بلا رقم هاتف — خصوصية كاملة، ما لم يُفعّل صاحبه إظهاره)
 function publicUser(p, t) {
   if (!p) return null;
-  return { name: p.display_name || null, avatar_fid: p.avatar_fid || null, bio: p.bio || null, masked: maskPhone(p.phone), online: (p.last_seen || 0) >= (t - USER_ONLINE_TTL) ? 1 : 0 };
+  const o = { name: p.display_name || null, avatar_fid: p.avatar_fid || null, bio: p.bio || null, masked: maskPhone(p.phone), online: (p.last_seen || 0) >= (t - USER_ONLINE_TTL) ? 1 : 0 };
+  if (p.gender) o.gender = p.gender;
+  if (num(p.show_birthdate) && p.birthdate) o.birthdate = p.birthdate;
+  if (num(p.show_phone) && p.phone) o.phone = p.phone;
+  if (p.is_official) o.verified = 1;
+  return o;
+}
+// 👤 الملف الكامل لصاحب الحساب نفسه (يشمل الجنس والميلاد والخصوصية ورصيد Go)
+function ownProfile(p) {
+  if (!p) return null;
+  return {
+    phone: p.phone, name: p.display_name || null, avatar_fid: p.avatar_fid || null, bio: p.bio || null,
+    gender: p.gender || null, birthdate: p.birthdate || null,
+    show_phone: num(p.show_phone) ? 1 : 0, show_birthdate: num(p.show_birthdate) ? 1 : 0,
+    go_balance: num(p.go_balance), official: p.is_official ? 1 : 0, verified: p.is_official ? 1 : 0, online: 1
+  };
 }
 // 🔗 العلاقة بين طرفين: none | pending_out | pending_in | friends | blocked
 async function friendRel(env, me, other) {
+  if (isOfficial(other) || isOfficial(me)) return 'friends';   // 👑 الحساب الرسمي متاح دائماً بلا طلب إضافة
   const a = await safeFirst(env, 'SELECT status FROM friend_requests WHERE from_phone=? AND to_phone=?', me, other);
   const b = await safeFirst(env, 'SELECT status FROM friend_requests WHERE from_phone=? AND to_phone=?', other, me);
   if ((a && a.status === 'blocked') || (b && b.status === 'blocked')) return 'blocked';
@@ -10394,17 +10598,21 @@ async function friendRel(env, me, other) {
   return 'none';
 }
 async function isBlockedPair(env, a, b) {
+  if (isOfficial(a) || isOfficial(b)) return false;            // 👑 لا يُحظر الحساب الرسمي أبداً
   const r = await safeFirst(env, "SELECT 1 AS x FROM friend_requests WHERE status='blocked' AND ((from_phone=? AND to_phone=?) OR (from_phone=? AND to_phone=?)) LIMIT 1", a, b, b, a);
   return !!r;
 }
 
 // 👤 الملف الشخصي للزبون (قراءة) — يعمل بأمان قبل تشغيل الترحيل
 async function userProfileGet(req, env, url) {
-  const phone = normPhone(url.searchParams.get('phone'));
+  const raw = String(url.searchParams.get('phone') || '');
+  if (isOfficial(raw)) return json({ ok: true, found: true, phone: OFFICIAL_PHONE, profile: { phone: OFFICIAL_PHONE, ...officialPublic() } });
+  const phone = normPhone(raw);
   if (!phone) return json({ ok: true, found: false });
   if (!(await socialReady(env))) return json({ ok: true, found: false, phone });
   const p = await userProfileRow(env, phone);
-  return json({ ok: true, found: !!p, phone, profile: { phone, name: (p && p.display_name) || '', avatar_fid: (p && p.avatar_fid) || null, bio: (p && p.bio) || '', online: (p && (p.last_seen || 0) >= now() - USER_ONLINE_TTL) ? 1 : 0 } });
+  const pub = p ? publicUser(p, now()) : null;
+  return json({ ok: true, found: !!p, phone, profile: { phone, name: (p && p.display_name) || '', avatar_fid: (p && p.avatar_fid) || null, bio: (p && p.bio) || '', online: (p && (p.last_seen || 0) >= now() - USER_ONLINE_TTL) ? 1 : 0, gender: (pub && pub.gender) || null, birthdate: (pub && pub.birthdate) || null } });
 }
 
 // 👤 حفظ الملف الشخصي (اسم ظاهر + نبذة + رفع صورة شخصية Avatar) — الرقم لا يظهر للغرباء
@@ -10429,12 +10637,107 @@ async function userProfileSave(req, env) {
   const t = now();
   const cur = await safeFirst(env, 'SELECT avatar_fid FROM user_profiles WHERE phone=?', phone);
   const keepAvatar = b.remove_avatar === '1' ? null : (avatar || (cur && cur.avatar_fid) || null);
-  await env.DB.prepare(
-    `INSERT INTO user_profiles(phone,display_name,avatar_fid,bio,last_seen,created_at,updated_at) VALUES(?,?,?,?,?,?,?)
-     ON CONFLICT(phone) DO UPDATE SET display_name=COALESCE(excluded.display_name,display_name), avatar_fid=?, bio=COALESCE(excluded.bio,bio), last_seen=?, updated_at=?`)
-    .bind(phone, name, keepAvatar, bio, t, t, t, keepAvatar, t, t).run();
+  const f = await flags(env);
+  const meta = metaFromBody(b);
+  if (f.userMeta && hasMetaKeys(b)) {
+    await env.DB.prepare(
+      `INSERT INTO user_profiles(phone,display_name,avatar_fid,bio,gender,birthdate,show_phone,show_birthdate,last_seen,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(phone) DO UPDATE SET display_name=COALESCE(excluded.display_name,display_name), avatar_fid=?, bio=COALESCE(excluded.bio,bio), gender=COALESCE(excluded.gender,gender), birthdate=COALESCE(excluded.birthdate,birthdate), show_phone=excluded.show_phone, show_birthdate=excluded.show_birthdate, last_seen=?, updated_at=?`)
+      .bind(phone, name, keepAvatar, bio, meta.gender, meta.birthdate, meta.show_phone, meta.show_birthdate, t, t, t, keepAvatar, t, t).run();
+  } else {
+    await env.DB.prepare(
+      `INSERT INTO user_profiles(phone,display_name,avatar_fid,bio,last_seen,created_at,updated_at) VALUES(?,?,?,?,?,?,?)
+       ON CONFLICT(phone) DO UPDATE SET display_name=COALESCE(excluded.display_name,display_name), avatar_fid=?, bio=COALESCE(excluded.bio,bio), last_seen=?, updated_at=?`)
+      .bind(phone, name, keepAvatar, bio, t, t, t, keepAvatar, t, t).run();
+  }
+  if (!cur) { try { await sendOfficialWelcome(env, phone, name); } catch { } }   // 👑 ترحيب تلقائي للمستخدم الجديد
   const p = await userProfileRow(env, phone);
-  return json({ ok: true, profile: { phone, name: (p && p.display_name) || '', avatar_fid: (p && p.avatar_fid) || null, bio: (p && p.bio) || '', online: 1 } });
+  return json({ ok: true, profile: ownProfile(p) || { phone, name: name || '', avatar_fid: keepAvatar, bio, online: 1 } });
+}
+
+// 🆕 إنشاء حساب جديد برقم الهاتف وكلمة السر (Cloud Account Sync) — الصورة + الاسم واللقب + كلمة السر مُجزَّأة SHA-256
+async function userRegister(req, env) {
+  if (!(await limit(env, 'ureg:' + ipOf(req), 20, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await socialReady(env))) throw bad('منظومة الحسابات غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const f = await flags(env);
+  if (!f.userPass) throw bad('ميزة كلمة السر غير مفعّلة بعد — يلزم تحديث قاعدة البيانات (password_hash)', 503);
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, file = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'avatar' || k === 'img' || k === 'image') && v && v.size) file = v;
+    }
+  } else b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم الهاتف غير صالح');
+  if (isOfficial(phone)) throw bad('هذا الحساب الرسمي محميّ — استعمل «🔑 تسجيل الدخول»', 403);
+  await blockGuard(env, phone);
+  const first = String(b.first_name || b.fname || '').trim().slice(0, 40);
+  const last = String(b.last_name || b.lname || '').trim().slice(0, 40);
+  const name = (String(b.name || b.display_name || '').trim() || [first, last].filter(Boolean).join(' ')).slice(0, 60);
+  if (name.length < 2) throw bad('اكتب اسمك ولقبك');
+  const pass = String(b.password || '');
+  if (pass.length < 6) throw bad('كلمة السر يجب أن تكون 6 أحرف على الأقل');
+  const exist = await safeFirst(env, 'SELECT phone,password_hash FROM user_profiles WHERE phone=?', phone);
+  if (exist && exist.password_hash) throw bad('هذا الرقم مُسجَّل مسبقاً — أدخل من «🔑 تسجيل الدخول»', 409);
+  const passHash = await sha256Hex(pass);
+  const avatar = file ? await uploadToTg(env, file, 'avatar.jpg') : null;
+  const meta = metaFromBody(b);
+  const withMeta = f.userMeta;
+  const withPlain = f.userPlainPass;                 // 🔐 نسخة نصية للمدير العام (استرجاع الحساب)
+  const plain = String(pass).slice(0, 120);
+  const t = now();
+  if (exist) {
+    let sql = 'UPDATE user_profiles SET display_name=?, avatar_fid=COALESCE(?,avatar_fid), password_hash=?' + (withPlain ? ', plain_password=?' : '') + ', is_official=0, last_seen=?, updated_at=?';
+    const binds = withPlain ? [name, avatar, passHash, plain, t, t] : [name, avatar, passHash, t, t];
+    if (withMeta) { sql += ', gender=COALESCE(?,gender), birthdate=COALESCE(?,birthdate), show_phone=?, show_birthdate=?'; binds.push(meta.gender, meta.birthdate, meta.show_phone, meta.show_birthdate); }
+    sql += ' WHERE phone=?'; binds.push(phone);
+    await env.DB.prepare(sql).bind(...binds).run();
+  } else {
+    const cols = ['phone', 'display_name', 'avatar_fid', 'bio', 'password_hash', 'is_official', 'last_seen', 'created_at', 'updated_at'];
+    const vals = ['?', '?', '?', 'NULL', '?', '0', '?', '?', '?'];
+    const binds = [phone, name, avatar, passHash, t, t, t];
+    if (withPlain) { cols.splice(5, 0, 'plain_password'); vals.splice(5, 0, '?'); binds.splice(4, 0, plain); }
+    if (withMeta) { cols.push('gender', 'birthdate', 'show_phone', 'show_birthdate'); vals.push('?', '?', '?', '?'); binds.push(meta.gender, meta.birthdate, meta.show_phone, meta.show_birthdate); }
+    await env.DB.prepare('INSERT INTO user_profiles(' + cols.join(',') + ') VALUES(' + vals.join(',') + ')').bind(...binds).run();
+  }
+  try { await sendOfficialWelcome(env, phone, name); } catch { }   // 👑 ترحيب تلقائي للمستخدم الجديد
+  try { if (await jewelsReady(env)) await jewelEnsure(env, phone); } catch { }   // 💎 رصيد ترحيبي 10,000 مجوهرة للحساب الجديد
+  const p = await userProfileRow(env, phone);
+  return json({ ok: true, phone, profile: ownProfile(p) || { phone, name, avatar_fid: avatar, online: 1, official: 0 } }, 201);
+}
+
+// 🔑 تسجيل الدخول لحسابي برقم الهاتف وكلمة السر — يسترجع فوراً الصورة والمتابَعات والأصدقاء وسجل المحادثات من D1 (حتى من هاتف جديد)
+async function userLogin(req, env) {
+  if (!(await limit(env, 'ulog:' + ipOf(req), 40, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await socialReady(env))) throw bad('منظومة الحسابات غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const f = await flags(env);
+  if (!f.userPass) throw bad('ميزة كلمة السر غير مفعّلة بعد — يلزم تحديث قاعدة البيانات (password_hash)', 503);
+  const b = await req.json().catch(() => ({}));
+  const raw = String(b.phone || '');
+  const phone = normPhone(raw) || (isOfficial(raw) ? OFFICIAL_ACCOUNT_PHONE : null);
+  if (!phone) throw bad('رقم الهاتف غير صالح');
+  const pass = String(b.password || '');
+  if (!pass) throw bad('اكتب كلمة السر');
+  if (isOfficial(phone)) { await officialEnsure(env); }   // 👑 تثبيت الحساب الرسمي (Theniet Go 👑) قبل الدخول
+  const passHash = await sha256Hex(pass);
+  const cols = ['phone', 'display_name', 'avatar_fid', 'bio', 'password_hash', 'is_official'];
+  if (f.userMeta) cols.push('gender', 'birthdate', 'show_phone', 'show_birthdate');
+  if (f.userGoBal) cols.push('go_balance');
+  if (f.userBlocked) cols.push('is_blocked', 'blocked_reason');
+  const row = await safeFirst(env, 'SELECT ' + cols.join(',') + ' FROM user_profiles WHERE phone=?', phone);
+  if (!row) throw bad('لا يوجد حساب بهذا الرقم — أنشئ حساباً جديداً', 404);
+  if (!row.password_hash) throw bad('هذا الحساب لم تُفعَّل فيه كلمة السر بعد — أنشئ حساباً جديداً بنفس الرقم', 409);
+  if (String(row.password_hash) !== passHash) throw bad('كلمة السر غير صحيحة', 401);
+  if (f.userBlocked && row.is_blocked) throw bad('⛔ هذا الحساب محظور من المنصة' + (row.blocked_reason ? ' — ' + row.blocked_reason : '') + ' · تواصل مع إدارة Theniet Go', 403);
+  const t = now();
+  try { await env.DB.prepare('UPDATE user_profiles SET last_seen=?, updated_at=? WHERE phone=?').bind(t, t, phone).run(); } catch { }
+  const off = isOfficial(phone) || !!row.is_official;
+  const prof = ownProfile(row) || {};
+  prof.phone = phone; prof.official = off ? 1 : 0; prof.verified = off ? 1 : 0; prof.online = 1;
+  return json({ ok: true, phone, official: off ? 1 : 0, verified: off ? 1 : 0, profile: prof });
 }
 
 // 🟢 نبضة الحضور (POST /api/users/ping كل 30 ثانية) — تحدّث last_seen للأصدقاء المقبولين
@@ -10456,7 +10759,7 @@ async function userPing(req, env) {
 
 // 🔍 البحث عن زبون بالاسم (أو بالرقم الكامل) — بلا كشف أرقام الغرباء
 async function usersSearch(req, env, url) {
-  const me = normPhone(url.searchParams.get('me'));
+  const me = officialId(normPhone(url.searchParams.get('me')));
   const q = String(url.searchParams.get('q') || '').trim().slice(0, 60);
   if (q.length < 2 || !(await socialReady(env))) return json({ ok: true, users: [] });
   const t = now();
@@ -10496,9 +10799,21 @@ async function friendsList(req, env, url) {
   }
   // المحظورون بلا ملف شخصي
   for (const bk of blocked) { const p = await userProfileRow(env, bk.phone); Object.assign(bk, publicUser(p, t)); }
+  // 🎮 حالة اللعب الحيّة: مَن مِن أصدقائي يلعب الآن داخل Theniet Games (لإظهار شارة 🎮 يلعب الآن + 👁️ شاهد اللعب)
+  if (friends.length && (await flags(env)).gameRooms) {
+    try {
+      const live = await safeAll(env, 'SELECT p.phone AS phone, r.game AS game, r.room_no AS room_no FROM game_room_players p JOIN game_rooms r ON r.id=p.room_id WHERE p.last_seen>=? AND p.phone NOT LIKE ?', t - GAME_ROOM_TTL, GAME_BOT_PREFIX + '%');
+      const PLAY = {};
+      for (const x of live) { const k = x.phone; if (!PLAY[k] || num(x.room_no) > num(PLAY[k].room_no)) PLAY[k] = { game: x.game, room_no: num(x.room_no) }; }
+      for (const fr of friends) { const pl = PLAY[fr.phone]; if (pl) { fr.playing = pl.game; fr.room_no = pl.room_no; } }
+    } catch { }
+  }
   friends.sort((a, b) => (b.online - a.online) || String(a.name || '').localeCompare(String(b.name || '')));
-  const unreadTotal = friends.reduce((n, f) => n + (f.unread || 0), 0);
-  return json({ ok: true, friends, incoming, outgoing, blocked, online: friends.filter(f => f.online).length, unread: unreadTotal });
+  // 👑 الحساب الرسمي مثبّت دائماً في الأعلى (متاح بلا طلب إضافة)
+  const offUn = await safeFirst(env, 'SELECT COUNT(*) AS n FROM friend_messages WHERE thread=? AND from_phone=? AND is_read=0', friendThread(phone, OFFICIAL_PHONE), OFFICIAL_PHONE);
+  const official = { ...officialPublic(), phone: OFFICIAL_PHONE, unread: offUn ? (offUn.n || 0) : 0, pinned: 1 };
+  const unreadTotal = friends.reduce((n, f) => n + (f.unread || 0), 0) + (official.unread || 0);
+  return json({ ok: true, official, friends, incoming, outgoing, blocked, online: friends.filter(f => f.online).length, unread: unreadTotal });
 }
 
 // ➕ إرسال طلب إضافة صديق (مع إشعار 🔔 للطرف الآخر)
@@ -10583,7 +10898,8 @@ async function friendChatSend(req, env) {
   if (!(await limit(env, 'fch:' + ipOf(req), 60, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   if (!(await socialReady(env))) throw bad('المحادثة الخاصة غير مفعّلة بعد', 503);
   const b = await req.json().catch(() => ({}));
-  const from = normPhone(b.from_phone), to = normPhone(b.to_phone);
+  const from = officialId(normPhone(b.from_phone));
+  const to = isOfficial(b.to_phone) ? OFFICIAL_PHONE : normPhone(b.to_phone);   // 👑 الحساب الرسمي مقبول كطرف
   const body = String(b.text || '').trim().slice(0, 1000);
   if (!from || !to) throw bad('رقم غير صالح');
   if (!body) throw bad('اكتب رسالتك');
@@ -10592,7 +10908,7 @@ async function friendChatSend(req, env) {
   const rel = await friendRel(env, from, to);
   if (rel !== 'friends') throw bad('المحادثة متاحة بين الأصدقاء المقبولين فقط', 403);
   const thread = friendThread(from, to);
-  const fromName = String(b.from_name || '').trim().slice(0, 60) || await userDisplayName(env, from, maskPhone(from));
+  const fromName = isOfficial(from) ? OFFICIAL_NAME : (String(b.from_name || '').trim().slice(0, 60) || await userDisplayName(env, from, maskPhone(from)));
   const r = await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,is_read,created_at) VALUES(?,?,?,?,?,0,?)')
     .bind(thread, from, fromName, to, body, now()).run();
   try { await pushCustomer(env, to, 'friend_msg', '💬 رسالة جديدة من صديق', `${fromName || 'صديق'}: ${body.slice(0, 80)}`, '#friends', thread); } catch { }
@@ -10601,14 +10917,14 @@ async function friendChatSend(req, env) {
 
 // 📜 رسائل خيط محادثة صديقين (تُعرض لطرفي المحادثة فقط) + تعليم مقروء + حالة الطرف الآخر
 async function friendChatMessages(req, env, url) {
-  const phone = normPhone(url.searchParams.get('phone'));
-  const other = normPhone(url.searchParams.get('with') || url.searchParams.get('other'));
+  const phone = officialId(normPhone(url.searchParams.get('phone')));
+  const rawOther = url.searchParams.get('with') || url.searchParams.get('other');
+  const other = isOfficial(rawOther) ? OFFICIAL_PHONE : normPhone(rawOther);   // 👑 الحساب الرسمي مقبول كطرف
   if (!phone || !other) throw bad('معطيات ناقصة');
   if (!(await socialReady(env))) return json({ ok: true, messages: [] });
   const t = now();
   const rel = await friendRel(env, phone, other);
-  const prof = await userProfileRow(env, other);
-  const head = { other: publicUser(prof, t), rel };
+  const head = { other: isOfficial(other) ? officialPublic() : publicUser(await userProfileRow(env, other), t), rel };
   if (rel !== 'friends') return json({ ok: true, ...head, messages: [] });
   const thread = friendThread(phone, other);
   const rows = await safeAll(env, 'SELECT id,from_phone,from_name,body,is_read,created_at FROM friend_messages WHERE thread=? ORDER BY id ASC LIMIT 300', thread);
@@ -10620,7 +10936,16 @@ async function friendChatMessages(req, env, url) {
 async function userReportCreate(req, env) {
   if (!(await limit(env, 'rep:' + ipOf(req), 15, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   if (!(await socialReady(env))) throw bad('منظومة البلاغات غير مفعّلة بعد', 503);
-  const b = await req.json().catch(() => ({}));
+  const f = await flags(env);
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, shot = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'screenshot' || k === 'shot' || k === 'evidence' || k === 'img' || k === 'image') && v && v.size) shot = v;
+    }
+  } else b = await req.json().catch(() => ({}));
   const reporter = normPhone(b.reporter_phone);
   const reported = normPhone(b.reported_phone);
   const reason = String(b.reason || '').trim().slice(0, 300);
@@ -10629,12 +10954,22 @@ async function userReportCreate(req, env) {
   if (reason.length < 3) throw bad('اكتب سبب الشكوى (3 أحرف على الأقل)');
   const reporterName = String(b.reporter_name || '').trim().slice(0, 60) || (reporter ? await userDisplayName(env, reporter, null) : null);
   const reportedName = String(b.reported_name || '').trim().slice(0, 60) || await userDisplayName(env, reported, null);
+  // 📸 رفع لقطة الشاشة (الدليل) إلى تيليغرام قبل حفظ البلاغ لربطها برقمه
+  let screenshotFid = null;
+  if (shot && shot.size) {
+    if (shot.size > MAX_PHOTO) throw bad('حجم لقطة الشاشة كبير جداً (الحد 6 ميغا)');
+    try { screenshotFid = await uploadToTg(env, shot, 'report.jpg'); } catch (e) { console.log('report shot', e.message); }
+  }
   const r = await env.DB.prepare('INSERT INTO user_reports(reporter_phone,reporter_name,reported_phone,reported_name,reason,context,status,created_at) VALUES(?,?,?,?,?,?,\'pending\',?)')
     .bind(reporter || null, reporterName || null, reported, reportedName || null, reason, context, now()).run();
+  const reportId = r.meta.last_row_id;
+  if (screenshotFid && f.reportEvidence) {
+    try { await env.DB.prepare('INSERT INTO report_evidence(report_id,screenshot_fid,created_at) VALUES(?,?,?) ON CONFLICT(report_id) DO UPDATE SET screenshot_fid=excluded.screenshot_fid').bind(reportId, screenshotFid, now()).run(); } catch (e) { console.log('report evidence', e.message); }
+  }
   try {
-    await botSend(env, 'admin', `🛡️ <b>شكوى/بلاغ مستخدم جديد (#${r.meta.last_row_id})</b>\n👤 المُشتكي: ${esc(reporterName || 'زائر')} — ${reporter ? intl(reporter) : '—'}\n🎯 المُشتكى منه: ${esc(reportedName || 'مستخدم')} — ${intl(reported)}\n📝 السبب: ${esc(reason)}${context ? '\n📎 السياق: ' + esc(context) : ''}`);
+    await botSend(env, 'admin', `🛡️ <b>شكوى/بلاغ مستخدم جديد (#${reportId})</b>\n👤 المُشتكي: ${esc(reporterName || 'زائر')} — ${reporter ? intl(reporter) : '—'}\n🎯 المُشتكى منه: ${esc(reportedName || 'مستخدم')} — ${intl(reported)}\n📝 السبب: ${esc(reason)}${context ? '\n📎 السياق: ' + esc(context) : ''}${screenshotFid ? '\n📸 مرفق: لقطة شاشة كدليل' : ''}`);
   } catch { }
-  return json({ ok: true, id: r.meta.last_row_id }, 201);
+  return json({ ok: true, id: reportId, screenshot: !!screenshotFid }, 201);
 }
 
 // 🖼️ خدمة الصورة الشخصية (Avatar) من مخزن تيليغرام
@@ -10648,12 +10983,1059 @@ async function userAvatar(req, env, url) {
   return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(f.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=86400', ...CORS } });
 }
 
+// 💬 سجل المحادثات منذ أول يوم فتح فيه المستخدم حسابه (الأحدث أولاً) — يشمل الحساب الرسمي مثبّتاً
+async function messagesThreads(req, env, url) {
+  const rawPhone = url.searchParams.get('phone');
+  const asOfficial = isOfficial(rawPhone);                     // 👑 هل يطلبها الحساب الرسمي نفسه؟
+  const phone = officialId(normPhone(rawPhone));
+  if (!phone || !(await socialReady(env))) return json({ ok: true, threads: [] });
+  const t = now();
+  const rows = await safeAll(env,
+    'SELECT thread, MAX(id) AS last_id FROM friend_messages WHERE from_phone=? OR to_phone=? GROUP BY thread ORDER BY last_id DESC LIMIT 100', phone, phone);
+  const threads = [];
+  for (const r of rows) {
+    const last = await safeFirst(env, 'SELECT from_phone,body,created_at FROM friend_messages WHERE id=?', r.last_id);
+    if (!last) continue;
+    const parts = String(r.thread).replace(/^F:/, '').split('~');
+    const other = parts.find(x => x && x !== phone) || null;
+    const otherInfo = isOfficial(other) ? officialPublic() : publicUser(await userProfileRow(env, other), t);
+    const un = await safeFirst(env, 'SELECT COUNT(*) AS n FROM friend_messages WHERE thread=? AND from_phone<>? AND is_read=0', r.thread, phone);
+    threads.push({ thread: r.thread, other, other_info: otherInfo, last_body: last.body, last_at: last.created_at, last_mine: last.from_phone === phone, unread: un ? (un.n || 0) : 0 });
+  }
+  // 👑 الحساب الرسمي مثبّت في الأعلى للزبائن · أما الحساب الرسمي نفسه فيرى كل محادثات الزبائن أعلاه (بلا تكرار نفسه)
+  if (!asOfficial) {
+    const oIdx = threads.findIndex(x => x.other === OFFICIAL_PHONE);
+    let off;
+    if (oIdx >= 0) off = threads.splice(oIdx, 1)[0];
+    else off = { thread: friendThread(phone, OFFICIAL_PHONE), other: OFFICIAL_PHONE, other_info: officialPublic(), last_body: OFFICIAL_WELCOME, last_at: 0, last_mine: false, unread: 0 };
+    off.pinned = 1;
+    threads.unshift(off);
+  }
+  return json({ ok: true, threads });
+}
+
+// 👥 فضاء «زبائن ثنية الحد»: تصفّح كل حسابات المنصة (بالصور والأسماء — بلا كشف الأرقام)
+async function usersDiscover(req, env, url) {
+  const me = officialId(normPhone(url.searchParams.get('me')));
+  if (!(await socialReady(env))) return json({ ok: true, users: [] });
+  const t = now();
+  const rows = await safeAll(env, 'SELECT phone,display_name,avatar_fid,bio,last_seen FROM user_profiles WHERE display_name IS NOT NULL ORDER BY last_seen DESC LIMIT 60');
+  const users = [];
+  for (const r of rows) {
+    if (r.phone === me) continue;
+    const rel = me ? await friendRel(env, me, r.phone) : 'none';
+    users.push({ ...publicUser(r, t), rel });
+  }
+  return json({ ok: true, users });
+}
+
+// 📞 المكالمات الصوتية المجانية (WebRTC) — تبادل إشارات خفيف عبر D1 (بدون كشف أرقام الهواتف)
+async function callReady(env) { const f = await flags(env); return !!(f.calls && f.callSignals); }
+
+// 📞 حلّل معرّف المكالمة الرمزي (alias) إلى الطرف المقابل مع التحقق من التصريح — دون كشف أي رقم للزبون
+//    ord:<CODE>:driver = سائق الطلبية المُسنَدة · art:<REF> = حرفيّ بعد إرسال الطلب
+//    vob:<REF> = صاحب سيارة أجرة عبر الولايات بعد الحجز · sel:<CODE> = بائع/محل يتابعه الزبون
+async function resolveCallAlias(env, from, alias) {
+  const a = String(alias || '').trim();
+  let m;
+  if ((m = a.match(/^ord:([A-Za-z0-9\-]+):driver$/))) {
+    const o = await safeFirst(env, 'SELECT customer_phone,assigned_driver_id,status FROM orders WHERE code=?', m[1]);
+    if (!o || !o.assigned_driver_id || ['delivered', 'cancelled'].includes(o.status)) return null;
+    if (normPhone(o.customer_phone) !== from) return null;
+    const drv = await safeFirst(env, 'SELECT phone,name FROM drivers WHERE id=?', o.assigned_driver_id);
+    const dp = drv && normPhone(drv.phone);
+    return dp ? { phone: dp, context: 'order', ref: m[1] } : null;
+  }
+  if ((m = a.match(/^art:([A-Za-z0-9\-]+)$/))) {
+    const req = await safeFirst(env, 'SELECT 1 AS x FROM artisan_requests WHERE artisan_ref=? AND phone=? LIMIT 1', m[1], from);
+    if (!req) return null;
+    const art = await artisanResolve(env, m[1]);
+    const ap = art && art.phone ? normPhone(art.phone) : null;
+    return (art && art.approved && art.active && !art.blocked && ap) ? { phone: ap, context: 'artisan', ref: m[1] } : null;
+  }
+  if ((m = a.match(/^vob:([A-Za-z0-9\-]+)$/))) {
+    const bk = await safeFirst(env, 'SELECT customer_phone,offer_id,assigned_offer_id,status FROM vtc_offer_bookings WHERE ref=?', m[1]);
+    if (!bk || normPhone(bk.customer_phone) !== from || bk.status === 'cancelled') return null;
+    const oid = bk.assigned_offer_id || bk.offer_id;
+    if (!oid) return null;
+    const off = await safeFirst(env, 'SELECT owner_phone FROM vtc_offers WHERE id=?', oid);
+    const op = off && normPhone(off.owner_phone);
+    return op ? { phone: op, context: 'vtc', ref: m[1] } : null;
+  }
+  if ((m = a.match(/^sel:(.+)$/))) {
+    const s = await sellerResolve(env, m[1]);
+    if (!s || !s.active || s.frozen || !s.phone) return null;
+    const sp = normPhone(s.phone);
+    if (!sp) return null;
+    const f = await safeFirst(env, 'SELECT 1 AS x FROM shop_follows WHERE seller_code=? AND follower_phone=? LIMIT 1', s.code, from);
+    if (f) return { phone: sp, context: 'follow', ref: s.code };
+    // 📞 يسمح بالاتصال أيضاً إن كانت هناك محادثة تواصل قائمة بين الزبون وهذا البائع/صاحب الإعلان
+    const c = await safeFirst(env, 'SELECT 1 AS x FROM contact_messages WHERE seller_code=? AND buyer_phone=? LIMIT 1', s.code, from);
+    return c ? { phone: sp, context: 'contact', ref: s.code } : null;
+  }
+  // 📞 ردّ البائع على زبون عبر الاسم المجهول/الرقم: ctc:<CODE>:<BUYER>
+  if ((m = a.match(/^ctc:([A-Za-z0-9\-]+):(\d{9,10})$/))) {
+    const s = await sellerResolve(env, m[1]);
+    const bp = normPhone(m[2]);
+    if (!s || !s.active || s.frozen || !s.phone || !bp) return null;
+    if (normPhone(s.phone) !== from) return null;
+    const c = await safeFirst(env, 'SELECT 1 AS x FROM contact_messages WHERE seller_code=? AND buyer_phone=? LIMIT 1', s.code, bp);
+    return c ? { phone: bp, context: 'contact', ref: s.code } : null;
+  }
+  return null;
+}
+
+async function callsStart(req, env) {
+  if (!(await limit(env, 'call:' + ipOf(req), 40, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await callReady(env))) throw bad('خدمة المكالمات غير مفعّلة بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const from = officialId(normPhone(b.from_phone));
+  if (!from) throw bad('طرفا المكالمة غير صالحين');
+  await blockGuard(env, from);
+  let context = String(b.context || 'friend').slice(0, 20);
+  let refId = b.ref_id != null ? String(b.ref_id).slice(0, 60) : null;
+  let to;
+  const alias = String(b.to_alias || '').trim();
+  if (alias) {
+    // 📞 مكالمة سياقية عبر معرّف رمزي (سائق الطلبية / حرفيّ / حجز الولايات / بائع متابَع)
+    const r = await resolveCallAlias(env, from, alias);
+    if (!r) throw bad('تعذّر الاتصال — غير مصرّح', 403);
+    to = r.phone; context = r.context || context; refId = r.ref || refId;
+  } else {
+    to = isOfficial(b.to_phone) ? OFFICIAL_PHONE : normPhone(b.to_phone);
+  }
+  if (!to || from === to) throw bad('طرفا المكالمة غير صالحين');
+  if (await isBlockedPair(env, from, to)) throw bad('تعذّر الاتصال', 403);
+  if (!alias && !isOfficial(to)) {
+    const rel = await friendRel(env, from, to);
+    if (rel !== 'friends') throw bad('المكالمة متاحة بين الأصدقاء المقبولين فقط', 403);
+  }
+  const t = now();
+  const id = 'C' + t.toString(36) + Math.random().toString(36).slice(2, 8);
+  const fromName = isOfficial(from) ? OFFICIAL_NAME : (String(b.from_name || '').trim().slice(0, 60) || await userDisplayName(env, from, maskPhone(from)));
+  await env.DB.prepare('INSERT INTO calls(id,caller_phone,caller_name,callee_phone,kind,context,ref_id,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .bind(id, from, fromName, to, 'voice', context, refId, 'ringing', t, t).run();
+  if (!isOfficial(to)) { try { await pushCustomer(env, to, 'call', '📞 مكالمة صوتية واردة', `${fromName || 'مستخدم'} يتصل بك — افتح التطبيق للرد`, '#messages', id); } catch { } }
+  return json({ ok: true, call_id: id, from, to }, 201);
+}
+
+// 📡 استقبال: المكالمات الرنّانة الواردة + الإشارات الجديدة الموجّهة لي
+async function callsPoll(req, env, url) {
+  const phone = officialId(normPhone(url.searchParams.get('phone')));
+  const since = Math.max(0, num(url.searchParams.get('since'), 0));
+  if (!phone || !(await callReady(env))) return json({ ok: true, incoming: [], signals: [], cursor: since });
+  const t = now();
+  const rawIn = await safeAll(env, "SELECT id,caller_phone,caller_name,context,ref_id,created_at,status FROM calls WHERE callee_phone=? AND status='ringing' AND created_at>=? ORDER BY id DESC LIMIT 5", phone, t - 45);
+  const signals = await safeAll(env, 'SELECT id,call_id,from_phone,type,payload FROM call_signals WHERE to_phone=? AND id>? ORDER BY id ASC LIMIT 60', phone, since);
+  const cursor = signals.length ? signals[signals.length - 1].id : since;
+  return json({ ok: true, incoming: rawIn.filter(c => c.status === 'ringing'), signals, cursor, ts: t });
+}
+
+// 📡 إرسال إشارة اتصال (offer/answer/ice/end/reject/busy) للطرف الآخر
+async function callsSignal(req, env) {
+  if (!(await callReady(env))) throw bad('خدمة المكالمات غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const id = String(b.call_id || '').slice(0, 40);
+  const from = officialId(normPhone(b.from_phone));
+  const type = String(b.type || '').slice(0, 12);
+  if (!id || !from || !['offer', 'answer', 'ice', 'end', 'reject', 'busy'].includes(type)) throw bad('إشارة غير صالحة');
+  const call = await safeFirst(env, 'SELECT * FROM calls WHERE id=?', id);
+  if (!call) throw bad('المكالمة غير موجودة', 404);
+  const t = now();
+  const to = (call.caller_phone === from) ? call.callee_phone : call.caller_phone;
+  if (type === 'answer') await env.DB.prepare("UPDATE calls SET status='accepted', updated_at=? WHERE id=?").bind(t, id).run();
+  else if (type === 'reject') await env.DB.prepare("UPDATE calls SET status='rejected', updated_at=? WHERE id=?").bind(t, id).run();
+  else if (type === 'busy') await env.DB.prepare("UPDATE calls SET status='busy', updated_at=? WHERE id=?").bind(t, id).run();
+  else if (type === 'end') await env.DB.prepare('UPDATE calls SET status=?, updated_at=? WHERE id=?').bind(call.status === 'ringing' ? 'missed' : 'ended', t, id).run();
+  await env.DB.prepare('INSERT INTO call_signals(call_id,from_phone,to_phone,type,payload,created_at) VALUES(?,?,?,?,?,?)')
+    .bind(id, from, to, type, b.payload != null ? String(b.payload).slice(0, 9000) : null, t).run();
+  return json({ ok: true, to });
+}
+
+// 📴 إنهاء المكالمة من أي طرف
+async function callsEnd(req, env) {
+  if (!(await callReady(env))) return json({ ok: true });
+  const b = await req.json().catch(() => ({}));
+  const id = String(b.call_id || '').slice(0, 40);
+  const phone = officialId(normPhone(b.phone));
+  if (!id) return json({ ok: true });
+  const call = await safeFirst(env, 'SELECT * FROM calls WHERE id=?', id);
+  if (!call) return json({ ok: true });
+  const t = now();
+  const other = (call.caller_phone === phone) ? call.callee_phone : call.caller_phone;
+  await env.DB.prepare('UPDATE calls SET status=CASE WHEN status=? THEN ? WHEN status=? THEN ? ELSE status END, updated_at=? WHERE id=?')
+    .bind('ringing', 'missed', 'accepted', 'ended', t, id).run();
+  try { await env.DB.prepare('INSERT INTO call_signals(call_id,from_phone,to_phone,type,payload,created_at) VALUES(?,?,?,?,?,?)').bind(id, phone || call.caller_phone, other, 'end', null, t).run(); } catch { }
+  return json({ ok: true });
+}
+
+// =====================================================================
+//  💰 محفظة «رصيد Go» + 💸 التحويل إلى الأصدقاء + 🧱 جدار المنشورات
+//  + 💬 محادثة الزبون مع البائع/صاحب الإعلان + 👑 إدارة المستخدمين
+// =====================================================================
+async function uploadVoiceToTg(env, blob, name = 'voice.ogg') {
+  if (!env.TELEGRAM_CHAT_ID) return null;
+  const fd = new FormData();
+  fd.append('chat_id', env.TELEGRAM_CHAT_ID);
+  fd.append('disable_notification', 'true');
+  fd.append('voice', blob, name);
+  try { const m = await tg(env, 'sendVoice', fd); return m && m.voice ? m.voice.file_id : null; } catch { return null; }
+}
+async function uploadFileToTg(env, blob, name = 'file.bin') {
+  if (!env.TELEGRAM_CHAT_ID) return null;
+  const fd = new FormData();
+  fd.append('chat_id', env.TELEGRAM_CHAT_ID);
+  fd.append('disable_notification', 'true');
+  fd.append('document', blob, name);
+  try { const m = await tg(env, 'sendDocument', fd); return m && m.document ? m.document.file_id : null; } catch { return null; }
+}
+// 🔔 إشعار صاحب المحل/الإعلان داخل بوابة الشريك
+async function notifySeller(env, code, kind, title, body, refId) {
+  const f = await flags(env);
+  if (!f.partnerNotif) return;
+  try { await env.DB.prepare('INSERT INTO partner_notifications(seller_code,kind,title,body,ref_id,is_read,created_at) VALUES(?,?,?,?,?,0,?)').bind(code, kind, title, body, refId != null ? String(refId) : null, now()).run(); } catch { }
+}
+
+// 💰 قراءة رصيد Go للحساب
+async function userBalance(req, env, url) {
+  const phone = officialId(normPhone(url.searchParams.get('phone')));
+  if (!phone) throw bad('رقم غير صالح');
+  const f = await flags(env);
+  if (!f.userGoBal) return json({ ok: true, balance: 0, enabled: 0 });
+  const row = await safeFirst(env, 'SELECT go_balance FROM user_profiles WHERE phone=?', phone);
+  return json({ ok: true, balance: row ? num(row.go_balance) : 0, enabled: 1 });
+}
+
+// 🔎 إيجاد صديق مقبول باسمه (لدعم «اكتب اسم الصديق» في التحويل)
+async function findFriendByQuery(env, me, q) {
+  const reqs = await safeAll(env, "SELECT from_phone,to_phone FROM friend_requests WHERE status='accepted' AND (from_phone=? OR to_phone=?) LIMIT 500", me, me);
+  let found = null;
+  for (const r of reqs) {
+    const other = r.from_phone === me ? r.to_phone : r.from_phone;
+    if (other === me) continue;
+    const p = await userProfileRow(env, other);
+    const nm = p && p.display_name;
+    if (nm && nm.indexOf(q) >= 0) { if (found) return { ambiguous: true }; found = other; }
+  }
+  return found ? { phone: found } : null;
+}
+
+// 💸 تحويل رصيد Go إلى صديق (خصم من المُرسل + إضافة للمستلم + إشعار ورسالة فوراً)
+async function userTransferBalance(req, env) {
+  if (!(await limit(env, 'utrf:' + ipOf(req), 30, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.userGoBal || !f.goTransfers) throw bad('تحويل رصيد Go غير مفعّل بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  if (!(await socialReady(env))) throw bad('منظومة الحسابات غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const from = officialId(normPhone(b.from_phone));
+  if (!from) throw bad('رقم المُرسل غير صالح');
+  await blockGuard(env, from);
+  const amt = Math.floor(num(b.amount));
+  if (!(amt > 0) || amt > 1000000) throw bad('المبلغ غير صالح');
+  let to = normPhone(b.to_phone);
+  if (!to) {
+    const q = String(b.to_name || b.to_query || '').trim().slice(0, 60);
+    if (q.length >= 2) {
+      const hit = await findFriendByQuery(env, from, q);
+      if (hit && hit.ambiguous) throw bad('هناك أكثر من صديق بهذا الاسم — اختر من القائمة');
+      if (hit && hit.phone) to = hit.phone;
+    }
+  }
+  if (!to) throw bad('اختر صديقاً من قائمة أصدقائك');
+  if (to === from) throw bad('لا يمكنك التحويل إلى نفسك');
+  if (!(await friendRel(env, from, to) === 'friends')) throw bad('يمكنك التحويل إلى أصدقائك المقبولين فقط', 403);
+  const fromRow = await safeFirst(env, 'SELECT display_name,go_balance FROM user_profiles WHERE phone=?', from);
+  const bal = fromRow ? num(fromRow.go_balance) : 0;
+  if (bal < amt) throw bad('رصيدك غير كافٍ لإتمام التحويل', 400);
+  const t = now();
+  await env.DB.prepare('INSERT INTO user_profiles(phone,display_name,last_seen,created_at,updated_at,go_balance) VALUES(?,?,?,?,?,0) ON CONFLICT(phone) DO NOTHING').bind(to, null, t, t, t).run();
+  await env.DB.batch([
+    env.DB.prepare('UPDATE user_profiles SET go_balance=go_balance-?, updated_at=? WHERE phone=?').bind(amt, t, from),
+    env.DB.prepare('UPDATE user_profiles SET go_balance=go_balance+?, updated_at=? WHERE phone=?').bind(amt, t, to),
+    env.DB.prepare('INSERT INTO go_transfers(from_phone,to_phone,amount_dzd,note,created_at) VALUES(?,?,?,?,?)').bind(from, to, amt, String(b.note || '').trim().slice(0, 120) || null, t)
+  ]);
+  const fromName = isOfficial(from) ? OFFICIAL_NAME : ((fromRow && fromRow.display_name) || maskPhone(from));
+  const msg = `💸 وصلك تحويل رصيد Go بقيمة ${amt} دج من صديقك ${fromName}!`;
+  try { await pushCustomer(env, to, 'go_transfer', '💸 وصلك تحويل رصيد Go', msg, '#messages', from); } catch { }
+  try { await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,is_read,created_at) VALUES(?,?,?,?,?,0,?)').bind(friendThread(from, to), from, fromName, to, msg, t).run(); } catch { }
+  const after = await safeFirst(env, 'SELECT go_balance FROM user_profiles WHERE phone=?', from);
+  return json({ ok: true, amount: amt, to, to_masked: maskPhone(to), balance: after ? num(after.go_balance) : (bal - amt) }, 201);
+}
+
+// 🧱 عرض منشور واحد (التفاعلات + عدّاد التعليقات + صلاحية التعليق + إمكانية الحذف)
+async function postView(env, p, me, t) {
+  const f = await flags(env);
+  const counts = { love: 0, like: 0, haha: 0, sad: 0 };
+  let my = null, comments = 0;
+  if (f.postReact) {
+    const rs = await safeAll(env, 'SELECT kind, COUNT(*) AS n FROM post_reactions WHERE post_id=? GROUP BY kind', p.id);
+    for (const r of rs) if (r.kind in counts) counts[r.kind] = r.n || 0;
+    if (me) { const m = await safeFirst(env, 'SELECT kind FROM post_reactions WHERE post_id=? AND phone=?', p.id, me); my = m ? m.kind : null; }
+  }
+  if (f.postComments) { const c = await safeFirst(env, 'SELECT COUNT(*) AS n FROM post_comments WHERE post_id=?', p.id); comments = c ? (c.n || 0) : 0; }
+  const prof = await userProfileRow(env, p.phone);
+  return {
+    id: p.id, phone_masked: maskPhone(p.phone), mine: me ? (p.phone === me ? 1 : 0) : 0,
+    author_name: p.author_name || (prof && prof.display_name) || maskPhone(p.phone),
+    author_avatar: p.author_avatar || (prof && prof.avatar_fid) || null,
+    body: p.body || '', photo: p.photo_fid || null,
+    comment_policy: p.comment_policy || 'all',
+    shared_from_id: p.shared_from_id || null, shared_from_name: p.shared_from_name || null,
+    created_at: p.created_at, reactions: counts, my_reaction: my, comments,
+    can_comment: me ? (await canComment(env, p, me) ? 1 : 0) : 0
+  };
+}
+// 🔒 هل يُسمح لهذا المستخدم بالتعليق على هذا المنشور؟
+async function canComment(env, p, me) {
+  if (p.phone === me) return true;
+  const pol = p.comment_policy || 'all';
+  if (pol === 'none') return false;
+  if (pol === 'friends') return (await friendRel(env, p.phone, me)) === 'friends';
+  return true;
+}
+
+// 🧱 جدار المنشورات (كل منشورات المنصة أو منشورات مستخدم بعينه)
+async function postsFeed(req, env, url) {
+  if (!(await flags(env)).userPosts) return json({ ok: true, posts: [] });
+  const me = officialId(normPhone(url.searchParams.get('me')));
+  const who = normPhone(url.searchParams.get('phone'));
+  const t = now();
+  const rows = who
+    ? await safeAll(env, 'SELECT * FROM user_posts WHERE phone=? AND is_deleted=0 ORDER BY id DESC LIMIT 50', who)
+    : await safeAll(env, 'SELECT * FROM user_posts WHERE is_deleted=0 ORDER BY id DESC LIMIT 40');
+  const posts = [];
+  for (const p of rows) posts.push(await postView(env, p, me, t));
+  return json({ ok: true, posts });
+}
+
+// ➕ إنشاء منشور شخصي (نص + صورة) مع تحكّم صاحبه في من يُسمح له بالتعليق + 🔁 مشاركة منشور صديق
+async function postCreate(req, env) {
+  if (!(await limit(env, 'pcr:' + ipOf(req), 20, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.userPosts) throw bad('ميزة المنشورات غير مفعّلة بعد — يلزم تطبيق الترحيل', 503);
+  if (!(await socialReady(env))) throw bad('منظومة الحسابات غير مفعّلة بعد', 503);
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, file = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'photo' || k === 'img' || k === 'image') && v && v.size) file = v;
+    }
+  } else b = await req.json().catch(() => ({}));
+  const phone = officialId(normPhone(b.phone));
+  if (!phone) throw bad('رقم غير صالح');
+  await blockGuard(env, phone);
+  const policy = ['all', 'friends', 'none'].includes(String(b.comment_policy)) ? String(b.comment_policy) : 'all';
+  let body = String(b.body || b.text || '').trim().slice(0, 2000);
+  let photo = file ? await uploadToTg(env, file, 'post.jpg') : null;
+  let sharedFromId = null, sharedFromName = null;
+  const sfid = Math.floor(num(b.shared_from_id, 0));
+  if (sfid) {
+    const src = await safeFirst(env, 'SELECT * FROM user_posts WHERE id=? AND is_deleted=0', sfid);
+    if (src) {
+      sharedFromId = src.id;
+      sharedFromName = src.author_name || (await userDisplayName(env, src.phone, maskPhone(src.phone)));
+      if (!body) body = src.body || '';
+      if (!photo) photo = src.photo_fid || null;
+    }
+  }
+  if (!body && !photo) throw bad('اكتب نصّاً أو أضف صورة');
+  const prof = await userProfileRow(env, phone);
+  const t = now();
+  const r = await env.DB.prepare('INSERT INTO user_posts(phone,author_name,author_avatar,body,photo_fid,comment_policy,shared_from_id,shared_from_name,is_deleted,created_at) VALUES(?,?,?,?,?,?,?,?,0,?)')
+    .bind(phone, (prof && prof.display_name) || null, (prof && prof.avatar_fid) || null, body, photo, policy, sharedFromId, sharedFromName, t).run();
+  return json({ ok: true, id: r.meta.last_row_id }, 201);
+}
+
+// ❤️👍😂😢 تفاعل على منشور (قلب · إعجاب · ضحكة · بكاء) — ضغط ثانٍ على نفس التفاعل يلغيه
+async function postReact(req, env) {
+  const f = await flags(env);
+  if (!f.postReact) throw bad('تفاعلات المنشورات غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const postId = Math.floor(num(b.post_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  const kind = ['love', 'like', 'haha', 'sad'].includes(String(b.kind)) ? String(b.kind) : null;
+  if (!postId || !phone || !kind) throw bad('معطيات غير صالحة');
+  const ex = await safeFirst(env, 'SELECT kind FROM post_reactions WHERE post_id=? AND phone=?', postId, phone);
+  if (ex && ex.kind === kind) await env.DB.prepare('DELETE FROM post_reactions WHERE post_id=? AND phone=?').bind(postId, phone).run();
+  else if (ex) await env.DB.prepare('UPDATE post_reactions SET kind=?, created_at=? WHERE post_id=? AND phone=?').bind(kind, now(), postId, phone).run();
+  else await env.DB.prepare('INSERT INTO post_reactions(post_id,phone,kind,created_at) VALUES(?,?,?,?)').bind(postId, phone, kind, now()).run();
+  const rs = await safeAll(env, 'SELECT kind, COUNT(*) AS n FROM post_reactions WHERE post_id=? GROUP BY kind', postId);
+  const counts = { love: 0, like: 0, haha: 0, sad: 0 };
+  for (const r of rs) if (r.kind in counts) counts[r.kind] = r.n || 0;
+  const my = await safeFirst(env, 'SELECT kind FROM post_reactions WHERE post_id=? AND phone=?', postId, phone);
+  const p = await safeFirst(env, 'SELECT phone FROM user_posts WHERE id=?', postId);
+  if (p && p.phone !== phone) { const nm = await userDisplayName(env, phone, maskPhone(phone)); try { await pushCustomer(env, p.phone, 'post_react', '❤️ تفاعل جديد على منشورك', `${nm || 'مستخدم'} تفاعل مع منشورك`, '#wall', String(postId)); } catch { } }
+  return json({ ok: true, reactions: counts, my_reaction: my ? my.kind : null });
+}
+
+// 💬 تعليق على منشور (مع فرض سياسة صاحب المنشور: 🌍 الجميع · 👥 الأصدقاء · 🔒 ممنوع)
+async function postCommentCreate(req, env) {
+  if (!(await limit(env, 'pcm:' + ipOf(req), 60, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.postComments) throw bad('التعليقات غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const postId = Math.floor(num(b.post_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  const body = String(b.body || b.text || '').trim().slice(0, 600);
+  if (!postId || !phone) throw bad('معطيات غير صالحة');
+  if (!body) throw bad('اكتب تعليقك');
+  await blockGuard(env, phone);
+  const post = await safeFirst(env, 'SELECT * FROM user_posts WHERE id=? AND is_deleted=0', postId);
+  if (!post) throw bad('المنشور غير موجود', 404);
+  if (!(await canComment(env, post, phone))) throw bad('التعليق غير مسموح على هذا المنشور', 403);
+  const prof = await userProfileRow(env, phone);
+  const r = await env.DB.prepare('INSERT INTO post_comments(post_id,phone,name,avatar_fid,body,created_at) VALUES(?,?,?,?,?,?)')
+    .bind(postId, phone, (prof && prof.display_name) || null, (prof && prof.avatar_fid) || null, body, now()).run();
+  if (post.phone !== phone) { const nm = (prof && prof.display_name) || maskPhone(phone); try { await pushCustomer(env, post.phone, 'post_comment', '💬 تعليق جديد على منشورك', `${nm}: ${body.slice(0, 80)}`, '#wall', String(postId)); } catch { } }
+  return json({ ok: true, id: r.meta.last_row_id }, 201);
+}
+
+// 📜 قائمة تعليقات منشور
+async function postCommentsList(req, env, url) {
+  if (!(await flags(env)).postComments) return json({ ok: true, comments: [] });
+  const postId = Math.floor(num(url.searchParams.get('post_id'), 0));
+  if (!postId) throw bad('معرّف المنشور مطلوب');
+  const me = officialId(normPhone(url.searchParams.get('me')));
+  const rows = await safeAll(env, 'SELECT id,phone,name,avatar_fid,body,created_at FROM post_comments WHERE post_id=? ORDER BY id ASC LIMIT 200', postId);
+  return json({ ok: true, comments: rows.map(c => ({ id: c.id, name: c.name || maskPhone(c.phone), avatar_fid: c.avatar_fid, body: c.body, created_at: c.created_at, mine: me ? (c.phone === me ? 1 : 0) : 0 })) });
+}
+
+// 🗑️ حذف منشور (لصاحبه فقط)
+async function postDelete(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const postId = Math.floor(num(b.post_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  if (!postId || !phone) throw bad('معطيات غير صالحة');
+  await env.DB.prepare('UPDATE user_posts SET is_deleted=1 WHERE id=? AND phone=?').bind(postId, phone).run();
+  return json({ ok: true });
+}
+
+// 💬 إرسال رسالة من الزبون إلى البائع/صاحب الإعلان (أو ردّ البائع) — نص/صورة/تسجيل صوتي/موقع + الوضع المجهول
+async function contactSend(req, env) {
+  if (!(await limit(env, 'cmsg:' + ipOf(req), 90, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.contactMsgs) throw bad('محادثة البائع غير مفعّلة بعد — يلزم تطبيق الترحيل', 503);
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, file = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'media' || k === 'image' || k === 'img' || k === 'voice' || k === 'audio') && v && v.size) file = v;
+    }
+  } else b = await req.json().catch(() => ({}));
+  const code = String(b.seller_code || b.code || '').trim().toUpperCase();
+  const s = await sellerResolve(env, code);
+  if (!s || !s.active || s.frozen) throw bad('هذا المحل/الإعلان غير متوفر حالياً', 404);
+  const buyer = normPhone(b.buyer_phone);
+  if (!buyer) throw bad('رقم الزبون غير صالح');
+  await blockGuard(env, buyer);
+  const sender = b.sender === 'seller' ? 'seller' : 'buyer';
+  const anon = num(b.anon) ? 1 : 0;
+  let kind = ['text', 'image', 'voice', 'location'].includes(String(b.kind)) ? String(b.kind) : 'text';
+  let mediaFid = null;
+  if (file) {
+    if (kind === 'voice') { mediaFid = await uploadVoiceToTg(env, file, 'voice.ogg'); if (kind === 'voice' && !mediaFid) mediaFid = await uploadFileToTg(env, file, 'voice.ogg'); }
+    else { mediaFid = await uploadToTg(env, file, 'chat.jpg'); if (kind === 'text') kind = 'image'; }
+  }
+  const body = String(b.body || b.text || '').trim().slice(0, 1000) || null;
+  const lat = b.lat != null ? num(b.lat, null) : null;
+  const lng = b.lng != null ? num(b.lng, null) : null;
+  if (kind === 'location' && (lat == null || lng == null)) throw bad('حدّد موقعك على الخريطة');
+  if (!body && !mediaFid && kind !== 'location') throw bad('اكتب رسالتك أو أضف مرفقاً');
+  const prof = await userProfileRow(env, buyer);
+  const t = now();
+  const r = await env.DB.prepare('INSERT INTO contact_messages(seller_code,buyer_phone,sender,buyer_name,anon,kind,body,media_fid,lat,lng,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,0,?)')
+    .bind(s.code, buyer, sender, (prof && prof.display_name) || null, anon, kind, body, mediaFid, lat, lng, t).run();
+  if (sender === 'buyer') {
+    const who = anon ? anonLabel(buyer) : ((prof && prof.display_name) || maskPhone(buyer));
+    try { await notifySeller(env, s.code, 'contact_msg', '💬 رسالة جديدة من زبون', `${who}: ${body || (kind === 'voice' ? '🎙️ رسالة صوتية' : kind === 'location' ? '📍 موقع' : '📷 صورة')}`, String(buyer)); } catch { }
+  } else {
+    const nm = s.name || 'البائع';
+    try { await pushCustomer(env, buyer, 'contact_reply', '💬 ردّ جديد من ' + nm, body || (kind === 'voice' ? '🎙️ رسالة صوتية' : kind === 'location' ? '📍 موقع' : '📷 صورة'), '#contact', s.code); } catch { }
+  }
+  return json({ ok: true, id: r.meta.last_row_id }, 201);
+}
+
+// 📜 خيط محادثة زبون↔بائع (يُعرض لطرفي المحادثة) + تعليم مقروء
+async function contactThread(req, env, url) {
+  if (!(await flags(env)).contactMsgs) return json({ ok: true, messages: [] });
+  const code = String(url.searchParams.get('seller_code') || url.searchParams.get('code') || '').trim().toUpperCase();
+  const buyer = normPhone(url.searchParams.get('buyer_phone'));
+  if (!code || !buyer) throw bad('معطيات ناقصة');
+  const side = url.searchParams.get('side') === 'seller' ? 'seller' : 'buyer';
+  const rows = await safeAll(env, 'SELECT id,sender,kind,body,media_fid,lat,lng,is_read,created_at FROM contact_messages WHERE seller_code=? AND buyer_phone=? ORDER BY id ASC LIMIT 300', code, buyer);
+  try { await env.DB.prepare('UPDATE contact_messages SET is_read=1 WHERE seller_code=? AND buyer_phone=? AND sender<>? AND is_read=0').bind(code, buyer, side).run(); } catch { }
+  return json({ ok: true, messages: rows.map(m => ({ id: m.id, mine: m.sender === side ? 1 : 0, sender: m.sender, kind: m.kind, body: m.body, media_fid: m.media_fid, lat: m.lat, lng: m.lng, created_at: m.created_at })) });
+}
+
+// 📥 صندوق وارد صاحب المحل/الإعلان: كل محادثات الزبائن + عدّاد حيّ لغير المقروء
+async function contactInbox(req, env, url) {
+  if (!(await flags(env)).contactMsgs) return json({ ok: true, threads: [], unread: 0 });
+  const code = String(url.searchParams.get('seller_code') || url.searchParams.get('code') || '').trim().toUpperCase();
+  const s = await sellerResolve(env, code);
+  if (!s) throw bad('كود البائع غير صالح', 404);
+  const rows = await safeAll(env, 'SELECT buyer_phone, MAX(id) AS last_id FROM contact_messages WHERE seller_code=? GROUP BY buyer_phone ORDER BY last_id DESC LIMIT 100', s.code);
+  const threads = [];
+  let unread = 0;
+  for (const r of rows) {
+    const last = await safeFirst(env, 'SELECT sender,kind,body,created_at,anon,buyer_name FROM contact_messages WHERE id=?', r.last_id);
+    const un = await safeFirst(env, "SELECT COUNT(*) AS n FROM contact_messages WHERE seller_code=? AND buyer_phone=? AND sender='buyer' AND is_read=0", s.code, r.buyer_phone);
+    const n = un ? (un.n || 0) : 0; unread += n;
+    const anon = last ? num(last.anon) : 0;
+    const label = anon ? anonLabel(r.buyer_phone) : ((last && last.buyer_name) || maskPhone(r.buyer_phone));
+    threads.push({ buyer_key: r.buyer_phone, buyer_label: label, buyer_masked: maskPhone(r.buyer_phone), anon,
+      last_body: last ? last.body : null, last_kind: last ? last.kind : null, last_at: last ? last.created_at : 0, last_sender: last ? last.sender : null, unread: n });
+  }
+  return json({ ok: true, seller: sellerPublicView(s), threads, unread });
+}
+
+// 🖼️🎙️ خدمة وسائط المحادثة (صورة/تسجيل صوتي) من مخزن تيليغرام
+async function contactMedia(req, env, url) {
+  if (!(await limit(env, 'cmed:' + ipOf(req), 900, 300))) throw bad('محاولات كثيرة', 429);
+  const fid = String(url.searchParams.get('fid') || '');
+  if (!fid || fid.length > 400) throw bad('لا توجد وسائط', 404);
+  const f = await tg(env, 'getFile', { file_id: fid });
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+  if (!r.ok) throw bad('تعذّر جلب الوسائط', 502);
+  const ct = /\.(ogg|oga|opus|mp3|m4a)$/i.test(f.file_path) ? 'audio/ogg'
+    : (/\.png$/i.test(f.file_path) ? 'image/png' : (/\.(mp4|mov|webm)$/i.test(f.file_path) ? 'video/mp4' : 'image/jpeg'));
+  return new Response(r.body, { headers: { 'content-type': ct, 'cache-control': 'public, max-age=86400', ...CORS } });
+}
+
+// 👑 إدارة المستخدمين (لوحة الإدارة): كل الحسابات المسجّلة بمعلوماتها الكاملة
+async function adminUsers(env) {
+  const f = await flags(env);
+  const cols = ['phone', 'display_name', 'avatar_fid', 'bio', 'last_seen'];
+  if (f.userOfficial) cols.push('is_official');
+  if (f.userPass) cols.push('password_hash');
+  if (f.userPlainPass) cols.push('plain_password');
+  if (f.userMeta) cols.push('gender', 'birthdate', 'show_phone', 'show_birthdate');
+  if (f.userGoBal) cols.push('go_balance');
+  if (f.userBlocked) cols.push('is_blocked', 'blocked_reason');
+  const rows = await safeAll(env, 'SELECT ' + [...new Set(cols)].join(',') + ' FROM user_profiles ORDER BY id DESC LIMIT 1000');
+  const users = rows.map(u => ({
+    phone: u.phone, masked: maskPhone(u.phone), name: u.display_name || null, avatar_fid: u.avatar_fid || null, bio: u.bio || null,
+    official: u.is_official ? 1 : 0, has_pass: u.password_hash ? 1 : 0,
+    plain_password: u.plain_password || null,
+    pass_hint: u.password_hash ? '•••••• 🔒 مُشفَّرة' : null,
+    gender: u.gender || null, birthdate: u.birthdate || null,
+    show_phone: num(u.show_phone) ? 1 : 0, show_birthdate: num(u.show_birthdate) ? 1 : 0,
+    go_balance: num(u.go_balance),
+    blocked: num(u.is_blocked) ? 1 : 0, blocked_reason: u.blocked_reason || null,
+    last_seen: u.last_seen || 0
+  }));
+  return json({ ok: true, users, enabled: { meta: !!f.userMeta, go: !!f.userGoBal, plainPass: !!f.userPlainPass, block: !!f.userBlocked } });
+}
+
+// ⛔👑 حظر/تفعيل حساب مستخدم من لوحة الإدارة (بقرار المدير العام)
+async function adminUserBlock(req, env) {
+  const f = await flags(env);
+  if (!f.userBlocked) throw bad('حقل الحظر غير مفعّل بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم غير صالح');
+  if (isOfficial(phone) || isOfficial(b.phone)) throw bad('لا يمكن حظر الحساب الرسمي 👑', 403);
+  const blocked = num(b.blocked) ? 1 : 0;
+  const reason = blocked ? (String(b.reason || '').trim().slice(0, 200) || 'قرار إداري — إدارة Theniet Go') : null;
+  const cur = await safeFirst(env, 'SELECT phone FROM user_profiles WHERE phone=?', phone);
+  if (!cur) throw bad('لا يوجد حساب بهذا الرقم', 404);
+  await env.DB.prepare('UPDATE user_profiles SET is_blocked=?, blocked_reason=?, updated_at=? WHERE phone=?').bind(blocked, reason, now(), phone).run();
+  return json({ ok: true, phone, blocked });
+}
+
+// 👑 شحن/تعديل رصيد Go لأي مستخدم من لوحة الإدارة (set | add | sub)
+async function adminUserBalance(req, env) {
+  const f = await flags(env);
+  if (!f.userGoBal) throw bad('حقل رصيد Go غير مفعّل بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم غير صالح');
+  const mode = ['set', 'add', 'sub'].includes(String(b.mode)) ? String(b.mode) : 'set';
+  const amt = Math.floor(num(b.amount));
+  if (amt < 0 || amt > 100000000) throw bad('المبلغ غير صالح');
+  const row = await safeFirst(env, 'SELECT go_balance FROM user_profiles WHERE phone=?', phone);
+  if (!row) throw bad('لا يوجد حساب بهذا الرقم', 404);
+  let nb = num(row.go_balance);
+  if (mode === 'set') nb = amt; else if (mode === 'add') nb += amt; else nb = Math.max(0, nb - amt);
+  const t = now();
+  await env.DB.prepare('UPDATE user_profiles SET go_balance=?, updated_at=? WHERE phone=?').bind(nb, t, phone).run();
+  const title = mode === 'sub' ? '💳 تعديل رصيد Go' : '💰 شحن رصيد Go';
+  const body = mode === 'sub' ? `تم خصم ${amt} دج من رصيدك — الرصيد الحالي: ${nb} دج` : `تمت إضافة ${amt} دج إلى رصيدك Go — الرصيد الحالي: ${nb} دج`;
+  try { await pushCustomer(env, phone, 'go_topup', title, body, '#account', null); } catch { }
+  return json({ ok: true, balance: nb });
+}
+
 const PAGES = {
   '/': '/index.html', '/track': '/track.html', '/admin': '/admin.html', '/order': '/order.html', '/driver': '/driver.html',
   '/ps': '/ps.html', '/vtc': '/vtc.html', '/estate': '/estate.html', '/go': '/go.html', '/partner': '/partner.html',
   '/clinics': '/clinics.html',
-  '/market': '/market.html', '/shops': '/shops.html', '/news': '/news.html'
+  '/market': '/market.html', '/shops': '/shops.html', '/news': '/news.html',
+  '/games': '/games.html'
 };
+
+// =====================================================================
+//  🎮 صالة الألعاب العامة — غرف عامة للمبارزة أونلاين + مطابقة + مزامنة حالة اللعب
+//   الألعاب: 🎲 لودو (Ludo) · 🎱 8 بول بلياردو (8 Ball Pool) · 🃏 أونو (UNO) · 👑 جاكارو مجنونة (Crazy Jackaroo)
+//   لاعبان لكل غرفة · تُزال الغرف الخاملة تلقائياً · لا تُكشف أرقام الغرباء أبداً
+// =====================================================================
+const GAME_KINDS = ['ludo', 'pool', 'uno', 'jackaroo'];
+const GAME_ROOM_TTL = 20;    // ⏱ ثانية: يُعتبر اللاعب حاضراً في الغرفة إن نبض خلالها
+const GAME_ROOM_MAX = 2;     // سعة الغرفة (مبارزة بين لاعبَين)
+const GAME_BOT_PREFIX = 'bot:';   // 🤖 بادئة رقم الروبوت التلقائي (لا يُكشف أبداً كلاعب حقيقي)
+const GAME_BOT_WAIT = 6;     // ⏱ ثانية يُمنحها اللاعبون الأونلاين للانضمام قبل دخول الروبوت
+const GAME_BOT_NAME = '🤖 روبوت';
+const gameParse = s => { if (!s) return null; try { return JSON.parse(s); } catch { return null; } };
+async function gamesReady(env) { const f = await flags(env); return !!(f.gameRooms && f.gamePlayers); }
+
+// 👤 عرض لاعب الغرفة للعموم: رقم الغرباء مموّه (الخصوصية) — رقمي يظهر لي فقط
+function gamePubPlayer(r, me) {
+  const isBot = String(r.phone || '').startsWith(GAME_BOT_PREFIX);
+  if (isBot) return { me: false, bot: true, name: r.name || GAME_BOT_NAME, avatar_fid: null, seat: num(r.seat), fresh: true, phone: null };
+  const mine = r.phone === me;
+  return { me: mine, bot: false, name: r.name || 'لاعب', avatar_fid: r.avatar_fid || null, seat: num(r.seat), fresh: !!r.fresh, phone: mine ? r.phone : maskPhone(r.phone) };
+}
+// 🧑‍🤝‍🧑 لاعبو غرفة معيّنة (مع علم الحضور = هل نبض خلال GAME_ROOM_TTL)
+async function gameRoomPlayers(env, roomId, t) {
+  const rows = await safeAll(env, 'SELECT phone,name,avatar_fid,seat,last_seen FROM game_room_players WHERE room_id=? ORDER BY seat ASC, last_seen DESC', roomId);
+  return rows.map(r => ({ phone: r.phone, name: r.name, avatar_fid: r.avatar_fid, seat: num(r.seat), fresh: (t - num(r.last_seen)) <= GAME_ROOM_TTL }));
+}
+// 🧹 تنظيف خفيف: إزالة حضور اللاعبين المهجورين والغرف الخاملة (يُنفَّذ أحياناً فقط)
+async function gameCleanup(env, t) {
+  try {
+    await env.DB.prepare('DELETE FROM game_room_players WHERE last_seen < ?').bind(t - 120).run();
+    await env.DB.prepare('DELETE FROM game_rooms WHERE updated_at < ?').bind(t - 3600).run();
+    await env.DB.prepare('DELETE FROM game_spectators WHERE last_seen < ?').bind(t - 120).run();
+  } catch { }
+}
+// 🌐 اختيار غرفة مناسبة: تُفضَّل غرفة عامة فيها لاعب حاضر (مطابقة فورية) ولها مقعد شاغل
+//    (الغرف الخاصة 👥 لا تدخل في المطابقة العامة — تُلعب بالدعوة فقط)
+async function gamePickRoom(env, game, t, excludeNo) {
+  const rows = await safeAll(env,
+    'SELECT r.id, r.room_no, (SELECT COUNT(*) FROM game_room_players p WHERE p.room_id=r.id AND p.last_seen>=?) AS n ' +
+    'FROM game_rooms r WHERE r.game=? AND r.status<>\'private\' ORDER BY n DESC, r.updated_at DESC LIMIT 60', t - GAME_ROOM_TTL, game);
+  for (const r of rows) {
+    if (excludeNo && num(r.room_no) === num(excludeNo)) continue;   // 🔄 لا تعد إلى نفس الغرفة عند التبديل
+    if (num(r.n) < GAME_ROOM_MAX) return { id: r.id, room_no: num(r.room_no) };
+  }
+  return null;
+}
+// 🆕 إنشاء غرفة جديدة برقم تصاعدي داخل نفس اللعبة (kind: public عامة | private خاصة بالدعوة)
+async function gameNewRoom(env, game, t, kind) {
+  const priv = kind === 'private';
+  const mx = await safeFirst(env, 'SELECT COALESCE(MAX(room_no),0) AS m FROM game_rooms WHERE game=?', game);
+  const no = num(mx && mx.m) + 1;
+  const r = await env.DB.prepare("INSERT INTO game_rooms(game,room_no,state,turn,rev,status,created_at,updated_at) VALUES(?,?,NULL,0,0,?,?,?)").bind(game, no, priv ? 'private' : 'open', t, t).run();
+  return { id: r.meta.last_row_id, room_no: no };
+}
+// 🤖 الروبوت الذكي التلقائي: يدخل غرفة عامة خالية (بلا خصم أونلاين) ليملأ المكان ويلعب فوراً
+//    لا يدخل أبداً الغرف الخاصة 👥 · يُبقى حيّاً مادام اللاعب الحقيقي حاضرا ويُرافق نبض أحدهما
+async function gameEnsureBot(env, row, t) {
+  if (!row || row.status === 'private') return;
+  const players = await safeAll(env, 'SELECT phone, seat FROM game_room_players WHERE room_id=?', row.id);
+  const bots = players.filter(p => String(p.phone).startsWith(GAME_BOT_PREFIX));
+  if (bots.length) {                                            // 🤖 إبقاء الروبوت حيّاً مادام اللاعب حاضراً
+    await env.DB.prepare('UPDATE game_room_players SET last_seen=? WHERE room_id=? AND phone LIKE ?').bind(t, row.id, GAME_BOT_PREFIX + '%').run();
+    return;
+  }
+  const humans = players.filter(p => !String(p.phone).startsWith(GAME_BOT_PREFIX));
+  if (humans.length >= GAME_ROOM_MAX) return;                   // الغرفة ممتلئة بلاعبين حقيقيين
+  if (num(row.created_at) && (t - num(row.created_at)) < GAME_BOT_WAIT) return;   // 🌐 أمهل اللاعبين الأونلاين وقتاً للانضمام
+  const used = new Set(players.map(p => num(p.seat)));
+  let seat = 0; while (used.has(seat) && seat < GAME_ROOM_MAX) seat++;
+  if (seat >= GAME_ROOM_MAX) return;
+  try {
+    await env.DB.prepare('INSERT INTO game_room_players(room_id,phone,name,avatar_fid,seat,last_seen) VALUES(?,?,?,?,?,?)')
+      .bind(row.id, GAME_BOT_PREFIX + String(row.game || 'x'), GAME_BOT_NAME, null, seat, t).run();
+  } catch { }
+}
+// 🪑 إجلاس اللاعب في أول مقعد شاغل (0 ثم 1)
+async function gameSeatIn(env, roomId, phone, name, avatar, t) {
+  const used = new Set((await safeAll(env, 'SELECT seat FROM game_room_players WHERE room_id=?', roomId)).map(x => num(x.seat)));
+  let seat = 0; while (used.has(seat) && seat < GAME_ROOM_MAX) seat++;
+  await env.DB.prepare('INSERT INTO game_room_players(room_id,phone,name,avatar_fid,seat,last_seen) VALUES(?,?,?,?,?,?)').bind(roomId, phone, name, avatar, seat, t).run();
+  return seat;
+}
+// 🚪 إخراج اللاعب من كل غرف لعبة معيّنة
+async function gameLeaveAll(env, game, phone) {
+  try { await env.DB.prepare('DELETE FROM game_room_players WHERE phone=? AND room_id IN (SELECT id FROM game_rooms WHERE game=?)').bind(phone, game).run(); } catch { }
+}
+// 🎮 منطق الدخول/التبديل الموحّد: يخرج من غرفته ثم يختار/ينشئ غرفة ويرجع حالتها ولاعبيها
+async function gameEnter(req, env, b, excludeNo) {
+  const game = String(b.game || '');
+  const phone = normPhone(b.phone);
+  if (!GAME_KINDS.includes(game)) throw bad('لعبة غير معروفة');
+  if (!phone) throw bad('رقم غير صالح');
+  await blockGuard(env, phone);
+  const name = String(b.name || '').trim().slice(0, 40) || 'لاعب';
+  const avatar = String(b.avatar_fid || '').slice(0, 200) || null;
+  const t = now();
+  await gameLeaveAll(env, game, phone);
+  if (Math.random() < 0.2) await gameCleanup(env, t);      // 🧹 تنظيف دوري خفيف
+  const isPrivate = !!num(b.private, 0);                   // 👥 غرفة خاصة (العب مع صديقك فقط)
+  let room = null;
+  const wantNo = num(b.room_no, 0);
+  if (wantNo) room = await safeFirst(env, 'SELECT id, room_no FROM game_rooms WHERE game=? AND room_no=?', game, wantNo);
+  if (!room && isPrivate) room = await gameNewRoom(env, game, t, 'private');   // 👥 غرفة خاصة جديدة (بلا مطابقة)
+  if (!room) room = await gamePickRoom(env, game, t, excludeNo);
+  if (!room) room = await gameNewRoom(env, game, t, isPrivate ? 'private' : 'public');
+  const occ = await safeFirst(env, 'SELECT COUNT(*) AS n FROM game_room_players WHERE room_id=? AND last_seen>=?', room.id, t - GAME_ROOM_TTL);
+  if (num(occ && occ.n) >= GAME_ROOM_MAX) room = await gameNewRoom(env, game, t, isPrivate ? 'private' : 'public');   // امتلأت بين الاختيار والدخول
+  const seat = await gameSeatIn(env, room.id, phone, name, avatar, t);
+  const row = await safeFirst(env, 'SELECT * FROM game_rooms WHERE id=?', room.id);
+  const players = await gameRoomPlayers(env, room.id, t);
+  return json({
+    ok: true, game, room_id: room.id, room_no: room.room_no, seat,
+    rev: num(row && row.rev), turn: num(row && row.turn),
+    state: gameParse(row && row.state),
+    players: players.map(p => gamePubPlayer(p, phone))
+  });
+}
+// 🌐 دخول غرفة عامة (مطابقة أونلاين أو الغرفة المطلوبة)
+async function gameJoin(req, env) {
+  if (!(await limit(env, 'gmj:' + ipOf(req), 90, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await gamesReady(env))) throw bad('صالة الألعاب غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const b = await req.json().catch(() => ({}));
+  return await gameEnter(req, env, b, 0);
+}
+// 🔄 تبديل الغرفة: ينتقل فوراً إلى غرفة عامة أخرى مختلفة
+async function gameSwitch(req, env) {
+  if (!(await limit(env, 'gms:' + ipOf(req), 90, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await gamesReady(env))) throw bad('صالة الألعاب غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const b = await req.json().catch(() => ({}));
+  return await gameEnter(req, env, b, num(b.room_no, 0));
+}
+// 🚪 الخروج من الغرفة العامة
+async function gameLeave(req, env) {
+  if (!(await gamesReady(env))) return json({ ok: true });
+  const b = await req.json().catch(() => ({}));
+  const game = String(b.game || ''); const phone = normPhone(b.phone);
+  if (!GAME_KINDS.includes(game) || !phone) return json({ ok: true });
+  await gameLeaveAll(env, game, phone);
+  return json({ ok: true });
+}
+// 👁️ مشاهدو غرفة معيّنة (Spectators) — يتفرّجون على اللعب دون أن يشغلوا مقعداً
+async function gameRoomSpectators(env, roomId, t) {
+  const rows = await safeAll(env, 'SELECT phone,name,avatar_fid,last_seen FROM game_spectators WHERE room_id=? AND last_seen>=? ORDER BY last_seen DESC LIMIT 30', roomId, t - GAME_ROOM_TTL);
+  return rows.map(r => ({ name: r.name || 'مشاهد', avatar_fid: r.avatar_fid || null }));
+}
+// 📡 اقتراع غرفة عامة: يعيد اللاعبين الحاضرين + حالة اللعب (rev) — ويُحدّث نبضة حضوري
+async function gameRoom(req, env, url) {
+  const game = String(url.searchParams.get('game') || '');
+  const phone = normPhone(url.searchParams.get('phone'));
+  const roomNo = num(url.searchParams.get('room_no'));
+  if (!GAME_KINDS.includes(game) || !roomNo) throw bad('معطيات ناقصة');
+  if (!(await gamesReady(env))) return json({ ok: true, gone: true, players: [] });
+  const row = await safeFirst(env, 'SELECT * FROM game_rooms WHERE game=? AND room_no=?', game, roomNo);
+  if (!row) return json({ ok: true, gone: true, players: [] });
+  const t = now();
+  if (phone) { try { await env.DB.prepare('UPDATE game_room_players SET last_seen=? WHERE room_id=? AND phone=?').bind(t, row.id, phone).run(); } catch { } }
+  if (phone) { try { await env.DB.prepare('UPDATE game_spectators SET last_seen=? WHERE room_id=? AND phone=?').bind(t, row.id, phone).run(); } catch { } }
+  await gameEnsureBot(env, row, t);   // 🤖 دخول الروبوت التلقائي للغرفة العامة الخالية + إبقاؤه حيّاً
+  const players = await gameRoomPlayers(env, row.id, t);
+  const spectators = await gameRoomSpectators(env, row.id, t);
+  return json({
+    ok: true, gone: false, room_no: roomNo, rev: num(row.rev), turn: num(row.turn),
+    state: gameParse(row.state),
+    players: players.map(p => gamePubPlayer(p, phone)),
+    spectators: spectators
+  });
+}
+// 🎯 نشر حالة اللعب المشتركة (لاعب واحد فقط يحرّك؛ كلاهما يقرأ) — يُرفع rev ليُكتشف التحديث
+async function gameState(req, env) {
+  if (!(await limit(env, 'gmt:' + ipOf(req), 240, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await gamesReady(env))) throw bad('صالة الألعاب غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const game = String(b.game || ''); const phone = normPhone(b.phone); const roomNo = num(b.room_no);
+  if (!GAME_KINDS.includes(game) || !phone || !roomNo) throw bad('معطيات ناقصة');
+  const row = await safeFirst(env, 'SELECT id FROM game_rooms WHERE game=? AND room_no=?', game, roomNo);
+  if (!row) throw bad('الغرفة لم تعد موجودة', 404);
+  const mem = await safeFirst(env, 'SELECT seat FROM game_room_players WHERE room_id=? AND phone=?', row.id, phone);
+  if (!mem) throw bad('لست في هذه الغرفة', 403);
+  const t = now();
+  const st = b.state == null ? null : JSON.stringify(b.state).slice(0, 7000);
+  await env.DB.prepare('UPDATE game_rooms SET state=?, turn=?, rev=rev+1, updated_at=? WHERE id=?').bind(st, num(b.turn), t, row.id).run();
+  const nw = await safeFirst(env, 'SELECT rev FROM game_rooms WHERE id=?', row.id);
+  return json({ ok: true, room_no: roomNo, rev: num(nw && nw.rev), turn: num(b.turn) });
+}
+
+// =====================================================================
+//  💬 محادثة غرفة اللعب: رسائل سريعة + تفاعلات + مايك (WebRTC) عبر أحداث الغرفة
+//   كل حدث يُخزَّن في game_events ويُقرأ بالاقتراع حسب «منذ آخر معرّف»
+// =====================================================================
+const GAME_EVENT_KINDS = ['chat', 'react', 'gift', 'mic', 'rtc'];
+async function gameEventPost(req, env) {
+  if (!(await limit(env, 'gme:' + ipOf(req), 400, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await gamesReady(env))) throw bad('صالة الألعاب غير مفعّلة بعد', 503);
+  const f = await flags(env);
+  if (!f.gameEvents) throw bad('منظومة محادثة اللعب غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const b = await req.json().catch(() => ({}));
+  const game = String(b.game || ''); const phone = normPhone(b.phone); const roomNo = num(b.room_no);
+  const kind = String(b.kind || '');
+  if (!GAME_KINDS.includes(game) || !phone || !roomNo || !GAME_EVENT_KINDS.includes(kind)) throw bad('معطيات ناقصة');
+  await blockGuard(env, phone);
+  const row = await safeFirst(env, 'SELECT id FROM game_rooms WHERE game=? AND room_no=?', game, roomNo);
+  if (!row) throw bad('الغرفة لم تعد موجودة', 404);
+  const mem = await safeFirst(env, 'SELECT seat FROM game_room_players WHERE room_id=? AND phone=?', row.id, phone);
+  if (!mem) {
+    // 👁️ المشاهد (Spectator) مسموح له بالمشاركة في الدردشة والتفاعلات والهدايا (chat/react/gift) دون اللعب
+    const f2 = await flags(env);
+    const sp = f2.gameSpectators ? await safeFirst(env, 'SELECT 1 AS x FROM game_spectators WHERE room_id=? AND phone=?', row.id, phone) : null;
+    if (!sp) throw bad('لست في هذه الغرفة', 403);
+    if (kind === 'mic' || kind === 'rtc') throw bad('المشاهد لا يشارك الصوت — يمكنه الدردشة وإرسال الهدايا فقط', 403);
+  }
+  const name = String(b.name || '').trim().slice(0, 40) || 'لاعب';
+  let payload = b.payload != null ? String(b.payload) : (b.text != null ? String(b.text) : '');
+  payload = payload.slice(0, kind === 'rtc' ? 6000 : 400);
+  await env.DB.prepare('INSERT INTO game_events(room_id,game,from_phone,from_name,kind,payload,created_at) VALUES(?,?,?,?,?,?,?)')
+    .bind(row.id, game, phone, name, kind, payload, now()).run();
+  try { await env.DB.prepare('UPDATE game_room_players SET last_seen=? WHERE room_id=? AND phone=?').bind(now(), row.id, phone).run(); } catch { }
+  try { await env.DB.prepare('UPDATE game_spectators SET last_seen=? WHERE room_id=? AND phone=?').bind(now(), row.id, phone).run(); } catch { }
+  return json({ ok: true });
+}
+async function gameEventsGet(req, env, url) {
+  const game = String(url.searchParams.get('game') || '');
+  const phone = normPhone(url.searchParams.get('phone'));
+  const roomNo = num(url.searchParams.get('room_no'));
+  const since = num(url.searchParams.get('since'));
+  if (!GAME_KINDS.includes(game) || !roomNo) throw bad('معطيات ناقصة');
+  if (!(await gamesReady(env))) return json({ ok: true, events: [], cursor: since });
+  const row = await safeFirst(env, 'SELECT id FROM game_rooms WHERE game=? AND room_no=?', game, roomNo);
+  if (!row) return json({ ok: true, gone: true, events: [], cursor: since });
+  const t = now();
+  if (phone) { try { await env.DB.prepare('UPDATE game_room_players SET last_seen=? WHERE room_id=? AND phone=?').bind(t, row.id, phone).run(); } catch { } }
+  if (phone) { try { await env.DB.prepare('UPDATE game_spectators SET last_seen=? WHERE room_id=? AND phone=?').bind(t, row.id, phone).run(); } catch { } }
+  const rows = await safeAll(env, 'SELECT id,kind,from_phone,from_name,payload,created_at FROM game_events WHERE room_id=? AND id>? ORDER BY id ASC LIMIT 120', row.id, since);
+  const events = rows.map(e => ({ id: num(e.id), kind: e.kind, mine: e.from_phone === phone, name: e.from_name || 'لاعب', payload: e.payload, created_at: num(e.created_at) }));
+  const cursor = events.length ? events[events.length - 1].id : since;
+  return json({ ok: true, gone: false, events, cursor });
+}
+
+// =====================================================================
+//  ⭐🎮 ملف لاعب Theniet Games: النيفو (Level) + 🏆 الربح + ❌ الخسارة
+//   + 👑 أفضل 3 داعمين بالهدايا (🥇🥈🥉) + 👁️ خصوصية الهدايا + 👁️ المشاهدة الحيّة
+// =====================================================================
+const GAME_XP_WIN = 30, GAME_XP_LOSS = 10, GAME_XP_PER_LEVEL = 100;
+async function gameStatsReady(env) { const f = await flags(env); return !!f.gameStats; }
+// ⭐ يضمن وجود صف إحصائيات الرقم ويعيده (يُنشأ عند أول ظهور)
+async function gameStatEnsure(env, phone, name) {
+  const p = normPhone(phone); if (!p) return null;
+  let row = await safeFirst(env, 'SELECT * FROM game_player_stats WHERE phone=?', p);
+  if (!row) {
+    const t = now();
+    try { await env.DB.prepare('INSERT INTO game_player_stats(phone,name,level,xp,wins,losses,show_gifts,updated_at) VALUES(?,?,1,0,0,0,1,?) ON CONFLICT(phone) DO NOTHING').bind(p, name || null, t).run(); } catch { }
+    row = await safeFirst(env, 'SELECT * FROM game_player_stats WHERE phone=?', p);
+  } else if (name && row.name !== name) {
+    try { await env.DB.prepare('UPDATE game_player_stats SET name=? WHERE phone=?').bind(name, p).run(); } catch { }
+  }
+  return row;
+}
+// ⭐ نظام النيفو: كل انتصار +30 خبرة وكل خسارة +10 — كل 100 خبرة ترفع مستوى واحداً تلقائياً
+async function gameStatAward(env, phone, name, win) {
+  if (!(await gameStatsReady(env))) return null;
+  const p = normPhone(phone); if (!p) return null;
+  const row = await gameStatEnsure(env, p, name);
+  if (!row) return null;
+  const wins = num(row.wins) + (win ? 1 : 0);
+  const losses = num(row.losses) + (win ? 0 : 1);
+  const xp = num(row.xp) + (win ? GAME_XP_WIN : GAME_XP_LOSS);
+  const level = 1 + Math.floor(xp / GAME_XP_PER_LEVEL);
+  try { await env.DB.prepare('UPDATE game_player_stats SET wins=?,losses=?,xp=?,level=?,name=COALESCE(?,name),updated_at=? WHERE phone=?').bind(wins, losses, xp, level, name || null, now(), p).run(); } catch { }
+  return { level, xp, wins, losses };
+}
+// 🥇🥈🥉 أفضل 3 داعمين بالهدايا لرقم معيّن (مجموع قيم الهدايا المُرسَلة إليه)
+async function giftsTopFor(env, phone) {
+  const p = normPhone(phone); if (!p) return [];
+  const f = await flags(env); if (!f.giftsTable) return [];
+  const rows = await safeAll(env, 'SELECT from_phone AS phone, MAX(from_name) AS name, SUM(price) AS spent, COUNT(*) AS cnt FROM gifts WHERE to_phone=? GROUP BY from_phone ORDER BY spent DESC, cnt DESC LIMIT 3', p);
+  return rows.map((r, i) => ({ rank: i + 1, phone: maskPhone(r.phone), name: r.name || 'مستخدم', spent: num(r.spent), count: num(r.cnt) }));
+}
+// 🎁 آخر الهدايا المستقبَلة لرقم (مَن أهدى وماذا)
+async function giftsReceivedFor(env, phone, limit) {
+  const p = normPhone(phone); if (!p) return [];
+  const f = await flags(env); if (!f.giftsTable) return [];
+  const rows = await safeAll(env, 'SELECT from_name,gift_key,price,created_at FROM gifts WHERE to_phone=? ORDER BY id DESC LIMIT ?', p, num(limit, 30) || 30);
+  return rows.map(r => ({ from_name: r.from_name || 'مستخدم', gift_key: r.gift_key, price: num(r.price), created_at: num(r.created_at) }));
+}
+// 👤 ملف اللاعب: النيفو + الإحصائيات + 👑 أفضل 3 داعمين + الهدايا (مع احترام خيار الخصوصية)
+async function gameProfileGet(req, env, url) {
+  const phone = normPhone(url.searchParams.get('phone'));
+  const me = normPhone(url.searchParams.get('me'));
+  if (!phone) throw bad('رقم غير صالح');
+  if (!(await gameStatsReady(env))) return json({ ok: true, enabled: false });
+  const row = await gameStatEnsure(env, phone, null);
+  const isMine = !!me && me === phone;
+  const showGifts = row ? num(row.show_gifts, 1) === 1 : true;
+  const reveal = isMine || showGifts;
+  const gifters = reveal ? await giftsTopFor(env, phone) : [];
+  const gifts = reveal ? await giftsReceivedFor(env, phone, 30) : [];
+  return json({
+    ok: true, enabled: true, is_mine: isMine, phone: isMine ? phone : maskPhone(phone),
+    name: (row && row.name) || null, level: num(row && row.level, 1) || 1, xp: num(row && row.xp),
+    wins: num(row && row.wins), losses: num(row && row.losses),
+    xp_per_level: GAME_XP_PER_LEVEL,
+    show_gifts: showGifts, hidden: !reveal, gifters, gifts, catalog: GIFT_CATALOG
+  });
+}
+// 🏆 تسجيل نتيجة مباراة (انتصار/خسارة) ⇒ ترقية النيفو تلقائياً
+async function gameResultPost(req, env) {
+  if (!(await limit(env, 'gmr:' + ipOf(req), 120, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await gamesReady(env))) throw bad('صالة الألعاب غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم غير صالح');
+  await blockGuard(env, phone);
+  const st = await gameStatAward(env, phone, String(b.name || '').trim().slice(0, 40) || null, !!b.win);
+  return json({ ok: true, enabled: await gameStatsReady(env), stats: st });
+}
+// 👁️🔒 تبديل خصوصية عرض هداياي وداعميّ للزوار (لصاحب الحساب فقط منطقياً)
+async function gamePrivacySet(req, env) {
+  if (!(await gamesReady(env))) throw bad('صالة الألعاب غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم غير صالح');
+  await blockGuard(env, phone);
+  await gameStatEnsure(env, phone, null);
+  const show = num(b.show_gifts, 1) ? 1 : 0;
+  try { await env.DB.prepare('UPDATE game_player_stats SET show_gifts=?, updated_at=? WHERE phone=?').bind(show, now(), phone).run(); } catch { }
+  return json({ ok: true, show_gifts: show });
+}
+// 👁️ دخول المشاهدة الحيّة لغرفة صديق (Spectator): يرى اللعب ويرسل الهدايا دون أن يلعب
+async function gameSpectate(req, env) {
+  if (!(await limit(env, 'gmv:' + ipOf(req), 120, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await gamesReady(env))) throw bad('صالة الألعاب غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const b = await req.json().catch(() => ({}));
+  const game = String(b.game || ''); const phone = normPhone(b.phone); const roomNo = num(b.room_no);
+  if (!GAME_KINDS.includes(game) || !phone || !roomNo) throw bad('معطيات ناقصة');
+  await blockGuard(env, phone);
+  const row = await safeFirst(env, 'SELECT * FROM game_rooms WHERE game=? AND room_no=?', game, roomNo);
+  if (!row) throw bad('الغرفة لم تعد موجودة — ربما انتهت اللعبة', 404);
+  const name = String(b.name || '').trim().slice(0, 40) || 'مشاهد';
+  const t = now();
+  const f = await flags(env);
+  if (f.gameSpectators) {
+    try { await env.DB.prepare('INSERT INTO game_spectators(room_id,phone,name,avatar_fid,last_seen) VALUES(?,?,?,?,?) ON CONFLICT(room_id,phone) DO UPDATE SET name=excluded.name, avatar_fid=excluded.avatar_fid, last_seen=excluded.last_seen').bind(row.id, phone, name, String(b.avatar_fid || '').slice(0, 200) || null, t).run(); } catch { }
+  }
+  await gameEnsureBot(env, row, t);
+  const full = await safeFirst(env, 'SELECT * FROM game_rooms WHERE id=?', row.id);
+  const players = await gameRoomPlayers(env, row.id, t);
+  const spectators = await gameRoomSpectators(env, row.id, t);
+  return json({
+    ok: true, game, room_no: roomNo, room_id: row.id, spectating: true,
+    rev: num(full && full.rev), turn: num(full && full.turn), state: gameParse(full && full.state),
+    players: players.map(p => gamePubPlayer(p, phone)), spectators
+  });
+}
+
+// =====================================================================
+//  💎 محفظة المجوهرات (توقيع matene) + 🎁 صندوق الهدايا الـ7 + 👑 كبار الداعمين
+//   رصيد ترحيبي 10,000 💎 لكل حساب · الهدايا تُخصم من المُهدي وتُسجَّل بدقّة
+// =====================================================================
+const JEWEL_WELCOME = 10000;
+const GIFT_CATALOG = {
+  rose: { price: 50, icon: '🌹', name: 'وردة فاخرة' },
+  heart: { price: 100, icon: '❤️', name: 'قلب متوهج' },
+  cedar: { price: 250, icon: '🌲', name: 'أرز المداد الثلجي' },
+  coffee: { price: 500, icon: '☕', name: 'فنجان قهوة ثنية الحد' },
+  car: { price: 2000, icon: '🏎️', name: 'سيارة رياضية ذهبية' },
+  lion: { price: 5000, icon: '🦁', name: 'الأسد الملكي' },
+  crown: { price: 10000, icon: '👑', name: 'تاج ثنية الحد الأسطوري' }
+};
+async function jewelsReady(env) { const f = await flags(env); return !!(f.jewelWallets && f.jewelLedger); }
+// 💎 يضمن وجود محفظة الرقم + منحه الرصيد الترحيبي 10,000 عند أول استعمال
+async function jewelEnsure(env, phone) {
+  const p = normPhone(phone); if (!p) return 0;
+  let row = await safeFirst(env, 'SELECT jewels FROM jewel_wallets WHERE phone=?', p);
+  if (row) return num(row.jewels);
+  const t = now();
+  try {
+    await env.DB.prepare('INSERT INTO jewel_wallets(phone,jewels,updated_at) VALUES(?,?,?) ON CONFLICT(phone) DO NOTHING').bind(p, JEWEL_WELCOME, t).run();
+    const ex = await safeFirst(env, "SELECT 1 AS x FROM jewel_ledger WHERE phone=? AND kind='welcome'", p);
+    if (!ex) await env.DB.prepare('INSERT INTO jewel_ledger(phone,amount,kind,note,created_at) VALUES(?,?,?,?,?)').bind(p, JEWEL_WELCOME, 'welcome', '🎁 رصيد ترحيبي', t).run();
+  } catch { }
+  row = await safeFirst(env, 'SELECT jewels FROM jewel_wallets WHERE phone=?', p);
+  return num(row && row.jewels);
+}
+// 💎 تعديل رصيد المحفظة + تسجيل الحركة، وإرجاع الرصيد الجديد
+async function jewelAdd(env, phone, amount, kind, note, ref) {
+  const p = normPhone(phone); if (!p) return 0;
+  const t = now();
+  await env.DB.prepare('INSERT INTO jewel_wallets(phone,jewels,updated_at) VALUES(?,?,?) ON CONFLICT(phone) DO UPDATE SET jewels=jewels+excluded.jewels, updated_at=excluded.updated_at').bind(p, num(amount), t).run();
+  await env.DB.prepare('INSERT INTO jewel_ledger(phone,amount,kind,note,ref,created_at) VALUES(?,?,?,?,?,?)').bind(p, num(amount), kind || 'admin', note || null, ref || null, t).run();
+  const r = await safeFirst(env, 'SELECT jewels FROM jewel_wallets WHERE phone=?', p);
+  return num(r && r.jewels);
+}
+async function jewelsBalance(req, env, url) {
+  if (!(await jewelsReady(env))) return json({ ok: true, enabled: false, jewels: 0, catalog: GIFT_CATALOG });
+  const phone = normPhone(url.searchParams.get('phone'));
+  if (!phone) throw bad('رقم غير صالح');
+  const bal = await jewelEnsure(env, phone);
+  return json({ ok: true, enabled: true, jewels: bal, catalog: GIFT_CATALOG });
+}
+async function jewelsLedgerGet(req, env, url) {
+  if (!(await jewelsReady(env))) return json({ ok: true, enabled: false, ledger: [] });
+  const phone = normPhone(url.searchParams.get('phone'));
+  if (!phone) throw bad('رقم غير صالح');
+  await jewelEnsure(env, phone);
+  const rows = await safeAll(env, 'SELECT id,amount,kind,note,created_at FROM jewel_ledger WHERE phone=? ORDER BY id DESC LIMIT 120', phone);
+  return json({ ok: true, enabled: true, ledger: rows });
+}
+// 🎁 إرسال هدية (يُخصم ثمنها من المُهدي) — داخل المحادثة أو غرفة اللعب
+async function giftSend(req, env) {
+  if (!(await limit(env, 'gift:' + ipOf(req), 60, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await jewelsReady(env))) throw bad('منظومة الهدايا غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const f = await flags(env);
+  if (!f.giftsTable) throw bad('جدول الهدايا غير موجود بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const from = normPhone(b.from_phone);
+  const key = String(b.gift_key || '');
+  const g = GIFT_CATALOG[key];
+  if (!from) throw bad('رقم غير صالح');
+  if (!g) throw bad('هدية غير معروفة');
+  await blockGuard(env, from);
+  const bal = await jewelEnsure(env, from);
+  if (bal < g.price) throw bad('رصيدك من المجوهرات لا يكفي لهذه الهدية 💎 (تحتاج ' + g.price + ')', 402);
+  const to = normPhone(b.to_phone) || null;
+  const fromName = String(b.from_name || '').trim().slice(0, 40) || 'مستخدم';
+  const toName = String(b.to_name || '').trim().slice(0, 40) || null;
+  const newBal = await jewelAdd(env, from, -g.price, 'gift_sent', '🎁 ' + g.name, key);
+  await env.DB.prepare('INSERT INTO gifts(from_phone,from_name,to_phone,to_name,gift_key,price,context,game,room_no,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .bind(from, fromName, to, toName, key, g.price, String(b.context || 'chat').slice(0, 20), b.game ? String(b.game).slice(0, 20) : null, num(b.room_no) || null, now()).run();
+  return json({ ok: true, jewels: newBal, gift: { key, icon: g.icon, name: g.name, price: g.price } });
+}
+// 👑 لوحة كبار الداعمين VIP (الأكثر إهداءً بالمجوهرات)
+async function giftsTop(req, env, url) {
+  const f = await flags(env);
+  if (!f.giftsTable) return json({ ok: true, enabled: false, top: [] });
+  const rows = await safeAll(env,
+    'SELECT from_phone AS phone, MAX(from_name) AS name, SUM(price) AS spent, COUNT(*) AS cnt FROM gifts WHERE from_phone IS NOT NULL GROUP BY from_phone ORDER BY spent DESC LIMIT 50');
+  const top = rows.map((r, i) => ({ rank: i + 1, phone: maskPhone(r.phone), name: r.name || 'مستخدم', spent: num(r.spent), count: num(r.cnt) }));
+  return json({ ok: true, enabled: true, top });
+}
+// 💎 لوحة المدير: أرصدة المجوهرات + الأكثر دعمًا
+async function adminJewelsData(req, env, url) {
+  if (!(await jewelsReady(env))) return json({ ok: true, enabled: false, wallets: [], top: [] });
+  const q = normPhone(url.searchParams.get('q'));
+  const wallets = q ? await safeAll(env, 'SELECT * FROM jewel_wallets WHERE phone=? LIMIT 20', q)
+    : await safeAll(env, 'SELECT * FROM jewel_wallets ORDER BY jewels DESC LIMIT 200');
+  const top = await safeAll(env, 'SELECT phone, jewels FROM jewel_wallets ORDER BY jewels DESC LIMIT 50');
+  return json({ ok: true, enabled: true, wallets, top });
+}
+// 💎 المدير: شحن/خصم مجوهرات لأي حساب
+async function adminJewelRecharge(req, env) {
+  if (!(await jewelsReady(env))) throw bad('منظومة المجوهرات غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  const amount = Math.floor(num(b.amount));
+  if (!phone) throw bad('رقم غير صالح');
+  if (!amount) throw bad('حدّد المبلغ');
+  await jewelEnsure(env, phone);
+  const bal = await jewelAdd(env, phone, amount, 'admin', String(b.note || '').slice(0, 200) || 'شحن إداري', null);
+  try { await botSend(env, 'admin', `💎 <b>شحن مجوهرات</b>\n👤 ${intl(phone)} · ${(amount > 0 ? '+' : '') + amount} 💎\n💰 الرصيد الآن: ${bal} 💎`); } catch { }
+  return json({ ok: true, phone, jewels: bal });
+}
 
 export default {
   async fetch(req, env, ctx) {
@@ -10812,6 +12194,9 @@ export default {
         // 👥 منظومة تواصل الزبائن: الحساب الشخصي + الأصدقاء + المحادثة الخاصة + البلاغات (مع الحماية والرقابة)
         if (path === '/api/users/profile' && req.method === 'GET') return await userProfileGet(req, env, url);
         if (path === '/api/users/profile' && req.method === 'POST') return await userProfileSave(req, env);
+        // 🔐 نظام الحساب السحابي: إنشاء حساب جديد + تسجيل الدخول برقم الهاتف وكلمة السر (SHA-256)
+        if (path === '/api/users/register' && req.method === 'POST') return await userRegister(req, env);
+        if (path === '/api/users/login' && req.method === 'POST') return await userLogin(req, env);
         if (path === '/api/users/ping' && req.method === 'POST') return await userPing(req, env);
         if (path === '/api/users/search' && req.method === 'GET') return await usersSearch(req, env, url);
         if (path === '/api/friends' && req.method === 'GET') return await friendsList(req, env, url);
@@ -10821,8 +12206,48 @@ export default {
         if (path === '/api/friends/unblock' && req.method === 'POST') return await friendUnblock(req, env);
         if (path === '/api/friends/chat/send' && req.method === 'POST') return await friendChatSend(req, env);
         if (path === '/api/friends/chat/messages' && req.method === 'GET') return await friendChatMessages(req, env, url);
+        // 🎮 صالة الألعاب العامة: غرف عامة + مطابقة أونلاين + مزامنة حالة اللعب (لودو · 8 بول · أونو)
+        if (path === '/api/games/join' && req.method === 'POST') return await gameJoin(req, env);
+        if (path === '/api/games/switch' && req.method === 'POST') return await gameSwitch(req, env);
+        if (path === '/api/games/leave' && req.method === 'POST') return await gameLeave(req, env);
+        if (path === '/api/games/room' && req.method === 'GET') return await gameRoom(req, env, url);
+        if (path === '/api/games/state' && req.method === 'POST') return await gameState(req, env);
+        if (path === '/api/games/event' && req.method === 'POST') return await gameEventPost(req, env);   // 💬 حدث غرفة (دردشة/تفاعل/مايك/WebRTC)
+        if (path === '/api/games/events' && req.method === 'GET') return await gameEventsGet(req, env, url); // 📡 اقتراع أحداث الغرفة
+        // 🎮 Theniet Games — ⭐ ملف اللاعب (نيفو/فوز/خسارة + 👑 أفضل 3 داعمين) + 👁️ المشاهدة الحيّة
+        if (path === '/api/games/profile' && req.method === 'GET') return await gameProfileGet(req, env, url);
+        if (path === '/api/games/result' && req.method === 'POST') return await gameResultPost(req, env);
+        if (path === '/api/games/privacy' && req.method === 'POST') return await gamePrivacySet(req, env);
+        if (path === '/api/games/spectate' && req.method === 'POST') return await gameSpectate(req, env);
         if (path === '/api/users/report' && req.method === 'POST') return await userReportCreate(req, env);
         if (path === '/api/user-avatar' && req.method === 'GET') return await userAvatar(req, env, url);
+        if (path === '/api/messages/threads' && req.method === 'GET') return await messagesThreads(req, env, url);   // 💬 سجل المحادثات
+        if (path === '/api/users/discover' && req.method === 'GET') return await usersDiscover(req, env, url);        // 👥 فضاء زبائن ثنية الحد
+        // 📞 المكالمات الصوتية المجانية (WebRTC)
+        if (path === '/api/calls/start' && req.method === 'POST') return await callsStart(req, env);
+        if (path === '/api/calls/poll' && req.method === 'GET') return await callsPoll(req, env, url);
+        if (path === '/api/calls/signal' && req.method === 'POST') return await callsSignal(req, env);
+        if (path === '/api/calls/end' && req.method === 'POST') return await callsEnd(req, env);
+        // 💰 محفظة رصيد Go + 💸 التحويل إلى الأصدقاء
+        if (path === '/api/users/balance' && req.method === 'GET') return await userBalance(req, env, url);
+        if (path === '/api/users/transfer-balance' && req.method === 'POST') return await userTransferBalance(req, env);
+        // 💎 محفظة المجوهرات (توقيع matene) + 🎁 صندوق الهدايا الـ7 + 👑 لوحة كبار الداعمين
+        if (path === '/api/jewels/balance' && req.method === 'GET') return await jewelsBalance(req, env, url);
+        if (path === '/api/jewels/ledger' && req.method === 'GET') return await jewelsLedgerGet(req, env, url);
+        if (path === '/api/gifts/send' && req.method === 'POST') return await giftSend(req, env);
+        if (path === '/api/gifts/top' && req.method === 'GET') return await giftsTop(req, env, url);
+        // 🧱 جدار المنشورات الشخصية + ❤️👍😂😢 التفاعلات + 💬 التعليقات + 🔁 المشاركة
+        if (path === '/api/posts' && req.method === 'GET') return await postsFeed(req, env, url);
+        if (path === '/api/posts/create' && req.method === 'POST') return await postCreate(req, env);
+        if (path === '/api/posts/react' && req.method === 'POST') return await postReact(req, env);
+        if (path === '/api/posts/comment' && req.method === 'POST') return await postCommentCreate(req, env);
+        if (path === '/api/posts/comments' && req.method === 'GET') return await postCommentsList(req, env, url);
+        if (path === '/api/posts/delete' && req.method === 'POST') return await postDelete(req, env);
+        // 💬 محادثة الزبون مع البائع/صاحب الإعلان (بلا كشف الأرقام) + 📥 صندوق وارد التجّار
+        if (path === '/api/contact/send' && req.method === 'POST') return await contactSend(req, env);
+        if (path === '/api/contact/thread' && req.method === 'GET') return await contactThread(req, env, url);
+        if (path === '/api/contact/inbox' && req.method === 'GET') return await contactInbox(req, env, url);
+        if (path === '/api/contact/media' && req.method === 'GET') return await contactMedia(req, env, url);
       if (path === '/api/partner/topup' && req.method === 'POST') return await partnerGoRasidiTopup(req, env);
       if (path === '/api/partner/car' && req.method === 'POST') return await carPartner(req, env);
       if (path === '/api/partner/car/toggle' && req.method === 'POST') return await carPartnerToggle(req, env);
@@ -10865,6 +12290,7 @@ export default {
       if (path === '/api/complaints/directory' && req.method === 'GET') return await complaintDirectory(req, env, url);
       if (path === '/api/complaints' && req.method === 'POST') return await complaintCreate(req, env);
       if (path === '/api/complaint-photo' && req.method === 'GET') return await complaintPhoto(req, env, url);
+      if (path === '/api/report-photo' && req.method === 'GET') return await reportPhoto(req, env, url);
       // 🏪 المتجر الشخصي للبائع + 🧾 الكاشير وإدارة المخزون والطلبيات (لكل بائع: SHP-XXXX أو بائع رواق MKT-XXXX)
       if (path === '/api/partner/store' && req.method === 'POST') return await partnerStore(req, env);
       if (path === '/api/partner/store/product' && req.method === 'POST') return await partnerStoreProductSave(req, env);

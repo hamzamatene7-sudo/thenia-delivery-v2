@@ -1974,6 +1974,14 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   display_name TEXT,
   avatar_fid   TEXT,
   bio          TEXT,
+  password_hash TEXT,                              -- 🔑 كلمة السر مُجزَّأة SHA-256 (Cloud Account Sync)
+  plain_password TEXT,                             -- 🔐 نسخة نصية لاسترجاع الحساب — تُعرض للمدير العام فقط في لوحة الإدارة المحميّة
+  is_official  INTEGER NOT NULL DEFAULT 0,         -- 👑 1 = الحساب الرسمي الموثّق (Theniet Go 👑)
+  gender       TEXT,                               -- ⚧ الجنس: 'm' ذكر · 'f' أنثى
+  birthdate    TEXT,                               -- 🎂 تاريخ الميلاد (YYYY-MM-DD)
+  show_phone   INTEGER NOT NULL DEFAULT 0,         -- 🔒 0 = إخفاء رقم الهاتف · 1 = إظهاره في حسابي
+  show_birthdate INTEGER NOT NULL DEFAULT 0,       -- 🔒 0 = إخفاء تاريخ الميلاد · 1 = إظهاره في حسابي
+  go_balance   INTEGER NOT NULL DEFAULT 0,         -- 💰 رصيد Go بالدج (محفظة الحساب + التحويل للأصدقاء)
   last_seen    INTEGER NOT NULL DEFAULT 0,
   is_blocked   INTEGER NOT NULL DEFAULT 0,
   blocked_reason TEXT,
@@ -1981,6 +1989,23 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   updated_at   INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_user_profiles_seen ON user_profiles(last_seen DESC);
+
+-- 🔼 ترقية قاعدة قائمة (نفّذها مرة واحدة يدوياً إن كانت user_profiles موجودة مسبقاً — D1 لا يدعم ADD COLUMN IF NOT EXISTS):
+-- ALTER TABLE user_profiles ADD COLUMN password_hash TEXT;
+-- ALTER TABLE user_profiles ADD COLUMN is_official INTEGER NOT NULL DEFAULT 0;
+-- ALTER TABLE user_profiles ADD COLUMN gender TEXT;
+-- ALTER TABLE user_profiles ADD COLUMN birthdate TEXT;
+-- ALTER TABLE user_profiles ADD COLUMN show_phone INTEGER NOT NULL DEFAULT 0;
+-- ALTER TABLE user_profiles ADD COLUMN show_birthdate INTEGER NOT NULL DEFAULT 0;
+-- ALTER TABLE user_profiles ADD COLUMN go_balance INTEGER NOT NULL DEFAULT 0;
+-- ALTER TABLE user_profiles ADD COLUMN plain_password TEXT;   -- 🔐 استرجاع الحساب للمدير العام
+
+-- 👑 الحساب الرسمي الموثّق للمنصة (Theniet Go 👑) — يُثبَّت تلقائياً في قاعدة البيانات.
+--   رقم الدخول: 0774748484 · كلمة السر: hamzahamza123 (تُخزَّن مُجزَّأة SHA-256 من الخادم عند أول دخول).
+--   يدخل منه المدير العام ليتصفّح كالمستخدمين ويستقبل رسائل ومكالمات الزبائن ويردّ باسم المنصة.
+INSERT OR IGNORE INTO user_profiles(phone,display_name,avatar_fid,bio,password_hash,is_official,last_seen,created_at,updated_at)
+VALUES('0774748484','Theniet Go 👑',NULL,'الحساب الرسمي الموثّق لمنصة Theniet Go — ثنية الحد · خدمة 24/24',NULL,1,0,
+       CAST(strftime('%s','now') AS INTEGER),CAST(strftime('%s','now') AS INTEGER));
 
 CREATE TABLE IF NOT EXISTS friend_requests (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2022,3 +2047,233 @@ CREATE TABLE IF NOT EXISTS user_reports (
   decided_at     INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_user_reports_status ON user_reports(status, id DESC);
+
+-- =====================================================================
+--  🧱 40) جدار المنشورات الشخصية + التعليقات + التفاعلات الأربعة + المشاركة
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS user_posts (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone          TEXT    NOT NULL,
+  author_name    TEXT,
+  author_avatar  TEXT,
+  body           TEXT    NOT NULL DEFAULT '',
+  photo_fid      TEXT,
+  comment_policy TEXT    NOT NULL DEFAULT 'all',  -- all | friends | none
+  shared_from_id INTEGER,
+  shared_from_name TEXT,
+  is_deleted     INTEGER NOT NULL DEFAULT 0,
+  created_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_user_posts_phone ON user_posts(phone, id DESC);
+CREATE INDEX IF NOT EXISTS idx_user_posts_feed  ON user_posts(is_deleted, id DESC);
+
+CREATE TABLE IF NOT EXISTS post_reactions (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_id    INTEGER NOT NULL,
+  phone      TEXT    NOT NULL,
+  kind       TEXT    NOT NULL,                    -- love | like | haha | sad
+  created_at INTEGER NOT NULL,
+  UNIQUE(post_id, phone)
+);
+CREATE INDEX IF NOT EXISTS idx_post_reactions_post ON post_reactions(post_id);
+
+CREATE TABLE IF NOT EXISTS post_comments (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_id    INTEGER NOT NULL,
+  phone      TEXT    NOT NULL,
+  name       TEXT,
+  avatar_fid TEXT,
+  body       TEXT    NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_post_comments_post ON post_comments(post_id, id DESC);
+
+-- =====================================================================
+--  💬 41) محادثة الزبون مع البائع/صاحب الإعلان (بلا كشف الأرقام) + صندوق وارد للتجار
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  seller_code TEXT    NOT NULL,
+  buyer_phone TEXT    NOT NULL,
+  sender      TEXT    NOT NULL DEFAULT 'buyer',   -- buyer | seller
+  buyer_name  TEXT,
+  anon        INTEGER NOT NULL DEFAULT 0,
+  kind        TEXT    NOT NULL DEFAULT 'text',    -- text | image | voice | location
+  body        TEXT,
+  media_fid   TEXT,
+  lat         REAL,
+  lng         REAL,
+  is_read     INTEGER NOT NULL DEFAULT 0,
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_contact_messages_pair ON contact_messages(seller_code, buyer_phone, id DESC);
+CREATE INDEX IF NOT EXISTS idx_contact_messages_read ON contact_messages(seller_code, is_read, id DESC);
+
+-- =====================================================================
+--  💸 42) تحويلات رصيد Go بين الأصدقاء
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS go_transfers (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_phone TEXT    NOT NULL,
+  to_phone   TEXT    NOT NULL,
+  amount_dzd INTEGER NOT NULL,
+  note       TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_go_transfers_from ON go_transfers(from_phone, id DESC);
+CREATE INDEX IF NOT EXISTS idx_go_transfers_to   ON go_transfers(to_phone, id DESC);
+
+
+-- =====================================================================
+--  📞 39) المكالمات الصوتية المجانية داخل التطبيق (WebRTC) — تبادل الإشارات عبر D1
+--   بدون كشف أرقام الهواتف · تعمل مع: الأصدقاء · السائق أثناء التتبع · المتاجر المتابَعة · الحساب الرسمي
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS calls (
+  id           TEXT PRIMARY KEY,
+  caller_phone TEXT NOT NULL,
+  caller_name  TEXT,
+  callee_phone TEXT NOT NULL,
+  callee_name  TEXT,
+  kind         TEXT NOT NULL DEFAULT 'voice',
+  context      TEXT,
+  ref_id       TEXT,
+  status       TEXT NOT NULL DEFAULT 'ringing',
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_calls_callee ON calls(callee_phone, status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_calls_caller ON calls(caller_phone, status, id DESC);
+
+CREATE TABLE IF NOT EXISTS call_signals (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  call_id    TEXT    NOT NULL,
+  from_phone TEXT    NOT NULL,
+  to_phone   TEXT    NOT NULL,
+  type       TEXT    NOT NULL,
+  payload    TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_call_signals_to   ON call_signals(to_phone, id);
+CREATE INDEX IF NOT EXISTS idx_call_signals_call ON call_signals(call_id, id);
+
+-- =====================================================================
+--  🎮 43) صالة الألعاب العامة — غرف عامة للمبارزة أونلاين + لاعبوها
+--   الألعاب: 🎲 لودو · 🎱 8 بول بلياردو · 🃏 أونو (لاعبان لكل غرفة)
+--   state = حالة اللعب (JSON) تُزامَن بين اللاعبَين · rev = عدّاد النسخ
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS game_rooms (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  game       TEXT    NOT NULL,                 -- ludo | pool | uno
+  room_no    INTEGER NOT NULL,                 -- رقم الغرفة (تصاعدي لكل لعبة)
+  state      TEXT,                             -- 🎯 حالة اللعب الحالية (JSON)
+  turn       INTEGER NOT NULL DEFAULT 0,       -- 🎯 دور اللاعب (seat): 0 | 1
+  rev        INTEGER NOT NULL DEFAULT 0,       -- 🔄 عدّاد النسخة
+  status     TEXT    NOT NULL DEFAULT 'open',  -- open | playing | closed
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_game_rooms_game ON game_rooms(game, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS game_room_players (
+  room_id    INTEGER NOT NULL,                 -- معرّف الغرفة
+  phone      TEXT    NOT NULL,                 -- رقم اللاعب (محميّ)
+  name       TEXT,                             -- الاسم الظاهر
+  avatar_fid TEXT,                             -- 🖼️ صورة اللاعب
+  seat       INTEGER NOT NULL DEFAULT 0,       -- مقعد اللاعب (0 | 1)
+  last_seen  INTEGER NOT NULL,                 -- 🟢 نبضة الحضور
+  PRIMARY KEY (room_id, phone)
+);
+CREATE INDEX IF NOT EXISTS idx_game_room_players_room  ON game_room_players(room_id);
+CREATE INDEX IF NOT EXISTS idx_game_room_players_phone ON game_room_players(phone);
+
+-- =====================================================================
+--  💎 44) محفظة المجوهرات (توقيع matene) + صندوق الهدايا الـ7 + سجل الحركات
+--   كل حساب جديد يحصل على رصيد ترحيبي 10,000 💎 · الهدايا تُخصم وتُسجَّل بدقّة
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS jewel_wallets (
+  phone      TEXT PRIMARY KEY,                 -- رقم صاحب المحفظة
+  jewels     INTEGER NOT NULL DEFAULT 0,       -- رصيد المجوهرات 💎
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS jewel_ledger (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone      TEXT    NOT NULL,                 -- صاحب الحركة
+  amount     INTEGER NOT NULL,                 -- موجب=إضافة · سالب=خصم
+  kind       TEXT    NOT NULL,                 -- welcome | recharge | gift_sent | gift_recv | admin
+  note       TEXT,                             -- وصف الحركة
+  ref        TEXT,                             -- مرجع (معرّف الهدية/العملية)
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_jewel_ledger_phone ON jewel_ledger(phone, id DESC);
+
+CREATE TABLE IF NOT EXISTS gifts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_phone TEXT,                             -- المُهدي (محميّ)
+  from_name  TEXT,                             -- اسم المُهدي الظاهر
+  to_phone   TEXT,                             -- المُهدى إليه
+  to_name    TEXT,                             -- اسم المُهدى إليه
+  gift_key   TEXT    NOT NULL,                 -- rose | heart | cedar | coffee | car | lion | crown
+  price      INTEGER NOT NULL DEFAULT 0,       -- 💎 السعر المدفوع
+  context    TEXT,                             -- chat | room
+  game       TEXT,                             -- اللعبة إن كانت الهدية داخل غرفة لعب
+  room_no    INTEGER,                          -- رقم الغرفة إن وُجد
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gifts_to   ON gifts(to_phone, id DESC);
+CREATE INDEX IF NOT EXISTS idx_gifts_from ON gifts(from_phone, id DESC);
+
+-- =====================================================================
+--  💬 45) محادثة غرفة اللعب + التفاعلات السريعة + المايك + إشارات الصوت WebRTC
+--   كل حدث موجّه لغرفة معيّنة ويُقرأ بالاقتراع حسب «منذ آخر معرّف»
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS game_events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id    INTEGER NOT NULL,                 -- معرّف الغرفة
+  game       TEXT,                             -- ludo | pool | uno
+  from_phone TEXT,                             -- مرسل الحدث
+  from_name  TEXT,                             -- اسم المرسل الظاهر
+  kind       TEXT    NOT NULL,                 -- chat | react | gift | mic | rtc
+  payload    TEXT,                             -- نصّ الرسالة أو الإيموجي أو JSON (إشارة WebRTC)
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_game_events_room ON game_events(room_id, id);
+
+-- =====================================================================
+--  🛡️ 46) دليل بلاغ المستخدم — لقطة الشاشة المرفقة مع الشكوى
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS report_evidence (
+  report_id      INTEGER PRIMARY KEY,          -- معرّف البلاغ في user_reports
+  screenshot_fid TEXT,                         -- 🖼️ لقطة الشاشة (Telegram file_id)
+  created_at     INTEGER NOT NULL
+);
+
+-- =====================================================================
+--  🎮 47) Theniet Games — ملف اللاعب: ⭐ النيفو (Level) + 🏆 الربح + ❌ الخسارة
+--   + خصوصية عرض الهدايا والداعمين (👁️ إظهار / 🔒 إخفاء عن الزوار)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS game_player_stats (
+  phone      TEXT PRIMARY KEY,                 -- رقم اللاعب (محميّ — لا يُعرض للغرباء)
+  name       TEXT,                             -- الاسم الظاهر للاعب
+  level      INTEGER NOT NULL DEFAULT 1,       -- ⭐ النيفو (يرتفع تلقائياً مع كل انتصار)
+  xp         INTEGER NOT NULL DEFAULT 0,       -- نقاط الخبرة (كل 100 خبرة = مستوى)
+  wins       INTEGER NOT NULL DEFAULT 0,       -- 🏆 عدد مرات الربح
+  losses     INTEGER NOT NULL DEFAULT 0,       -- ❌ عدد مرات الخسارة
+  show_gifts INTEGER NOT NULL DEFAULT 1,       -- 👁️ 1 = إظهار هداياي والداعمين · 0 = إخفاؤهم عن الزوار
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_game_stats_level ON game_player_stats(level DESC, wins DESC);
+
+-- =====================================================================
+--  👁️ 48) مشاهدو غرف اللعب الحيّة (Spectators) — يتفرّجون ويرسلون الهدايا دون أن يلعبوا
+--   عند انتهاء الجولة ينضمّ المشاهد تلقائياً إلى الجولة الجديدة بصفته لاعباً
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS game_spectators (
+  room_id    INTEGER NOT NULL,                 -- معرّف الغرفة
+  phone      TEXT    NOT NULL,                 -- رقم المشاهد
+  name       TEXT,                             -- الاسم الظاهر
+  avatar_fid TEXT,                             -- 🖼️ صورة المشاهد (Telegram file_id)
+  last_seen  INTEGER NOT NULL,                 -- 🟢 نبضة الحضور (يُعتبر حاضراً إن نبض خلال GAME_ROOM_TTL)
+  PRIMARY KEY (room_id, phone)
+);
+CREATE INDEX IF NOT EXISTS idx_game_spectators_room ON game_spectators(room_id, last_seen DESC);
