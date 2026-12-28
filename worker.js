@@ -4706,6 +4706,10 @@ async function flags(env) {
   SCHEMA_FLAGS.postCharityTotal = await colOk(env, 'user_posts', 'charity_total_dzd'); // 💰 المبلغ الإجمالي المطلوب
   SCHEMA_FLAGS.postCharityDocs  = await colOk(env, 'user_posts', 'charity_docs');      // 📄 صور الوثائق والأدلة
   SCHEMA_FLAGS.postCharityStatus = await colOk(env, 'user_posts', 'charity_status');   // ⏳ حالة المراجعة
+  SCHEMA_FLAGS.postCharityKind  = await colOk(env, 'user_posts', 'charity_kind');      // 🤝 نوع الحالة الإنسانية (حريق منزل/مرض شديد/بدون مأوى)
+  SCHEMA_FLAGS.postMissing      = await colOk(env, 'user_posts', 'is_missing');        // 🚨 بلاغ شخص مفقود
+  SCHEMA_FLAGS.postMissingPhone = await colOk(env, 'user_posts', 'missing_phone');     // 📞 رقم هاتف أهل المفقود
+  SCHEMA_FLAGS.postSighting     = await colOk(env, 'post_comments', 'sighting_lat');   // 📍 تعليقات رؤية المفقود على الخريطة
   SCHEMA_FLAGS.voiceRooms       = await tableOk(env, 'voice_rooms');             // 🎙️ الغرف الصوتية المباشرة
   SCHEMA_FLAGS.voiceSeats       = await tableOk(env, 'voice_room_seats');        // 🎙️ مقاعد الغرف الصوتية (8)
   SCHEMA_FLAGS.voiceMsgs        = await tableOk(env, 'voice_room_messages');     // 💬 رسائل الغرف الصوتية
@@ -6491,8 +6495,11 @@ async function adminRoutes(req, env, url, path) {
   // ---- 💼 التوظيف وعروض العمل وطلبات الشغل — إشراف المدير العام
   if (path === '/api/admin/jobs' && method === 'GET') return adminJobs(env);
   if (path === '/api/admin/jobs/moderate' && method === 'POST') return adminJobModerate(req, env);
-  // ---- 📰 أخبار ثنية الحد وإعلانات الوفيات (النشر بالكود الخاص + الإشراف)
+  // ---- 📰 أخبار ثنية الحد وإعلانات الوفيات (النشر بالكود الخاص + النشر المباشر + الإشراف)
   if (path === '/api/admin/news' && method === 'GET') return adminNews(env);
+  if (path === '/api/admin/news/create' && method === 'POST') return adminNewsCreate(req, env);
+  if (path === '/api/admin/news/suggestions' && method === 'GET') return adminNewsSuggestions(env);
+  if (path === '/api/admin/news/suggestion' && method === 'POST') return adminNewsSuggestion(req, env);
   if (path === '/api/admin/news/publisher' && method === 'POST') return adminNewsPublisher(req, env);
   if (path === '/api/admin/news/moderate' && method === 'POST') return adminNewsModerate(req, env);
   if (path === '/api/admin/news/comment' && method === 'POST') return adminNewsComment(req, env);
@@ -10324,12 +10331,13 @@ async function newsPublish(req, env) {
   return json({ ok: true, ref, kind }, 201);
 }
 
-// 🖼️ خدمة صورة منشور (من مخزن تيليغرام) — فقط صور المنشورات المنشورة
+// 🖼️ خدمة صورة منشور (من مخزن تيليغرام) — صور المنشورات + صور اقتراحات الزوّار
 async function newsPhoto(req, env, url) {
   if (!(await limit(env, 'nph:' + ipOf(req), 300, 300))) throw bad('محاولات كثيرة', 429);
   const fid = String(url.searchParams.get('fid') || '');
   if (!fid || fid.length > 400) throw bad('لا توجد صورة', 404);
-  const own = await env.DB.prepare('SELECT 1 AS x FROM news_posts WHERE image_file_id=? LIMIT 1').bind(fid).first();
+  let own = await env.DB.prepare('SELECT 1 AS x FROM news_posts WHERE image_file_id=? LIMIT 1').bind(fid).first();
+  if (!own && (await tableOk(env, 'news_suggestions'))) own = await env.DB.prepare('SELECT 1 AS x FROM news_suggestions WHERE image_file_id=? LIMIT 1').bind(fid).first();
   if (!own) throw bad('لا توجد صورة', 404);
   const f = await tg(env, 'getFile', { file_id: fid });
   const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
@@ -10390,6 +10398,95 @@ async function adminNewsComment(req, env) {
   if (!id) throw bad('حدّد التعليق');
   if (b.action === 'delete') { await env.DB.prepare("UPDATE news_comments SET status='deleted' WHERE id=?").bind(id).run(); return json({ ok: true }); }
   throw bad('إجراء غير معروف');
+}
+
+// =====================================================================
+//  📰📥 تبويب «أخبار ثنية الحد» — نشر مباشر من لوحة الإدارة + اقتراحات الزوّار
+// =====================================================================
+// 🛡️ نشر خبر محلي مباشرةً من لوحة الإدارة (المدير العام والمراقبون — بلا كود ناشر)
+async function adminNewsCreate(req, env) {
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, file = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'img' || k === 'image' || k === 'news') && v && v.size) file = v;
+    }
+  } else b = await req.json().catch(() => ({}));
+  const title = String(b.title || '').trim().slice(0, 120) || null;
+  const body = String(b.body || '').trim().slice(0, 2000) || null;
+  if (!body && !file) throw bad('اكتب نصّ الخبر أو أرفق صورة');
+  const image_file_id = file ? await uploadToTg(env, file, 'news.jpg') : null;
+  const publisher = String(b.publisher_name || '').trim().slice(0, 60) || 'إدارة Theniet Go 👑';
+  const ref = newsPostRef();
+  const r = await env.DB.prepare(
+    `INSERT INTO news_posts(ref,kind,publisher_name,publisher_code,title,body,image_file_id,status,views,created_at,updated_at)
+     VALUES(?,?,?,?,?,?,?,?,0,?,?)`
+  ).bind(ref, 'news', publisher, 'ADMIN', title, body, image_file_id, 'published', now(), now()).run();
+  return json({ ok: true, id: r.meta.last_row_id, ref }, 201);
+}
+
+// 🛡️ قائمة الأخبار المقترحة من الزوّار (بانتظار المراجعة أولاً)
+async function adminNewsSuggestions(env) {
+  if (!(await tableOk(env, 'news_suggestions'))) return json({ ok: true, suggestions: [] });
+  const suggestions = (await env.DB.prepare(
+    `SELECT * FROM news_suggestions ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, id DESC LIMIT 200`).all()).results || [];
+  return json({ ok: true, suggestions });
+}
+
+// 🛡️ مراجعة اقتراح: نشر (يُنشأ خبر رسمي من الاقتراح) · رفض · حذف
+async function adminNewsSuggestion(req, env) {
+  if (!(await tableOk(env, 'news_suggestions'))) throw bad('خدمة الاقتراحات غير مهيّأة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id);
+  if (!id) throw bad('حدّد الاقتراح');
+  const s = await env.DB.prepare('SELECT * FROM news_suggestions WHERE id=?').bind(id).first();
+  if (!s) throw bad('الاقتراح غير موجود', 404);
+  if (b.action === 'reject') { await env.DB.prepare("UPDATE news_suggestions SET status='rejected', reviewed_at=? WHERE id=?").bind(now(), id).run(); return json({ ok: true, status: 'rejected' }); }
+  if (b.action === 'delete') { await env.DB.prepare('DELETE FROM news_suggestions WHERE id=?').bind(id).run(); return json({ ok: true, deleted: true }); }
+  if (b.action === 'publish') {
+    // يمكن للمدير تعديل العنوان/النصّ قبل النشر — وإلا يُنشر كما اقترحه الزائر
+    const title = String(b.title != null ? b.title : (s.title || '')).trim().slice(0, 120) || null;
+    const body = String(b.body != null ? b.body : (s.body || '')).trim().slice(0, 2000) || null;
+    if (!body && !s.image_file_id) throw bad('لا يوجد نصّ أو صورة لهذا الاقتراح');
+    const ref = newsPostRef();
+    const publisher = 'اقتراح زائر — ' + (String(s.name || '').trim().slice(0, 40) || 'زائر');
+    const r = await env.DB.prepare(
+      `INSERT INTO news_posts(ref,kind,publisher_name,publisher_code,title,body,image_file_id,status,views,created_at,updated_at)
+       VALUES(?,?,?,?,?,?,?,?,0,?,?)`
+    ).bind(ref, 'news', publisher, 'SUGGEST', title, body, s.image_file_id || null, 'published', now(), now()).run();
+    await env.DB.prepare("UPDATE news_suggestions SET status='published', post_id=?, reviewed_at=? WHERE id=?").bind(r.meta.last_row_id, now(), id).run();
+    return json({ ok: true, post_id: r.meta.last_row_id, ref });
+  }
+  throw bad('إجراء غير معروف');
+}
+
+// 📥 اقتراح الزائر لخبر محلي (نصّ + صورة اختيارية) — يبقى «pending» حتى يراجعه المدير العام
+async function newsSuggest(req, env) {
+  if (!(await limit(env, 'nsg:' + ipOf(req), 6, 3600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await tableOk(env, 'news_suggestions'))) throw bad('خدمة اقتراح الأخبار غير مهيّأة بعد', 503);
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, file = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'img' || k === 'image' || k === 'suggest') && v && v.size) file = v;
+    }
+  } else b = await req.json().catch(() => ({}));
+  const name = String(b.name || '').trim().slice(0, 60);
+  if (name.length < 2) throw bad('اكتب اسمك');
+  const title = String(b.title || '').trim().slice(0, 120) || null;
+  const body = String(b.body || '').trim().slice(0, 1500) || null;
+  if ((title || '').length < 4 && (body || '').length < 10) throw bad('اكتب عنوان الخبر وتفاصيله');
+  const phone = normPhone(b.phone) || null;
+  const image_file_id = file ? await uploadToTg(env, file, 'news-suggest.jpg') : null;
+  const r = await env.DB.prepare(
+    `INSERT INTO news_suggestions(name,phone,title,body,image_file_id,status,created_at) VALUES(?,?,?,?,?,?,?)`
+  ).bind(name, phone, title, body, image_file_id, 'pending', now()).run();
+  try { await botSend(env, 'admin', `📥 <b>اقتراح خبر محلي جديد</b> (${esc(name)})\n${esc(title || (body || '').slice(0, 80))}\n🆔 SUG-${r.meta.last_row_id} — راجعه من لوحة الإدارة`); } catch { }
+  return json({ ok: true, id: r.meta.last_row_id }, 201);
 }
 
 // =====================================================================
@@ -11886,6 +11983,10 @@ async function postView(env, p, me, t) {
   if (f.postCharityDocs && p.charity_docs) { try { const arr = JSON.parse(p.charity_docs); if (Array.isArray(arr)) charityDocs = arr.slice(0, 12); } catch { } }
   const charityStatus = f.postCharityStatus ? String(p.charity_status || 'approved') : 'approved';
   const canReview = isOfficial(me);                    // 🛡️ المدير العام يرى حالة المراجعة دائماً
+  // 🚨 بلاغ شخص مفقود + 🤝 نوع الحالة الإنسانية
+  const isMissing = f.postMissing ? !!num(p.is_missing) : false;
+  const missPhone = f.postMissingPhone ? (p.missing_phone || null) : null;
+  const charityKind = f.postCharityKind ? (p.charity_kind || null) : null;
   return {
     id: p.id, phone_masked: maskPhone(p.phone), mine: me ? (p.phone === me ? 1 : 0) : 0,
     author_name: p.author_name || (prof && prof.display_name) || maskPhone(p.phone),
@@ -11901,7 +12002,17 @@ async function postView(env, p, me, t) {
     charity_docs: charityDocs,
     charity_docs_count: charityDocs.length,
     charity_status: charityStatus,
+    charity_kind: charityKind,
     charity_reject_reason: f.postCharityStatus ? (p.charity_reject_reason || null) : null,
+    is_missing: isMissing ? 1 : 0,
+    missing_name: p.missing_name || null,
+    missing_age: p.missing_age || null,
+    missing_desc: p.missing_desc || null,
+    missing_since: p.missing_since || null,
+    missing_place: p.missing_place || null,
+    missing_phone: missPhone,
+    missing_lat: (p.missing_lat != null ? (num(p.missing_lat) || null) : null),
+    missing_lng: (p.missing_lng != null ? (num(p.missing_lng) || null) : null),
     can_review: canReview ? 1 : 0,
     donation_total: donationTotal, donation_count: donationCount, donation_shown: donationShown ? 1 : 0,
     gifts,
@@ -11920,6 +12031,8 @@ async function canComment(env, p, me) {
 }
 // 🔒 هل يُسمح لهذا المستخدم برؤية هذا المنشور حسب جمهوره؟ (🌍 عام للجميع · 👥 للأصدقاء المقبولين فقط)
 async function canSeePost(env, p, me) {
+  // 🚨 بلاغ شخص مفقود = حالة طوارئ عامة — يظهر للجميع دائماً
+  if (num(p.is_missing)) return true;
   // ⏳ المبادرة الخيرية بلا وثائق تبقى «قيد المراجعة» — لا تُنشر للعموم إلا لصاحبها وللإدارة/المراقبين
   if (num(p.is_charity) && String(p.charity_status || 'approved') === 'pending') {
     if (me && (p.phone === me)) return true;                    // صاحب المبادرة يرى منشوره دائماً
@@ -11989,10 +12102,24 @@ async function postCreate(req, env) {
       if (!video) video = src.video_url || null;                  // 🔁 نقل الفيديو عند مشاركة منشور
     }
   }
-  if (!body && !photo && !video) throw bad('اكتب نصّاً أو أضف صورة أو رابط فيديو');
+  // 🚨 بلاغ اختفاء / شخص مفقود — حالة طوارئ عامة (بلا أي تبرع أو مال)
+  const isMissing = (num(b.is_missing) || b.is_missing === '1' || b.is_missing === 'true' || b.kind === 'missing' || b.post_kind === 'missing') ? 1 : 0;
+  if (isMissing && !f.postMissing) throw bad('ميزة بلاغ المفقودين غير مفعّلة بعد — يلزم تطبيق الترحيل', 503);
+  const missName = String(b.missing_name || b.miss_name || '').trim().slice(0, 120);
+  const missAge = String(b.missing_age || b.miss_age || '').trim().slice(0, 40);
+  const missDesc = String(b.missing_desc || b.miss_desc || '').trim().slice(0, 1000);
+  const missSince = String(b.missing_since || b.miss_since || '').trim().slice(0, 120);
+  const missPlace = String(b.missing_place || b.miss_place || '').trim().slice(0, 200);
+  const missPhone = normPhone(b.missing_phone || b.family_phone) || null;
+  const missLat = (b.missing_lat != null && b.missing_lat !== '' && !Number.isNaN(Number(b.missing_lat))) ? Number(b.missing_lat) : null;
+  const missLng = (b.missing_lng != null && b.missing_lng !== '' && !Number.isNaN(Number(b.missing_lng))) ? Number(b.missing_lng) : null;
+  if (isMissing && (!missName || !missPhone)) throw bad('أدخل اسم المفقود ورقم هاتف أهله للتواصل');
+  if (!isMissing && !body && !photo && !video) throw bad('اكتب نصّاً أو أضف صورة أو رابط فيديو');
   const prof = await userProfileRow(env, phone);
   // 🤝 نشر كمبادرة خيرية/حالة تبرع + 👁️/🔒 إظهار أو إخفاء حصيلة التبرعات عن الزوار
-  const isCharity = f.postCharity && (num(b.is_charity) || b.charity === '1' || b.charity === 'true' || b.charity_kind === 'charity') ? 1 : 0;
+  const isCharity = (!isMissing && f.postCharity && (num(b.is_charity) || b.charity === '1' || b.charity === 'true' || b.charity_kind === 'charity')) ? 1 : 0;
+  // 🤝 نوع الحالة الإنسانية (🔥 حريق منزل | 🏥 مرض شديد | 🏚️ بدون منزل/مأوى)
+  const charityKind = (isCharity && f.postCharityKind && ['home_fire', 'severe_illness', 'homeless'].includes(String(b.charity_kind))) ? String(b.charity_kind) : null;
   const charShow = (b.charity_show_total === '0' || num(b.charity_show_total) === 0 || b.charity_show_total === false) ? 0 : 1;
   // 💰 المبلغ الإجمالي المطلوب بالدج + 📄 رفع صور الوثائق والأدلة الرسمية + ⏳ حالة المراجعة
   const charityTotal = isCharity && f.postCharityTotal ? Math.max(0, Math.floor(num(b.charity_total || b.charity_total_dzd || b.total_dzd))) : 0;
@@ -12011,6 +12138,21 @@ async function postCreate(req, env) {
   if (f.postCharityTotal) { cols.push('charity_total_dzd'); vals.push(charityTotal); }
   if (f.postCharityDocs) { cols.push('charity_docs'); vals.push(docs.length ? JSON.stringify(docs) : null); }
   if (f.postCharityStatus) { cols.push('charity_status'); vals.push(charityStatus); }
+  if (f.postCharityKind && !isMissing) { cols.push('charity_kind'); vals.push(charityKind); }
+  // 🚨 حقول بلاغ الشخص المفقود (تُدرج فقط عند وجود بلاغ مفقود)
+  if (f.postMissing) {
+    cols.push('is_missing'); vals.push(isMissing);
+    if (isMissing) {
+      cols.push('missing_name'); vals.push(missName || null);
+      cols.push('missing_age'); vals.push(missAge || null);
+      cols.push('missing_desc'); vals.push(missDesc || null);
+      cols.push('missing_since'); vals.push(missSince || null);
+      cols.push('missing_place'); vals.push(missPlace || null);
+      cols.push('missing_lat'); vals.push(missLat);
+      cols.push('missing_lng'); vals.push(missLng);
+    }
+  }
+  if (f.postMissingPhone) { cols.push('missing_phone'); vals.push(isMissing ? missPhone : null); }
   cols.push('shared_from_id', 'shared_from_name', 'is_deleted', 'created_at');
   vals.push(sharedFromId, sharedFromName, 0, t);
   const r = await env.DB.prepare(`INSERT INTO user_posts(${cols.join(',')}) VALUES(${cols.map(() => '?').join(',')})`).bind(...vals).run();
@@ -12024,11 +12166,19 @@ async function postCreate(req, env) {
   if (isCharity && charityStatus === 'pending') {
     try { await notifyStaff(env, 'charity_review', '⏳ مبادرة خيرية بانتظار المراجعة', 'طلب تبرع بلا وثائق — راجعه واعتمده أو ارفضه من لوحة الإدارة.', '#admin', String(newId)); } catch { }
   }
+  // 🚨 بلاغ شخص مفقود ⇒ إشعار طوارئ عام فوري لكل مستخدمي التطبيق + تنبيه الإدارة/المراقبين
+  if (isMissing) {
+    try {
+      await notifyAllUsers(env, 'missing', '🚨 نداء عاجل: شخص مفقود في ثنية الحد',
+        `${missName}${missAge ? ' (' + missAge + ')' : ''}${missPlace ? ' — آخر مكان: ' + missPlace : ''}. إن رأيته اتصل فوراً بأهله: ${missPhone}.`, '#wall', String(newId));
+    } catch { }
+    try { await notifyStaff(env, 'missing', '🚨 بلاغ اختفاء جديد في ثنية الحد', `${missName}${missAge ? ' (' + missAge + ')' : ''} — ${missPlace || 'مكان غير محدّد'} — 📞 هاتف الأهل: ${missPhone}`, '#admin', String(newId)); } catch { }
+  }
   // 👑🖋️ النشر العام (Global Broadcast Post): منشور المدير العام/الحساب الرسمي يصل ويظهر تلقائياً لجميع المستخدمين
   if (isBoss) {
     try { await notifyAllUsers(env, 'broadcast', '📣 إعلان رسمي من Theniet Go', (body || 'منشور رسمي جديد').slice(0, 120), '#wall', String(newId)); } catch { }
   }
-  return json({ ok: true, id: newId, is_charity: isCharity, charity_status: charityStatus, charity_docs: docs.length }, 201);
+  return json({ ok: true, id: newId, is_charity: isCharity, is_missing: isMissing, charity_status: charityStatus, charity_docs: docs.length }, 201);
 }
 
 // ❤️👍😂😢 تفاعل على منشور (قلب · إعجاب · ضحكة · بكاء) — ضغط ثانٍ على نفس التفاعل يلغيه
@@ -12062,27 +12212,62 @@ async function postCommentCreate(req, env) {
   const postId = Math.floor(num(b.post_id, 0));
   const phone = officialId(normPhone(b.phone));
   const body = String(b.body || b.text || '').trim().slice(0, 600);
+  // 📍 بلاغ رؤية المفقود على الخريطة (دبوس + وقت)
+  const sightLat = (b.sighting_lat != null && b.sighting_lat !== '' && !Number.isNaN(Number(b.sighting_lat))) ? Number(b.sighting_lat) : null;
+  const sightLng = (b.sighting_lng != null && b.sighting_lng !== '' && !Number.isNaN(Number(b.sighting_lng))) ? Number(b.sighting_lng) : null;
+  const sightTime = String(b.sighting_time || '').trim().slice(0, 80) || null;
+  const isSighting = (sightLat != null && sightLng != null);
   if (!postId || !phone) throw bad('معطيات غير صالحة');
-  if (!body) throw bad('اكتب تعليقك');
+  if (!body && !isSighting) throw bad('اكتب تعليقك');
   await blockGuard(env, phone);
   const post = await safeFirst(env, 'SELECT * FROM user_posts WHERE id=? AND is_deleted=0', postId);
   if (!post) throw bad('المنشور غير موجود', 404);
   if (!(await canComment(env, post, phone))) throw bad('التعليق غير مسموح على هذا المنشور', 403);
   const prof = await userProfileRow(env, phone);
-  const r = await env.DB.prepare('INSERT INTO post_comments(post_id,phone,name,avatar_fid,body,created_at) VALUES(?,?,?,?,?,?)')
-    .bind(postId, phone, (prof && prof.display_name) || null, (prof && prof.avatar_fid) || null, body, now()).run();
-  if (post.phone !== phone) { const nm = (prof && prof.display_name) || maskPhone(phone); try { await pushCustomer(env, post.phone, 'post_comment', '💬 تعليق جديد على منشورك', `${nm}: ${body.slice(0, 80)}`, '#wall', String(postId)); } catch { } }
-  return json({ ok: true, id: r.meta.last_row_id }, 201);
+  const nm = (prof && prof.display_name) || null, av = (prof && prof.avatar_fid) || null;
+  const txt = body || (isSighting ? '📍 رأيته هنا!' : '');
+  let r;
+  if (isSighting && f.postSighting) {
+    r = await env.DB.prepare('INSERT INTO post_comments(post_id,phone,name,avatar_fid,body,sighting_lat,sighting_lng,sighting_time,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+      .bind(postId, phone, nm, av, txt, sightLat, sightLng, sightTime, now()).run();
+  } else {
+    r = await env.DB.prepare('INSERT INTO post_comments(post_id,phone,name,avatar_fid,body,created_at) VALUES(?,?,?,?,?,?)')
+      .bind(postId, phone, nm, av, txt, now()).run();
+  }
+  if (post.phone !== phone) {
+    const who = nm || maskPhone(phone);
+    const title = isSighting ? '📍 أحدهم رأى المفقود!' : '💬 تعليق جديد على منشورك';
+    const note = isSighting ? `${who} حدّد مكان رؤية ${post.missing_name || 'الشخص المفقود'}${sightTime ? ' الساعة ' + sightTime : ''}. اضغط للتواصل والاتصال به.` : `${who}: ${txt.slice(0, 80)}`;
+    try { await pushCustomer(env, post.phone, 'post_comment', title, note, '#wall', String(postId)); } catch { }
+    if (isSighting) { try { await pushCustomer(env, post.phone, 'sighting_contact', '📞 تواصل مع الشاهد', `${who} — هاتفه: ${phone}`, '#wall', String(postId)); } catch { } }
+  }
+  return json({ ok: true, id: r.meta.last_row_id, sighting: isSighting ? 1 : 0 }, 201);
 }
 
 // 📜 قائمة تعليقات منشور
 async function postCommentsList(req, env, url) {
-  if (!(await flags(env)).postComments) return json({ ok: true, comments: [] });
+  const f = await flags(env);
+  if (!f.postComments) return json({ ok: true, comments: [] });
   const postId = Math.floor(num(url.searchParams.get('post_id'), 0));
   if (!postId) throw bad('معرّف المنشور مطلوب');
   const me = officialId(normPhone(url.searchParams.get('me')));
-  const rows = await safeAll(env, 'SELECT id,phone,name,avatar_fid,body,created_at FROM post_comments WHERE post_id=? ORDER BY id ASC LIMIT 200', postId);
-  return json({ ok: true, comments: rows.map(c => ({ id: c.id, name: c.name || maskPhone(c.phone), avatar_fid: c.avatar_fid, body: c.body, created_at: c.created_at, mine: me ? (c.phone === me ? 1 : 0) : 0 })) });
+  const post = await safeFirst(env, 'SELECT phone FROM user_posts WHERE id=?', postId);
+  const ownerPhone = post ? post.phone : null;
+  const isOwner = !!(me && ownerPhone && (me === ownerPhone || isOfficial(me)));   // 📞 صاحب البلاغ/الإدارة فقط يقدر يتصل بالشاهد
+  const cols = f.postSighting
+    ? 'id,phone,name,avatar_fid,body,sighting_lat,sighting_lng,sighting_time,created_at'
+    : 'id,phone,name,avatar_fid,body,created_at';
+  const rows = await safeAll(env, 'SELECT ' + cols + ' FROM post_comments WHERE post_id=? ORDER BY id ASC LIMIT 200', postId);
+  return json({
+    ok: true, is_owner: isOwner ? 1 : 0, comments: rows.map(c => ({
+      id: c.id, name: c.name || maskPhone(c.phone), avatar_fid: c.avatar_fid, body: c.body, created_at: c.created_at,
+      mine: me ? (c.phone === me ? 1 : 0) : 0,
+      phone: isOwner ? c.phone : null,                        // 📞 كشف رقم الشاهد لصاحب البلاغ/الإدارة للاتصال المباشر فقط
+      sighting_lat: (c.sighting_lat != null ? c.sighting_lat : null),
+      sighting_lng: (c.sighting_lng != null ? c.sighting_lng : null),
+      sighting_time: c.sighting_time || null
+    }))
+  });
 }
 
 // 🗑️ حذف منشور (لصاحبه فقط)
@@ -14459,6 +14644,7 @@ export default {
         if (path === '/api/news/like' && req.method === 'POST') return await newsLike(req, env);
         if (path === '/api/news/comment' && req.method === 'POST') return await newsComment(req, env);
         if (path === '/api/news/publish' && req.method === 'POST') return await newsPublish(req, env);
+        if (path === '/api/news/suggest' && req.method === 'POST') return await newsSuggest(req, env);
         if (path === '/api/news-photo' && req.method === 'GET') return await newsPhoto(req, env, url);
         // 📲 تسجيل تثبيت التطبيق على الهاتف (حدث appinstalled)
         if (path === '/api/app-install' && req.method === 'POST') return await recordAppInstall(req, env);
@@ -14552,6 +14738,7 @@ export default {
         if (path === '/api/posts/create' && req.method === 'POST') return await postCreate(req, env);
         if (path === '/api/posts/react' && req.method === 'POST') return await postReact(req, env);
         if (path === '/api/posts/comment' && req.method === 'POST') return await postCommentCreate(req, env);
+        if (path === '/api/posts/sighting' && req.method === 'POST') return await postCommentCreate(req, env);   // 📍 بلاغ رؤية المفقود على الخريطة (نفس منطق التعليق — بلا تكرار دالة)
         if (path === '/api/posts/comments' && req.method === 'GET') return await postCommentsList(req, env, url);
         if (path === '/api/posts/delete' && req.method === 'POST') return await postDelete(req, env);
         // 🎁 هدايا المنشورات والفيديوهات + 💝 التبرع برصيد Go للمبادرة الخيرية

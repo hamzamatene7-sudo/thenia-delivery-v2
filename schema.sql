@@ -1349,6 +1349,21 @@ CREATE TABLE IF NOT EXISTS news_comments (
 );
 CREATE INDEX IF NOT EXISTS idx_news_comments ON news_comments(post_id, status);
 
+-- 📥 اقتراحات الأخبار المحلية من الزوّار — يراجعها المدير العام وينشرها بخبر رسمي
+CREATE TABLE IF NOT EXISTS news_suggestions (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  name          TEXT,                              -- اسم المُقترِح
+  phone         TEXT,                              -- هاتفه (اختياري للتواصل)
+  title         TEXT,                              -- عنوان الخبر المقترح
+  body          TEXT,                              -- تفاصيل الخبر المقترح
+  image_file_id TEXT,                              -- صورة مرفقة (Telegram file_id) — اختيارية
+  status        TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','published','rejected')),
+  post_id       INTEGER,                           -- news_posts.id بعد النشر
+  created_at    INTEGER NOT NULL,
+  reviewed_at   INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_news_suggestions ON news_suggestions(status, created_at);
+
 -- =====================================================================
 --  👁️ 19) عدّاد الزوار الحيّ (Page Views) — يُسجَّل كل دخول لصفحة HTML تلقائياً
 -- =====================================================================
@@ -2083,6 +2098,16 @@ CREATE TABLE IF NOT EXISTS user_posts (
   charity_reject_reason TEXT,                    -- 🚫 سبب الرفض (إن رُفضت المبادرة من الإدارة/المراقبين)
   charity_reviewed_by TEXT,                       -- 🛡️ مَن راجعها (المدير العام أو أحد مراقبي Theniet Go)
   charity_reviewed_at INTEGER,                    -- وقت المراجعة
+  charity_kind   TEXT,                           -- 🤝 نوع الحالة الإنسانية: home_fire حريق منزل | severe_illness مرض شديد | homeless بدون منزل/مأوى
+  is_missing     INTEGER NOT NULL DEFAULT 0,     -- 🚨 1 = بلاغ اختفاء / شخص مفقود (إشعار طوارئ عام)
+  missing_name   TEXT,                           -- 🚨 اسم الشخص المفقود
+  missing_age    TEXT,                           -- 🚨 عمر المفقود
+  missing_desc   TEXT,                           -- 🚨 وصف المفقود والملابس التي كان يرتديها
+  missing_since  TEXT,                           -- 🚨 تاريخ وساعة الاختفاء
+  missing_place  TEXT,                           -- 🚨 مكان الاختفاء
+  missing_phone  TEXT,                           -- 📞 رقم هاتف أهل المفقود (اتصال فوري)
+  missing_lat    REAL,                           -- 📍 إحداثيات مكان الاختفاء (اختياري)
+  missing_lng    REAL,                           -- 📍 إحداثيات مكان الاختفاء (اختياري)
   shared_from_id INTEGER,                        -- 🔁 إن كان مشاركة: معرّف المنشور الأصلي
   shared_from_name TEXT,                         -- 🔁 اسم صاحب المنشور الأصلي
   is_deleted     INTEGER NOT NULL DEFAULT 0,     -- 🗑️ حذف ناعم
@@ -2101,6 +2126,16 @@ CREATE INDEX IF NOT EXISTS idx_user_posts_feed  ON user_posts(is_deleted, id DES
 -- ALTER TABLE user_posts ADD COLUMN charity_reject_reason TEXT;                 -- 🚫 سبب الرفض
 -- ALTER TABLE user_posts ADD COLUMN charity_reviewed_by TEXT;                   -- 🛡️ مَن راجعها
 -- ALTER TABLE user_posts ADD COLUMN charity_reviewed_at INTEGER;                -- وقت المراجعة
+-- ALTER TABLE user_posts ADD COLUMN charity_kind TEXT;                          -- 🤝 نوع الحالة الإنسانية (حريق منزل/مرض شديد/بدون مأوى)
+-- ALTER TABLE user_posts ADD COLUMN is_missing INTEGER NOT NULL DEFAULT 0;       -- 🚨 بلاغ شخص مفقود
+-- ALTER TABLE user_posts ADD COLUMN missing_name TEXT;                          -- 🚨 اسم المفقود
+-- ALTER TABLE user_posts ADD COLUMN missing_age TEXT;                           -- 🚨 عمر المفقود
+-- ALTER TABLE user_posts ADD COLUMN missing_desc TEXT;                          -- 🚨 وصف المفقود والملابس
+-- ALTER TABLE user_posts ADD COLUMN missing_since TEXT;                         -- 🚨 تاريخ وساعة الاختفاء
+-- ALTER TABLE user_posts ADD COLUMN missing_place TEXT;                         -- 🚨 مكان الاختفاء
+-- ALTER TABLE user_posts ADD COLUMN missing_phone TEXT;                         -- 📞 رقم هاتف أهل المفقود
+-- ALTER TABLE user_posts ADD COLUMN missing_lat REAL;                           -- 📍 إحداثيات مكان الاختفاء
+-- ALTER TABLE user_posts ADD COLUMN missing_lng REAL;                           -- 📍 إحداثيات مكان الاختفاء
 -- ALTER TABLE user_profiles ADD COLUMN partner_balance INTEGER NOT NULL DEFAULT 0; -- 🏪 رصيد المحل الشريك (تعويض السحب النقدي)
 -- ALTER TABLE user_profiles ADD COLUMN is_moderator INTEGER NOT NULL DEFAULT 0;  -- 🛡️ مراقب Theniet Go
 -- ALTER TABLE user_profiles ADD COLUMN moderated_by TEXT;                        -- 🛡️ مَن عيّنه
@@ -2145,9 +2180,16 @@ CREATE TABLE IF NOT EXISTS post_comments (
   name       TEXT,
   avatar_fid TEXT,
   body       TEXT    NOT NULL,
+  sighting_lat  REAL,                            -- 📍 خط عرض موقع رؤية المفقود (دبوس الخريطة)
+  sighting_lng  REAL,                            -- 📍 خط طول موقع رؤية المفقود (دبوس الخريطة)
+  sighting_time TEXT,                            -- 🕒 الوقت الذي رآه الشاهد فيه
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_post_comments_post ON post_comments(post_id, id DESC);
+-- 🔼 ترقية قاعدة قائمة (نفّذها مرة واحدة يدوياً إن كان post_comments موجوداً مسبقاً):
+-- ALTER TABLE post_comments ADD COLUMN sighting_lat REAL;    -- 📍 موقع رؤية المفقود — خط العرض
+-- ALTER TABLE post_comments ADD COLUMN sighting_lng REAL;    -- 📍 موقع رؤية المفقود — خط الطول
+-- ALTER TABLE post_comments ADD COLUMN sighting_time TEXT;   -- 🕒 وقت رؤية المفقود
 
 -- =====================================================================
 --  💬 41) محادثة الزبون مع البائع/صاحب الإعلان (بلا كشف الأرقام) + صندوق وارد للتجار
