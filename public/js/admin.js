@@ -3070,6 +3070,27 @@ const NEWS_KIND_AR = { obituary: '🕊️ إعلان وفاة', news: '📢 خب
 async function nwPub(body) { try { await A('news/publisher', jbody('POST', body)); loadNews(); } catch (e) { alert('❌ ' + e.message); } }
 async function nwMod(body) { try { await A('news/moderate', jbody('POST', body)); loadNews(); } catch (e) { alert('❌ ' + e.message); } }
 async function nwCmt(id) { try { await A('news/comment', jbody('POST', { id, action: 'delete' })); loadNews(); } catch (e) { alert('❌ ' + e.message); } }
+// ✍️ نشر خبر محلي مباشرةً من لوحة الإدارة (المدير العام والمراقبون — بلا كود ناشر)
+async function nwCreate() {
+  const t = ($('nwn-title') && $('nwn-title').value || '').trim();
+  const b = ($('nwn-body') && $('nwn-body').value || '').trim();
+  const f = $('nwn-img') && $('nwn-img').files && $('nwn-img').files[0];
+  const m = $('nwn-msg'); if (m) { m.className = 'msg'; m.textContent = ''; }
+  if (!b && !f) { if (m) { m.className = 'msg err'; m.textContent = '❌ اكتب نصّ الخبر أو أرفق صورة'; } return; }
+  if (m) m.textContent = '⏳ جارٍ النشر…';
+  try {
+    const fd = new FormData();
+    fd.append('title', t); fd.append('body', b);
+    if (f) fd.append('image', f, f.name || 'news.jpg');
+    const r = await A('news/create', { body: fd });
+    if (m) { m.className = 'msg ok'; m.textContent = '✅ تم نشر الخبر (' + (r.ref || '') + ')'; }
+    if ($('nwn-title')) $('nwn-title').value = ''; if ($('nwn-body')) $('nwn-body').value = '';
+    if ($('nwn-img')) $('nwn-img').value = '';
+    loadNews();
+  } catch (e) { if (m) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; } }
+}
+// 📥 مراجعة اقتراح زائر: نشر (يُحوَّل لخبر رسمي) · رفض · حذف
+async function nwSg(id, action) { try { await A('news/suggestion', jbody('POST', { id, action })); loadNews(); } catch (e) { alert('❌ ' + e.message); } }
 async function loadNews() {
   let d;
   try { d = await A('news'); } catch (e) { $('nw-table').textContent = '❌ ' + e.message; $('nwp-table').textContent = ''; $('nwc-table').textContent = ''; return; }
@@ -3127,6 +3148,32 @@ async function loadNews() {
     el('td', { textContent: c.text }),
     el('td', {}, el('button', { type: 'button', className: 'btn sm red', textContent: '🗑 حذف', onclick: () => { if (confirm('حذف هذا التعليق وإخفاؤه عن الزوّار؟')) nwCmt(c.id); } })))));
   if (!(d.comments || []).length) ct.append(el('tr', {}, el('td', { colSpan: 5, textContent: 'لا تعليقات بعد.' })));
+
+  // 📥 اقتراحات الأخبار من الزوّار (بانتظار مراجعة المدير العام/المراقبين)
+  const st = $('nwsg-table');
+  if (st) {
+    st.textContent = '';
+    st.append(el('tr', {}, ...['الوقت', 'المُقترِح', 'الهاتف', 'العنوان', 'التفاصيل', 'الحالة', 'إجراءات'].map(x => el('th', { textContent: x }))));
+    let sd = { suggestions: [] };
+    try { sd = await A('news/suggestions'); } catch { sd = { suggestions: [] }; }
+    (sd.suggestions || []).forEach(s => {
+      const stt = s.status === 'published' ? '🟢 منشور' : s.status === 'rejected' ? '🚫 مرفوض' : '⏳ بانتظار المراجعة';
+      const acts = el('td');
+      if (s.image_file_id) acts.append(el('a', { className: 'btn sm grey', target: '_blank', rel: 'noopener', href: '/api/news-photo?fid=' + encodeURIComponent(s.image_file_id), textContent: '🖼️ صورة' }), ' ');
+      if (s.status !== 'published') acts.append(el('button', { type: 'button', className: 'btn sm green', textContent: '✅ نشر', onclick: () => nwSg(s.id, 'publish') }), ' ');
+      if (s.status === 'pending') acts.append(el('button', { type: 'button', className: 'btn sm grey', textContent: '🚫 رفض', onclick: () => nwSg(s.id, 'reject') }), ' ');
+      acts.append(el('button', { type: 'button', className: 'btn sm red', textContent: '🗑', title: 'حذف نهائي', onclick: () => { if (confirm('حذف هذا الاقتراح نهائياً؟')) nwSg(s.id, 'delete'); } }));
+      st.append(el('tr', {},
+        el('td', { textContent: hhmm(s.created_at) }),
+        el('td', { textContent: s.name || '—' }),
+        el('td', {}, s.phone ? el('a', { href: 'tel:' + s.phone, textContent: s.phone, style: 'direction:ltr' }) : '—'),
+        el('td', { textContent: s.title || '—' }),
+        el('td', { textContent: (s.body || '').slice(0, 140) }),
+        el('td', { textContent: stt }),
+        acts));
+    });
+    if (!(sd.suggestions || []).length) st.append(el('tr', {}, el('td', { colSpan: 7, textContent: 'لا اقتراحات من الزوّار بعد.' })));
+  }
 }
 window.SERVICE_LOADERS['news'] = loadNews;
 
@@ -3224,6 +3271,8 @@ $('nwp-add').onclick = async () => {
     loadNews();
   } catch (e) { em.textContent = '❌ ' + e.message; }
 };
+// ✍️ ربط زر النشر المباشر للخبر المحلي (المدير العام والمراقبون)
+if ($('nwn-pub')) $('nwn-pub').onclick = nwCreate;
 
 if (TOKEN) start();
 

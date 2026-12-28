@@ -52,8 +52,8 @@
     // 🛒 سلة المشتريات + 💳 محفظة/بطاقة الشحن (SVG ذهبي — بدون إيموجي كيبورد)
     cart: _gi('<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>'),
     wallet: _gi('<path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2"/><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 10h-5a2 2 0 0 0 0 4h5z"/>'),
-    // 🌐 التواصل الاجتماعي — شبكة أشخاص مترابطين (مجتمع ثنية الحد)
-    socSocial: _gi('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.7 13.5l6.6 4M15.3 6.5l-6.6 4"/>')
+    // 🌐 التواصل الاجتماعي — كرة أرضية ذهبية أنيقة (Golden Globe) لمجتمع ثنية الحد
+    socSocial: _gi('<circle cx="12" cy="12" r="9.2"/><path d="M2.8 12h18.4"/><path d="M12 2.8a13.6 13.6 0 0 1 3.9 9.2 13.6 13.6 0 0 1-3.9 9.2 13.6 13.6 0 0 1-3.9-9.2A13.6 13.6 0 0 1 12 2.8z"/><path d="M4.6 6.6a10.6 10.6 0 0 0 0 10.8M19.4 6.6a10.6 10.6 0 0 1 0 10.8"/>')
   };
 
   // ---------------------------------------------------------------
@@ -255,6 +255,27 @@
   .soc-charity-total{margin-top:8px;text-align:center;font-weight:900;color:#f5d76e;font-size:14px}
   .soc-charity-hidden{margin-top:8px;text-align:center;font-size:12px;color:#9aa8a0}
   .soc-charity-verify{margin-top:8px;font-size:11.5px;line-height:1.7;color:#ffd9d3;background:rgba(192,57,43,.22);border:1px solid rgba(220,38,38,.55);border-radius:10px;padding:8px 10px}
+  /* 🤝🚨 زرّا «حالة إنسانية» و«بلاغ مفقود» في أعلى نموذج النشر + حقول المفقود + خريطة الرؤية */
+  .soc-comp-kinds{display:flex;gap:8px;margin-bottom:9px}
+  .soc-kind-btn{flex:1;border:1px solid rgba(212,175,55,.5);background:linear-gradient(135deg,rgba(212,175,55,.16),rgba(212,175,55,.05));color:#f5d76e;font-family:inherit;font-weight:900;font-size:12.5px;border-radius:12px;padding:10px 8px;cursor:pointer;line-height:1.4}
+  .soc-kind-btn.on{border-color:#d4af37;background:linear-gradient(135deg,#e0b84a,#b8912a);color:#161206;box-shadow:0 0 12px rgba(212,175,55,.55)}
+  .soc-kind-btn.danger{border-color:rgba(239,68,68,.6);background:linear-gradient(135deg,rgba(239,68,68,.22),rgba(239,68,68,.06));color:#ffb3b3}
+  .soc-kind-btn.danger.on{border-color:#ef4444;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;box-shadow:0 0 12px rgba(239,68,68,.6)}
+  .soc-miss-fields{display:flex;flex-direction:column;gap:8px;margin-top:4px;padding:11px;border-radius:13px;border:1px solid rgba(239,68,68,.55);background:linear-gradient(135deg,rgba(239,68,68,.12),rgba(0,0,0,.2))}
+  .soc-miss-fields .soc-hint{font-size:11.5px;color:#ffb3b3;font-weight:700}
+  .soc-sight-btn{display:block;width:100%;margin:7px 0;border:1px solid rgba(239,68,68,.65);background:linear-gradient(135deg,rgba(239,68,68,.22),rgba(212,175,55,.1));color:#ffd9d3;font-family:inherit;font-weight:900;font-size:13px;border-radius:11px;padding:10px;cursor:pointer}
+  .soc-sight-row{margin-top:7px;border:1px solid rgba(239,68,68,.5);border-radius:12px;padding:8px;background:rgba(0,0,0,.3)}
+  .soc-sight-row .ss-time{font-size:12px;color:#f5d76e;font-weight:800;margin-bottom:5px}
+  .soc-sight-row .ss-map{width:100%;height:150px;border-radius:10px;border:1px solid rgba(212,175,55,.4);overflow:hidden}
+  .soc-missing{margin:6px 0;padding:11px;border-radius:14px;border:1.5px solid rgba(239,68,68,.75);background:linear-gradient(160deg,rgba(239,68,68,.2),rgba(0,0,0,.28));box-shadow:0 0 16px rgba(239,68,68,.28)}
+  .soc-missing .sm-alert{display:flex;align-items:center;gap:7px;font-weight:900;color:#ffe0e0;font-size:14px;background:rgba(220,38,38,.35);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+  .soc-missing .sm-alert .pulse{animation:socMissPulse 1.1s ease-in-out infinite}
+  @keyframes socMissPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(1.18)}}
+  .soc-missing .sm-grid{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:13px;line-height:1.7}
+  .soc-missing .sm-k{color:#f5d76e;font-weight:800;white-space:nowrap}
+  .soc-missing .sm-call{display:inline-flex;align-items:center;gap:6px;margin-top:9px;border:0;border-radius:11px;padding:11px 15px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-family:inherit;font-weight:900;font-size:14px;text-decoration:none;cursor:pointer}
+  .soc-map-pick{width:100%;height:260px;border-radius:12px;border:1px solid rgba(212,175,55,.45);margin:8px 0}
+  .soc-map-pick .leaflet-container,.soc-sight-row .ss-map .leaflet-container{background:#0a0f0d}
   .soc-gift-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
   .soc-gift-pick{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:13px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.3);color:#f4f4f0;cursor:pointer;font-family:inherit}
   .soc-gift-pick:hover{border-color:rgba(212,175,55,.75);background:rgba(212,175,55,.14)}
@@ -1123,14 +1144,12 @@
   }
   function paintFriendsBadge(n) { const b = $('socFrBdg'); if (b) { b.textContent = n; b.classList.toggle('hide', !n); } }
 
-  // 🧩 تركيب زرّي 👤 حسابي + 👥 تواصل الأصدقاء في الهيدر
+  // 🧩 تركيب زرّ 👤 حسابي (السطر الأول يساراً، متناظر مع 🛒 السلة و ❤️ متابَعاتي يميناً)
   SOC.mountUser = function (el) {
     if (!el) return;
     el.innerHTML = `<button type="button" class="soc-ubtn" id="socUserBtn" title="حسابي — الملف الشخصي ومحفظة Go والمجوهرات">${HDR_ICO.user}</button>
-      <span class="soc-uname hide" id="socUserName"></span>
-      <button type="button" class="soc-ubtn" id="socFriendsBtn" title="تواصل الأصدقاء">${HDR_ICO.users}<span class="bdg hide" id="socFrBdg">0</span></button>`;
+      <span class="soc-uname hide" id="socUserName"></span>`;
     $('socUserBtn').onclick = () => SOC.openProfile();
-    $('socFriendsBtn').onclick = () => SOC.openFriends();
     SOC.loadProfile();
     SOC.refreshFriends();
   };
@@ -3188,16 +3207,16 @@
     el.innerHTML = `<button type="button" class="soc-txtbtn" id="socMsgBtn" title="الرسائل والمحادثات">${HDR_ICO.msg}<span class="lbl">الرسائل</span><span class="bdg hide" id="socMsgBdg">0</span></button>`;
     $('socMsgBtn').onclick = () => SOC.openFriends();
   };
-  // 🌐 أيقونة «التواصل الاجتماعي — ثنية الحد» الذهبية بجانب أيقونة الرسائل — التحوّل الكامل للمنصة
+  // 🌐 زرّ «تواصل» بالكرة الأرضية الذهبية (الصف الثاني بجانب 💬 الرسائل و 🔔 الإشعارات) — التحوّل الكامل للمنصة
   SOC.mountSocial = function (el) {
     if (!el) return;
-    el.innerHTML = `<button type="button" class="soc-ubtn soc-social-gold" id="socSocialBtn" title="التواصل الاجتماعي — ثنية الحد">${HDR_ICO.socSocial}<span class="bdg hide" id="socSocialBdg" style="background:#D4AF37;color:#1a1408;font-weight:900">0</span></button>`;
+    el.innerHTML = `<button type="button" class="soc-txtbtn soc-txtbtn-globe" id="socSocialBtn" title="تواصل — منصة التواصل الاجتماعي ثنية الحد">${HDR_ICO.socSocial}<span class="lbl">تواصل</span></button>`;
     $('socSocialBtn').onclick = () => SOC.openSocial();
   };
-  // 💳 رواق الشحن والرصيد (الطبقة الثانية بالهيدر) — يفتح نافذة شحن المجوهرات ورصيد Go
+  // 💳 زرّ الشحن/المحفظة (السطر الأول يساراً بجانب 👤 حسابي) — يفتح نافذة شحن المجوهرات ورصيد Go
   SOC.mountTopup = function (el) {
     if (!el) return;
-    el.innerHTML = `<button type="button" class="soc-txtbtn" id="socTopupBtn" title="رواق الشحن والرصيد">${HDR_ICO.wallet}<span class="lbl">الشحن</span></button>`;
+    el.innerHTML = `<button type="button" class="soc-ubtn" id="socTopupBtn" title="الشحن والمحفظة — رصيد Go والمجوهرات">${HDR_ICO.wallet}</button>`;
     $('socTopupBtn').onclick = () => SOC.openTopup();
   };
   // 🌐 الدخول إلى منصة التواصل الاجتماعي (التحوّل الكامل) — انتقال سلس مع فتح الصفحة
@@ -4371,6 +4390,79 @@
     };
   }
 
+  // 🗺️ تحميل Leaflet عند الحاجة (بلا تعديل صفحات HTML) — لخريطة تحديد دبوس الرؤية
+  let _leafletPromise = null;
+  function ensureLeaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    if (_leafletPromise) return _leafletPromise;
+    _leafletPromise = new Promise((res, rej) => {
+      if (!document.querySelector('link[data-soc-leaflet]')) {
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; l.setAttribute('data-soc-leaflet', '1'); document.head.appendChild(l);
+      }
+      const sc = document.createElement('script'); sc.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; sc.async = true;
+      sc.onload = () => res(window.L); sc.onerror = () => { _leafletPromise = null; rej(new Error('تعذّر تحميل الخريطة')); };
+      document.head.appendChild(sc);
+    });
+    return _leafletPromise;
+  }
+  const SOC_CENTER = { lat: 35.8667, lng: 2.0167 };   // 🏙️ مركز ثنية الحد الافتراضي (قبل تحديد موقع المستخدم)
+  const SOC_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+
+  // 📍 نافذة «رأيته هنا!»: خريطة تفاعلية لوضع دبوس مكان الرؤية + الوقت + ملاحظة + إرسال لصاحب البلاغ
+  async function openSightingModal(p, me, onDone) {
+    if (!SOC.phone()) { await SOC.askPhone({ title: '📍 رأيته هنا!', note: 'أدخل رقمك لإرسال بلاغ الرؤية لصاحب المنشور.' }); }
+    const phone = SOC.phone(); if (!phone) return;
+    const s = sheet('📍 رأيته! حدّد المكان على الخريطة والوقت', `
+      <div style="font-size:12.5px;color:#9aa8a0;margin-bottom:8px">ضع <b style="color:#f5d76e">الدبوس</b> على المكان الذي شاهدت فيه <b style="color:#f5d76e">${esc(p.missing_name || 'الشخص المفقود')}</b>، واكتب وقت الرؤية.</div>
+      <div class="soc-map-pick" id="socSightMap"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="soc-mini ok" id="socSightGps" style="padding:9px 12px">📡 موقعي الحالي (GPS)</button>
+        <span style="font-size:11.5px;color:#9aa8a0" id="socSightCoords">اضغط على الخريطة لتحديد المكان</span>
+      </div>
+      <input class="soc-field" id="socSightTime" maxlength="80" placeholder="🕒 الوقت الذي رأيته فيه (مثال: اليوم 5:30 مساءً)" style="margin-top:8px">
+      <textarea class="soc-field" id="socSightNote" maxlength="400" rows="2" placeholder="✍️ ملاحظة قصيرة (وصف المكان / الاتجاه…)" style="margin-top:8px;resize:vertical"></textarea>
+      <button class="soc-prime" type="button" id="socSightGo" style="width:100%;margin-top:10px">📤 إرسال البلاغ لصاحب المنشور</button>
+      <div class="msg" id="socSightMsg" style="min-height:16px;font-size:12.5px;color:#f87171;margin-top:8px"></div>`);
+    let lat = null, lng = null, map = null, mk = null;
+    const coordsEl = s.body.querySelector('#socSightCoords');
+    const paint = () => { if (coordsEl) coordsEl.textContent = '📍 ' + lat.toFixed(5) + ', ' + lng.toFixed(5); };
+    const setPin = (la, ln, center) => {
+      lat = Number(la); lng = Number(ln);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      paint();
+      if (!map) return;
+      if (mk) mk.setLatLng([lat, lng]);
+      else { mk = L.marker([lat, lng], { draggable: true }).addTo(map); mk.on('dragend', () => { const q = mk.getLatLng(); lat = q.lat; lng = q.lng; paint(); }); }
+      if (center) map.setView([lat, lng], 16);
+    };
+    ensureLeaflet().then(L => {
+      try {
+        map = L.map(s.body.querySelector('#socSightMap')).setView([SOC_CENTER.lat, SOC_CENTER.lng], 14);
+        L.tileLayer(SOC_TILES, { attribution: '&copy; Esri', maxZoom: 19 }).addTo(map);
+        map.on('click', e => setPin(e.latlng.lat, e.latlng.lng, false));
+        setTimeout(() => { try { map.invalidateSize(); } catch (e) { } }, 150);
+      } catch (e) { }
+    }).catch(() => { if (coordsEl) coordsEl.textContent = '⚠️ تعذّر تحميل الخريطة — يمكنك الإرسال دون تحديد الدبوس'; });
+    const gpsBtn = s.body.querySelector('#socSightGps');
+    if (gpsBtn) gpsBtn.onclick = () => {
+      if (!navigator.geolocation) { toast('⚠️ المتصفح لا يدعم تحديد الموقع'); return; }
+      gpsBtn.disabled = true;
+      navigator.geolocation.getCurrentPosition(pos => { gpsBtn.disabled = false; setPin(pos.coords.latitude, pos.coords.longitude, true); }, () => { gpsBtn.disabled = false; toast('⚠️ تعذّر تحديد موقعك — ضع الدبوس يدوياً'); }, { enableHighAccuracy: true, timeout: 8000 });
+    };
+    s.body.querySelector('#socSightGo').onclick = async () => {
+      const time = (s.body.querySelector('#socSightTime').value || '').trim();
+      const note = (s.body.querySelector('#socSightNote').value || '').trim();
+      const msg = s.body.querySelector('#socSightMsg');
+      if (lat == null || lng == null) { msg.textContent = '❌ حدّد مكان الرؤية على الخريطة (اضغط على الخريطة)'; return; }
+      const btn = s.body.querySelector('#socSightGo'); btn.disabled = true; btn.textContent = '⏳…';
+      try {
+        await api('posts/sighting', { json: { post_id: p.id, phone, body: note || '📍 رأيته هنا!', sighting_lat: lat, sighting_lng: lng, sighting_time: time } });
+        s.close(); toast('✅ أُرسل بلاغ رؤيتك لصاحب المنشور 📍');
+        if (onDone) onDone();
+      } catch (e) { msg.textContent = '⚠️ ' + (e.message || 'تعذّر إرسال البلاغ'); btn.disabled = false; btn.textContent = '📤 إرسال البلاغ لصاحب المنشور'; }
+    };
+  }
+
   // 🎬 استخراج أول رابط من نصّ المشاركة
   function extractFirstUrl(s) {
     const m = String(s == null ? '' : s).match(/https?:\/\/[^\s]+/i);
@@ -4450,13 +4542,29 @@
         <div class="soc-charity-verify">⚠️ <b>تنبيه هام للتحقّق:</b> قبل إرسال الرصيد، تأكّد جيداً أن هذا هو <b>الحساب الشخصي الفعلي</b> لصاحب المبادرة قبل الإرسال!</div>
       </div>`;
     }
+    // 🚨 كتلة بلاغ الشخص المفقود: بشارة طوارئ حمراء بارزة + بيانات المفقود + 📞 اتصال فوري بأهله (ظاهر للجميع)
+    let missing = '';
+    if (p.is_missing) {
+      const mphone = p.missing_phone || '';
+      const tel = mphone ? ('tel:' + mphone) : '';
+      missing = `<div class="soc-missing" data-missing>
+        <div class="sm-alert"><span class="pulse">🚨</span> نداء عاجل: شخص مفقود في ثنية الحد</div>
+        <div class="sm-grid">
+          ${p.missing_name ? `<div class="sm-k">👤 الاسم:</div><div>${esc(p.missing_name)}${p.missing_age ? ' · ' + esc(p.missing_age) : ''}</div>` : ''}
+          ${p.missing_desc ? `<div class="sm-k">👕 الوصف:</div><div>${esc(p.missing_desc)}</div>` : ''}
+          ${p.missing_since ? `<div class="sm-k">🕒 تاريخ / ساعة الاختفاء:</div><div>${esc(p.missing_since)}</div>` : ''}
+          ${p.missing_place ? `<div class="sm-k">📍 مكان الاختفاء:</div><div>${esc(p.missing_place)}</div>` : ''}
+        </div>
+        ${mphone ? `<a class="sm-call" href="${esc(tel)}">📞 اتصال فوري بأهل المفقود</a>` : ''}
+      </div>`;
+    }
     return `<div class="soc-post" data-pid="${p.id}">
       <div class="soc-post-top"><div class="soc-u-av">${userAvatarHTML(p.author_avatar, '👤')}</div>
-        <div style="flex:1"><div class="soc-post-nm">${esc(p.author_name || 'مستخدم')}${p.is_charity ? ' <span style="font-size:11px;color:#e0b84a">🤝 مبادرة خيرية</span>' : ''}</div>
+        <div style="flex:1"><div class="soc-post-nm">${esc(p.author_name || 'مستخدم')}${p.is_charity ? ' <span style="font-size:11px;color:#e0b84a">🤝 مبادرة خيرية</span>' : ''}${p.is_missing ? ' <span style="font-size:11px;color:#ef4444">🚨 بلاغ مفقود</span>' : ''}</div>
           <div class="soc-post-t">${relTime(p.created_at)} · ${POLICY_LABEL[p.comment_policy] || '🌍 مفتوح للجميع'} · ${p.audience === 'friends' ? '👥 للأصدقاء فقط' : '🌍 عام'}</div></div>${del}</div>
       ${p.body ? `<div class="soc-post-body">${esc(p.body)}</div>` : ''}
       ${vid}${img}${shared}
-      ${charity}${giftStrip}
+      ${missing}${charity}${giftStrip}
       <div class="soc-react">${reactBarHTML(p)}</div>
       <div class="soc-cmt hide" data-cmtbox><div data-cmtlist><div class="soc-empty" style="padding:6px">⏳…</div></div>
         <div class="soc-cmt-in hide" data-cmtform><input maxlength="600" placeholder="اكتب تعليقاً…"><button type="button">➤</button></div></div>
@@ -4522,21 +4630,61 @@
       // 🛡️ تبليغ عن منشور مخالف (سبب التبليغ + إرسال فوري للإدارة والمرقّبين)
       const rG = card.querySelector('[data-reportg]');
       if (rG) rG.onclick = () => openReportModal(p);
-      // 💬 التعليقات
+      // 💬 التعليقات (+ 📍 «رأيته هنا!» لبلاغات المفقودين)
       const cmtG = card.querySelector('[data-cmtg]'), cmtBox = card.querySelector('[data-cmtbox]');
       const cmtList = card.querySelector('[data-cmtlist]'), cmtForm = card.querySelector('[data-cmtform]');
+      function paintComments(d) {
+        const list = d.comments || [];
+        const sightBtn = p.is_missing ? '<button type="button" class="soc-sight-btn" data-sightbtn>📍 رأيته! حدّد المكان على الخريطة والوقت</button>' : '';
+        const rows = list.map(c => {
+          if (c.sighting_lat != null && c.sighting_lng != null) {   // 📍 تعليق رؤية على الخريطة
+            const own = d.is_owner && c.phone;
+            return `<div class="row"><div class="av">${userAvatarHTML(c.avatar_fid, '👤')}</div>
+              <div style="flex:1"><b>${esc(c.name || 'مستخدم')}</b> <span style="font-size:10.5px;color:#9aa8a0">${relTime(c.created_at)}</span>
+                <div style="color:#ffd9d3;font-weight:800">📍 رأيته هنا!${c.sighting_time ? ' — 🕒 ' + esc(c.sighting_time) : ''}</div>
+                ${c.body ? `<div>${esc(c.body)}</div>` : ''}
+                <div class="soc-sight-row">
+                  <div class="ss-map" data-sightmap data-lat="${esc(c.sighting_lat)}" data-lng="${esc(c.sighting_lng)}"></div>
+                  ${own ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">
+                    <button type="button" class="soc-mini ok" data-sightchat="${esc(c.phone)}">💬 تواصل مع الشاهد</button>
+                    <a class="soc-mini ok" href="tel:${esc(c.phone)}">📞 اتصال بالشاهد</a></div>` : ''}
+                </div>
+              </div></div>`;
+          }
+          return `<div class="row"><div class="av">${userAvatarHTML(c.avatar_fid, '👤')}</div>
+            <div><b>${esc(c.name || 'مستخدم')}</b> <span style="font-size:10.5px;color:#9aa8a0">${relTime(c.created_at)}</span><div>${esc(c.body)}</div></div></div>`;
+        }).join('');
+        cmtList.innerHTML = sightBtn + (list.length ? rows : '<div class="soc-empty" style="padding:6px">لا تعليقات بعد — كن أول من يعلّق.</div>');
+        cmtForm.classList.toggle('hide', !p.can_comment);
+        if (!p.can_comment) cmtList.insertAdjacentHTML('beforeend', '<div style="font-size:12px;color:#9aa8a0;padding:6px">🔒 صاحب المنشور حدّد من يُسمح له بالتعليق على هذا المنشور.</div>');
+        // 📍 ربط زرّ «رأيته!» بفتح خريطة تحديد الدبوس
+        const sb = cmtList.querySelector('[data-sightbtn]');
+        if (sb) sb.onclick = () => openSightingModal(p, me, () => { loadComments(); });
+        // 🗺️ رسم الخرائط المصغّرة لتعليقات الرؤية (تلقائياً عند الفتح)
+        const maps = cmtList.querySelectorAll('[data-sightmap]');
+        if (maps.length) ensureLeaflet().then(L => {
+          maps.forEach(m => {
+            if (m._socMap) return;
+            try {
+              const mm = L.map(m, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false }).setView([Number(m.dataset.lat), Number(m.dataset.lng)], 15);
+              L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(mm);
+              L.marker([Number(m.dataset.lat), Number(m.dataset.lng)]).addTo(mm);
+              m._socMap = mm;
+            } catch (e) { }
+          });
+        }).catch(() => { });
+        // 💬📞 تواصل مع الشاهد (لصاحب البلاغ/الإدارة فقط)
+        cmtList.querySelectorAll('[data-sightchat]').forEach(b => b.onclick = () => SOC.openChat(b.dataset.sightchat));
+      }
+      async function loadComments() {
+        const d = await api('posts/comments?post_id=' + p.id + (SOC.phone() ? '&me=' + encodeURIComponent(SOC.phone()) : ''));
+        paintComments(d);
+      }
       if (cmtG) cmtG.onclick = async () => {
         const hidden = cmtBox.classList.toggle('hide');
         if (hidden) return;
-        try {
-          const d = await api('posts/comments?post_id=' + p.id + (SOC.phone() ? '&me=' + encodeURIComponent(SOC.phone()) : ''));
-          const list = d.comments || [];
-          cmtList.innerHTML = list.length ? list.map(c => `<div class="row"><div class="av">${userAvatarHTML(c.avatar_fid, '👤')}</div>
-            <div><b>${esc(c.name || 'مستخدم')}</b> <span style="font-size:10.5px;color:#9aa8a0">${relTime(c.created_at)}</span><div>${esc(c.body)}</div></div></div>`).join('')
-            : '<div class="soc-empty" style="padding:6px">لا تعليقات بعد — كن أول من يعلّق.</div>';
-          cmtForm.classList.toggle('hide', !p.can_comment);
-          if (!p.can_comment) cmtList.insertAdjacentHTML('beforeend', '<div style="font-size:12px;color:#9aa8a0;padding:6px">🔒 صاحب المنشور حدّد من يُسمح له بالتعليق على هذا المنشور.</div>');
-        } catch (e) { cmtList.innerHTML = `<div class="soc-empty" style="padding:6px">⚠️ ${esc(e.message)}</div>`; }
+        try { await loadComments(); }
+        catch (e) { cmtList.innerHTML = `<div class="soc-empty" style="padding:6px">⚠️ ${esc(e.message)}</div>`; }
       };
       if (cmtForm) {
         const inp = cmtForm.querySelector('input'), btn = cmtForm.querySelector('button');
@@ -4569,6 +4717,11 @@
     const who = el.dataset.user || null;
     el.innerHTML = `<div class="soc-st-head">🧱 جدار المنشورات <span>انشر · تفاعل · شارك مع مجتمع ثنية الحد</span></div>
       <div class="soc-post" id="socComposer" style="border-style:dashed">
+        <!-- 🤝🚨 زرّا نوع المنشور (في بداية النموذج): حالة إنسانية | بلاغ اختفاء -->
+        <div class="soc-comp-kinds">
+          <button type="button" class="soc-kind-btn" id="socCompKindCharity">🤝 حالة إنسانية<span style="display:block;font-size:10px;font-weight:700;opacity:.85">تبرع موثّق</span></button>
+          <button type="button" class="soc-kind-btn danger" id="socCompKindMissing">🚨 بلاغ اختفاء<span style="display:block;font-size:10px;font-weight:700;opacity:.9">شخص مفقود</span></button>
+        </div>
         <textarea class="soc-field" id="socCompBody" maxlength="2000" rows="2" placeholder="بمَ تفكّر؟ اكتب منشوراً يظهر في حسابك وفي فضاء الأصدقاء…" style="resize:vertical"></textarea>
         <input class="soc-field" id="socCompVideo" type="url" inputmode="url" autocomplete="off" placeholder="🎬 رابط فيديو (فيسبوك · ريلز · يوتيوب · MP4) — أو شارك فيديو من تطبيق آخر مباشرةً" style="margin-top:8px">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">
@@ -4585,7 +4738,7 @@
           </select>
           <button class="soc-prime" type="button" id="socCompGo" style="width:auto;padding:10px 18px">📤 نشر</button>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">
+        <div id="socCompCharityRow" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">
           <label class="soc-mini" title="نشر المنشور كمبادرة خيرية أو حالة تبرع">🤝 <input id="socCompCharity" type="checkbox" style="transform:scale(1.15);margin-inline-start:4px"> نشر كمبادرة خيرية</label>
           <input class="soc-field hide" id="socCompCharTotal" type="number" min="1" inputmode="numeric" placeholder="💰 المبلغ الإجمالي المطلوب بالدج" style="width:auto;flex:1;min-width:190px;padding:9px 10px">
           <select class="soc-field hide" id="socCompCharShow" style="width:auto;flex:1;min-width:170px;padding:9px 10px">
@@ -4594,6 +4747,24 @@
           </select>
           <label class="soc-mini hide" id="socCompDocsWrap" title="أرفق صور الوثائق والأدلة الرسمية (شهادة احتراق، وصفات طبية، تقارير…) — بدونهما يبقى المنشور قيد المراجعة">📄 وثائق وأدلة<input id="socCompDocs" type="file" accept="image/*" multiple style="display:none"></label>
           <span id="socCompDocsName" style="font-size:11.5px;color:#9aa8a0"></span>
+        </div>
+        <!-- 🤝 نوع الحالة الإنسانية (يظهر عند اختيار «حالة إنسانية») -->
+        <div class="soc-comp-kinds hide" id="socCompCharKinds" style="margin-top:8px">
+          <button type="button" class="soc-kind-btn" data-ckind="home_fire">🔥 حريق منزل</button>
+          <button type="button" class="soc-kind-btn" data-ckind="severe_illness">🏥 مرض شديد</button>
+          <button type="button" class="soc-kind-btn" data-ckind="homeless">🏚️ بدون منزل / مأوى</button>
+        </div>
+        <!-- 🚨 حقول بلاغ الشخص المفقود (تظهر فقط عند اختيار «بلاغ اختفاء») — وبلا أي تبرع أو مال -->
+        <div class="soc-miss-fields hide" id="socCompMissFields">
+          <div class="soc-hint">🚨 بلاغ اختفاء / شخص مفقود — املأ البيانات التالية بدقة:</div>
+          <label class="soc-mini" style="display:flex;gap:6px;align-items:center;justify-content:center;text-align:center">📷 صورة واضحة للشخص المفقود<input id="socCompMissImg" type="file" accept="image/*" style="display:none"></label>
+          <span id="socCompMissImgName" style="font-size:11.5px;color:#9aa8a0;text-align:center"></span>
+          <input class="soc-field" id="socCompMissName" maxlength="120" placeholder="👤 اسم الشخص المفقود">
+          <input class="soc-field" id="socCompMissAge" maxlength="40" placeholder="🎂 العمر (مثال: 9 سنوات)">
+          <textarea class="soc-field" id="socCompMissDesc" maxlength="1000" rows="2" placeholder="👕 وصف المفقود والملابس التي كان يرتديها" style="resize:vertical"></textarea>
+          <input class="soc-field" id="socCompMissSince" maxlength="120" placeholder="🕒 تاريخ وساعة الاختفاء (مثال: اليوم 4:00 مساءً)">
+          <input class="soc-field" id="socCompMissPlace" maxlength="200" placeholder="📍 مكان الاختفاء (الحي / الشارع / المعلم القريب)">
+          <input class="soc-field" id="socCompMissPhone" inputmode="tel" autocomplete="off" placeholder="📞 رقم هاتف أهل المفقود (يظهر للجميع للاتصال الفوري)">
         </div>
         <div id="socCompMsg" style="font-size:12.5px;color:#f87171;min-height:16px;margin-top:6px"></div>
       </div>
@@ -4610,13 +4781,51 @@
       docFiles = Array.from(this.files || []).slice(0, 12);
       el.querySelector('#socCompDocsName').textContent = docFiles.length ? ('📎 ' + docFiles.length + ' وثيقة') : '';
     };
+    // 🚨 صورة المفقود (تغذّي نفس مسار رفع الصورة photo)
+    const missImgInput = el.querySelector('#socCompMissImg');
+    if (missImgInput) missImgInput.onchange = function () {
+      const f = this.files && this.files[0]; imgFile = f || null;
+      el.querySelector('#socCompMissImgName').textContent = f ? ('📎 ' + f.name.slice(0, 26)) : '';
+    };
     // 🤝 إظهار خيارات المبادرة الخيرية (المبلغ + 👁️/🔒 الحصيلة + 📄 الوثائق) عند تفعيلها
     const charityChk = el.querySelector('#socCompCharity'), charityShow = el.querySelector('#socCompCharShow'), charityTotal = el.querySelector('#socCompCharTotal'), docsWrap = el.querySelector('#socCompDocsWrap');
-    if (charityChk) charityChk.onchange = () => {
-      const on = charityChk.checked;
+    // 🤝🚨 زرّا نوع المنشور: حالة إنسانية | بلاغ اختفاء (+ نوع الحالة الإنسانية + حقول المفقود)
+    const kindCharity = el.querySelector('#socCompKindCharity'), kindMissing = el.querySelector('#socCompKindMissing');
+    const charKinds = el.querySelector('#socCompCharKinds'), missFields = el.querySelector('#socCompMissFields'), charityRow = el.querySelector('#socCompCharityRow');
+    let charityKindSel = null;
+    if (charKinds) charKinds.querySelectorAll('[data-ckind]').forEach(b => b.onclick = () => {
+      charityKindSel = b.dataset.ckind;
+      charKinds.querySelectorAll('[data-ckind]').forEach(x => x.classList.toggle('on', x === b));
+    });
+    function setMissingMode(on) {
+      if (missFields) missFields.classList.toggle('hide', !on);
+      if (kindMissing) kindMissing.classList.toggle('on', on);
+      if (charityRow) charityRow.classList.toggle('hide', on);   // 🚫 في بلاغ المفقود يختفي أي شيء يخص التبرع والمال تماماً
+      if (on) {
+        if (charityChk) charityChk.checked = false;
+        if (charityShow) charityShow.classList.add('hide');
+        if (charityTotal) { charityTotal.classList.add('hide'); charityTotal.value = ''; }
+        if (docsWrap) docsWrap.classList.add('hide');
+        if (charKinds) charKinds.classList.add('hide');
+        if (kindCharity) kindCharity.classList.remove('on');
+        charityKindSel = null;
+      }
+    }
+    function setCharityMode(on) {
+      if (charityChk) charityChk.checked = on;
       if (charityShow) charityShow.classList.toggle('hide', !on);
       if (charityTotal) charityTotal.classList.toggle('hide', !on);
       if (docsWrap) docsWrap.classList.toggle('hide', !on);
+      if (charKinds) charKinds.classList.toggle('hide', !on);
+      if (kindCharity) kindCharity.classList.toggle('on', on);
+      if (on) setMissingMode(false);
+      if (!on) charityKindSel = null;
+    }
+    if (charityChk) charityChk.onchange = () => setCharityMode(charityChk.checked);
+    if (kindCharity) kindCharity.onclick = () => setCharityMode(!(charityChk && charityChk.checked));
+    if (kindMissing) kindMissing.onclick = () => {
+      const willOn = !!(missFields && missFields.classList.contains('hide'));
+      setMissingMode(willOn);
     };
     const listEl = el.querySelector('#socWallList');
     async function refresh() {
@@ -4633,7 +4842,13 @@
       const videoEl = el.querySelector('#socCompVideo');
       const text = (bodyEl.value || '').trim();
       const videoUrl = (videoEl.value || '').trim();
-      if (!text && !imgFile && !videoUrl) { msg.textContent = '❌ اكتب نصّاً أو أضف صورة أو رابط فيديو'; return; }
+      const missMode = !!(missFields && !missFields.classList.contains('hide'));   // 🚨 وضع بلاغ المفقود
+      if (missMode) {
+        const mname = (el.querySelector('#socCompMissName').value || '').trim();
+        const mphone = (el.querySelector('#socCompMissPhone').value || '').trim();
+        if (!mname) { msg.textContent = '❌ أدخل اسم الشخص المفقود'; return; }
+        if (!mphone) { msg.textContent = '❌ أدخل رقم هاتف أهل المفقود للتواصل الفوري'; return; }
+      } else if (!text && !imgFile && !videoUrl) { msg.textContent = '❌ اكتب نصّاً أو أضف صورة أو رابط فيديو'; return; }
       if (!SOC.phone()) { await SOC.askPhone({ title: '📤 نشر منشور', note: 'أدخل رقمك لإنشاء منشورك على جدار ثنية الحد.' }); }
       const phone = SOC.phone(); if (!phone) return;
       const btn = el.querySelector('#socCompGo'); btn.disabled = true; btn.textContent = '⏳…'; msg.textContent = '';
@@ -4642,8 +4857,17 @@
         fd.append('phone', phone); fd.append('body', text);
         fd.append('comment_policy', el.querySelector('#socCompPolicy').value);
         fd.append('audience', el.querySelector('#socCompAud').value);
-        if (charityChk && charityChk.checked) {   // 🤝 نشر كمبادرة خيرية + 💰 المبلغ الإجمالي + 👁️/🔒 الحصيلة + 📄 الوثائق
+        if (missMode) {   // 🚨 بلاغ اختفاء / شخص مفقود (بلا أي تبرع أو مال)
+          fd.append('is_missing', '1');
+          fd.append('missing_name', (el.querySelector('#socCompMissName').value || '').trim());
+          fd.append('missing_age', (el.querySelector('#socCompMissAge').value || '').trim());
+          fd.append('missing_desc', (el.querySelector('#socCompMissDesc').value || '').trim());
+          fd.append('missing_since', (el.querySelector('#socCompMissSince').value || '').trim());
+          fd.append('missing_place', (el.querySelector('#socCompMissPlace').value || '').trim());
+          fd.append('missing_phone', (el.querySelector('#socCompMissPhone').value || '').trim());
+        } else if (charityChk && charityChk.checked) {   // 🤝 نشر كمبادرة خيرية + 💰 المبلغ الإجمالي + 👁️/🔒 الحصيلة + 📄 الوثائق
           fd.append('is_charity', '1');
+          if (charityKindSel) fd.append('charity_kind', charityKindSel);
           fd.append('charity_show_total', charityShow && charityShow.value === '0' ? '0' : '1');
           const totalDzd = Math.floor(Number((charityTotal && charityTotal.value) || 0));
           if (totalDzd > 0) fd.append('charity_total', String(totalDzd));
@@ -4655,6 +4879,16 @@
         bodyEl.value = ''; videoEl.value = ''; imgFile = null; imgInput.value = ''; el.querySelector('#socCompImgName').textContent = '';
         docFiles = []; if (docsInput) docsInput.value = ''; if (el.querySelector('#socCompDocsName')) el.querySelector('#socCompDocsName').textContent = '';
         if (charityChk) { charityChk.checked = false; if (charityShow) charityShow.classList.add('hide'); if (charityTotal) { charityTotal.classList.add('hide'); charityTotal.value = ''; } if (docsWrap) docsWrap.classList.add('hide'); }
+        // ♻️ تصفير أزرار نوع المنشور وحقول المفقود
+        ['#socCompMissName', '#socCompMissAge', '#socCompMissDesc', '#socCompMissSince', '#socCompMissPlace', '#socCompMissPhone'].forEach(id => { const x = el.querySelector(id); if (x) x.value = ''; });
+        if (missImgInput) missImgInput.value = '';
+        if (el.querySelector('#socCompMissImgName')) el.querySelector('#socCompMissImgName').textContent = '';
+        if (charKinds) { charKinds.classList.add('hide'); charKinds.querySelectorAll('[data-ckind]').forEach(x => x.classList.remove('on')); }
+        if (kindCharity) kindCharity.classList.remove('on');
+        if (kindMissing) kindMissing.classList.remove('on');
+        if (missFields) missFields.classList.add('hide');
+        if (charityRow) charityRow.classList.remove('hide');
+        charityKindSel = null;
         toast('✅ تم نشر منشورك'); refresh();
       } catch (e) { msg.textContent = '⚠️ ' + (e.message || 'تعذّر النشر'); }
       finally { btn.disabled = false; btn.textContent = '📤 نشر'; }
