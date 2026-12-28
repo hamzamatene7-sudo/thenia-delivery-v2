@@ -31,7 +31,10 @@ const SETTING_KEYS = ['free_delivery_threshold', 'center_lat', 'center_lng', 'ba
   'driver_commission_dzd', 'salefni_amount_dzd',
   'local_fee_dzd', 'far_fee_dzd',
   'promo_delivery_fee', 'promo_hold_minutes',
-  'clinic_deposit_enabled', 'clinic_deposit_dzd', 'clinic_deposit_commission_pct'];
+  'clinic_deposit_enabled', 'clinic_deposit_dzd', 'clinic_deposit_commission_pct',
+  // 💎 اقتصاد المجوهرات وباقات الشحن (قابلة للتحكم الكامل من لوحة المدير العام)
+  'welcome_gems', 'gift_recv_pct',
+  'pkg1_dzd', 'pkg1_gems', 'pkg2_dzd', 'pkg2_gems', 'pkg3_dzd', 'pkg3_gems', 'pkg4_dzd', 'pkg4_gems'];
 const MAX_PHOTO = 6 * 1024 * 1024;
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -82,6 +85,12 @@ async function blockGuard(env, phone) {
 }
 
 function hex(bytes) { return [...bytes].map(b => b.toString(16).padStart(2, '0')).join(''); }
+// 🔡 ترميز بايتات إلى Base64 على دفعات (لتضمين صور التوثيق داخل مستند HTML مؤقّت بلا استدعاءات ضخمة)
+function b64FromBytes(bytes) {
+  let s = ''; const CH = 0x8000;
+  for (let i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  return btoa(s);
+}
 const randHex = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 function safeEq(a, b) {
   a = String(a ?? ''); b = String(b ?? '');
@@ -161,6 +170,8 @@ async function getSettings(env) {
   // 🛠️ الحرفيون والمهنيون: الوضع المجاني (1) أو تفعيل الدفع/رصيد Go (0) + قيمة الاشتراك بالدج
   out.artisans_free_mode = num(S.artisans_free_mode ?? 1) ? 1 : 0;
   out.artisans_fee_dzd = Math.max(0, Math.floor(num(S.artisans_fee_dzd)));
+  // 💳 تفعيل نظام الاشتراك المدفوع إجبارياً (0 = الوضع المجاني الكامل — لا رسوم على المنصة)
+  out.subscription_required = num(S.subscription_required) ? 1 : 0;
   // 📢 الإشهار العلوي القابل للتغيير (Smart Editable Ad Banner) — أوضاع: default | video | image
   out.ad_mode = (S.ad_mode === 'video' || S.ad_mode === 'image') ? S.ad_mode : 'default';
   out.ad_text = String(S.ad_text || '');
@@ -168,6 +179,29 @@ async function getSettings(env) {
   out.ad_video_url = String(S.ad_video_url || '');
   out.ad_video_set = S.ad_video_fid ? 1 : 0;
   out.ad_image_set = S.ad_image_fid ? 1 : 0;
+  // 💎 اقتصاد المجوهرات: الرصيد الترحيبي + نسبة وصول الهدية للمُستلِم (منع التحايل)
+  if (!('welcome_gems' in S)) out.welcome_gems = 10000;                 // 🎁 المجوهرات المجانية للحساب الجديد
+  if (!('gift_recv_pct' in S)) out.gift_recv_pct = 60;                  // 💎 نسبة ما يصل للمُستلِم من قيمة الهدية (%)
+  // 💳 باقات الشحن الـ4 الرسمية (السعر بالدج + عدد المجوهرات) — قيم افتراضية إن لم تُضبط
+  const _pkgDef = [[500, 500], [1000, 1000], [1500, 1500], [2000, 2000]];
+  for (let i = 0; i < 4; i++) {
+    const dk = 'pkg' + (i + 1) + '_dzd', gk = 'pkg' + (i + 1) + '_gems';
+    if (!(dk in S)) out[dk] = _pkgDef[i][0];
+    if (!(gk in S)) out[gk] = _pkgDef[i][1];
+  }
+  // 🔄 مناوبة المنصة اليومية (مفتاحان نصّيان: رقم المناوب + تاريخ اليوم)
+  out.platform_duty_phone = normPhone(S.platform_duty_phone) || '';
+  out.platform_duty_date = String(S.platform_duty_date || '');
+  return out;
+}
+// 💳 باقات الشحن الأربع (تُقرأ من الإعدادات وتُعاد كمصفوفة موحّدة)
+function topupPackages(S) {
+  const out = [];
+  for (let i = 1; i <= 4; i++) {
+    const dzd = Math.max(0, Math.floor(num(S['pkg' + i + '_dzd'])));
+    const gems = Math.max(0, Math.floor(num(S['pkg' + i + '_gems'])));
+    if (dzd > 0 || gems > 0) out.push({ n: i, dzd, gems });
+  }
   return out;
 }
 
@@ -261,6 +295,21 @@ function freeFor(S, section) {
   if (section === 'ps') return false;
   return true;
 }
+
+// 🔒 قفل الاشتراك الذكي (Paywall): يُطبَّق فقط عند تفعيل نظام الاشتراك المدفوع من الإدارة
+//    subscription_required=1 + لم يُضبط تاريخ انتهاء (أو انتهى) ⇒ الحساب مقفل (تُموّه بيانات الزبون).
+//    استمرار وصول الإشعارات مضمون — لكن هوية الزبون وتفاصيل رسالته تبقى مموّهة حتى التجديد.
+function subLockFor(S, expiresAt) {
+  const required = num(S.subscription_required) ? 1 : 0;
+  if (!required) return { required: 0, locked: 0, expires_at: null };
+  const exp = (expiresAt != null && expiresAt !== '') ? Math.floor(num(expiresAt)) : null;
+  const locked = !(exp && exp > now()) ? 1 : 0;
+  return { required: 1, locked, expires_at: exp };
+}
+const SUB_LOCK_MSG = '🔒 لديك إشعار/رسالة جديدة من زبون! يُرجى تجديد اشتراكك في Theniet Go لكشف هوية الزبون والردّ على طلبيته فوراً.';
+// تمويه هوية الزبون داخل تفاصيل الطلبيات/الرسائل عند القفل
+const lockName = n => '🔒 «زبون مقفل»';
+const lockPhone = p => '🔒 ••••••' + String(p || '').slice(-2);
 // توجيه الطلبيات: مجاني → مباشرة للمزوّد/صاحب المحل (مع سجلّ كامل للإدارة) · مدفوع → عبر المدير ثم المشرفين
 const freeRoute = (S, service) => freeFor(S, service);
 function km(a, b, S) {
@@ -481,6 +530,8 @@ async function setStatus(env, o, status, actor) {
   if (status === 'delivered' && o.status !== 'delivered' && o.shop_id) {
     try { await cgoOnOrderDelivered(env, o.shop_id); } catch (e) { console.log('cgo bonus', e.message); }
   }
+  // 🛍️🎁 مزامنة حالة هدية المنتج المرتبطة بهذه الطلبية (تجهيز → سائق في الطريق → تسليم)
+  try { await syncGiftFromOrder(env, o.id, status); } catch (e) { console.log('gift sync', e.message); }
   return getOrder(env, o.code);
 }
 
@@ -608,6 +659,8 @@ async function createOrder(req, env, url) {
   if (radarDriver) {
     // 📡 إسناد فوري مباشر للسائق الذي اختاره الزبون من دائرة الرادار
     await env.DB.prepare(`UPDATE orders SET routing_mode='radar', assigned_driver_id=?, status='accepted' WHERE id=?`).bind(radarDriver.id, id).run();
+    // 🔔 جرس السائق: طلبية/رحلة جديدة أُسندت إليه مباشرة من الرادار
+    try { await driverNotify(env, radarDriver.id, 'order', '🛵 طلبية/رحلة جديدة أُسندت إليك', `الطلبية ${code} — ${SERVICES[service]} · توجّه نحو الزبون الآن.`, code); } catch { }
   } else if (freeR) {
     await env.DB.prepare(`UPDATE orders SET routing_mode='free' WHERE id=?`).bind(id).run();
   } else {
@@ -917,6 +970,8 @@ async function adminAssignOrder(req, env, code) {
       WHERE id=? AND status NOT IN ('delivered','cancelled')`).bind(drv.id, t, t, o.id).run();
   if (!u.meta.changes) throw bad('تعذر الإسناد — حالة الطلب تغيّرت', 409);
   await ev(env, o.id, 'admin', 'assigned', `driver=${drv.name} (#${drv.id})`);
+  // 🔔 جرس السائق: طلبية/رحلة جديدة أُسندت إليه
+  try { await driverNotify(env, drv.id, 'order', '🛵 طلبية/رحلة جديدة أُسندت إليك', `الطلبية ${o.code} — توجّه نحو الزبون الآن.`, o.code); } catch { }
   const S = await getSettings(env), base = siteBase(env, S, req);
   const fresh = await getOrder(env, o.code);
   await refreshTg(env, fresh, S, base);
@@ -947,7 +1002,7 @@ async function driverDashboard(req, env) {
   const feeOf = o => orderFee(o, S);
   const cols = `id, code, service, status, items_total, fee_base, fee_override, free_delivery, seats,
             pickup_lat, pickup_lng, pickup_label, drop_lat, drop_lng, drop_label, note, driver_lat, driver_lng,
-            shop_name, item_type, customer_lat, customer_lng, customer_loc_at, created_at`;
+            shop_name, item_type, customer_phone, customer_name, customer_lat, customer_lng, customer_loc_at, created_at`;
   const done = (await env.DB.prepare(
     `SELECT ${cols} FROM orders WHERE assigned_driver_id=? AND status='delivered'
        AND updated_at >= COALESCE((SELECT MIN(started_at) FROM driver_shifts WHERE driver_id=? AND shift_date=?), ?)
@@ -961,6 +1016,11 @@ async function driverDashboard(req, env) {
     drop_text: o.drop_label || null, shop_name: o.shop_name || null, item_type: o.item_type || null,
     customer_loc: (o.customer_lat != null && o.customer_lng != null) ? { lat: o.customer_lat, lng: o.customer_lng, at: o.customer_loc_at || null } : null,
     note: o.note, fee: feeOf(o), share: Math.round(feeOf(o) * DRIVER_SHARE), driver_loc: o.driver_lat != null ? { lat: o.driver_lat, lng: o.driver_lng } : null });
+  // 🔒 قفل الاشتراك الذكي: عند تفعيل الاشتراك المدفوع وانتهائه تُموّه هوية الزبون في الطلبيات المنجزة
+  const sub = subLockFor(S, d.sub_expires_at);
+  const pubDone = o => ({ ...pub(o),
+    customer_name: sub.locked ? lockName(o.customer_name) : (o.customer_name || null),
+    customer_phone: sub.locked ? null : (o.customer_phone || null), locked: sub.locked });
   const earned = done.reduce((s, o) => s + feeOf(o) * DRIVER_SHARE, 0);
   const dues = done.reduce((s, o) => s + feeOf(o) * (1 - DRIVER_SHARE), 0);
   const rate = (await env.DB.prepare(
@@ -972,18 +1032,48 @@ async function driverDashboard(req, env) {
   const wallet = Math.max(0, Math.floor(num(d.wallet_dzd, 0)));
   const debt = Math.max(0, Math.floor(num(d.debt_dzd, 0)));
   const ledger = (await env.DB.prepare('SELECT amount_dzd,kind,reason,created_at FROM driver_ledger WHERE driver_id=? ORDER BY id DESC LIMIT 20').bind(d.id).all()).results || [];
+  // 🔑 مستحقّات السائق لدى matene + أكواد التسوية #MTN-XXXX
+  let settleDues = [], settleTotal = 0, settleEnabled = 0;
+  try {
+    const ff = await flags(env);
+    if (ff.settlementCodes) {
+      settleEnabled = 1;
+      const srows = (await safeAll(env,
+        `SELECT code,order_ref,product_name,amount_dzd,created_at FROM settlement_codes
+           WHERE account_kind='driver' AND account_id=? AND status='unused' ORDER BY id DESC LIMIT 200`, String(d.id))) || [];
+      settleDues = srows.map(r => ({ code: r.code, order_ref: r.order_ref || '', product_name: r.product_name || '', amount_dzd: num(r.amount_dzd), created_at: r.created_at }));
+      settleTotal = settleDues.reduce((a, r) => a + r.amount_dzd, 0);
+    }
+  } catch { }
+  // 🔔 مركز الإشعارات والرسائل في لوحة السائق (جرس 🔔 + 💬 رسائل)
+  let notifItems = [], notifUnread = 0, msgItems = [], msgUnread = 0;
+  try {
+    const f = await flags(env);
+    if (f.driverNotifs) {
+      notifItems = (await safeAll(env, 'SELECT id,kind,title,body,ref_id,is_read,created_at FROM driver_notifications WHERE driver_id=? ORDER BY id DESC LIMIT 40', d.id)) || [];
+      notifUnread = num((await safeFirst(env, 'SELECT COUNT(*) AS n FROM driver_notifications WHERE driver_id=? AND is_read=0', d.id) || {}).n);
+      msgItems = notifItems.filter(x => x.kind === 'message');
+      msgUnread = msgItems.filter(x => !x.is_read).length;
+    }
+  } catch { }
+  // 🔒 قفل الاشتراك الذكي: يبقى استلام الإشعارات حيّاً وتُموّه هوية الزبون عند الانتهاء
+  const platformDues = paid ? Math.round(dues) : 0;   // 💎 مستحقات المنصة = 0 في الوضع المجاني
   return json({
-    ok: true, name: d.name, phone: d.phone, today,
+    ok: true, name: d.name, phone: d.phone, today, free_mode: paid ? 0 : 1,
     gps_frozen: d.gps_frozen === 1, gps_frozen_at: d.gps_frozen ? (d.gps_frozen_at || null) : null,
-    summary: { done_count: done.length, earned_dzd: Math.round(earned), dues_dzd: Math.round(dues), rating: rate ? Math.round(rate * 10) / 10 : null },
+    summary: { done_count: done.length, earned_dzd: Math.round(earned), dues_dzd: Math.round(dues), platform_dues_dzd: platformDues, rating: rate ? Math.round(rate * 10) / 10 : null },
+    sub,
+    notifications: { items: notifItems.map(x => ({ id: x.id, kind: x.kind, title: x.title, body: x.body, ref_id: x.ref_id, is_read: x.is_read, created_at: x.created_at })), unread: notifUnread },
+    messages: { items: msgItems.map(x => ({ id: x.id, title: x.title, body: x.body, ref_id: x.ref_id, is_read: x.is_read, created_at: x.created_at })), unread: msgUnread },
     wallet: {
       paid_mode: paid ? 1 : 0, balance_dzd: wallet, debt_dzd: debt, commission_dzd: comm,
       salefni_dzd: salefniDzd, low: wallet < comm,
       can_salefni: paid && debt === 0,          // 🤝 مسموح فقط إذا لا يوجد دين سابق غير مسدّد
       ledger: ledger.map(r => ({ amount_dzd: r.amount_dzd, kind: r.kind, reason: r.reason, created_at: r.created_at }))
     },
+    settlement: { enabled: settleEnabled, dues: settleDues, total_dzd: settleTotal },   // 🔑 مستحقات matene + أكواد التسوية
     active_orders: active.map(pub),
-    done_orders: done.slice(0, 20).map(pub)
+    done_orders: done.slice(0, 20).map(pubDone)
   });
 }
 
@@ -1036,6 +1126,11 @@ async function driverDeliver(req, env) {
   const S = await getSettings(env), base = siteBase(env, S, req);
   const n = await setStatus(env, o, 'delivered', 'driver:' + d.name);
   await refreshTg(env, n, S, base);
+  // 🔑 تسجيل مستحقّات السائق لدى matene + توليد كود التسوية #MTN-XXXX (نصيبه من أجرة الطلبية)
+  try {
+    const share = Math.round(orderFee(n, S) * DRIVER_SHARE);
+    if (share > 0) await createSettlementCode(env, { kind: 'driver', accountId: d.id, accountName: d.name, accountPhone: d.phone, orderRef: n.code, productName: 'توصيل ' + (SERVICES[n.service] || n.service), amount: share });
+  } catch (e) { console.log('driver settle', e.message); }
   // 💼 الوضع المدفوع: تُخصم عمولة ثابتة (20 دج افتراضياً) على كل طلبية توصيل/طاكسي محلي من محفظة السائق
   const comm = Math.max(0, Math.floor(num(S.driver_commission_dzd, 20)));
   let walletAfter = null;
@@ -1223,10 +1318,10 @@ async function parseBody(req) {
   const ct = req.headers.get('content-type') || '';
   if (!ct.includes('multipart/form-data')) {
     const b = await req.json().catch(() => ({}));
-    return { b, files: { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [], art: [], avt: [], story: [], advid: [], adimg: [] } };
+    return { b, files: { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [], art: [], avt: [], story: [], advid: [], adimg: [], proof_invoice: [], id_proof: [], seller_selfie: [] } };
   }
   const fd = await req.formData();
-  const b = {}, files = { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [], art: [], avt: [], story: [], advid: [], adimg: [] }, amens = [];
+  const b = {}, files = { in: [], out: [], license: [], market: [], promo: [], medad: [], cam: [], cy: [], srq: [], logo: [], simgs: [], cmp: [], art: [], avt: [], story: [], advid: [], adimg: [], proof_invoice: [], id_proof: [], seller_selfie: [] }, amens = [];
   for (const [k, v] of fd.entries()) {
     if (typeof v === 'string') {
       if (k === 'amenities') amens.push(v);
@@ -1249,6 +1344,9 @@ async function parseBody(req) {
     else if (k === 'story') files.story.push(v);
     else if (k === 'advid') files.advid.push(v);
     else if (k === 'adimg') files.adimg.push(v);
+    else if (k === 'proof_invoice') files.proof_invoice.push(v);
+    else if (k === 'id_proof') files.id_proof.push(v);
+    else if (k === 'seller_selfie') files.seller_selfie.push(v);
   }
   if (amens.length) b.amenities = amens;
   return { b, files };
@@ -1567,10 +1665,20 @@ async function goTopupRequest(req, env) {
 }
 
 // ---------- 🛍️ رواق المنشورات والسوق — بيع وشراء بين السكان بوساطة المنصة المحمية ----------
-const MKT_CAT = { phones: '📱 هواتف وإلكترونيات', vehicles: '🚗 بيع سيارات ودراجات', furniture: '🛋️ أثاث ومنزل', clothing: '👕 ملابس وإكسسوارات', misc: '📦 أغراض متنوعة' };
+const MKT_CAT = { phones: '📱 هواتف وإلكترونيات', vehicles: '🚗 بيع سيارات ودراجات', furniture: '🛋️ أثاث ومنزل', clothing: '👕 ملابس وإكسسوارات', animals: '🐾 بيع الحيوانات', misc: '📦 أغراض متنوعة' };
 const MKT_COND = { new: 'جديد', used: 'مستعمل نظيف' };
 const MKT_SUBKIND = { car: '🚗 سيارة', moto: '🏍️ دراجة نارية', bike: '🚲 دراجة هوائية' };
+// 🐾 تصنيفات قسم بيع الحيوانات (نوع الحيوان)
+const MKT_ANIMALS = { cats: '🐱 قطط', dogs: '🐶 كلاب', horses: '🐎 أحصنة', rabbits: '🐇 أرانب', birds: '🦅 صقور وطيور', rodents: '🐹 هامستر وفئران الزينة', poultry: '🐓 دجاج وحمام ودواجن', livestock: '🐑 مواشي', other: '🐾 حيوانات أخرى' };
 const mktRef = id => 'MKT-' + (1000 + id);
+
+// 🐾 حقول قسم بيع الحيوانات فقط — تُهمَل في باقي الأقسام
+function mktAnimalFields(b) {
+  const isAn = b.category === 'animals';
+  const strs = (v, n) => String(v || '').trim().slice(0, n) || null;
+  const at = isAn && MKT_ANIMALS[b.animal_type] ? b.animal_type : null;
+  return { animal_type: at, animal_age: isAn ? strs(b.animal_age, 40) : null, animal_breed: isAn ? strs(b.animal_breed, 60) : null };
+}
 
 // حقول قسم «بيع سيارات ودراجات» فقط — تُهمَل في باقي الأقسام
 function mktVehicleFields(b) {
@@ -1601,6 +1709,7 @@ function publicMarketView(p) {
     sub_kind: p.sub_kind || null, sub_kind_ar: p.sub_kind ? (MKT_SUBKIND[p.sub_kind] || null) : null,
     car_year: p.car_year, fuel: p.fuel, mileage_km: p.mileage_km, body_state: p.body_state,
     bike_size: p.bike_size, bike_type: p.bike_type,
+    animal_type: p.animal_type || null, animal_age: p.animal_age || null, animal_breed: p.animal_breed || null,
     asking_prev: p.asking_prev || 0,
     sold: p.sold ? 1 : 0,
     seller_code: p.seller_code || null, seller_logo: p.seller_logo || null,
@@ -1614,6 +1723,7 @@ async function marketPublic(req, env, url) {
   const rows = (await env.DB.prepare(
     `SELECT m.id,m.ref,m.category,m.title,m.details,m.item_condition,m.price,m.price_on_talk,m.images,m.created_at,
             m.sub_kind,m.car_year,m.fuel,m.mileage_km,m.body_state,m.bike_size,m.bike_type,m.asking_prev,m.sold,
+            m.animal_type,m.animal_age,m.animal_breed,
             ps.code AS seller_code, ps.logo_file_id AS seller_logo
      FROM market_posts m
      LEFT JOIN partner_signups ps ON ps.phone = m.seller_phone AND ps.active=1
@@ -1756,24 +1866,49 @@ async function marketSubmit(req, env) {
   // 📱 الفحص الآلي: وضع مجاني للقسم أو تجربة/اشتراك نشط ⇒ مجاني · وإلا خصم رسوم النشر من محفظة «رصيد Go»
   const gate = await publishGate(env, seller_phone, 'market');
   const vf = mktVehicleFields(b);
+  const af = mktAnimalFields(b);
   const remote = cleanImgList(b.images);
   const imgs = [...remote, ...(await uploadMany(env, files.market, 'market.jpg'))].slice(0, 4);   // معرض 4 صور كحدّ أقصى
   if (!imgs.length) throw bad('أضف صورة واحدة على الأقل للغرض');
   const details = String(b.details || '').trim().slice(0, 1000) || null;
-  const r = await env.DB.prepare(
-    `INSERT INTO market_posts(ref,category,title,details,item_condition,price,price_on_talk,images,seller_name,seller_phone,status,
-       sub_kind,car_year,fuel,mileage_km,body_state,bike_size,bike_type,asking_prev,place_street,place_lat,place_lng,created_at)
-     VALUES(?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(REF.mkt(), b.category, title, details, item_condition, price, price_on_talk, JSON.stringify(imgs), seller_name, seller_phone,
-      vf.sub_kind, vf.car_year, vf.fuel, vf.mileage_km, vf.body_state, vf.bike_size, vf.bike_type, vf.asking_prev,
-      place_street, place_lat, place_lng, now()).run();
+  // 📱 التوثيق الذكي للهواتف المستعملة: الباطة + نوع الوثيقة (فاتورة الشراء / بطاقة التعريف + سيلفي)
+  const sf = await flags(env);
+  const isPhone = b.category === 'phones';
+  const has_box = isPhone ? ((b.has_box === '0' || b.has_box === 0) ? 0 : 1) : null;
+  let proof_type = null, id_proof_image = null, seller_selfie_image = null, phoneNote = '';
+  if (isPhone && has_box === 0) {
+    proof_type = b.proof_type === 'idcard' ? 'idcard' : 'invoice';
+    if (proof_type === 'invoice') {
+      id_proof_image = (await uploadMany(env, files.proof_invoice, 'invoice.jpg'))[0] || null;
+      if (!id_proof_image) throw bad('📄 تعذّر رفع صورة الفاتورة — أعد المحاولة');
+      phoneNote = ' · 🧾 بدون باطة — فاتورة شراء موثّقة';
+    } else {
+      id_proof_image = (await uploadMany(env, files.id_proof, 'idcard.jpg'))[0] || null;
+      seller_selfie_image = (await uploadMany(env, files.seller_selfie, 'selfie.jpg'))[0] || null;
+      if (!id_proof_image) throw bad('🪪 تعذّر رفع صورة بطاقة التعريف — أعد المحاولة');
+      if (!seller_selfie_image) throw bad('🤳 تعذّر رفع الصورة الشخصية (Selfie) — أعد المحاولة');
+      phoneNote = ' · 🪪 بدون باطة — توثيق ببطاقة التعريف + سيلفي';
+    }
+  } else if (isPhone) {
+    phoneNote = ' · 📦 مع الباطة الأصلية';
+  }
+  const proofCols = sf.phoneProofCols;
+  const sql = `INSERT INTO market_posts(ref,category,title,details,item_condition,price,price_on_talk,images,seller_name,seller_phone,status,
+       sub_kind,car_year,fuel,mileage_km,body_state,bike_size,bike_type,asking_prev,animal_type,animal_age,animal_breed,place_street,place_lat,place_lng,created_at${proofCols ? ',has_box,proof_type,id_proof_image,seller_selfie_image' : ''})
+     VALUES(?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?${proofCols ? ',?,?,?,?' : ''})`;
+  const args = [REF.mkt(), b.category, title, details, item_condition, price, price_on_talk, JSON.stringify(imgs), seller_name, seller_phone,
+    vf.sub_kind, vf.car_year, vf.fuel, vf.mileage_km, vf.body_state, vf.bike_size, vf.bike_type, vf.asking_prev,
+    af.animal_type, af.animal_age, af.animal_breed,
+    place_street, place_lat, place_lng, now()];
+  if (proofCols) args.push(has_box, proof_type, id_proof_image, seller_selfie_image);
+  const r = await env.DB.prepare(sql).bind(...args).run();
   const id = r.meta.last_row_id, ref = mktRef(id);
   await env.DB.prepare('UPDATE market_posts SET ref=? WHERE id=?').bind(ref, id).run();
   const vInfo = vf.sub_kind ? '\n' + MKT_SUBKIND[vf.sub_kind] +
     (vf.car_year ? ' · سنة ' + vf.car_year : '') + (vf.mileage_km != null ? ' · ' + vf.mileage_km + ' كم' : '') +
     (vf.bike_size ? ' · مقاس ' + vf.bike_size : '') : '';
   await botSend(env, 'admin',
-    `🛍️ <b>منشور سوق جديد بانتظار الاعتماد — ${esc(ref)}</b>\n${MKT_CAT[b.category]} · ${MKT_COND[item_condition]}${vInfo}\n🏷 ${esc(title)}\n` +
+    `🛍️ <b>منشور سوق جديد بانتظار الاعتماد — ${esc(ref)}</b>\n${MKT_CAT[b.category]} · ${MKT_COND[item_condition]}${vInfo}${phoneNote}\n🏷 ${esc(title)}\n` +
     `💰 ${price_on_talk ? 'السعر عند التحدث 💬' : money(price)}${vf.asking_prev ? ' · 🤝 عطاولو فيها ' + money(vf.asking_prev) : ''}\n` +
     `👤 البائع: ${esc(seller_name)} — ${intl(seller_phone)}\n` +
     `📸 ${imgs.length} صورة — ${gate.mode === 'paid' ? 'خُصم ' + money(gate.charged_dzd) + ' من رصيد Go' : (gate.mode === 'free' ? '🎁 النشر مجاني حالياً هدية من إدارة Theniet Go' : 'نشر مجاني (تجربة/اشتراك نشط)')} — راجع لوحة الإدارة.`);
@@ -1792,8 +1927,12 @@ async function marketOrder(req, env) {
   await blockGuard(env, phone); // 🚫 فحص الحظر الشامل قبل قبول طلب السوق
   const pid = Number(b.post_id);
   if (!pid) throw bad('اختر المنشور المطلوب');
+  const mkoFlags = await flags(env);
+  const pcols = mkoFlags.phoneProofCols
+    ? ',has_box,proof_type,id_proof_image,seller_selfie_image'
+    : ',NULL AS has_box,NULL AS proof_type,NULL AS id_proof_image,NULL AS seller_selfie_image';
   const p = await env.DB.prepare(
-    `SELECT id,ref,title,price,price_on_talk,seller_name,seller_phone,place_street,place_lat,place_lng
+    `SELECT id,ref,title,price,price_on_talk,seller_name,seller_phone,place_street,place_lat,place_lng,category${pcols}
      FROM market_posts WHERE id=? AND active=1 AND status='approved'`).bind(pid).first();
   if (!p) throw bad('هذا المنشور غير متوفر', 404);
   const S = await getSettings(env);
@@ -1886,10 +2025,30 @@ async function marketOrder(req, env) {
     name: p.seller_name || null, phone: p.seller_phone || null, street: p.place_street || null,
     lat: (p.place_lat != null ? p.place_lat : null), lng: (p.place_lng != null ? p.place_lng : null)
   } : null;
+  // 🛡️ التوثيق الذكي للهواتف المستعملة (بدون باطة): إشعار أمان للشاري بأزرار تحميل مستند التوثيق PDF
+  let proof_out = null;
+  try {
+    if (p.category === 'phones' && Number(p.has_box) === 0 && p.id_proof_image) {
+      const secret = env.DRIVER_PIN_SALT || env.ADMIN_PASSWORD || 'mkt-proof';
+      const tok = await hmac(secret, 'mktproof:' + p.id + '|' + phone);
+      const purl = `/api/market/proof?id=${p.id}&p=${encodeURIComponent(phone)}&t=${tok}`;
+      if (p.proof_type === 'idcard' && p.seller_selfie_image) {
+        await pushCustomer(env, phone, 'market_proof_id', '🛡️ إشعار أمان (1/2) — توثيق الهاتف المستعمل',
+          `تمّ الاتفاق على شراء «${p.title}». 📄 حمّل PDF 1: بطاقة التعريف الوطنية. 🛡️ عند استلام الهاتف، قارن صورتي PDF (بطاقة التعريف والصورة الشخصية) مع وجه البائع وتأكّد من مطابقتهما لحماية حقك.`, purl + '&k=id', p.ref);
+        await pushCustomer(env, phone, 'market_proof_selfie', '🛡️ إشعار أمان (2/2) — توثيق الهاتف المستعمل',
+          `📄 حمّل PDF 2: الصورة الشخصية للبائع (Selfie). 🛡️ قارنها مع وجه البائع عند الاستلام وتأكّد من مطابقتها لحماية حقك.`, purl + '&k=selfie', p.ref);
+        proof_out = 'idcard';
+      } else {
+        await pushCustomer(env, phone, 'market_proof_inv', '🧾 توثيق أمان — توثيق الهاتف المستعمل',
+          `تمّ الاتفاق على شراء «${p.title}». حمّل ملف PDF واحد يحوي صورة فاتورة الشراء وتفاصيل الهاتف.`, purl + '&k=invoice', p.ref);
+        proof_out = 'invoice';
+      }
+    }
+  } catch (e) { proof_out = null; }
   return json({
     ok: true, ref: p.ref, order_id: orderId, fulfillment, pay_mode, routing, amount, delivery_fee,
     go_paid, custody_dzd: custody, hold_until, hold_minutes: holdMin, delivery_order_code: delivery_code,
-    free: free ? 1 : 0, seller: seller_out, item_title: p.title
+    free: free ? 1 : 0, seller: seller_out, item_title: p.title, proof: proof_out
   }, 201);
 }
 
@@ -1908,6 +2067,81 @@ async function marketPhoto(req, env, url) {
   const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
   if (!r.ok) throw bad('تعذر جلب الصورة', 502);
   return new Response(r.body, { headers: { 'content-type': /\.png$/i.test(f.file_path) ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=3600', ...CORS } });
+}
+
+// 🛡️ مستند توثيق الهاتف المستعمل (فاتورة الشراء · بطاقة التعريف · الصورة الشخصية) — للشاري وحده برمز سرّي
+//    يُقدَّم صفحة جاهزة للطباعة/الحفظ كملف PDF (بلا مكتبات خارجية) — الحماية برمز HMAC مشتق من المنشور+هاتف الشاري
+async function marketProof(req, env, url) {
+  if (!(await limit(env, 'mkpr:' + ipOf(req), 80, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const id = Number(url.searchParams.get('id'));
+  const phone = normPhone(url.searchParams.get('p'));
+  const t = String(url.searchParams.get('t') || '');
+  if (!id || !phone) throw bad('رابط غير صالح', 400);
+  const secret = env.DRIVER_PIN_SALT || env.ADMIN_PASSWORD || 'mkt-proof';
+  const tok = await hmac(secret, 'mktproof:' + id + '|' + phone);
+  if (!safeEq(t, tok)) throw bad('غير مصرّح بعرض هذا المستند', 403);
+  const ord = await env.DB.prepare('SELECT 1 AS x FROM market_orders WHERE post_id=? AND phone=? LIMIT 1').bind(id, phone).first();
+  if (!ord) throw bad('لا يوجد طلب شراء مطابق لهذا المستند', 403);
+  const f = await flags(env);
+  if (!f.phoneProofCols) throw bad('منظومة التوثيق الذكي غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const p = await env.DB.prepare(
+    'SELECT id,ref,title,category,has_box,proof_type,id_proof_image,seller_selfie_image,price,price_on_talk,created_at FROM market_posts WHERE id=?').bind(id).first();
+  if (!p || p.category !== 'phones' || !p.id_proof_image) throw bad('لا يوجد مستند توثيق لهذا المنشور', 404);
+  let k = String(url.searchParams.get('k') || '');
+  if (!['invoice', 'id', 'selfie'].includes(k)) k = (p.proof_type === 'idcard') ? 'id' : 'invoice';
+  if (k === 'selfie' && !p.seller_selfie_image) throw bad('لا توجد صورة شخصية لهذا المنشور', 404);
+  const fid = (k === 'selfie') ? p.seller_selfie_image : p.id_proof_image;
+  const gf = await tg(env, 'getFile', { file_id: fid });
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${gf.file_path}`);
+  if (!r.ok) throw bad('تعذّر جلب صورة المستند', 502);
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  const mime = /\.png$/i.test(gf.file_path || '') ? 'image/png' : 'image/jpeg';
+  const b64 = b64FromBytes(bytes);
+  const titles = { invoice: '🧾 فاتورة / ورقة شراء الهاتف', id: '🪪 بطاقة التعريف الوطنية للبائع', selfie: '🤳 الصورة الشخصية للبائع (Selfie)' };
+  const condAr = Number(p.has_box) === 0 ? '📭 بدون باطة' : '📦 مع الباطة الأصلية';
+  const priceAr = p.price_on_talk ? '💬 السعر عند التحدث' : money(num(p.price, 0));
+  const warn = (k === 'id' || k === 'selfie')
+    ? `<div class="warn">🛡️ عند استلام الهاتف، قارن صورتي PDF (بطاقة التعريف والصورة الشخصية) مع وجه البائع وتأكّد من مطابقتهما لحماية حقك.</div>`
+    : `<div class="warn">🛡️ هذا المستند مرجعي لتوثيق سعر ومواصفات الهاتف. تحقّق من مطابقة الجهاز عند الاستلام.</div>`;
+  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${titles[k]} — ${esc(p.ref)}</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f4f7;font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#111}
+  .doc{max-width:760px;margin:18px auto;background:#fff;border:1px solid #d7dde6;border-radius:14px;padding:22px}
+  .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #d4af37;padding-bottom:10px;margin-bottom:14px}
+  .br{font-weight:900;font-size:20px;color:#8a6d1c}
+  .sb{font-size:12px;color:#667}
+  h1{font-size:19px;margin:6px 0 12px;color:#1a1408}
+  .meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13.5px;background:#faf7ee;border:1px solid #eadfc4;border-radius:10px;padding:12px;margin-bottom:14px}
+  .meta b{color:#8a6d1c}
+  .imgbox{border:1px solid #d7dde6;border-radius:12px;overflow:hidden;background:#000}
+  .imgbox img{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;margin:0 auto}
+  .warn{margin-top:14px;background:#fff6e5;border:1px solid #e8cf9a;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.9;color:#5c4708}
+  .sign{margin-top:16px;text-align:center;font-size:12.5px;color:#556;font-weight:800}
+  .pr{margin-top:14px;width:100%;border:0;border-radius:12px;padding:13px;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206;font:inherit;font-weight:900;font-size:15px;cursor:pointer}
+  @media print{body{background:#fff}.doc{border:0;margin:0;max-width:none;border-radius:0}.pr{display:none}}
+</style></head><body>
+<div class="doc">
+  <div class="hd"><div class="br">👑 Theniet Go</div><div class="sb">ثنية الحد — منصة الخدمات الإلكترونية</div></div>
+  <h1>${titles[k]}</h1>
+  <div class="meta">
+    <div><b>رقم المنشور:</b> ${esc(p.ref)}</div>
+    <div><b>الغرض:</b> ${esc(p.title || '')}</div>
+    <div><b>الحالة:</b> ${condAr}</div>
+    <div><b>السعر:</b> ${esc(priceAr)}</div>
+    <div><b>تاريخ التوثيق:</b> ${new Date(num(p.created_at, 0) * 1000).toLocaleDateString('fr-DZ')}</div>
+    <div><b>نوع المستند:</b> ${k === 'invoice' ? 'فاتورة شراء' : k === 'id' ? 'بطاقة التعريف' : 'صورة شخصية'}</div>
+  </div>
+  <div class="imgbox"><img src="data:${mime};base64,${b64}" alt="مستند التوثيق"></div>
+  ${warn}
+  <div class="sign">توقيع: matene hamza · Theniet Go 👑</div>
+  <button class="pr" type="button" onclick="window.print()">📄 حفظ / تحميل كملف PDF</button>
+</div>
+<script>window.addEventListener('load',function(){setTimeout(function(){try{window.print()}catch(e){}},450)})<\/script>
+</body></html>`;
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...CORS } });
 }
 
 // ---------- 👑 محلات VIP وعروض التخفيضات (PROMO) — واجهة VIP الرئيسية ----------
@@ -4002,21 +4236,23 @@ async function sellerResolve(env, code) {
   const c = String(code || '').trim().toUpperCase();
   if (!c) return null;
   const shop = await env.DB.prepare(
-    'SELECT id,ref,name,area,street,shop_lat,shop_lng,phone,owner_name,specialization,logo_file_id,frozen,active FROM go_partners WHERE ref=?').bind(c).first();
+    'SELECT id,ref,name,area,street,shop_lat,shop_lng,phone,owner_name,specialization,logo_file_id,frozen,active,sub_expires_at FROM go_partners WHERE ref=?').bind(c).first();
   if (shop) return {
     table: 'go_partners', id: shop.id, code: shop.ref, kind: 'shop', name: shop.name,
     phone: shop.phone || null, area: shop.area || null, street: shop.street || null,
     lat: shop.shop_lat, lng: shop.shop_lng, specialization: shop.specialization || null,
     logo_file_id: shop.logo_file_id || null, frozen: shop.frozen ? 1 : 0, active: shop.active ? 1 : 0,
+    sub_expires_at: shop.sub_expires_at != null ? shop.sub_expires_at : null,
     owner_name: shop.owner_name || null
   };
   const su = await env.DB.prepare(
-    'SELECT id,code,kind,prefix,name,phone,area,street,lat,lng,specialization,logo_file_id,frozen,active FROM partner_signups WHERE code=?').bind(c).first();
+    'SELECT id,code,kind,prefix,name,phone,area,street,lat,lng,specialization,logo_file_id,frozen,active,sub_expires_at FROM partner_signups WHERE code=?').bind(c).first();
   if (su) return {
     table: 'partner_signups', id: su.id, code: su.code, kind: su.kind, prefix: su.prefix, name: su.name,
     phone: su.phone || null, area: su.area || null, street: su.street || null,
     lat: su.lat, lng: su.lng, specialization: su.specialization || null,
-    logo_file_id: su.logo_file_id || null, frozen: su.frozen ? 1 : 0, active: su.active ? 1 : 0
+    logo_file_id: su.logo_file_id || null, frozen: su.frozen ? 1 : 0, active: su.active ? 1 : 0,
+    sub_expires_at: su.sub_expires_at != null ? su.sub_expires_at : null
   };
   // 🏠 عرض عقاري/كراء سيارة (بلا حساب تاجر): يُحلّ بمرجع العرض (MTN-XXXX) لدعم «💬 محادثة» في رواق العقارات
   const prop = await env.DB.prepare(
@@ -4096,9 +4332,30 @@ async function partnerStore(req, env) {
   if (!(await limit(env, 'pst:' + ipOf(req), 90, 300))) throw bad('محاولات كثيرة، انتظر قليلاً', 429);
   const b = await req.json().catch(() => ({}));
   const s = await sellerAuth(env, b.code);
+  const f = await flags(env);
   const products = (await env.DB.prepare('SELECT * FROM seller_products WHERE seller_code=? AND active=1 ORDER BY id DESC LIMIT 300').bind(s.code).all()).results || [];
   const orders = (await env.DB.prepare("SELECT * FROM storefront_orders WHERE seller_code=? AND status IN ('pending','confirmed') ORDER BY (status='pending') DESC, id DESC LIMIT 100").bind(s.code).all()).results || [];
   const summary = await posSummary(env, s.code);
+  // 🎁 هدايا المنتجات الواردة للمحل (مع وسم 🎁 طلبية هدية لصديق)
+  const gifts = (await partnerGiftsRows(env, s.code)).map(g => ({
+    code: g.code, order_code: g.order_code, from_name: g.from_name, to_name: g.to_name,
+    product_name: g.product_name, product_image: g.product_image, price_dzd: g.price_dzd, qty: g.qty,
+    address: g.address, gift_note: g.gift_note, status: g.status, created_at: g.created_at
+  }));
+  // 💰 مستحقّات المحل لدى matene + أكواد التسوية #MTN-XXXX
+  let dues = [], dues_total = 0, settle_enabled = 0;
+  if (f.settlementCodes) {
+    settle_enabled = 1;
+    const srows = (await safeAll(env,
+      `SELECT code,order_ref,product_name,amount_dzd,status,created_at FROM settlement_codes
+         WHERE account_kind='shop' AND account_id=? AND status='unused' ORDER BY id DESC LIMIT 300`, s.code)) || [];
+    dues = srows.map(r => ({ code: r.code, order_ref: r.order_ref || '', product_name: r.product_name || '', amount_dzd: num(r.amount_dzd), created_at: r.created_at }));
+    dues_total = dues.reduce((a, r) => a + r.amount_dzd, 0);
+  }
+  // 🔒 قفل الاشتراك الذكي + 💎 مستحقات المنصة (0 في الوضع المجاني)
+  const S = await getSettings(env);
+  const sub = subLockFor(S, s.sub_expires_at);
+  const platformDues = num(S.free_mode) ? 0 : (settle_enabled ? dues_total : 0);
   return json({
     seller: sellerPublicView(s),
     location_set: (s.lat != null && s.lng != null),
@@ -4106,9 +4363,20 @@ async function partnerStore(req, env) {
     products: products.map(productPublicView),
     orders: orders.map(o => ({
       id: o.id, ref: o.ref, product_name: o.product_name, qty: o.qty, amount_dzd: o.amount_dzd,
-      fulfillment: o.fulfillment, customer_name: o.customer_name, phone: o.phone, address: o.address,
-      note: o.note, status: o.status, day: o.day, created_at: o.created_at
+      fulfillment: o.fulfillment,
+      customer_name: sub.locked ? lockName(o.customer_name) : o.customer_name,
+      phone: sub.locked ? lockPhone(o.phone) : o.phone,
+      address: sub.locked ? null : o.address,
+      note: sub.locked ? null : o.note,
+      status: o.status, day: o.day, created_at: o.created_at
     })),
+    gifts: gifts.map(g => sub.locked
+      ? { ...g, from_name: lockName(), to_name: lockName(), address: null, gift_note: null }
+      : g),
+    settlement: { enabled: settle_enabled, dues, total_dzd: dues_total },
+    sub,
+    platform_dues_dzd: platformDues,
+    free_mode: num(S.free_mode) ? 1 : 0,
     summary
   });
 }
@@ -4179,6 +4447,8 @@ async function partnerPosSale(req, env) {
   const upd = await env.DB.prepare('UPDATE seller_products SET stock_qty=stock_qty-?, updated_at=? WHERE id=? AND stock_qty>=?').bind(qty, t, id, qty).run();
   if (!upd.meta.changes) throw bad('تغيّر المخزون — حدّث الصفحة وحاول مجدداً', 409);
   const amount = await posRecord(env, s.code, p, qty, 'pos', 'بيع مباشر في المحل');
+  // 🔑 تسجيل مستحقّات المحل لدى matene + توليد كود التسوية #MTN-XXXX لهذه العملية
+  try { await createSettlementCode(env, { kind: 'shop', accountId: s.code, accountName: s.name, accountPhone: s.phone, orderRef: null, productName: p.name + ' × ' + qty, amount }); } catch (e) { console.log('pos settle', e.message); }
   const after = p.stock_qty - qty;
   return json({ ok: true, stock_qty: after, amount_dzd: amount, low_stock: (after > 0 && after < STORE_LOW_STOCK) ? 1 : 0, sold_out: after <= 0 ? 1 : 0 });
 }
@@ -4205,7 +4475,9 @@ async function partnerStoreOrder(req, env) {
   const upd = await env.DB.prepare('UPDATE seller_products SET stock_qty=stock_qty-?, updated_at=? WHERE id=? AND stock_qty>=?').bind(o.qty, t, p.id, o.qty).run();
   if (!upd.meta.changes) throw bad('تغيّر المخزون — حدّث الصفحة وحاول مجدداً', 409);
   await env.DB.prepare("UPDATE storefront_orders SET status='confirmed', updated_at=? WHERE id=?").bind(t, id).run();
-  await posRecord(env, s.code, p, o.qty, 'online', 'كوموند أونلاين ' + o.ref);
+  const amt = await posRecord(env, s.code, p, o.qty, 'online', 'كوموند أونلاين ' + o.ref);
+  // 🔑 تسجيل مستحقّات المحل لدى matene + توليد كود التسوية #MTN-XXXX لهذه الطلبية
+  try { await createSettlementCode(env, { kind: 'shop', accountId: s.code, accountName: s.name, accountPhone: s.phone, orderRef: o.ref, productName: p.name + ' × ' + o.qty, amount: amt }); } catch (e) { console.log('store order settle', e.message); }
   // 🔔 إشعار الزبون بتأكيد طلبيته من صاحب المحل (يظهر في جرس 🔔)
   try { await pushCustomer(env, o.phone, 'order', '✅ تم تأكيد طلبيتك',
     `طلبية ${o.ref} (${p.name} × ${o.qty} = ${money(o.amount_dzd)}) تم تأكيدها من ${s.name} — ${o.fulfillment === 'delivery' ? 'سيتواصل معك فريق التوصيل 🛵' : 'يمكنك استلامها من المحل 🏪'}.`, null, o.ref); } catch { }
@@ -4409,10 +4681,37 @@ async function flags(env) {
   SCHEMA_FLAGS.jewelWallets = await tableOk(env, 'jewel_wallets');             // 💎 محفظة المجوهرات
   SCHEMA_FLAGS.jewelLedger  = await tableOk(env, 'jewel_ledger');              // 💎 سجل حركات المجوهرات
   SCHEMA_FLAGS.giftsTable   = await tableOk(env, 'gifts');                     // 🎁 صندوق الهدايا الـ7
+  SCHEMA_FLAGS.postGifts    = await tableOk(env, 'post_gifts');                // 🎁 هدايا المنشورات والفيديوهات
+  SCHEMA_FLAGS.postDonations = await tableOk(env, 'post_donations');           // 💝 تبرعات رصيد Go للمبادرات الخيرية
+  SCHEMA_FLAGS.cashoutProofs = await tableOk(env, 'cashout_proofs');           // 💵 سجل السحب النقدي الموثّق (بطاقة التعريف)
+  SCHEMA_FLAGS.postCharity  = await colOk(env, 'user_posts', 'is_charity');     // 🤝 منشور مبادرة خيرية
+  SCHEMA_FLAGS.postCharShow = await colOk(env, 'user_posts', 'charity_show_total'); // 👁️ إظهار/إخفاء حصيلة التبرعات
+  SCHEMA_FLAGS.userPartnerBal = await colOk(env, 'user_profiles', 'partner_balance'); // 🏪 رصيد المحل الشريك
+  SCHEMA_FLAGS.cgoLedgerPay = await colOk(env, 'cgo_ledger', 'payment_status');    // 💵 تصنيف شحن C.Go (مدفوع نقداً / دين كريدي)
   SCHEMA_FLAGS.gameEvents   = await tableOk(env, 'game_events');               // 💬 أحداث غرفة اللعب (دردشة/تفاعل/مايك/WebRTC)
   SCHEMA_FLAGS.reportEvidence = await tableOk(env, 'report_evidence');         // 🛡️ لقطة الشاشة كدليل بلاغ
   SCHEMA_FLAGS.gameStats    = await tableOk(env, 'game_player_stats');         // ⭐ Theniet Games — ملف اللاعب (نيفو/ربح/خسارة + خصوصية الهدايا)
   SCHEMA_FLAGS.gameSpectators = await tableOk(env, 'game_spectators');         // 👁️ مشاهدو غرف اللعب الحيّة
+  SCHEMA_FLAGS.productGifts  = await tableOk(env, 'product_gifts');            // 🛍️🎁 هدايا المنتجات الحقيقية لصديق
+  SCHEMA_FLAGS.settlementCodes = await tableOk(env, 'settlement_codes');       // 🔑 أكواد تسوية المستحقات (matene #MTN-XXXX)
+  SCHEMA_FLAGS.favoriteLinks  = await tableOk(env, 'favorite_links');          // ⭐ المفضّلون المتبادلون (زبون↔سائق/طاكسي · سائق/محل↔زبون)
+  SCHEMA_FLAGS.driverNotifs   = await tableOk(env, 'driver_notifications');    // 🔔 إشعارات السائق
+  SCHEMA_FLAGS.driverSub      = await colOk(env, 'drivers', 'sub_expires_at'); // 💳 تاريخ انتهاء اشتراك السائق
+  SCHEMA_FLAGS.animalCols     = await colOk(env, 'market_posts', 'animal_type'); // 🐾 حقول قسم الحيوانات
+  SCHEMA_FLAGS.phoneProofCols = await colOk(env, 'market_posts', 'has_box');     // 📱 حقول التوثيق الذكي للهواتف (الباطة + نوع الوثيقة)
+  SCHEMA_FLAGS.userModerator   = await colOk(env, 'user_profiles', 'is_moderator'); // 🛡️ مراقبو Theniet Go
+  SCHEMA_FLAGS.adminDelegates  = await tableOk(env, 'admin_delegates');           // 🕐 النيابة المؤقتة (Temporary Acting Manager)
+  SCHEMA_FLAGS.moderatorLogs   = await tableOk(env, 'moderator_logs');            // 🛡️ سجلّ إجراءات المراقبين
+  SCHEMA_FLAGS.postReports     = await tableOk(env, 'post_reports');              // 🛡️ بلاغات المنشورات
+  SCHEMA_FLAGS.postCharityTotal = await colOk(env, 'user_posts', 'charity_total_dzd'); // 💰 المبلغ الإجمالي المطلوب
+  SCHEMA_FLAGS.postCharityDocs  = await colOk(env, 'user_posts', 'charity_docs');      // 📄 صور الوثائق والأدلة
+  SCHEMA_FLAGS.postCharityStatus = await colOk(env, 'user_posts', 'charity_status');   // ⏳ حالة المراجعة
+  SCHEMA_FLAGS.voiceRooms       = await tableOk(env, 'voice_rooms');             // 🎙️ الغرف الصوتية المباشرة
+  SCHEMA_FLAGS.voiceSeats       = await tableOk(env, 'voice_room_seats');        // 🎙️ مقاعد الغرف الصوتية (8)
+  SCHEMA_FLAGS.voiceMsgs        = await tableOk(env, 'voice_room_messages');     // 💬 رسائل الغرف الصوتية
+  SCHEMA_FLAGS.voiceReports     = await tableOk(env, 'voice_room_reports');      // 🛡️ بلاغات الغرف الصوتية
+  SCHEMA_FLAGS.userRechargeAgent = await colOk(env, 'user_profiles', 'is_recharge_agent'); // 🛡️💳 وكلاء الشحن والرصيد
+  SCHEMA_FLAGS.topupRequests     = await tableOk(env, 'topup_requests');         // 💳 طلبات الشحن (مجوهرات/رصيد Go)
   SCHEMA_FLAGS.loaded = true;
   return SCHEMA_FLAGS;
 }
@@ -5449,6 +5748,10 @@ async function adminRoutes(req, env, url, path) {
         const val = (okKeys.includes('all') || !okKeys.length) ? 'all' : [...new Set(okKeys)].join(',');
         st.push(env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind('free_sections', val));
       }
+      // 💳 تفعيل نظام الاشتراك المدفوع إجبارياً للحسابات (0 = الوضع المجاني الكامل — لا رسوم) — يتحكّم بقفل التمويه عند انتهاء الاشتراك
+      if ('subscription_required' in b) {
+        st.push(env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind('subscription_required', num(b.subscription_required) ? '1' : '0'));
+      }
       // 💳 موقع مكتب Theniet Go (رابط + اسم نصّيان — بجانب إحداثياته الرقمية في SETTING_KEYS)
       if ('go_office_link' in b) {
         const u = String(b.go_office_link || '').trim();
@@ -5527,6 +5830,14 @@ async function adminRoutes(req, env, url, path) {
   if (path === '/api/admin/users' && method === 'GET') return await adminUsers(env);
   if (path === '/api/admin/users/balance' && method === 'POST') return await adminUserBalance(req, env);
   if (path === '/api/admin/users/block' && method === 'POST') return await adminUserBlock(req, env);
+  // 🛡️ مراقبو Theniet Go + 🕐 النيابة المؤقتة (للمدير العام فقط عبر توكن الإدارة)
+  if (path === '/api/admin/moderators' && method === 'GET') return await adminModeratorsList(env);
+  if (path === '/api/admin/moderator' && method === 'POST') return await adminModeratorSet(req, env);
+  if (path === '/api/admin/delegate' && method === 'POST') return await adminDelegateAction(req, env);
+  // 🛡️💳 وكلاء الشحن والرصيد + 🔄 مناوبة المنصة اليومية (للمدير العام فقط)
+  if (path === '/api/admin/recharge-agents' && method === 'GET') return await adminRechargeAgents(env);
+  if (path === '/api/admin/recharge-agent' && method === 'POST') return await adminRechargeAgentSet(req, env);
+  if (path === '/api/admin/platform-duty' && method === 'POST') return await adminPlatformDuty(req, env);
   if (path === '/api/admin/telegram/setup' && method === 'POST') {
     if (!env.TELEGRAM_WEBHOOK_SECRET) throw bad('أضف السر TELEGRAM_WEBHOOK_SECRET أولاً');
     const hook = new URL(req.url).origin + '/telegram/webhook';
@@ -6153,6 +6464,8 @@ async function adminRoutes(req, env, url, path) {
   // ---- 💎 محفظة المجوهرات وصندوق الهدايا: عرض الأرصدة + شحن إداري (توقيع matene)
   if (path === '/api/admin/jewels' && method === 'GET') return adminJewelsData(req, env, url);
   if (path === '/api/admin/jewels/recharge' && method === 'POST') return adminJewelRecharge(req, env);
+  // 💵 سجل السحب النقدي الموثّق (تسليم نقدي بتصوير بطاقة التعريف)
+  if (path === '/api/admin/cashouts' && method === 'GET') return adminCashoutProofs(req, env, url);
   // ---- 👑 رسائل الحساب الرسمي Theniet Go (عرض كل محادثات + قراءة + الرد باسم المنصة)
   if (path === '/api/admin/official/conversations' && method === 'GET') return adminOfficialConversations(env);
   if (path === '/api/admin/official/messages' && method === 'GET') return adminOfficialMessages(req, env, url);
@@ -6161,6 +6474,11 @@ async function adminRoutes(req, env, url, path) {
   // ---- 💼 محفظة التجار C.Go (شحن/تعديل + كشف الحركات)
   if (path === '/api/admin/cgo' && method === 'GET') return adminCgoList(env);
   if (path === '/api/admin/cgo/adjust' && method === 'POST') return adminCgoAdjust(req, env);
+  if (path === '/api/admin/cgo/settle' && method === 'POST') return adminCgoSettle(req, env);
+  // ---- 🔑 منظومة تسوية مستحقات التاجر/التوصيل بالكود السري (matene Code #MTN-XXXX)
+  if (path === '/api/admin/settlements' && method === 'GET') return adminSettlementsList(env);
+  if (path === '/api/admin/settlement/verify' && method === 'POST') return adminSettlementVerify(req, env);
+  if (path === '/api/admin/settlement/settle' && method === 'POST') return adminSettlementSettle(req, env);
   // ---- 📒 سجل الديون والمستحقات (شحال نسال لكل محل وحساب) + ✅ تأكيد التسديد
   if (path === '/api/admin/debts' && method === 'GET') return adminDebts(env);
   if (path === '/api/admin/debt/settle' && method === 'POST') return adminDebtSettle(req, env);
@@ -7235,6 +7553,8 @@ async function workerAssign(req, env) {
       WHERE id=? AND status NOT IN ('delivered','cancelled')`).bind(drv.id, t, t, o.id).run();
   if (!u.meta.changes) throw bad('تعذر الإسناد — حالة الطلب تغيّرت', 409);
   await ev(env, o.id, 'worker', 'assigned', `driver=${drv.name} (#${drv.id}) by worker=${w.name}`);
+  // 🔔 جرس السائق: طلبية/رحلة جديدة أُسندت إليه من العامل المناوب
+  try { await driverNotify(env, drv.id, 'order', '🛵 طلبية/رحلة جديدة أُسندت إليك', `الطلبية ${o.code} — توجّه نحو الزبون الآن.`, o.code); } catch { }
   const S = await getSettings(env), base = siteBase(env, S, req);
   const fresh = await getOrder(env, o.code);
   await refreshTg(env, fresh, S, base);
@@ -9543,15 +9863,20 @@ async function cgoNotify(env, wallet, delta, kind, reason, bal) {
 }
 
 // تعديل الرصيد التجاري C.Go (يرفض النزول تحت الصفر) + تسجيل بالدفترة + إشعار المدير
-async function cgoAdjust(env, wallet, delta, { kind = 'adjust', reason = null, actor = 'admin' } = {}) {
+async function cgoAdjust(env, wallet, delta, { kind = 'adjust', reason = null, actor = 'admin', paymentStatus = null, settledAt = null } = {}) {
+  const f = await flags(env);
   const cur = await env.DB.prepare('SELECT balance_dzd FROM cgo_wallets WHERE code=?').bind(wallet.code).first();
   const d = Math.floor(num(delta, 0));
   const raw = Math.max(0, Math.floor(num(cur ? cur.balance_dzd : 0, 0))) + d;
   if (raw < 0) throw bad('رصيد C.Go غير كافٍ لهذه العملية');
   const ts = now();
+  const ps = (paymentStatus === 'debt') ? 'debt' : 'paid';   // 💵 مدفوع نقداً / ⏳ دين كريدي
+  const ins = f.cgoLedgerPay
+    ? env.DB.prepare('INSERT INTO cgo_ledger(code,amount_dzd,kind,reason,actor,payment_status,settled_at,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(wallet.code, d, kind, reason, actor, ps, settledAt, ts)
+    : env.DB.prepare('INSERT INTO cgo_ledger(code,amount_dzd,kind,reason,actor,created_at) VALUES(?,?,?,?,?,?)').bind(wallet.code, d, kind, reason, actor, ts);
   await env.DB.batch([
     env.DB.prepare('UPDATE cgo_wallets SET balance_dzd=?, updated_at=? WHERE code=?').bind(raw, ts, wallet.code),
-    env.DB.prepare('INSERT INTO cgo_ledger(code,amount_dzd,kind,reason,actor,created_at) VALUES(?,?,?,?,?,?)').bind(wallet.code, d, kind, reason, actor, ts)
+    ins
   ]);
   try { await env.DB.prepare('UPDATE go_partners SET cgo_balance_dzd=? WHERE id=?').bind(raw, wallet.shop_id).run(); } catch { }
   await cgoNotify(env, wallet, d, kind, reason, raw);
@@ -9697,12 +10022,37 @@ async function adminShopRequestPickup(req, env, id) {
 
 // 💼 قائمة محافظ التجار C.Go (المحافظ + المحلات + آخر الحركات) للوحة الإدارة
 async function adminCgoList(env) {
+  const f = await flags(env);
   const wallets = (await env.DB.prepare(
     'SELECT w.*, s.name AS shop_name_now FROM cgo_wallets w LEFT JOIN go_partners s ON s.id=w.shop_id ORDER BY w.id DESC LIMIT 400').all()).results || [];
   const shops = (await env.DB.prepare(
     'SELECT id,ref,name,specialization,cgo_code,cgo_balance_dzd,sub_expires_at,success_orders FROM go_partners WHERE active=1 ORDER BY name').all()).results || [];
   const ledger = (await env.DB.prepare('SELECT * FROM cgo_ledger ORDER BY id DESC LIMIT 80').all()).results || [];
-  return json({ wallets, shops, ledger, kinds: CGO_KIND_AR, bonus_step: CGO_BONUS_STEP, bonus_dzd: CGO_BONUS_DZD });
+  // 💵 الجرد المالي: دراهم جايين (مدفوع نقداً) / دراهم غايبين (الديون) + قائمة الديون المستحقة
+  let paidTotal = 0, debtTotal = 0, debts = [];
+  if (f.cgoLedgerPay) {
+    const sums = await safeFirst(env,
+      `SELECT SUM(CASE WHEN payment_status='paid' AND amount_dzd>0 THEN amount_dzd ELSE 0 END) AS paid_total,
+              SUM(CASE WHEN payment_status='debt' THEN amount_dzd ELSE 0 END) AS debt_total
+         FROM cgo_ledger`).catch(() => null);
+    paidTotal = num(sums && sums.paid_total); debtTotal = num(sums && sums.debt_total);
+    const rows = await safeAll(env,
+      `SELECT l.id, l.code, l.amount_dzd, l.kind, l.reason, l.created_at, l.settled_at,
+              w.name AS wallet_name, w.phone AS wallet_phone, w.shop_ref,
+              s.name AS shop_name, s.phone AS shop_phone
+         FROM cgo_ledger l
+         LEFT JOIN cgo_wallets w ON w.code=l.code
+         LEFT JOIN go_partners s ON s.id=w.shop_id
+        WHERE l.payment_status='debt'
+        ORDER BY l.id DESC LIMIT 500`).catch(() => []);
+    debts = (rows || []).map(r => ({
+      id: r.id, code: r.code, amount_dzd: num(r.amount_dzd), kind: r.kind, reason: r.reason || '',
+      created_at: r.created_at, settled_at: r.settled_at || null, shop_ref: r.shop_ref || '',
+      shop_name: r.shop_name || r.wallet_name || '', shop_phone: r.shop_phone || r.wallet_phone || ''
+    }));
+  }
+  return json({ wallets, shops, ledger, kinds: CGO_KIND_AR, bonus_step: CGO_BONUS_STEP, bonus_dzd: CGO_BONUS_DZD,
+    pay_enabled: f.cgoLedgerPay ? 1 : 0, paid_total: paidTotal, debt_total: debtTotal, debts });
 }
 
 // 💼 المدير يشحن/يعدّل رصيد C.Go لأي محل (مع إشعار تيليغرام فوري) — والاشتراك يحدّث تاريخ الانتهاء
@@ -9717,6 +10067,14 @@ async function adminCgoAdjust(req, env) {
   const amount = Math.floor(num(b.amount_dzd, 0));
   if (!amount) throw bad('حدّد المبلغ');
   if (Math.abs(amount) > 1e7) throw bad('المبلغ غير صالح');
+  // 💵 تصنيف الشحن: مدفوع نقداً (paid) أو دين كريدي (debt) — إلزامي عند شحن رصيد موجب للمحل/الشريك
+  const isTopup = (kind === 'topup' || kind === 'adjust') && amount > 0;
+  let paymentStatus = 'paid';
+  if (isTopup) {
+    const psv = String(b.payment_status || '');
+    if (psv !== 'paid' && psv !== 'debt') throw bad('حدّد نوع الدفع قبل التأكيد: 💵 مدفوع نقداً أو ⏳ دين (كريدي)');
+    paymentStatus = psv;
+  }
   const ts = now();
   let subPlan = w.sub_plan, subExpires = w.sub_expires_at;
   if (kind === 'sub') {
@@ -9727,8 +10085,23 @@ async function adminCgoAdjust(req, env) {
     await env.DB.prepare('UPDATE cgo_wallets SET sub_plan=?, sub_expires_at=? WHERE code=?').bind(subPlan, subExpires, w.code).run();
     await env.DB.prepare('UPDATE go_partners SET sub_expires_at=? WHERE id=?').bind(subExpires, shop.id).run();
   }
-  const bal = await cgoAdjust(env, w, amount, { kind, reason: String(b.reason || '').trim().slice(0, 200) || null, actor: 'admin' });
-  return json({ ok: true, code: w.code, balance_dzd: bal, sub_plan: subPlan, sub_expires_at: subExpires });
+  const bal = await cgoAdjust(env, w, amount, { kind, reason: String(b.reason || '').trim().slice(0, 200) || null, actor: 'admin', paymentStatus, settledAt: null });
+  return json({ ok: true, code: w.code, balance_dzd: bal, sub_plan: subPlan, sub_expires_at: subExpires, payment_status: paymentStatus });
+}
+
+// ✅ تم القبض / تسديد الدين — يحوّل المبلغ من «دراهم غايبين» إلى «دراهم جايين» ويسجّل تاريخ التسديد
+async function adminCgoSettle(req, env) {
+  const f = await flags(env);
+  if (!f.cgoLedgerPay) throw bad('منظومة تصنيف شحن C.Go غير مفعّلة بعد — طبّق ملف الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const id = Math.floor(num(b.id, 0));
+  if (!id) throw bad('معرّف عملية الدين مطلوب');
+  const row = await safeFirst(env, 'SELECT id,payment_status FROM cgo_ledger WHERE id=?', id);
+  if (!row) throw bad('عملية الدين غير موجودة', 404);
+  if (String(row.payment_status) !== 'debt') return json({ ok: true, already: 1, id });
+  const t = now();
+  await env.DB.prepare("UPDATE cgo_ledger SET payment_status='paid', settled_at=? WHERE id=?").bind(t, id).run();
+  return json({ ok: true, id, settled_at: t });
 }
 
 // =====================================================================
@@ -10511,8 +10884,14 @@ const OFFICIAL_ACCOUNT_PHONE = '0774748484';                                   /
 const OFFICIAL_ACCOUNT_PASS = 'hamzahamza123';                                 // 🔑 كلمة سر الحساب الرسمي (تُخزَّن مُجزَّأة SHA-256 فقط)
 const OFFICIAL_ACCOUNT_BIO = 'الحساب الرسمي الموثّق لمنصة Theniet Go — ثنية الحد · خدمة 24/24';
 const OFFICIAL_WELCOME = '👑 مرحباً بك في عائلة Theniet Go — ثنية الحد! يسعدنا انضمامك إلينا. جميع خدمات مدينتك من توصيل، طاكسي، محلات، وحرفيين أصبحت بين يديك 24/24 ساعة. إذا احتجت لأي مساعدة أو استفسار، راسلنا هنا مباشرة في أي وقت!';
-// 👑 الحساب الرسمي يُعرَّف بالمعرّف المحجوز أو برقم الدخول الرسمي (يُعالَج دوماً كمستخدم خاص موثّق)
-const isOfficial = p => { const s = String(p || ''); return s === OFFICIAL_PHONE || s === OFFICIAL_ACCOUNT_PHONE; };
+// 👑🖋️ الحساب الشخصي الفخم للمدير العام (hamza matene) — بإطار ذهبي وشارة توثيق رسمية وصلاحيات كاملة.
+const OWNER_ACCOUNT_PHONE = '0771727334';                                      // 📱 رقم دخول حساب المدير العام الشخصي
+const OWNER_ACCOUNT_PASS = 'hamzahamza123';                                    // 🔑 كلمة سر حساب المدير العام (تُخزَّن مُجزَّأة SHA-256 فقط)
+const OWNER_NAME = 'hamza matene';
+const OWNER_ACCOUNT_BIO = '🖋️ matene hamza — المدير العام لمنصة Theniet Go · ثنية الحد';
+// 👑 الحساب الرسمي يُعرَّف بالمعرّف المحجوز أو برقمي الدخول الرسميين (يُعالَج دوماً كمستخدم خاص موثّق)
+const isOfficial = p => { const s = String(p || ''); return s === OFFICIAL_PHONE || s === OFFICIAL_ACCOUNT_PHONE || s === OWNER_ACCOUNT_PHONE; };
+const isOwner = p => String(p || '') === OWNER_ACCOUNT_PHONE;                  // 👑🖋️ حساب المدير العام الشخصي
 // 🔁 توحيد هوية الحساب الرسمي: أي دخول بالرقم الرسمي يُعرَّف داخلياً بالمعرّف المحجوز (تبقى كل المحادثات والمكالمات مرتبطة بالحساب الرسمي)
 const officialId = p => (isOfficial(p) ? OFFICIAL_PHONE : p);
 function officialPublic() { return { name: OFFICIAL_NAME, avatar_fid: null, bio: OFFICIAL_ACCOUNT_BIO, masked: 'حساب موثّق 🔒', online: 1, official: 1, verified: 1 }; }
@@ -10521,18 +10900,25 @@ async function sha256Hex(str) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(str)));
   return hex(new Uint8Array(buf));
 }
-// 👑 ضمان وجود صفّ الحساب الرسمي (Theniet Go 👑) في قاعدة البيانات وضبط كلمة سرّه مُجزَّأة (SHA-256)
+// 👑 ضمان وجود صفّي الحسابين الرسميين (Theniet Go 👑 · hamza matene) في قاعدة البيانات وضبط كلمتَي سرّهما مُجزَّأتين (SHA-256)
 async function officialEnsure(env) {
   try {
     const f = await flags(env);
     if (!f.userProfiles || !f.userPass || !f.userOfficial) return false;
-    const pass = await sha256Hex(OFFICIAL_ACCOUNT_PASS);
     const t = now();
+    const offPass = await sha256Hex(OFFICIAL_ACCOUNT_PASS);
     await env.DB.prepare(
       `INSERT INTO user_profiles(phone,display_name,avatar_fid,bio,password_hash,is_official,last_seen,created_at,updated_at)
        VALUES(?,?,NULL,?,?,1,0,?,?)
        ON CONFLICT(phone) DO UPDATE SET display_name=excluded.display_name, password_hash=excluded.password_hash, is_official=1, updated_at=excluded.updated_at`)
-      .bind(OFFICIAL_ACCOUNT_PHONE, OFFICIAL_NAME, OFFICIAL_ACCOUNT_BIO, pass, t, t).run();
+      .bind(OFFICIAL_ACCOUNT_PHONE, OFFICIAL_NAME, OFFICIAL_ACCOUNT_BIO, offPass, t, t).run();
+    // 👑🖋️ تثبيت الحساب الشخصي للمدير العام (hamza matene) إلى جانب الحساب الرسمي للمنصة
+    const ownPass = await sha256Hex(OWNER_ACCOUNT_PASS);
+    await env.DB.prepare(
+      `INSERT INTO user_profiles(phone,display_name,avatar_fid,bio,password_hash,is_official,last_seen,created_at,updated_at)
+       VALUES(?,?,NULL,?,?,1,0,?,?)
+       ON CONFLICT(phone) DO UPDATE SET display_name=excluded.display_name, password_hash=excluded.password_hash, is_official=1, updated_at=excluded.updated_at`)
+      .bind(OWNER_ACCOUNT_PHONE, OWNER_NAME, OWNER_ACCOUNT_BIO, ownPass, t, t).run();
     return true;
   } catch { return false; }
 }
@@ -10551,6 +10937,7 @@ async function userProfileRow(env, phone) {
   const f = await flags(env);
   const cols = ['phone', 'display_name', 'avatar_fid', 'bio', 'last_seen'];
   if (f.userOfficial) cols.push('is_official');
+  if (f.userModerator) cols.push('is_moderator');
   if (f.userMeta) cols.push('gender', 'birthdate', 'show_phone', 'show_birthdate');
   if (f.userGoBal) cols.push('go_balance');
   return await safeFirst(env, 'SELECT ' + cols.join(',') + ' FROM user_profiles WHERE phone=?', phone);
@@ -10578,6 +10965,8 @@ function publicUser(p, t) {
   if (num(p.show_birthdate) && p.birthdate) o.birthdate = p.birthdate;
   if (num(p.show_phone) && p.phone) o.phone = p.phone;
   if (p.is_official) o.verified = 1;
+  if (isOwner(p.phone) || p.is_official) o.owner = 1;                 // 👑🖋️ إطار ذهبي للحساب الرسمي/المدير العام
+  if (num(p.is_moderator)) o.moderator = 1;                           // 🛡️ شارة مراقب Theniet Go
   return o;
 }
 // 👤 الملف الكامل لصاحب الحساب نفسه (يشمل الجنس والميلاد والخصوصية ورصيد Go)
@@ -10587,7 +10976,8 @@ function ownProfile(p) {
     phone: p.phone, name: p.display_name || null, avatar_fid: p.avatar_fid || null, bio: p.bio || null,
     gender: p.gender || null, birthdate: p.birthdate || null,
     show_phone: num(p.show_phone) ? 1 : 0, show_birthdate: num(p.show_birthdate) ? 1 : 0,
-    go_balance: num(p.go_balance), official: p.is_official ? 1 : 0, verified: p.is_official ? 1 : 0, online: 1
+    go_balance: num(p.go_balance), official: p.is_official ? 1 : 0, verified: p.is_official ? 1 : 0, online: 1,
+    owner: (isOwner(p.phone) || p.is_official) ? 1 : 0, moderator: num(p.is_moderator) ? 1 : 0
   };
 }
 // 🔗 العلاقة بين طرفين: none | pending_out | pending_in | friends | blocked
@@ -10685,6 +11075,11 @@ async function userRegister(req, env) {
   if (!phone) throw bad('رقم الهاتف غير صالح');
   if (isOfficial(phone)) throw bad('هذا الحساب الرسمي محميّ — استعمل «🔑 تسجيل الدخول»', 403);
   await blockGuard(env, phone);
+  // ⛔ الحظر الشامل برقم الهاتف (Global Phone Ban): يُمنع الحساب المحظور نهائياً من التسجيل مجدداً بنفس الرقم
+  if (f.userBlocked) {
+    const banned = await safeFirst(env, 'SELECT is_blocked,blocked_reason FROM user_profiles WHERE phone=?', phone);
+    if (banned && num(banned.is_blocked)) throw bad('⛔ هذا الرقم محظور نهائياً من منصة Theniet Go' + (banned.blocked_reason ? ' — ' + banned.blocked_reason : '') + ' · تواصل مع إدارة Theniet Go', 403);
+  }
   const first = String(b.first_name || b.fname || '').trim().slice(0, 40);
   const last = String(b.last_name || b.lname || '').trim().slice(0, 40);
   const name = (String(b.name || b.display_name || '').trim() || [first, last].filter(Boolean).join(' ')).slice(0, 60);
@@ -10745,6 +11140,8 @@ async function userLogin(req, env) {
   if (f.userBlocked && row.is_blocked) throw bad('⛔ هذا الحساب محظور من المنصة' + (row.blocked_reason ? ' — ' + row.blocked_reason : '') + ' · تواصل مع إدارة Theniet Go', 403);
   const t = now();
   try { await env.DB.prepare('UPDATE user_profiles SET last_seen=?, updated_at=? WHERE phone=?').bind(t, t, phone).run(); } catch { }
+  // 👑🕐 الاسترجاع التلقائي للنيابة (Auto-Revert on Login): بمجرد دخول المدير العام (0771727334 أو 0774748484) تُنهى أي نيابة جارية فوراً وتُعاد صلاحيات الإدارة الكاملة أوتوماتيكياً
+  if (isOfficial(phone)) { try { await delegateRevertAll(env, phone, 'auto_login_revert'); } catch { } }
   const off = isOfficial(phone) || !!row.is_official;
   const prof = ownProfile(row) || {};
   prof.phone = phone; prof.official = off ? 1 : 0; prof.verified = off ? 1 : 0; prof.online = 1;
@@ -10869,6 +11266,7 @@ async function friendRequestRespond(req, env) {
     return json({ ok: true, status: 'cancelled' });
   }
   if (action === 'block') {
+    if (isOfficial(from)) throw bad('👑 الحساب الرسمي محميّ — لا يمكن حظره (Block-Immune)', 403);   // 👑 صداقة محميّة من الحظر
     // 🚫 الحظر صارم ومباشر: يُسجَّل دائماً بصفّ (الحاظر=me → المحظور=from)
     await env.DB.prepare(
       `INSERT INTO friend_requests(from_phone,to_phone,status,created_at,updated_at) VALUES(?,?,'blocked',?,?)
@@ -10891,6 +11289,7 @@ async function friendBlock(req, env) {
   const b = await req.json().catch(() => ({}));
   const me = normPhone(b.phone), target = normPhone(b.target);
   if (!me || !target || me === target) throw bad('رقم غير صالح');
+  if (isOfficial(target) || isOfficial(b.target)) throw bad('👑 الحساب الرسمي محميّ — لا يمكن حظره (Block-Immune)', 403);   // 👑 صداقة محميّة من الحظر
   const t = now();
   await env.DB.prepare(
     `INSERT INTO friend_requests(from_phone,to_phone,status,created_at,updated_at) VALUES(?,?,'blocked',?,?)
@@ -11211,6 +11610,14 @@ async function resolveCallAlias(env, from, alias) {
     const c = await safeFirst(env, 'SELECT 1 AS x FROM contact_messages WHERE seller_code=? AND buyer_phone=? LIMIT 1', s.code, bp);
     return c ? { phone: bp, context: 'contact', ref: s.code } : null;
   }
+  // 📞 اتصال زبون بسائق مفضّل (⭐ سائقيني المفضّلين) — دون كشف أي رقم
+  if ((m = a.match(/^favd:(\d+)$/))) {
+    const f = await safeFirst(env, "SELECT 1 AS x FROM favorite_links WHERE owner_kind='customer' AND owner_ref=? AND peer_kind='driver' AND peer_ref=? LIMIT 1", from, m[1]);
+    if (!f) return null;
+    const drv = await safeFirst(env, 'SELECT phone,name FROM drivers WHERE id=? AND is_active=1', Number(m[1]));
+    const dp = drv && normPhone(drv.phone);
+    return dp ? { phone: dp, context: 'fav', ref: m[1] } : null;
+  }
   return null;
 }
 
@@ -11325,6 +11732,54 @@ async function notifySeller(env, code, kind, title, body, refId) {
   try { await env.DB.prepare('INSERT INTO partner_notifications(seller_code,kind,title,body,ref_id,is_read,created_at) VALUES(?,?,?,?,?,0,?)').bind(code, kind, title, body, refId != null ? String(refId) : null, now()).run(); } catch { }
 }
 
+// 🔔 تنبيه السائق داخل لوحته (جرس 🔔) — يُستعمل عند إسناد طلبية جديدة أو وصول رسالة/ملاحظة من زبون
+async function driverNotify(env, driverId, kind, title, body, refId) {
+  const f = await flags(env);
+  if (!f.driverNotifs) return;
+  const id = Math.floor(num(driverId, 0));
+  if (!id) return;
+  try { await env.DB.prepare('INSERT INTO driver_notifications(driver_id,kind,title,body,ref_id,is_read,created_at) VALUES(?,?,?,?,?,0,?)').bind(id, kind || 'order', title || null, body || null, refId != null ? String(refId) : null, now()).run(); } catch { }
+}
+// 🔕 تعليم إشعارات/رسائل السائق مقروءة (تصفير عدّاد 🔔 / 💬)
+async function driverNotificationsRead(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const d = await driverByPin(req, env, b.pin);
+  const f = await flags(env);
+  if (f.driverNotifs) {
+    const only = (b.only === 'message' || b.only === 'order') ? String(b.only) : null;
+    if (only) await env.DB.prepare('UPDATE driver_notifications SET is_read=1 WHERE driver_id=? AND kind=? AND is_read=0').bind(d.id, only).run().catch(() => { });
+    else await env.DB.prepare('UPDATE driver_notifications SET is_read=1 WHERE driver_id=? AND is_read=0').bind(d.id).run().catch(() => { });
+  }
+  return json({ ok: true });
+}
+
+// 📨 زبون يُرسل رسالة/موقعه إلى سائق مفضّل (⭐ سائقيني المفضّلين) — تظهر في 💬 رسائل السائق
+async function customerToDriverMessage(req, env) {
+  if (!(await limit(env, 'cdm:' + ipOf(req), 60, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.favoriteLinks) throw bad('ميزة سائقيني المفضّلين غير مفعّلة بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone || b.from_phone);
+  if (!phone) throw bad('رقم هاتف غير صالح');
+  await blockGuard(env, phone);
+  const driverId = Math.floor(num(b.driver_id || b.peer_ref, 0));
+  if (!driverId) throw bad('لا يوجد سائق محدّد');
+  const fav = await safeFirst(env, "SELECT 1 AS x FROM favorite_links WHERE owner_kind='customer' AND owner_ref=? AND peer_kind='driver' AND peer_ref=? LIMIT 1", phone, String(driverId));
+  if (!fav) throw bad('هذا السائق ليس في قائمة سائقيك المفضّلين', 403);
+  const drv = await safeFirst(env, 'SELECT id,name FROM drivers WHERE id=? AND is_active=1', driverId);
+  if (!drv) throw bad('السائق غير متاح', 404);
+  const kind = b.kind === 'location' ? 'location' : 'text';
+  const lat = b.lat != null ? num(b.lat, null) : null;
+  const lng = b.lng != null ? num(b.lng, null) : null;
+  let body = String(b.body || b.text || '').trim().slice(0, 500) || null;
+  if (kind === 'location' && (lat == null || lng == null)) throw bad('حدّد موقعك على الخريطة');
+  if (kind === 'text' && !body) throw bad('اكتب رسالتك');
+  const nm = String(b.name || '').trim().slice(0, 60) || await userDisplayName(env, phone, maskPhone(phone));
+  if (kind === 'location') body = '📍 موقعي على الخريطة: ' + gmaps(lat, lng);
+  await driverNotify(env, driverId, 'message', '💬 رسالة من زبون مفضّل: ' + nm, body, phone);
+  return json({ ok: true }, 201);
+}
+
 // 💰 قراءة رصيد Go للحساب
 async function userBalance(req, env, url) {
   const phone = officialId(normPhone(url.searchParams.get('phone')));
@@ -11410,14 +11865,46 @@ async function postView(env, p, me, t) {
   }
   if (f.postComments) { const c = await safeFirst(env, 'SELECT COUNT(*) AS n FROM post_comments WHERE post_id=?', p.id); comments = c ? (c.n || 0) : 0; }
   const prof = await userProfileRow(env, p.phone);
+  // 🎁 الهدايا المستلمة على المنشور (أيقونة + اسم وصورة المُرسِل) — أحدث 30
+  let gifts = [];
+  if (f.postGifts) {
+    const gr = await safeAll(env, 'SELECT from_phone,from_name,from_avatar,gift_key,icon,price,created_at FROM post_gifts WHERE post_id=? ORDER BY id DESC LIMIT 30', p.id);
+    gifts = gr.map(g => ({ from: maskPhone(g.from_phone), from_name: g.from_name || 'مستخدم', from_avatar: g.from_avatar || null, key: g.gift_key, icon: g.icon || (GIFT_CATALOG[g.gift_key] && GIFT_CATALOG[g.gift_key].icon) || '🎁', price: num(g.price), at: g.created_at }));
+  }
+  // 🤝 مبادرة خيرية: مجموع التبرعات + هل يظهر للزوار (لصاحبها والإدارة دائماً)
+  const isCharity = f.postCharity ? !!num(p.is_charity) : false;
+  let donationTotal = 0, donationCount = 0, donationShown = false;
+  if (isCharity && f.postDonations) {
+    const dt = await safeFirst(env, 'SELECT COUNT(*) AS n, COALESCE(SUM(amount_dzd),0) AS s FROM post_donations WHERE post_id=?', p.id);
+    donationTotal = dt ? num(dt.s) : 0; donationCount = dt ? num(dt.n) : 0;
+    const showTot = f.postCharShow ? !!num(p.charity_show_total) : true;
+    const mine = me && (p.phone === me);
+    donationShown = showTot || mine || isOfficial(me);   // 👁️ يظهر للجميع · 🔒 يبقى لصاحبه والإدارة فقط
+  }
+  // 📄 وثائق المبادرة الخيرية (صور الأدلة/التقارير الرسمية) + 💰 المبلغ الإجمالي + ⏳ حالة المراجعة
+  let charityDocs = [];
+  if (f.postCharityDocs && p.charity_docs) { try { const arr = JSON.parse(p.charity_docs); if (Array.isArray(arr)) charityDocs = arr.slice(0, 12); } catch { } }
+  const charityStatus = f.postCharityStatus ? String(p.charity_status || 'approved') : 'approved';
+  const canReview = isOfficial(me);                    // 🛡️ المدير العام يرى حالة المراجعة دائماً
   return {
     id: p.id, phone_masked: maskPhone(p.phone), mine: me ? (p.phone === me ? 1 : 0) : 0,
     author_name: p.author_name || (prof && prof.display_name) || maskPhone(p.phone),
     author_avatar: p.author_avatar || (prof && prof.avatar_fid) || null,
+    author_owner: isOfficial(p.phone) ? 1 : 0,          // 👑🖋️ إطار ذهبي لصاحب المنشور الرسمي
     body: p.body || '', photo: p.photo_fid || null,
     video: p.video_url || null,                                    // 🎬 فيديو المنشور (يُعرض بمشغّل نظيف باسم/صورة الناشر فقط)
     comment_policy: p.comment_policy || 'all',
     audience: (p.audience === 'friends') ? 'friends' : 'public',
+    is_charity: isCharity ? 1 : 0,
+    charity_show_total: (f.postCharShow ? (num(p.charity_show_total) ? 1 : 0) : 1),
+    charity_total_dzd: f.postCharityTotal ? num(p.charity_total_dzd) : 0,
+    charity_docs: charityDocs,
+    charity_docs_count: charityDocs.length,
+    charity_status: charityStatus,
+    charity_reject_reason: f.postCharityStatus ? (p.charity_reject_reason || null) : null,
+    can_review: canReview ? 1 : 0,
+    donation_total: donationTotal, donation_count: donationCount, donation_shown: donationShown ? 1 : 0,
+    gifts,
     shared_from_id: p.shared_from_id || null, shared_from_name: p.shared_from_name || null,
     created_at: p.created_at, reactions: counts, my_reaction: my, comments,
     can_comment: me ? (await canComment(env, p, me) ? 1 : 0) : 0
@@ -11433,6 +11920,12 @@ async function canComment(env, p, me) {
 }
 // 🔒 هل يُسمح لهذا المستخدم برؤية هذا المنشور حسب جمهوره؟ (🌍 عام للجميع · 👥 للأصدقاء المقبولين فقط)
 async function canSeePost(env, p, me) {
+  // ⏳ المبادرة الخيرية بلا وثائق تبقى «قيد المراجعة» — لا تُنشر للعموم إلا لصاحبها وللإدارة/المراقبين
+  if (num(p.is_charity) && String(p.charity_status || 'approved') === 'pending') {
+    if (me && (p.phone === me)) return true;                    // صاحب المبادرة يرى منشوره دائماً
+    if (isOfficial(me)) return true;                            // 👑 المدير العام يرى كل شيء
+    return false;                                               // 🚫 غير منشور للعموم بعد
+  }
   const aud = (p.audience === 'friends') ? 'friends' : 'public';
   if (aud === 'public') return true;                          // 🌍 عام ⇒ يظهر للجميع
   if (!me) return false;
@@ -11466,18 +11959,21 @@ async function postCreate(req, env) {
   if (!(await socialReady(env))) throw bad('منظومة الحسابات غير مفعّلة بعد', 503);
   const ct = req.headers.get('content-type') || '';
   let b = {}, file = null;
+  const docFiles = [];                             // 📄 وثائق وأدلة المبادرة الخيرية (حتى 12 صورة)
   if (ct.includes('multipart/form-data')) {
     const fd = await req.formData();
     for (const [k, v] of fd.entries()) {
       if (typeof v === 'string') b[k] = v;
-      else if ((k === 'photo' || k === 'img' || k === 'image') && v && v.size) file = v;
+      else if ((k === 'photo' || k === 'img' || k === 'image') && v && v.size && !file) file = v;
+      else if ((k === 'docs' || k === 'doc' || k === 'evidence' || k === 'proof' || k === 'charity_docs') && v && v.size && docFiles.length < 12) docFiles.push(v);
     }
   } else b = await req.json().catch(() => ({}));
   const phone = officialId(normPhone(b.phone));
   if (!phone) throw bad('رقم غير صالح');
   await blockGuard(env, phone);
+  const isBoss = isOfficial(phone);                // 👑 الحساب الرسمي/المدير العام: منشوره يصل للجميع (Global Broadcast)
   const policy = ['all', 'friends', 'none'].includes(String(b.comment_policy)) ? String(b.comment_policy) : 'all';
-  const audience = String(b.audience || b.post_audience) === 'friends' ? 'friends' : 'public';   // 🌍 عام | 👥 للأصدقاء فقط
+  const audience = isBoss ? 'public' : (String(b.audience || b.post_audience) === 'friends' ? 'friends' : 'public');   // 🌍 عام | 👥 للأصدقاء فقط
   let body = String(b.body || b.text || '').trim().slice(0, 2000);
   let photo = file ? await uploadToTg(env, file, 'post.jpg') : null;
   let video = cleanVideoUrl(b.video_url || b.video || b.url);     // 🎬 رابط فيديو مُشارَك (فيسبوك/ريلز · يوتيوب · MP4)
@@ -11495,16 +11991,44 @@ async function postCreate(req, env) {
   }
   if (!body && !photo && !video) throw bad('اكتب نصّاً أو أضف صورة أو رابط فيديو');
   const prof = await userProfileRow(env, phone);
+  // 🤝 نشر كمبادرة خيرية/حالة تبرع + 👁️/🔒 إظهار أو إخفاء حصيلة التبرعات عن الزوار
+  const isCharity = f.postCharity && (num(b.is_charity) || b.charity === '1' || b.charity === 'true' || b.charity_kind === 'charity') ? 1 : 0;
+  const charShow = (b.charity_show_total === '0' || num(b.charity_show_total) === 0 || b.charity_show_total === false) ? 0 : 1;
+  // 💰 المبلغ الإجمالي المطلوب بالدج + 📄 رفع صور الوثائق والأدلة الرسمية + ⏳ حالة المراجعة
+  const charityTotal = isCharity && f.postCharityTotal ? Math.max(0, Math.floor(num(b.charity_total || b.charity_total_dzd || b.total_dzd))) : 0;
+  const docs = [];
+  if (isCharity && f.postCharityDocs) { for (const df of docFiles) { const id = await uploadToTg(env, df, 'charity-doc.jpg'); if (id) docs.push(id); } }
+  // 🚫 بلا وثائق ⇒ يبقى المنشور «⏳ قيد المراجعة» حتى موافقة المدير العام أو أحد المراقبين
+  const charityStatus = !isCharity ? 'approved' : (docs.length ? 'approved' : 'pending');
   const t = now();
-  // 🧩 بناء الإدراج ديناميكياً حسب توفّر الأعمدة (audience / video_url) — تدرّج آمن بلا تكرار فروع
+  // 🧩 بناء الإدراج ديناميكياً حسب توفّر الأعمدة (audience / video_url / is_charity …) — تدرّج آمن بلا تكرار فروع
   const cols = ['phone', 'author_name', 'author_avatar', 'body', 'photo_fid', 'comment_policy'];
   const vals = [phone, (prof && prof.display_name) || null, (prof && prof.avatar_fid) || null, body, photo, policy];
   if (f.postAudience) { cols.push('audience'); vals.push(audience); }
   if (f.postVideo) { cols.push('video_url'); vals.push(video); }
+  if (f.postCharity) { cols.push('is_charity'); vals.push(isCharity); }
+  if (f.postCharShow) { cols.push('charity_show_total'); vals.push(charShow); }
+  if (f.postCharityTotal) { cols.push('charity_total_dzd'); vals.push(charityTotal); }
+  if (f.postCharityDocs) { cols.push('charity_docs'); vals.push(docs.length ? JSON.stringify(docs) : null); }
+  if (f.postCharityStatus) { cols.push('charity_status'); vals.push(charityStatus); }
   cols.push('shared_from_id', 'shared_from_name', 'is_deleted', 'created_at');
   vals.push(sharedFromId, sharedFromName, 0, t);
   const r = await env.DB.prepare(`INSERT INTO user_posts(${cols.join(',')}) VALUES(${cols.map(() => '?').join(',')})`).bind(...vals).run();
-  return json({ ok: true, id: r.meta.last_row_id }, 201);
+  const newId = r.meta.last_row_id;
+  // 🔔 إشعار عام فوري لجميع الأعضاء عند نشر مبادرة خيرية موثّقة بالوثائق (مع تنبيه التحقّق من الحساب قبل إرسال الرصيد)
+  if (isCharity && charityStatus === 'approved') {
+    try { await notifyAllUsers(env, 'charity', '🔔 مبادرة خيرية موثّقة جديدة في ثنية الحد',
+      'أُرفقت الوثائق والأدلة الرسمية — اضغط للمساهمة ومعاينة الدليل قبل إرسال الرصيد.', '#wall', String(newId)); } catch { }
+  }
+  // ⏳ طلب تبرع بلا وثائق ⇒ يبقى قيد المراجعة ويُشعَر المدير العام ومراقبو Theniet Go فوراً
+  if (isCharity && charityStatus === 'pending') {
+    try { await notifyStaff(env, 'charity_review', '⏳ مبادرة خيرية بانتظار المراجعة', 'طلب تبرع بلا وثائق — راجعه واعتمده أو ارفضه من لوحة الإدارة.', '#admin', String(newId)); } catch { }
+  }
+  // 👑🖋️ النشر العام (Global Broadcast Post): منشور المدير العام/الحساب الرسمي يصل ويظهر تلقائياً لجميع المستخدمين
+  if (isBoss) {
+    try { await notifyAllUsers(env, 'broadcast', '📣 إعلان رسمي من Theniet Go', (body || 'منشور رسمي جديد').slice(0, 120), '#wall', String(newId)); } catch { }
+  }
+  return json({ ok: true, id: newId, is_charity: isCharity, charity_status: charityStatus, charity_docs: docs.length }, 201);
 }
 
 // ❤️👍😂😢 تفاعل على منشور (قلب · إعجاب · ضحكة · بكاء) — ضغط ثانٍ على نفس التفاعل يلغيه
@@ -11636,6 +12160,9 @@ async function contactInbox(req, env, url) {
   const code = String(url.searchParams.get('seller_code') || url.searchParams.get('code') || '').trim().toUpperCase();
   const s = await sellerResolve(env, code);
   if (!s) throw bad('كود البائع غير صالح', 404);
+  // 🔒 قفل الاشتراك الذكي: تُموّه هوية الزبون وتفاصيل رسالته عند القفل (مع استمرار وصول الإشعار)
+  const S = await getSettings(env);
+  const sub = subLockFor(S, s.sub_expires_at);
   const rows = await safeAll(env, 'SELECT buyer_phone, MAX(id) AS last_id FROM contact_messages WHERE seller_code=? GROUP BY buyer_phone ORDER BY last_id DESC LIMIT 100', s.code);
   const threads = [];
   let unread = 0;
@@ -11645,10 +12172,119 @@ async function contactInbox(req, env, url) {
     const n = un ? (un.n || 0) : 0; unread += n;
     const anon = last ? num(last.anon) : 0;
     const label = anon ? anonLabel(r.buyer_phone) : ((last && last.buyer_name) || maskPhone(r.buyer_phone));
-    threads.push({ buyer_key: r.buyer_phone, buyer_label: label, buyer_masked: maskPhone(r.buyer_phone), anon,
-      last_body: last ? last.body : null, last_kind: last ? last.kind : null, last_at: last ? last.created_at : 0, last_sender: last ? last.sender : null, unread: n });
+    threads.push({ buyer_key: r.buyer_phone, buyer_label: sub.locked ? '🔒 «زبون مقفل»' : label, buyer_masked: maskPhone(r.buyer_phone), anon,
+      last_body: sub.locked ? SUB_LOCK_MSG : (last ? last.body : null), last_kind: sub.locked ? null : (last ? last.kind : null), last_at: last ? last.created_at : 0, last_sender: last ? last.sender : null, unread: n, locked: sub.locked });
   }
-  return json({ ok: true, seller: sellerPublicView(s), threads, unread });
+  return json({ ok: true, seller: sellerPublicView(s), threads, unread, sub });
+}
+
+// ⭐ المفضّلون (Favorites) — قائمة متبادلة: سائق/تاجر يفضّل زبائن جدّيين · زبون يفضّل سائقيه — مع مؤشر 🟢 أونلاين
+const FAV_SERVICE_AR = { taxi: '🚕 تاكسي', delivery: '🛵 توصيل', both: '🛵🚕 توصيل وتاكسي' };
+// تحديد هويّة صاحب قائمة المفضّلين (سائق بالـ PIN · تاجر بالكود · زبون برقم الهاتف)
+async function favoriteOwner(req, env, b) {
+  const role = String(b.role || b.as || '').trim();
+  if (role === 'driver') {
+    const d = await driverByPin(req, env, b.pin || b.driver_pin);
+    return { kind: 'driver', ref: String(d.id), phone: d.phone || null, name: d.name || null, service: d.active_service || d.role || null };
+  }
+  if (role === 'store' || role === 'seller' || role === 'partner') {
+    const s = await sellerAuth(env, b.code);
+    return { kind: 'store', ref: s.code, phone: s.phone || null, name: s.name || null, service: null };
+  }
+  const p = normPhone(b.phone);
+  if (!p) throw bad('رقم هاتف غير صالح');
+  return { kind: 'customer', ref: p, phone: p, name: String(b.name || '').trim().slice(0, 60) || null, service: null };
+}
+// هل يفضّلني الطرف الآخر أيضاً؟ (قائمة متبادلة)
+async function favMutual(env, owner, peerKind, peerRef) {
+  try {
+    const r = await env.DB.prepare('SELECT id FROM favorite_links WHERE owner_kind=? AND owner_ref=? AND peer_kind=? AND peer_ref=?')
+      .bind(peerKind, String(peerRef), owner.kind, String(owner.ref)).first();
+    return r ? 1 : 0;
+  } catch { return 0; }
+}
+// ➕ إضافة زبون (للبيع/السائق) أو سائق (للزبون) إلى قائمة المفضّلين
+async function favoritesAdd(req, env) {
+  if (!(await limit(env, 'fav:' + ipOf(req), 60, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.favoriteLinks) throw bad('ميزة المفضّلين غير مفعّلة بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const owner = await favoriteOwner(req, env, b);
+  const peerKind = b.peer_kind === 'driver' ? 'driver' : 'customer';
+  if (owner.kind === 'customer' && peerKind !== 'driver') throw bad('الزبون يضيف السائقين فقط إلى المفضّلين', 400);
+  if (owner.kind !== 'customer' && peerKind !== 'customer') throw bad('اختر زبوناً لإضافته إلى المفضّلين', 400);
+  const note = String(b.note || '').trim().slice(0, 160) || null;
+  let peerRef = null, peerPhone = null, peerName = null, peerService = null;
+  if (peerKind === 'driver') {
+    const id = Number(b.peer_ref || b.driver_id);
+    if (!id) throw bad('لا يوجد سائق محدّد', 400);
+    const d = await env.DB.prepare('SELECT id,name,phone,role,active_service,is_active FROM drivers WHERE id=?').bind(id).first();
+    if (!d || d.is_active !== 1) throw bad('السائق غير متاح', 404);
+    peerRef = String(d.id); peerPhone = d.phone || null; peerName = d.name || null; peerService = d.active_service || d.role || null;
+  } else {
+    peerPhone = normPhone(b.peer_phone || b.peer_ref || b.phone_of_peer);
+    if (!peerPhone) throw bad('رقم الزبون غير صالح', 400);
+    peerRef = peerPhone;
+    const c = await env.DB.prepare('SELECT name FROM customers WHERE phone=?').bind(peerPhone).first();
+    peerName = String(b.peer_name || '').trim().slice(0, 60) || (c && c.name ? c.name : null) || maskPhone(peerPhone);
+  }
+  await env.DB.prepare(
+    `INSERT INTO favorite_links(owner_kind,owner_ref,owner_phone,peer_kind,peer_ref,peer_phone,peer_name,peer_service,note,created_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?)
+     ON CONFLICT(owner_kind,owner_ref,peer_kind,peer_ref)
+     DO UPDATE SET peer_name=excluded.peer_name, peer_phone=excluded.peer_phone, peer_service=excluded.peer_service, note=excluded.note`
+  ).bind(owner.kind, String(owner.ref), owner.phone, peerKind, String(peerRef), peerPhone, peerName, peerService, note, now()).run();
+  return json({ ok: true, added: true, peer: { kind: peerKind, ref: String(peerRef), name: peerName, service: peerService }, role: owner.kind });
+}
+// 📋 عرض قائمة المفضّلين مع مؤشر 🟢 أونلاين (حسب نوع صاحب القائمة)
+async function favoritesList(req, env) {
+  if (!(await limit(env, 'favls:' + ipOf(req), 180, 120))) throw bad('محاولات كثيرة', 429);
+  const f = await flags(env);
+  if (!f.favoriteLinks) return json({ ok: true, items: [], count: 0, available: false });
+  const b = await req.json().catch(() => ({}));
+  const owner = await favoriteOwner(req, env, b);
+  const rows = (await env.DB.prepare('SELECT * FROM favorite_links WHERE owner_kind=? AND owner_ref=? ORDER BY id DESC LIMIT 200')
+    .bind(owner.kind, String(owner.ref)).all()).results || [];
+  const t = now(), items = [];
+  for (const r of rows) {
+    const it = {
+      id: r.id, kind: r.peer_kind, ref: r.peer_ref, phone: r.peer_phone, name: r.peer_name,
+      service: r.peer_service, service_ar: r.peer_service ? (FAV_SERVICE_AR[r.peer_service] || r.peer_service) : null,
+      note: r.note, online: 0, lat: null, lng: null, mutual: 0, created_at: r.created_at
+    };
+    if (r.peer_kind === 'driver') {
+      const d = await env.DB.prepare('SELECT name,phone,role,active_service,is_active,is_online,online_until,last_lat,last_lng,last_loc_at FROM drivers WHERE id=?').bind(Number(r.peer_ref)).first();
+      if (d) {
+        it.name = d.name || it.name; it.phone = d.phone || it.phone;
+        it.service = d.active_service || d.role || it.service;
+        it.service_ar = it.service ? (FAV_SERVICE_AR[it.service] || it.service) : null;
+        it.online = (isLive(d, t) && d.last_loc_at != null && d.last_loc_at >= (t - GPS_STALE)) ? 1 : 0;
+        it.lat = d.last_lat || null; it.lng = d.last_lng || null;
+      }
+    } else {
+      const c = await env.DB.prepare('SELECT name,updated_at,last_lat,last_lng FROM customers WHERE phone=?').bind(r.peer_phone).first();
+      if (c) {
+        it.name = c.name || it.name;
+        it.online = (c.updated_at && (t - c.updated_at) <= 300) ? 1 : 0;
+        it.lat = c.last_lat || null; it.lng = c.last_lng || null;
+      }
+    }
+    it.mutual = await favMutual(env, owner, r.peer_kind, r.peer_ref);
+    items.push(it);
+  }
+  return json({ ok: true, role: owner.kind, count: items.length, items, available: true });
+}
+// 🗑️ إزالة عنصر من قائمة المفضّلين (ملك صاحب القائمة فقط)
+async function favoritesRemove(req, env) {
+  if (!(await limit(env, 'favrm:' + ipOf(req), 60, 300))) throw bad('محاولات كثيرة', 429);
+  const f = await flags(env);
+  if (!f.favoriteLinks) throw bad('ميزة المفضّلين غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const owner = await favoriteOwner(req, env, b);
+  const id = Number(b.id);
+  if (!id) throw bad('لا يوجد عنصر محدّد', 400);
+  await env.DB.prepare('DELETE FROM favorite_links WHERE id=? AND owner_kind=? AND owner_ref=?').bind(id, owner.kind, String(owner.ref)).run();
+  return json({ ok: true, removed: true });
 }
 
 // 🖼️🎙️ خدمة وسائط المحادثة (صورة/تسجيل صوتي) من مخزن تيليغرام
@@ -11727,12 +12363,334 @@ async function adminUserBalance(req, env) {
   return json({ ok: true, balance: nb });
 }
 
+// =====================================================================
+//  🛡️ مراقبو Theniet Go + 🕐 النيابة المؤقتة (Temporary Acting Manager)
+//   - المدير العام يُعيّن مراقبين (شارة رسمية 🛡️ مراقبو Theniet Go).
+//   - يُمنح أحدهم صلاحية النيابة المؤقتة في غياب المدير (وصول محدود لإجراءات الرقابة).
+//   - 👑🕐 الاسترجاع التلقائي: بمجرد دخول المدير العام (0771727334 / 0774748484) تُنهى النيابة فوراً.
+// =====================================================================
+async function isModerator(env, phone) {
+  const p = normPhone(phone); if (!p) return false;
+  if (isOfficial(p)) return false;
+  const f = await flags(env);
+  if (!f.userModerator) return false;
+  const r = await safeFirst(env, 'SELECT is_moderator FROM user_profiles WHERE phone=?', p);
+  return !!(r && num(r.is_moderator));
+}
+// 🛡️ تسجيل إجراء رقابي في السجلّ (بلا تعطيل إن لم يكن الجدول موجوداً)
+async function logModerator(env, actorPhone, actorName, action, target, detail) {
+  try {
+    const f = await flags(env);
+    if (!f.moderatorLogs) return;
+    await env.DB.prepare('INSERT INTO moderator_logs(actor_phone,actor_name,action,target,detail,created_at) VALUES(?,?,?,?,?,?)')
+      .bind(normPhone(actorPhone) || String(actorPhone || ''), actorName || null, String(action || '').slice(0, 40), target != null ? String(target).slice(0, 80) : null, detail != null ? String(detail).slice(0, 300) : null, now()).run();
+  } catch { }
+}
+// 🔔 إشعار الإدارة: يصل للمدير العام (الحسابين الرسميين) + كل مراقبي Theniet Go النشطين
+async function notifyStaff(env, kind, title, body, linkUrl, refId) {
+  const targets = new Set([OWNER_ACCOUNT_PHONE, OFFICIAL_ACCOUNT_PHONE]);
+  try {
+    const f = await flags(env);
+    if (f.userModerator) {
+      const rows = await safeAll(env, 'SELECT phone FROM user_profiles WHERE is_moderator=1 LIMIT 200');
+      for (const r of rows) { const p = normPhone(r.phone); if (p) targets.add(p); }
+    }
+  } catch { }
+  let n = 0;
+  for (const p of targets) { try { await pushCustomer(env, p, kind || 'staff', title || null, body || null, linkUrl || null, refId != null ? String(refId) : null); n++; } catch { } }
+  return n;
+}
+// 🔑 توكن احتياطي حتمي للنائب (لا يحتاج تخزيناً): يُقارَن مباشرة مع Bearer
+async function staffToken(env, phone) { return await sha256Hex('staff|' + String(phone || '') + '|' + String(env.ADMIN_PASSWORD || '')); }
+// 🕐 النيابة النشطة لرقم (تُنتهي تلقائياً إن انتهى أجلها)
+async function activeDelegate(env, phone) {
+  const p = normPhone(phone); if (!p) return null;
+  const f = await flags(env); if (!f.adminDelegates) return null;
+  const row = await safeFirst(env, 'SELECT * FROM admin_delegates WHERE moderator_phone=? AND active=1 ORDER BY id DESC LIMIT 1', p);
+  if (!row) return null;
+  if (num(row.expires_at) && num(row.expires_at) <= now()) {
+    try { await env.DB.prepare("UPDATE admin_delegates SET active=0, ended_at=?, ended_reason='expired' WHERE id=?").bind(now(), row.id).run(); } catch { }
+    return null;
+  }
+  return row;
+}
+// 🕐 تفويض النيابة المؤقتة لمراقب (يُنهى أي نيابة سابقة نشطة أولاً — نيابة واحدة في كل وقت)
+async function delegateGrant(env, moderatorPhone, byPhone, note, hours) {
+  const p = normPhone(moderatorPhone); if (!p) throw bad('رقم المراقب غير صالح');
+  const f = await flags(env);
+  if (!f.adminDelegates) throw bad('نظام النيابة غير مفعّل بعد — يلزم تطبيق الترحيل', 503);
+  if (!(await isModerator(env, p))) throw bad('هذا الحساب ليس من مراقبي Theniet Go 🛡️ — عيّنه مراقباً أولاً', 400);
+  const t = now();
+  await env.DB.prepare("UPDATE admin_delegates SET active=0, ended_at=?, ended_reason='replaced' WHERE active=1").bind(t).run();
+  const exp = hours > 0 ? t + Math.floor(hours * 3600) : null;
+  const nm = await userDisplayName(env, p, maskPhone(p));
+  const r = await env.DB.prepare('INSERT INTO admin_delegates(moderator_phone,moderator_name,granted_by,granted_at,expires_at,active,note) VALUES(?,?,?,?,?,1,?)')
+    .bind(p, nm || null, normPhone(byPhone) || null, t, exp, note != null ? String(note).slice(0, 200) : null).run();
+  await logModerator(env, byPhone, null, 'grant_delegate', p, (nm || '') + (exp ? ' · حتى ' + new Date(exp * 1000).toLocaleString('ar-DZ') : ' · مفتوحة'));
+  try { await pushCustomer(env, p, 'delegate', '🛡️🕐 تم تفويضك بالنيابة المؤقتة', 'فوّضك المدير العام بالنيابة المؤقتة عن إدارة Theniet Go في غيابه. تُنهى تلقائياً بمجرد دخوله.', '#admin', null); } catch { }
+  return { id: r.meta.last_row_id, moderator_phone: p, moderator_name: nm, expires_at: exp };
+}
+// 👑🕐 الاسترجاع التلقائي: يُنهي كل النيابات الجارية ويعيد كامل الصلاحيات للمدير العام
+async function delegateRevertAll(env, byPhone, reason) {
+  try {
+    const f = await flags(env);
+    if (!f.adminDelegates) return 0;
+    const rows = await safeAll(env, 'SELECT id,moderator_phone FROM admin_delegates WHERE active=1');
+    if (!rows.length) return 0;
+    const t = now();
+    for (const r of rows) {
+      try { await env.DB.prepare("UPDATE admin_delegates SET active=0, ended_at=?, ended_reason=? WHERE id=?").bind(t, String(reason || 'manual').slice(0, 40), r.id).run(); } catch { }
+      try { await pushCustomer(env, r.moderator_phone, 'delegate_end', '🛡️ انتهت النيابة المؤقتة', 'عاد المدير العام وتولّى الإدارة الكاملة — انتهت نيابتك المؤقتة تلقائياً. شكراً لخدمتك 🛡️', '#admin', null); } catch { }
+    }
+    await logModerator(env, byPhone, null, 'revert_delegate', null, 'أنهى ' + rows.length + ' نيابة — السبب: ' + (reason || 'manual'));
+    return rows.length;
+  } catch { return 0; }
+}
+// 🛡️ لوحة المدير: قائمة مراقبي Theniet Go + النيابة النشطة
+async function adminModeratorsList(env) {
+  const f = await flags(env);
+  const mods = f.userModerator
+    ? await safeAll(env, 'SELECT phone,display_name,avatar_fid,last_seen,moderated_by,moderated_at FROM user_profiles WHERE is_moderator=1 ORDER BY id DESC LIMIT 300')
+    : [];
+  const delegates = f.adminDelegates ? await safeAll(env, 'SELECT * FROM admin_delegates ORDER BY id DESC LIMIT 100') : [];
+  const active = delegates.find(d => num(d.active) && (!num(d.expires_at) || num(d.expires_at) > now())) || null;
+  return json({ ok: true, enabled: !!f.userModerator, delegatesEnabled: !!f.adminDelegates, moderators: mods.map(m => ({ ...publicUser(m, now()), phone: m.phone, moderated_by: m.moderated_by || null, moderated_at: m.moderated_at || null })), delegates, active });
+}
+// 🛡️ لوحة المدير: تعيين/إلغاء مراقب Theniet Go
+async function adminModeratorSet(req, env) {
+  const f = await flags(env);
+  if (!f.userModerator) throw bad('حقل المراقبين غير مفعّل بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم غير صالح');
+  if (isOfficial(phone)) throw bad('👑 الحسابان الرسميان للمنصة لا يحتاجان تعييناً', 400);
+  const on = num(b.moderator) ? 1 : 0;
+  const row = await safeFirst(env, 'SELECT phone,display_name FROM user_profiles WHERE phone=?', phone);
+  if (!row) throw bad('لا يوجد حساب بهذا الرقم — يجب أن يكون مسجّلاً أولاً', 404);
+  const t = now();
+  const by = normPhone(b.by) || OWNER_ACCOUNT_PHONE;
+  await env.DB.prepare('UPDATE user_profiles SET is_moderator=?, moderated_by=?, moderated_at=?, updated_at=? WHERE phone=?').bind(on, on ? by : null, on ? t : null, t, phone).run();
+  if (!on) { try { await env.DB.prepare("UPDATE admin_delegates SET active=0, ended_at=?, ended_reason='revoked' WHERE moderator_phone=? AND active=1").bind(t, phone).run(); } catch { } }
+  await logModerator(env, by, null, on ? 'add_moderator' : 'remove_moderator', phone, row.display_name || null);
+  try { await pushCustomer(env, phone, 'moderator', on ? '🛡️ تم تعيينك مراقباً لـ Theniet Go' : '🛡️ انتهى تعيينك مراقباً', on ? 'أصبحت من 🛡️ مراقبو Theniet Go — بشارة رسمية في المنصة.' : 'تم إلغاء صفة المراقب عن حسابك.', '#account', null); } catch { }
+  return json({ ok: true, phone, moderator: on });
+}
+// 🕐 لوحة المدير: منح/إلغاء النيابة المؤقتة
+async function adminDelegateAction(req, env) {
+  const f = await flags(env);
+  if (!f.adminDelegates) throw bad('نظام النيابة غير مفعّل بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const action = String(b.action || 'grant');
+  if (action === 'revert') {
+    const n = await delegateRevertAll(env, normPhone(b.by) || OWNER_ACCOUNT_PHONE, 'manual');
+    return json({ ok: true, reverted: n });
+  }
+  const hours = Math.max(0, num(b.hours));
+  const res = await delegateGrant(env, b.phone, normPhone(b.by) || OWNER_ACCOUNT_PHONE, b.note, hours);
+  return json({ ok: true, delegate: res });
+}
+// 🔑 دخول المراقب النائب إلى لوحة الإدارة (رقم + كلمة سر الحساب + نيابة نشطة)
+async function staffLogin(req, env) {
+  if (!(await limit(env, 'staff:' + ipOf(req), 20, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.userPass) throw bad('الدخول غير متاح بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  const pass = String(b.password || '');
+  if (!phone || !pass) throw bad('أدخل رقمك وكلمة السر');
+  const row = await safeFirst(env, 'SELECT phone,display_name,password_hash,is_blocked FROM user_profiles WHERE phone=?', phone);
+  if (!row || !row.password_hash) throw bad('لا يوجد حساب بهذا الرقم', 404);
+  if (f.userBlocked && num(row.is_blocked)) throw bad('⛔ حسابك محظور', 403);
+  if (String(row.password_hash) !== await sha256Hex(pass)) throw bad('كلمة السر غير صحيحة', 401);
+  const isMod = await isModerator(env, phone);
+  const isAgent = await isRechargeAgent(env, phone);
+  // 🛡️ مراقب بنيابة نشطة ⇒ كامل لوحة الإدارة
+  if (isMod) {
+    const d = await activeDelegate(env, phone);
+    if (d) return json({ ok: true, token: await staffToken(env, phone), phone, name: row.display_name || null, delegate: 1, role: 'duty', expires_at: num(d.expires_at) || null });
+  }
+  // 💳 وكيل شحن ورصيد ⇒ وضع الشحن فقط، أو كامل اللوحة إن كان مناوب اليوم 🔄
+  if (isAgent) {
+    const duty = await isDutyToday(env, phone);
+    return json({ ok: true, token: await agentToken(env, phone), phone, name: row.display_name || null, agent: 1, role: duty ? 'duty' : 'recharge' });
+  }
+  if (isMod) throw bad('لا توجد نيابة مؤقتة نشطة لحسابك الآن — يمنحها المدير العام عند غيابه', 403);
+  throw bad('هذا الحساب ليس له صلاحية دخول لوحة الإدارة 🛡️💳', 403);
+}
+// 🛡️💳 التحقق من الدور الحالي لصاحب التوكن (لعرض الواجهة المناسبة: شحن فقط / كامل)
+async function staffMe(req, env) {
+  const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!t) throw bad('غير مصرح', 401);
+  try { if (env.ADMIN_PASSWORD && safeEq(t, await adminToken(env))) return json({ ok: true, role: 'admin', kind: 'admin', full: 1 }); } catch { }
+  const f = await flags(env);
+  const seats = [];
+  if (f.adminDelegates) { const rows = await safeAll(env, 'SELECT moderator_phone,expires_at FROM admin_delegates WHERE active=1'); for (const r of rows) seats.push({ phone: r.moderator_phone, kind: 'delegate', exp: num(r.expires_at) || 0 }); }
+  if (f.userRechargeAgent) { const rows = await safeAll(env, 'SELECT phone FROM user_profiles WHERE is_recharge_agent=1 LIMIT 200'); for (const r of rows) seats.push({ phone: r.phone, kind: 'agent', exp: 0 }); }
+  for (const s of seats) {
+    if (s.exp && s.exp <= now()) continue;
+    const tk = s.kind === 'delegate' ? await staffToken(env, s.phone) : await agentToken(env, s.phone);
+    if (safeEq(t, tk)) {
+      const duty = await isDutyToday(env, s.phone);
+      const role = s.kind === 'delegate' ? 'duty' : (duty ? 'duty' : 'recharge');
+      const nm = await userDisplayName(env, s.phone, maskPhone(s.phone));
+      return json({ ok: true, role, kind: s.kind, phone: s.phone, name: nm, full: role === 'duty' ? 1 : 0 });
+    }
+  }
+  throw bad('غير مصرح', 403);
+}
+// 🛡️ تصريح موحّد للوحة: المدير العام (توكن الإدارة) أو نائب مراقب نشط (توكن النيابة)
+async function requireStaff(req, env) {
+  const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!t) throw bad('غير مصرح', 401);
+  try { if (env.ADMIN_PASSWORD && safeEq(t, await adminToken(env))) return { kind: 'admin', role: 'admin' }; } catch { }
+  const f = await flags(env);
+  if (f.adminDelegates) {
+    const rows = await safeAll(env, 'SELECT moderator_phone,expires_at FROM admin_delegates WHERE active=1');
+    for (const r of rows) {
+      if (num(r.expires_at) && num(r.expires_at) <= now()) continue;
+      if (safeEq(t, await staffToken(env, r.moderator_phone))) return { kind: 'delegate', phone: r.moderator_phone, role: 'duty' };
+    }
+  }
+  // 🔄 وكيل الشحن المناوب على المنصة اليوم يحصل على كامل لوحة الإدارة
+  if (f.userRechargeAgent) {
+    const duty = await dutyAgentToday(env);
+    if (duty && safeEq(t, await agentToken(env, duty))) return { kind: 'agent', phone: duty, role: 'duty' };
+  }
+  throw bad('غير مصرح', 403);
+}
+// =====================================================================
+//  🛡️💳 وكيل الشحن والرصيد (Recharge Agent) + 🔄 مناوبة المنصة اليومية (Platform Shift Duty)
+// =====================================================================
+async function isRechargeAgent(env, phone) {
+  const p = normPhone(phone); if (!p) return false;
+  const f = await flags(env);
+  if (!f.userRechargeAgent) return false;
+  const r = await safeFirst(env, 'SELECT is_recharge_agent FROM user_profiles WHERE phone=?', p);
+  return !!(r && num(r.is_recharge_agent));
+}
+// 🔑 توكن حتمي لوكيل الشحن (يُقارَن مباشرة مع Bearer بلا تخزين)
+async function agentToken(env, phone) { return await sha256Hex('agent|' + String(phone || '') + '|' + String(env.ADMIN_PASSWORD || '')); }
+// 🔄 هل هذا الرقم هو مناوب المنصة المعيَّن لليوم؟
+async function isDutyToday(env, phone) {
+  const p = normPhone(phone); if (!p) return false;
+  const S = await getSettings(env);
+  return !!S.platform_duty_phone && S.platform_duty_phone === p && String(S.platform_duty_date || '') === String(algiers(now()).date);
+}
+// 🔄 رقم مناوب المنصة اليوم ('' إن لم يُعيَّن أو انتهى يومه)
+async function dutyAgentToday(env) {
+  try { const S = await getSettings(env); return (S.platform_duty_phone && String(S.platform_duty_date || '') === String(algiers(now()).date)) ? S.platform_duty_phone : ''; } catch { return ''; }
+}
+// 🛡️💳 تصريح: المدير العام أو نائب مراقب أو أي وكيل شحن (لمسارات الشحن والرصيد فقط)
+async function requireAgent(req, env) {
+  const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!t) throw bad('غير مصرح', 401);
+  try { if (env.ADMIN_PASSWORD && safeEq(t, await adminToken(env))) return { kind: 'admin', role: 'admin' }; } catch { }
+  const f = await flags(env);
+  if (f.adminDelegates) {
+    const rows = await safeAll(env, 'SELECT moderator_phone,expires_at FROM admin_delegates WHERE active=1');
+    for (const r of rows) {
+      if (num(r.expires_at) && num(r.expires_at) <= now()) continue;
+      if (safeEq(t, await staffToken(env, r.moderator_phone))) return { kind: 'delegate', phone: r.moderator_phone, role: 'duty' };
+    }
+  }
+  if (f.userRechargeAgent) {
+    const rows = await safeAll(env, 'SELECT phone FROM user_profiles WHERE is_recharge_agent=1 LIMIT 200');
+    for (const r of rows) {
+      if (safeEq(t, await agentToken(env, r.phone))) return { kind: 'agent', phone: r.phone, role: (await isDutyToday(env, r.phone)) ? 'duty' : 'recharge' };
+    }
+  }
+  throw bad('غير مصرح', 403);
+}
+// 🛡️ مراجعة المبادرات الخيرية: قائمة المنتظرة للمراجعة (بلا وثائق)
+async function adminCharityQueue(env) {
+  const f = await flags(env);
+  if (!f.postCharityStatus) return json({ ok: true, enabled: false, posts: [] });
+  const rows = await safeAll(env, "SELECT * FROM user_posts WHERE is_charity=1 AND is_deleted=0 AND charity_status='pending' ORDER BY id DESC LIMIT 200");
+  const posts = [];
+  for (const p of rows) posts.push(await postView(env, p, OFFICIAL_PHONE, now()));
+  return json({ ok: true, enabled: true, posts });
+}
+// 🛡️ مراجعة مبادرة خيرية: ✅ اعتماد ونشر لكل المستخدمين | 🚫 رفض مع سبب
+async function adminCharityReview(req, env, staff) {
+  const f = await flags(env);
+  if (!f.postCharityStatus) throw bad('نظام مراجعة المبادرات غير مفعّل بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const postId = Math.floor(num(b.post_id, 0));
+  const action = String(b.action || '');
+  if (!postId) throw bad('معرّف المنشور مطلوب');
+  if (!['approve', 'reject'].includes(action)) throw bad('إجراء غير صالح');
+  const post = await safeFirst(env, 'SELECT * FROM user_posts WHERE id=? AND is_deleted=0', postId);
+  if (!post || !num(post.is_charity)) throw bad('المبادرة غير موجودة', 404);
+  const t = now();
+  const by = staff && staff.phone ? staff.phone : OFFICIAL_PHONE;
+  const byName = staff && staff.phone ? (await userDisplayName(env, staff.phone, maskPhone(staff.phone))) : OFFICIAL_NAME;
+  if (action === 'approve') {
+    await env.DB.prepare("UPDATE user_posts SET charity_status='approved', charity_reject_reason=NULL, charity_reviewed_by=?, charity_reviewed_at=? WHERE id=?").bind(by, t, postId).run();
+    try { await notifyAllUsers(env, 'charity', '🔔 مبادرة خيرية معتمدة في ثنية الحد', 'تمّ اعتماد مبادرة خيرية موثّقة — اضغط للمساهمة ومراجعة وثائقها قبل إرسال الرصيد.', '#wall', String(postId)); } catch { }
+    await logModerator(env, by, byName, 'approve_charity', String(postId), null);
+  } else {
+    const reason = String(b.reason || '').trim().slice(0, 200) || 'لم تستوفِ الشروط';
+    await env.DB.prepare("UPDATE user_posts SET charity_status='rejected', charity_reject_reason=?, charity_reviewed_by=?, charity_reviewed_at=? WHERE id=?").bind(reason, by, t, postId).run();
+    try { await pushCustomer(env, post.phone, 'charity_reject', '🚫 لم تُعتمد مبادرتك الخيرية', 'السبب: ' + reason + ' — تواصل مع إدارة ومراقبي Theniet Go للتوضيح.', '#wall', String(postId)); } catch { }
+    await logModerator(env, by, byName, 'reject_charity', String(postId), reason);
+  }
+  return json({ ok: true, post_id: postId, status: action === 'approve' ? 'approved' : 'rejected' });
+}
+// 🛡️ قائمة بلاغات المنشورات (تصل فوراً للمدير العام والمراقبين)
+async function adminPostReports(env) {
+  const f = await flags(env);
+  if (!f.postReports) return json({ ok: true, enabled: false, reports: [] });
+  const rows = await safeAll(env, 'SELECT * FROM post_reports ORDER BY id DESC LIMIT 300');
+  return json({ ok: true, enabled: true, reports: rows });
+}
+// 🛡️ معالجة بلاغ منشور: ✅ تسوية أو 🗑 رفض
+async function adminPostReportHandle(req, env, staff) {
+  const f = await flags(env);
+  if (!f.postReports) throw bad('نظام بلاغات المنشورات غير مفعّل بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const id = Math.floor(num(b.id, 0));
+  const status = String(b.status || 'handled');
+  if (!id) throw bad('معرّف البلاغ مطلوب');
+  if (!['handled', 'dismissed'].includes(status)) throw bad('حالة غير صالحة');
+  const by = staff && staff.phone ? staff.phone : OFFICIAL_PHONE;
+  const byName = staff && staff.phone ? (await userDisplayName(env, staff.phone, maskPhone(staff.phone))) : OFFICIAL_NAME;
+  await env.DB.prepare('UPDATE post_reports SET status=?, handled_by=?, handled_at=? WHERE id=?').bind(status, by, now(), id).run();
+  await logModerator(env, by, byName, status === 'handled' ? 'resolve_report' : 'dismiss_report', String(id), null);
+  return json({ ok: true, id, status });
+}
+// 🛡️ تبليغ عن منشور مخالف: يُسجَّل فوراً ويُرسل للمدير العام ومراقبي Theniet Go مع رابط المنشور
+async function postReport(req, env) {
+  if (!(await limit(env, 'prep:' + ipOf(req), 30, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.postReports) throw bad('نظام التبليغ غير مفعّل بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const postId = Math.floor(num(b.post_id, 0));
+  const reporter = officialId(normPhone(b.from_phone || b.phone));
+  const reason = String(b.reason || '').trim().slice(0, 200);
+  const details = String(b.details || '').trim().slice(0, 500);
+  if (!postId) throw bad('معرّف المنشور مطلوب');
+  if (!reporter) throw bad('رقم غير صالح');
+  if (!reason && !details) throw bad('⛔ اكتب سبب التبليغ بوضوح (وثائق غير صحيحة، احتيال، انتحال…)');
+  const post = await safeFirst(env, 'SELECT id,phone FROM user_posts WHERE id=? AND is_deleted=0', postId);
+  if (!post) throw bad('المنشور غير موجود', 404);
+  if (post.phone && officialId(post.phone) === reporter) throw bad('لا يمكنك التبليغ عن منشورك');
+  const t = now();
+  const repRow = await safeFirst(env, 'SELECT display_name FROM user_profiles WHERE phone=?', reporter);
+  const repName = isOfficial(reporter) ? OFFICIAL_NAME : ((repRow && repRow.display_name) || maskPhone(reporter));
+  await env.DB.prepare('INSERT INTO post_reports(post_id,post_phone,reporter_phone,reporter_name,reason,details,status,created_at) VALUES(?,?,?,?,?,?,?,?)')
+    .bind(postId, post.phone || null, reporter, repName, reason || null, details || null, 'open', t).run();
+  // 🔔 إشعار فوري للمدير العام وكل مراقبي Theniet Go مع رابط المنشور
+  try { await notifyStaff(env, 'post_report', '🛡️ بلاغ جديد على منشور', `${repName} أبلغ عن منشور — السبب: ${reason || details}`, '#wall', String(postId)); } catch { }
+  return json({ ok: true, reported: true, post_id: postId }, 201);
+}
+
 const PAGES = {
   '/': '/index.html', '/track': '/track.html', '/admin': '/admin.html', '/order': '/order.html', '/driver': '/driver.html',
   '/ps': '/ps.html', '/vtc': '/vtc.html', '/estate': '/estate.html', '/go': '/go.html', '/partner': '/partner.html',
   '/clinics': '/clinics.html',
   '/market': '/market.html', '/shops': '/shops.html', '/news': '/news.html',
-  '/games': '/games.html'
+  '/games': '/games.html',
+  '/social': '/social.html'
 };
 
 // =====================================================================
@@ -12102,7 +13060,23 @@ const GIFT_CATALOG = {
   coffee: { price: 500, icon: '☕', name: 'فنجان قهوة ثنية الحد' },
   car: { price: 2000, icon: '🏎️', name: 'سيارة رياضية ذهبية' },
   lion: { price: 5000, icon: '🦁', name: 'الأسد الملكي' },
-  crown: { price: 10000, icon: '👑', name: 'تاج ثنية الحد الأسطوري' }
+  crown: { price: 10000, icon: '👑', name: 'تاج ثنية الحد الأسطوري' },
+  kiss: { price: 300, icon: '💋', name: 'بوسة متوهجة' },
+  cartoon: { price: 750, icon: '', name: 'سبونج بوب بعيون قلوب' },
+  ring: { price: 1000, icon: '💍', name: 'خاتم ألماس متلألئ' },
+  watch: { price: 1500, icon: '⌚', name: 'ساعة فاخرة ذهبية' },
+  eagle: { price: 3000, icon: '🦅', name: 'نسر جبال الونشريس' },
+  horse: { price: 4000, icon: '', name: 'الحصان العربي الأصيل' },
+  tiger: { price: 4500, icon: '', name: 'النمر الذهبي' },
+  // ⚠️ هدايا مرسومة بالكود Custom SVG (بدون إيموجي كيبورد) — بتوقيع matene hamza
+  dzflag: { price: 500, icon: '', name: 'علم الجزائر الخفّاق' },
+  cupid: { price: 1200, icon: '', name: 'طفل كيوبيد يطلق سهم الورد' },
+  lovekiss: { price: 800, icon: '', name: 'قبلة الحب المتفجّرة بالقلوب' },
+  catdance: { price: 600, icon: '', name: 'رقصة القطط' },
+  salam: { price: 50, icon: '', name: 'السلام عليكم' },
+  marhaba: { price: 50, icon: '', name: 'مرحباً' },
+  royalcrown: { price: 3500, icon: '', name: 'التاج الملكي النازل' },
+  treasure: { price: 4500, icon: '', name: 'صندوق الكنز الذهبي' }
 };
 async function jewelsReady(env) { const f = await flags(env); return !!(f.jewelWallets && f.jewelLedger); }
 // 💎 يضمن وجود محفظة الرقم + منحه الرصيد الترحيبي 10,000 عند أول استعمال
@@ -12111,13 +13085,22 @@ async function jewelEnsure(env, phone) {
   let row = await safeFirst(env, 'SELECT jewels FROM jewel_wallets WHERE phone=?', p);
   if (row) return num(row.jewels);
   const t = now();
+  // 💎 الرصيد الترحيبي القابل للتعديل من لوحة المدير العام (افتراضياً 10,000)
+  let wg = JEWEL_WELCOME;
+  try { const S = await getSettings(env); wg = Math.max(0, Math.floor(num(S.welcome_gems, JEWEL_WELCOME))); } catch { }
   try {
-    await env.DB.prepare('INSERT INTO jewel_wallets(phone,jewels,updated_at) VALUES(?,?,?) ON CONFLICT(phone) DO NOTHING').bind(p, JEWEL_WELCOME, t).run();
+    await env.DB.prepare('INSERT INTO jewel_wallets(phone,jewels,updated_at) VALUES(?,?,?) ON CONFLICT(phone) DO NOTHING').bind(p, wg, t).run();
     const ex = await safeFirst(env, "SELECT 1 AS x FROM jewel_ledger WHERE phone=? AND kind='welcome'", p);
-    if (!ex) await env.DB.prepare('INSERT INTO jewel_ledger(phone,amount,kind,note,created_at) VALUES(?,?,?,?,?)').bind(p, JEWEL_WELCOME, 'welcome', '🎁 رصيد ترحيبي', t).run();
+    if (!ex) await env.DB.prepare('INSERT INTO jewel_ledger(phone,amount,kind,note,created_at) VALUES(?,?,?,?,?)').bind(p, wg, 'welcome', '🎁 رصيد ترحيبي', t).run();
   } catch { }
   row = await safeFirst(env, 'SELECT jewels FROM jewel_wallets WHERE phone=?', p);
   return num(row && row.jewels);
+}
+// 💎🛡️ منع التحايل: المبلغ الذي يصل فعلاً للمُستلِم من قيمة الهدية = القيمة × النسبة (افتراضياً 60%)
+async function giftRecvAmount(env, price) {
+  let pct = 60;
+  try { const S = await getSettings(env); pct = Math.min(100, Math.max(0, num(S.gift_recv_pct, 60))); } catch { }
+  return Math.max(0, Math.floor(num(price) * pct / 100));
 }
 // 💎 تعديل رصيد المحفظة + تسجيل الحركة، وإرجاع الرصيد الجديد
 async function jewelAdd(env, phone, amount, kind, note, ref) {
@@ -12130,8 +13113,10 @@ async function jewelAdd(env, phone, amount, kind, note, ref) {
 }
 async function jewelsBalance(req, env, url) {
   if (!(await jewelsReady(env))) return json({ ok: true, enabled: false, jewels: 0, catalog: GIFT_CATALOG });
-  const phone = normPhone(url.searchParams.get('phone'));
+  const rawPhone = url.searchParams.get('phone');
+  const phone = normPhone(rawPhone) || (isOfficial(rawPhone) ? OFFICIAL_PHONE : null);
   if (!phone) throw bad('رقم غير صالح');
+  if (isOfficial(phone)) return json({ ok: true, enabled: true, jewels: Number.MAX_SAFE_INTEGER, unlimited: true, catalog: GIFT_CATALOG });   // 👑 مجوهرات غير محدودة ♾️💎
   const bal = await jewelEnsure(env, phone);
   return json({ ok: true, enabled: true, jewels: bal, catalog: GIFT_CATALOG });
 }
@@ -12156,15 +13141,26 @@ async function giftSend(req, env) {
   if (!from) throw bad('رقم غير صالح');
   if (!g) throw bad('هدية غير معروفة');
   await blockGuard(env, from);
-  const bal = await jewelEnsure(env, from);
-  if (bal < g.price) throw bad('رصيدك من المجوهرات لا يكفي لهذه الهدية 💎 (تحتاج ' + g.price + ')', 402);
+  const isOfficialSender = isOfficial(from);                    // 👑 المدير العام الرسمي: مجوهرات غير محدودة ♾️💎
+  const bal = isOfficialSender ? Number.MAX_SAFE_INTEGER : await jewelEnsure(env, from);
+  if (!isOfficialSender && bal < g.price) throw bad('رصيدك من المجوهرات لا يكفي لهذه الهدية 💎 (تحتاج ' + g.price + ')', 402);
   const to = normPhone(b.to_phone) || null;
-  const fromName = String(b.from_name || '').trim().slice(0, 40) || 'مستخدم';
+  const fromName = String(b.from_name || '').trim().slice(0, 40) || (isOfficialSender ? OFFICIAL_NAME : 'مستخدم');
   const toName = String(b.to_name || '').trim().slice(0, 40) || null;
-  const newBal = await jewelAdd(env, from, -g.price, 'gift_sent', '🎁 ' + g.name, key);
+  const newBal = isOfficialSender
+    ? Number.MAX_SAFE_INTEGER                                   // ♾️ لا ينقص رصيد الحساب الرسمي أبداً
+    : await jewelAdd(env, from, -g.price, 'gift_sent', '🎁 ' + g.name, key);
+  const badges = isOfficialSender ? 'official_unlimited' : String(b.context || 'chat').slice(0, 20);
   await env.DB.prepare('INSERT INTO gifts(from_phone,from_name,to_phone,to_name,gift_key,price,context,game,room_no,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-    .bind(from, fromName, to, toName, key, g.price, String(b.context || 'chat').slice(0, 20), b.game ? String(b.game).slice(0, 20) : null, num(b.room_no) || null, now()).run();
-  return json({ ok: true, jewels: newBal, gift: { key, icon: g.icon, name: g.name, price: g.price } });
+    .bind(from, fromName, to, toName, key, g.price, badges, b.game ? String(b.game).slice(0, 20) : null, num(b.room_no) || null, now()).run();
+  // 💎🛡️ وصول قيمة الهدية للمُستلِم بعد خصم نسبة منع التحايل (تُدار من لوحة المدير العام)
+  let recvAmount = 0;
+  if (to && to !== from) {
+    recvAmount = await giftRecvAmount(env, g.price);
+    if (recvAmount > 0) { try { await jewelEnsure(env, to); await jewelAdd(env, to, recvAmount, 'gift_recv', '🎁 ' + g.name + ' من ' + fromName, key); } catch { } }
+    try { await pushCustomer(env, to, 'gift', '🎁 وصلك ' + g.name, `${fromName} أهداك ${g.name} (+${recvAmount} 💎)`, '#wallet', null); } catch { }
+  }
+  return json({ ok: true, jewels: newBal, unlimited: isOfficialSender, received: recvAmount, gift: { key, icon: g.icon, name: g.name, price: g.price } });
 }
 // 👑 لوحة كبار الداعمين VIP (الأكثر إهداءً بالمجوهرات)
 async function giftsTop(req, env, url) {
@@ -12198,6 +13194,1122 @@ async function adminJewelRecharge(req, env) {
   return json({ ok: true, phone, jewels: bal });
 }
 
+// =====================================================================
+//  💳🛡️ منظومة الشحن والرصيد: رواق الشحن · وكيل الشحن · 🔄 مناوبة المنصة
+//   · الزبون يرسل طلب شحن (مجوهرات 💎 أو رصيد Go 💵) من مكان واحد
+//   · إشعار فوري: المدير العام الرسمي + مسؤول الشحن المناوب + لوحة الإدارة
+//   · 📍 مكان التوجّه للدفع · ✅ تفعيل وشحن الرصيد فوراً · 🟢 نقداً / 🔴 دين + بطاقة التعريف
+// =====================================================================
+// 💳 إشعار طلب شحن: المدير العام الرسمي + مسؤول الشحن المناوب + كل وكلاء/مراقبي اللوحة
+async function notifyTopup(env, kind, title, body, refId) {
+  const targets = new Set([OWNER_ACCOUNT_PHONE, OFFICIAL_ACCOUNT_PHONE]);
+  try {
+    const duty = await dutyAgentToday(env); if (duty) targets.add(duty);
+    const f = await flags(env);
+    if (f.userRechargeAgent) { const rows = await safeAll(env, 'SELECT phone FROM user_profiles WHERE is_recharge_agent=1 LIMIT 200'); for (const r of rows) { const p = normPhone(r.phone); if (p) targets.add(p); } }
+    if (f.userModerator) { const rows = await safeAll(env, 'SELECT phone FROM user_profiles WHERE is_moderator=1 LIMIT 200'); for (const r of rows) { const p = normPhone(r.phone); if (p) targets.add(p); } }
+  } catch { }
+  let n = 0;
+  for (const p of targets) { try { await pushCustomer(env, p, kind || 'topup', title || null, body || null, '#admin', refId != null ? String(refId) : null); n++; } catch { } }
+  return n;
+}
+// 🛡️💳 اسم مسؤول الشحن الظاهر (للرسائل والتسجيل)
+async function agentNameOf(env, staff) {
+  if (staff && staff.phone) return (await userDisplayName(env, staff.phone, maskPhone(staff.phone))) || 'مسؤول الشحن';
+  return 'الإدارة العامة';
+}
+// 💳 باقات الشحن العامة + الرصيد الترحيبي (يُقرآن من إعدادات لوحة المدير)
+async function topupPackagesGet(req, env) {
+  const S = await getSettings(env);
+  return json({ ok: true, packages: topupPackages(S), welcome_gems: Math.max(0, Math.floor(num(S.welcome_gems, JEWEL_WELCOME))) });
+}
+// 💳 الزبون يرسل طلب شحن (مجوهرات 💎 أو رصيد Go 💵) ⇒ إشعار فوري للإدارة والمناوب
+async function topupRequestCreate(req, env) {
+  if (!(await limit(env, 'topup:' + ipOf(req), 12, 300))) throw bad('طلبات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.topupRequests) throw bad('منظومة الشحن غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم غير صالح');
+  await blockGuard(env, phone);
+  const kind = (String(b.kind || 'gems') === 'go') ? 'go' : 'gems';
+  const S = await getSettings(env);
+  let pkgNo = null, gems = 0, amountDzd = 0;
+  if (kind === 'gems') {
+    const pkgs = topupPackages(S);
+    pkgNo = Math.floor(num(b.pkg_no, 0));
+    const pk = pkgs.find(p => p.n === pkgNo);
+    if (!pk) throw bad('اختر إحدى باقات المجوهرات المتاحة');
+    gems = pk.gems; amountDzd = pk.dzd;
+  } else {
+    amountDzd = Math.floor(num(b.amount_dzd));
+    if (amountDzd < 50) throw bad('أدخل مبلغاً صالحاً للشحن (50 دج على الأقل)');
+    if (amountDzd > 1000000) throw bad('المبلغ كبير جداً');
+  }
+  const name = String(b.name || '').trim().slice(0, 40) || await userDisplayName(env, phone, 'زبون');
+  const t = now();
+  const r = await env.DB.prepare('INSERT INTO topup_requests(phone,name,kind,pkg_no,amount_dzd,gems,status,note,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+    .bind(phone, name, kind, pkgNo, amountDzd, gems, 'pending', String(b.note || '').slice(0, 200) || null, t).run();
+  const id = r.meta.last_row_id;
+  const label = kind === 'gems' ? ('💎 شحن مجوهرات — باقة ' + amountDzd + ' دج (' + gems + ' 💎)') : ('💵 شحن رصيد Go — ' + amountDzd + ' دج');
+  const body = `👤 ${name}\n📞 ${intl(phone)}\n🧾 ${label}`;
+  try { await notifyTopup(env, 'topup_new', '💳 طلب شحن جديد #' + id, body, id); } catch { }
+  try { await botSend(env, 'admin', `💳 <b>طلب شحن جديد #${id}</b>\n👤 ${esc(name)} (${esc(phone)})\n🧾 ${esc(label)}`); } catch { }
+  try { await pushCustomer(env, phone, 'topup_ack', '💳 استلمنا طلب شحنك', `طلبك (${label}) وصل للإدارة — سيتواصل معك مسؤول الشحن قريباً لتحديد مكان الدفع.`, '#account', String(id)); } catch { }
+  return json({ ok: true, id, kind, amount_dzd: amountDzd, gems });
+}
+// 💳 لوحة الإدارة/وكيل الشحن: قائمة طلبات الشحن (مرشّح اختياري بالحالة)
+async function adminTopupList(req, env, url) {
+  const f = await flags(env);
+  if (!f.topupRequests) return json({ ok: true, enabled: false, requests: [] });
+  const status = String(url.searchParams.get('status') || '').trim();
+  const rows = (status && ['pending', 'located', 'done', 'cancelled'].includes(status))
+    ? await safeAll(env, 'SELECT * FROM topup_requests WHERE status=? ORDER BY id DESC LIMIT 200', status)
+    : await safeAll(env, 'SELECT * FROM topup_requests ORDER BY id DESC LIMIT 200');
+  return json({ ok: true, enabled: true, requests: rows });
+}
+// 📍 إرسال مكان التوجّه للدفع والشحن للزبون (رسالة تلقائية فورية)
+async function adminTopupLocation(req, env, staff) {
+  const f = await flags(env);
+  if (!f.topupRequests) throw bad('منظومة الشحن غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const id = Math.floor(num(b.id, 0));
+  if (!id) throw bad('معرّف الطلب مطلوب');
+  const row = await safeFirst(env, 'SELECT * FROM topup_requests WHERE id=?', id);
+  if (!row) throw bad('الطلب غير موجود', 404);
+  const loc = String(b.location || '').trim().slice(0, 300);
+  if (!loc) throw bad('اكتب مكان التوجّه للدفع');
+  const S = await getSettings(env);
+  const office = String(S.go_office_name || 'مكتب Theniet Go — ثنية الحد');
+  const agName = await agentNameOf(env, staff);
+  const text = `📍 مكان التوجّه للدفع والشحن\n${loc}\n\n🏢 ${office}\n🛡️💳 مسؤول الشحن: ${agName}`;
+  await env.DB.prepare("UPDATE topup_requests SET status='located', location_text=?, agent_phone=?, agent_name=? WHERE id=?")
+    .bind(loc, (staff && staff.phone) || null, agName, id).run();
+  try { await pushCustomer(env, row.phone, 'topup_loc', '📍 مكان التوجّه لدفع طلب الشحن', text, '#account', String(id)); } catch { }
+  return json({ ok: true, id, status: 'located' });
+}
+// ✅ تفعيل وشحن الرصيد/المجوهرات لحساب الزبون فوراً (مدفوع 🟢 نقداً / 🔴 دين)
+async function adminTopupActivate(req, env, staff) {
+  const f = await flags(env);
+  if (!f.topupRequests) throw bad('منظومة الشحن غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const id = Math.floor(num(b.id, 0));
+  if (!id) throw bad('معرّف الطلب مطلوب');
+  const row = await safeFirst(env, 'SELECT * FROM topup_requests WHERE id=?', id);
+  if (!row) throw bad('الطلب غير موجود', 404);
+  if (row.status === 'done') return json({ ok: true, already: 1, id });
+  const paidKind = (String(b.paid_kind || 'cash') === 'credit') ? 'credit' : 'cash';
+  const agName = await agentNameOf(env, staff);
+  const t = now();
+  let result = {};
+  if (row.kind === 'gems') {
+    if (!(await jewelsReady(env))) throw bad('منظومة المجوهرات غير مفعّلة بعد', 503);
+    await jewelEnsure(env, row.phone);
+    const bal = await jewelAdd(env, row.phone, num(row.gems), 'recharge', '💳 شحن مجوهرات (' + num(row.amount_dzd) + ' دج)', String(id));
+    result = { gems: num(row.gems), balance: bal };
+  } else {
+    if (!f.userGoBal) throw bad('حقل رصيد Go غير مفعّل بعد', 503);
+    const u = await safeFirst(env, 'SELECT go_balance FROM user_profiles WHERE phone=?', row.phone);
+    if (!u) throw bad('لا يوجد حساب بهذا الرقم', 404);
+    const nb = num(u.go_balance) + num(row.amount_dzd);
+    await env.DB.prepare('UPDATE user_profiles SET go_balance=?, updated_at=? WHERE phone=?').bind(nb, t, row.phone).run();
+    result = { balance: nb };
+  }
+  await env.DB.prepare("UPDATE topup_requests SET status='done', agent_phone=?, agent_name=?, paid_kind=?, done_at=? WHERE id=?")
+    .bind((staff && staff.phone) || null, agName, paidKind, t, id).run();
+  const payLabel = paidKind === 'cash' ? '🟢 دراهم جايين (مدفوع نقداً)' : '🔴 دين (دراهم غايبين)';
+  const doneMsg = row.kind === 'gems'
+    ? `✅ تم تفعيل شحنك — أُضيف لك ${num(row.gems)} 💎 إلى محفظتك.`
+    : `✅ تم تفعيل شحنك — أُضيف لك ${num(row.amount_dzd)} دج إلى رصيدك Go.`;
+  try { await pushCustomer(env, row.phone, 'topup_done', '✅ تم شحن حسابك', doneMsg + `\n${payLabel}`, '#account', String(id)); } catch { }
+  return json({ ok: true, id, kind: row.kind, paid_kind: paidKind, ...result });
+}
+// 🛡️💳 عدّاد وكيل الشحن الحيّ: كم شحن من رصيد ومجوهرات، وكم قبض نقداً (الكلي أو الخاص به)
+async function agentStats(req, env, staff) {
+  const f = await flags(env);
+  if (!f.topupRequests) return json({ ok: true, enabled: false, count: 0, gems: 0, go: 0, cash: 0, credit: 0 });
+  const scope = (staff && staff.kind === 'agent') ? staff.phone : null;
+  const rows = scope
+    ? await safeAll(env, "SELECT kind,paid_kind,amount_dzd,gems FROM topup_requests WHERE status='done' AND agent_phone=?", scope)
+    : await safeAll(env, "SELECT kind,paid_kind,amount_dzd,gems FROM topup_requests WHERE status='done'");
+  let gems = 0, go = 0, cash = 0, credit = 0, cnt = 0;
+  for (const r of rows) {
+    cnt++;
+    const dzd = num(r.amount_dzd);
+    if (r.kind === 'gems') gems += num(r.gems); else go += dzd;
+    if (r.paid_kind === 'credit') credit += dzd; else cash += dzd;
+  }
+  return json({ ok: true, enabled: true, count: cnt, gems, go, cash, credit });
+}
+// 🛡️💳 لوحة المدير: قائمة وكلاء الشحن والرصيد + المناوب اليوم
+async function adminRechargeAgents(env) {
+  const f = await flags(env);
+  const agents = f.userRechargeAgent
+    ? await safeAll(env, 'SELECT phone,display_name,avatar_fid,last_seen,recharge_by,recharge_at FROM user_profiles WHERE is_recharge_agent=1 ORDER BY id DESC LIMIT 300')
+    : [];
+  const duty = await dutyAgentToday(env);
+  const S = await getSettings(env);
+  return json({
+    ok: true, enabled: !!f.userRechargeAgent,
+    agents: agents.map(a => ({ ...publicUser(a, now()), phone: a.phone, recharge_by: a.recharge_by || null, recharge_at: a.recharge_at || null })),
+    duty: duty || null, duty_date: String(S.platform_duty_date || '')
+  });
+}
+// 🛡️💳 لوحة المدير: تعيين/إلغاء وكيل شحن ورصيد (Recharge Agent)
+async function adminRechargeAgentSet(req, env) {
+  const f = await flags(env);
+  if (!f.userRechargeAgent) throw bad('حقل وكلاء الشحن غير مفعّل بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم غير صالح');
+  if (isOfficial(phone)) throw bad('👑 الحسابان الرسميان لا يحتاجان تعييناً', 400);
+  const on = num(b.agent) ? 1 : 0;
+  const row = await safeFirst(env, 'SELECT phone,display_name FROM user_profiles WHERE phone=?', phone);
+  if (!row) throw bad('لا يوجد حساب بهذا الرقم — يجب أن يكون مسجّلاً أولاً', 404);
+  const t = now();
+  const by = normPhone(b.by) || OWNER_ACCOUNT_PHONE;
+  await env.DB.prepare('UPDATE user_profiles SET is_recharge_agent=?, recharge_by=?, recharge_at=?, updated_at=? WHERE phone=?')
+    .bind(on, on ? by : null, on ? t : null, t, phone).run();
+  // 🛡️ إن أُلغي الوكيل وكان مناوب اليوم ⇒ يُرفع من المناوبة تلقائياً
+  if (!on) { try { const S = await getSettings(env); if (S.platform_duty_phone === phone) await env.DB.prepare("INSERT INTO settings(key,value) VALUES('platform_duty_phone','') ON CONFLICT(key) DO UPDATE SET value=''").run(); } catch { } }
+  await logModerator(env, by, null, on ? 'add_recharge_agent' : 'remove_recharge_agent', phone, row.display_name || null);
+  try { await pushCustomer(env, phone, 'recharge_agent', on ? '🛡️💳 تم تعيينك مسؤول شحن ورصيد' : '🛡️💳 انتهى تعيينك مسؤول شحن', on ? 'أصبحت مسؤول الشحن والرصيد في Theniet Go — ادخل إلى لوحة الشحن من لوحة الإدارة.' : 'تم إلغاء صفة مسؤول الشحن عن حسابك.', '#admin', null); } catch { }
+  return json({ ok: true, phone, agent: on });
+}
+// 🔄 لوحة المدير: تعيين مناوب اليوم على المنصة (أو إلغاؤه) — يحوّل واجهته للوحة الإدارة الكاملة
+async function adminPlatformDuty(req, env) {
+  const f = await flags(env);
+  if (!f.userRechargeAgent) throw bad('نظام المناوبة غير مفعّل بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const action = String(b.action || 'set');
+  if (action === 'clear') {
+    await env.DB.prepare("INSERT INTO settings(key,value) VALUES('platform_duty_phone','') ON CONFLICT(key) DO UPDATE SET value=''").run();
+    await env.DB.prepare("INSERT INTO settings(key,value) VALUES('platform_duty_date','') ON CONFLICT(key) DO UPDATE SET value=''").run();
+    return json({ ok: true, duty: null });
+  }
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('اختر المسؤول المناوب');
+  if (!(await isRechargeAgent(env, phone))) throw bad('هذا الحساب ليس من وكلاء الشحن 🛡️💳 — عيّنه وكيل شحن أولاً', 400);
+  const date = String(b.date || algiers(now()).date);
+  await env.DB.prepare("INSERT INTO settings(key,value) VALUES('platform_duty_phone',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(phone).run();
+  await env.DB.prepare("INSERT INTO settings(key,value) VALUES('platform_duty_date',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(date).run();
+  const nm = await userDisplayName(env, phone, maskPhone(phone));
+  try { await pushCustomer(env, phone, 'duty', '🔄 أنت مناوب المنصة اليوم', 'تم تعيينك مناوباً على منصة Theniet Go اليوم — تحوّلت واجهتك تلقائياً للوحة الإدارة الكاملة مع احتفاظك بصلاحية الشحن والرصيد.', '#admin', null); } catch { }
+  return json({ ok: true, duty: { phone, name: nm, date } });
+}
+
+// =====================================================================
+//  🎙️ منظومة الغرف الصوتية المباشرة (Voice Rooms) — دردشة صوتية بمقاعد + شاشة يوتيوب + ألعاب التحدي
+//   · إنشاء غرفة (غلاف + اسم + موضوع مثبّت + عامة/خاصة بكود PIN)
+//   · 8 مقاعد دائرية + ✋ رفع اليد + 🛡️ مشرف مساعد + Soundboard + 💎 هدايا
+//   · مسرح قابل للتبديل لصاحب الغرفة: 🎬 شاشة يوتيوب مشتركة / 🎮 ألعاب التحدي الجماعية
+//   · دخول حرّ للمدير العام ومراقبي Theniet Go (حتى الغرف المقفلة) + 🛡️ تبليغ فوري
+// =====================================================================
+const VROOM_SEATS = 8;                 // 🪑 عدد المقاعد الدائرية في الغرفة
+const VROOM_TTL = 90;                  // ⏱ يُعتبر الجالس حاضراً إن نبض خلال 90 ثانية
+async function voiceReady(env) { const f = await flags(env); return !!(f.voiceRooms && f.voiceSeats && f.voiceMsgs); }
+// 🛡️ هل يملك الرقم صلاحية دخول أي غرفة صوتية (المدير العام/الحساب الرسمي/مراقب Theniet Go)؟
+async function voiceStaff(env, phone) {
+  const p = normPhone(phone) || (isOfficial(phone) ? OFFICIAL_PHONE : null);
+  if (!p) return false;
+  if (isOfficial(p)) return true;
+  return await isModerator(env, p);
+}
+// 🎬 استخراج معرّف فيديو اليوتيوب من رابط أو معرّف مباشر
+function voiceYtId(v) {
+  const s = String(v || '').trim();
+  if (!s) return null;
+  const m = s.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/)([A-Za-z0-9_-]{6,20})/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{6,20}$/.test(s) ? s : null;
+}
+// 🧹 تنظيف المقاعد الخاملة + إغلاق الغرف المهجورة (بلا مقاعد منذ 30 دقيقة)
+async function voiceCleanup(env) {
+  const f = await flags(env); if (!f.voiceRooms) return;
+  try { await env.DB.prepare('DELETE FROM voice_room_seats WHERE last_seen < ?').bind(now() - VROOM_TTL).run(); } catch { }
+  try {
+    await env.DB.prepare('UPDATE voice_rooms SET is_closed=1, updated_at=? WHERE is_closed=0 AND updated_at < ? AND id NOT IN (SELECT DISTINCT room_id FROM voice_room_seats)').bind(now(), now() - 1800).run();
+  } catch { }
+}
+// 🎴 بطاقة الغرفة للعرض (مع المقاعد الحاضرة فقط)
+function voiceRoomCard(r, seats) {
+  const list = (seats || []).filter(s => num(s.last_seen) >= now() - VROOM_TTL);
+  return {
+    id: num(r.id), name: r.name, topic: r.topic || '', cover_fid: r.cover_fid || null,
+    is_private: num(r.is_private) ? 1 : 0, has_pin: !!r.pin, owner_phone: r.owner_phone,
+    owner_name: r.owner_name || null, stage: r.stage || 'none', youtube_id: r.youtube_id || null,
+    game: r.game || null, is_locked: num(r.is_locked) ? 1 : 0, is_closed: num(r.is_closed) ? 1 : 0,
+    online: list.length, updated_at: num(r.updated_at),
+    seats: list.map(s => ({
+      seat: num(s.seat), phone: s.phone, name: s.name || 'مستخدم', avatar_fid: s.avatar_fid || null,
+      is_host: num(s.is_host) ? 1 : 0, is_coh: num(s.is_coh) ? 1 : 0, hand: num(s.hand) ? 1 : 0,
+      mic_on: num(s.mic_on) ? 1 : 0, listener: num(s.seat) > VROOM_SEATS ? 1 : 0
+    }))
+  };
+}
+// 📋 قائمة الغرف المفتوحة (الإدارة ترى حتى المقفلة)
+async function voiceRoomsList(req, env, url) {
+  if (!(await voiceReady(env))) return json({ ok: true, enabled: false, rooms: [] });
+  await voiceCleanup(env);
+  const staff = await voiceStaff(env, url.searchParams.get('phone'));
+  const rows = await safeAll(env, 'SELECT * FROM voice_rooms WHERE is_closed=0 ORDER BY is_locked ASC, updated_at DESC LIMIT 100');
+  const rooms = [];
+  for (const r of rows) {
+    if (num(r.is_locked) && !staff) continue;
+    const seats = await safeAll(env, 'SELECT * FROM voice_room_seats WHERE room_id=? ORDER BY seat', r.id);
+    rooms.push(voiceRoomCard(r, seats));
+  }
+  return json({ ok: true, enabled: true, is_staff: staff ? 1 : 0, rooms });
+}
+// ➕ إنشاء غرفة صوتية جديدة (غلاف اختياري عبر multipart) + جلوس المالك في المقعد 1
+async function voiceRoomCreate(req, env) {
+  if (!(await voiceReady(env))) throw bad('منظومة الغرف الصوتية غير مفعّلة بعد — يلزم تطبيق الترحيل', 503);
+  if (!(await limit(env, 'vrc:' + ipOf(req), 20, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, cover = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'cover' || k === 'photo' || k === 'image') && v && v.size && !cover) cover = v;
+    }
+  } else b = await req.json().catch(() => ({}));
+  const owner = officialId(normPhone(b.phone));
+  if (!owner) throw bad('رقم غير صالح');
+  await blockGuard(env, owner);
+  const name = String(b.name || '').trim().slice(0, 60) || '🎙️ غرفة صوتية';
+  const topic = String(b.topic || '').trim().slice(0, 160) || null;
+  const is_private = num(b.is_private) ? 1 : 0;
+  let pin = null;
+  if (is_private) { pin = String(b.pin || '').replace(/\D/g, '').slice(0, 6); if (pin.length < 4) throw bad('🔑 الكود السري يجب أن يكون 4 أرقام على الأقل'); }
+  const ownerName = isOfficial(owner) ? OFFICIAL_NAME : ((await userDisplayName(env, owner, null)) || String(b.owner_name || '').slice(0, 40) || maskPhone(owner));
+  const coverFid = cover ? await uploadToTg(env, cover, 'voice-cover.jpg') : null;
+  const t = now();
+  await env.DB.prepare('UPDATE voice_rooms SET is_closed=1, updated_at=? WHERE owner_phone=? AND is_closed=0').bind(t, owner).run();  // غرفة واحدة لكل مستخدم
+  const r = await env.DB.prepare('INSERT INTO voice_rooms(name,topic,cover_fid,is_private,pin,owner_phone,owner_name,stage,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .bind(name, topic, coverFid, is_private, pin, owner, ownerName, 'none', t, t).run();
+  const roomId = r.meta.last_row_id;
+  const prof = await userProfileRow(env, owner);
+  await env.DB.prepare('INSERT INTO voice_room_seats(room_id,seat,phone,name,avatar_fid,is_host,last_seen) VALUES(?,1,?,?,?,1,?)')
+    .bind(roomId, owner, ownerName, (prof && prof.avatar_fid) || null, t).run();
+  return json({ ok: true, room_id: roomId, is_private }, 201);
+}
+// 🚪 دخول غرفة (فحص الكود/E، جلوس في مقعد، المستمعون بمقاعد > 8)
+async function voiceRoomJoin(req, env) {
+  if (!(await voiceReady(env))) throw bad('منظومة الغرف الصوتية غير مفعّلة بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  if (!roomId) throw bad('معرّف الغرفة مطلوب');
+  if (!phone) throw bad('رقم غير صالح');
+  await blockGuard(env, phone);
+  const room = await safeFirst(env, 'SELECT * FROM voice_rooms WHERE id=?', roomId);
+  if (!room) throw bad('الغرفة غير موجودة', 404);
+  if (num(room.is_closed)) throw bad('🔚 أُغلقت هذه الغرفة', 410);
+  const staff = await voiceStaff(env, phone);
+  if (num(room.is_locked) && !staff) throw bad('🔒 هذه الغرفة أُغلقت من الإدارة', 403);
+  if (num(room.is_private) && !staff) {
+    const pin = String(b.pin || '').replace(/\D/g, '');
+    if (String(room.pin || '') !== pin) throw bad('🔑 كود الغرفة السري غير صحيح', 403);
+  }
+  const t = now();
+  await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND phone=?').bind(roomId, phone).run();
+  const all = await safeAll(env, 'SELECT seat,last_seen FROM voice_room_seats WHERE room_id=?', roomId);
+  const taken = new Set(all.filter(s => num(s.last_seen) >= t - VROOM_TTL).map(s => num(s.seat)));
+  const isHost = (phone === officialId(room.owner_phone)) ? 1 : 0;
+  const want = Math.floor(num(b.seat, 0));
+  let seat = 0;
+  if (isHost && !taken.has(1)) seat = 1;
+  else if (want >= 1 && want <= VROOM_SEATS && !taken.has(want)) seat = want;
+  else { for (let i = 1; i <= VROOM_SEATS; i++) { if (!taken.has(i)) { seat = i; break; } } }
+  if (!seat) { seat = VROOM_SEATS + 1; while (taken.has(seat)) seat++; }   // 🎧 مستمع (المقاعد ممتلئة)
+  const prof = await userProfileRow(env, phone);
+  const name = isOfficial(phone) ? OFFICIAL_NAME : ((prof && prof.display_name) || String(b.name || '').slice(0, 40) || maskPhone(phone));
+  await env.DB.prepare('INSERT INTO voice_room_seats(room_id,seat,phone,name,avatar_fid,is_host,is_coh,hand,mic_on,last_seen) VALUES(?,?,?,?,?,?,0,0,0,?)')
+    .bind(roomId, seat, phone, name, (prof && prof.avatar_fid) || null, isHost, t).run();
+  await env.DB.prepare('UPDATE voice_rooms SET updated_at=? WHERE id=?').bind(t, roomId).run();
+  try { await env.DB.prepare('INSERT INTO voice_room_messages(room_id,from_phone,from_name,kind,payload,created_at) VALUES(?,?,?,?,?,?)').bind(roomId, phone, name, 'sys', name + ' دخل الغرفة', t).run(); } catch { }
+  return json({ ok: true, room_id: roomId, seat, is_host: isHost, is_staff: staff ? 1 : 0 });
+}
+// 🚪 مغادرة الغرفة (حذف المقعد + رسالة نظام)
+async function voiceRoomLeave(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  if (!roomId || !phone) throw bad('معطيات ناقصة');
+  await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND phone=?').bind(roomId, phone).run();
+  const nm = isOfficial(phone) ? OFFICIAL_NAME : (await userDisplayName(env, phone, maskPhone(phone)));
+  try { await env.DB.prepare('INSERT INTO voice_room_messages(room_id,from_phone,from_name,kind,payload,created_at) VALUES(?,?,?,?,?,?)').bind(roomId, phone, nm, 'sys', nm + ' غادر الغرفة', now()).run(); } catch { }
+  return json({ ok: true });
+}
+// 📡 حالة الغرفة الحيّة (اقتراع) + نبضة حضور الجالس
+async function voiceRoomState(req, env, url) {
+  if (!(await voiceReady(env))) return json({ ok: true, enabled: false });
+  const roomId = Math.floor(num(url.searchParams.get('room_id'), 0));
+  const rawPhone = url.searchParams.get('phone');
+  const phone = officialId(normPhone(rawPhone) || (isOfficial(rawPhone) ? OFFICIAL_PHONE : null));
+  const room = await safeFirst(env, 'SELECT * FROM voice_rooms WHERE id=?', roomId);
+  if (!room) return json({ ok: true, gone: true });
+  const staff = await voiceStaff(env, rawPhone);
+  if (num(room.is_closed) && !staff) return json({ ok: true, gone: true });
+  if (phone) { try { await env.DB.prepare('UPDATE voice_room_seats SET last_seen=? WHERE room_id=? AND phone=?').bind(now(), roomId, phone).run(); } catch { } }
+  const seats = await safeAll(env, 'SELECT * FROM voice_room_seats WHERE room_id=? ORDER BY seat', roomId);
+  const mx = await safeFirst(env, 'SELECT MAX(id) AS m FROM voice_room_messages WHERE room_id=?', roomId);
+  return json({
+    ok: true, enabled: true, room: voiceRoomCard(room, seats), rev: num(mx && mx.m),
+    me: phone || null,
+    is_staff: staff ? 1 : 0, can_control: (phone && (phone === officialId(room.owner_phone) || staff)) ? 1 : 0
+  });
+}
+// 🪑 إجراءات المقعد: 🎙️ مايك (النفس) · ✋ رفع اليد · ↔️ نقل مقعد · 🛡️ مشرف مساعد · 🚫 طرد (المضيف/الإدارة)
+async function voiceSeatSet(req, env) {
+  if (!(await voiceReady(env))) throw bad('غير مفعّل', 503);
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  if (!roomId || !phone) throw bad('معطيات ناقصة');
+  const room = await safeFirst(env, 'SELECT * FROM voice_rooms WHERE id=?', roomId);
+  if (!room) throw bad('الغرفة غير موجودة', 404);
+  const staff = await voiceStaff(env, phone);
+  const isOwner = phone === officialId(room.owner_phone);
+  const host = isOwner || staff;                       // 🛡️ المضيف أو الإدارة/المراقبون
+  const my = await safeFirst(env, 'SELECT * FROM voice_room_seats WHERE room_id=? AND phone=?', roomId, phone);
+  const action = String(b.action || '');
+  const targetSeat = Math.floor(num(b.seat, my ? num(my.seat) : 0));
+  const t = now();
+  const target = targetSeat ? await safeFirst(env, 'SELECT * FROM voice_room_seats WHERE room_id=? AND seat=?', roomId, targetSeat) : null;
+  if (action === 'mic') {
+    if (!my) throw bad('اجلس في الغرفة أولاً');
+    await env.DB.prepare('UPDATE voice_room_seats SET mic_on=?, last_seen=? WHERE room_id=? AND phone=?').bind(num(b.mic_on) ? 1 : 0, t, roomId, phone).run();
+  } else if (action === 'hand') {
+    if (!my) throw bad('اجلس في الغرفة أولاً');
+    await env.DB.prepare('UPDATE voice_room_seats SET hand=?, last_seen=? WHERE room_id=? AND phone=?').bind(num(b.hand) ? 1 : 0, t, roomId, phone).run();
+  } else if (action === 'move') {
+    if (!my) throw bad('اجلس في الغرفة أولاً');
+    const want = Math.floor(num(b.seat, 0));
+    if (want < 1 || want > VROOM_SEATS) throw bad('مقعد غير صالح');
+    const occ = await safeFirst(env, 'SELECT phone FROM voice_room_seats WHERE room_id=? AND seat=?', roomId, want);
+    if (occ && occ.phone !== phone) throw bad('المقعد محجوز');
+    await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND phone=?').bind(roomId, phone).run();
+    await env.DB.prepare('INSERT INTO voice_room_seats(room_id,seat,phone,name,avatar_fid,is_host,is_coh,hand,mic_on,last_seen) VALUES(?,?,?,?,?,0,0,?,?,?)')
+      .bind(roomId, want, phone, my.name, my.avatar_fid, num(my.hand), num(my.mic_on), t).run();
+  } else if (action === 'coh') {
+    if (!host) throw bad('صلاحية غير كافية', 403);
+    if (!target) throw bad('لا أحد في هذا المقعد');
+    await env.DB.prepare('UPDATE voice_room_seats SET is_coh=? WHERE room_id=? AND seat=?').bind(num(b.is_coh) ? 1 : 0, roomId, targetSeat).run();
+  } else if (action === 'kick') {
+    if (!host) throw bad('صلاحية غير كافية', 403);
+    if (!target) throw bad('لا أحد في هذا المقعد');
+    if (num(target.is_host)) throw bad('لا يمكن طرد صاحب الغرفة');
+    await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND seat=?').bind(roomId, targetSeat).run();
+    try { await pushCustomer(env, target.phone, 'voice_kick', '🎙️ أُخرجت من الغرفة الصوتية', 'قام صاحب الغرفة أو الإدارة بإخراجك.', '#voice', String(roomId)); } catch { }
+  } else throw bad('إجراء غير معروف');
+  await env.DB.prepare('UPDATE voice_rooms SET updated_at=? WHERE id=?').bind(t, roomId).run();
+  return json({ ok: true });
+}
+// 🎬 تبديل مسرح الغرفة (يوتيوب/ألعاب) + الموضوع المثبّت + إغلاق/قفل — لصاحب الغرفة أو الإدارة
+async function voiceStageSet(req, env) {
+  if (!(await voiceReady(env))) throw bad('غير مفعّل', 503);
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  const room = await safeFirst(env, 'SELECT * FROM voice_rooms WHERE id=?', roomId);
+  if (!room) throw bad('الغرفة غير موجودة', 404);
+  const staff = await voiceStaff(env, phone);
+  if (!(phone === officialId(room.owner_phone) || staff)) throw bad('🔒 التبديل لصاحب الغرفة فقط', 403);
+  const sets = [], vals = [];
+  if ('stage' in b) { sets.push('stage=?'); vals.push(['none', 'youtube', 'games'].includes(String(b.stage)) ? String(b.stage) : 'none'); }
+  if ('youtube_id' in b) { sets.push('youtube_id=?'); vals.push(voiceYtId(b.youtube_id)); }
+  if ('game' in b) { sets.push('game=?'); vals.push(['ludo', 'pool', 'uno', 'jackaroo'].includes(String(b.game)) ? String(b.game) : null); }
+  if ('topic' in b) { sets.push('topic=?'); vals.push(String(b.topic || '').trim().slice(0, 160) || null); }
+  if ('is_locked' in b) { sets.push('is_locked=?'); vals.push(num(b.is_locked) ? 1 : 0); }
+  if ('is_closed' in b) { sets.push('is_closed=?'); vals.push(num(b.is_closed) ? 1 : 0); }
+  if (!sets.length) return json({ ok: true });
+  sets.push('updated_at=?'); vals.push(now()); vals.push(roomId);
+  await env.DB.prepare('UPDATE voice_rooms SET ' + sets.join(',') + ' WHERE id=?').bind(...vals).run();
+  return json({ ok: true });
+}
+// 💬 إرسال رسالة غرفة (دردشة/تفاعل/صوت تفاعلي/هدية 💎/إشارة WebRTC موجّهة)
+async function voiceMsgPost(req, env) {
+  if (!(await voiceReady(env))) throw bad('غير مفعّل', 503);
+  if (!(await limit(env, 'vrm:' + ipOf(req), 150, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  const kind = String(b.kind || 'chat');
+  if (!roomId || !phone) throw bad('معطيات ناقصة');
+  const room = await safeFirst(env, 'SELECT id,is_closed FROM voice_rooms WHERE id=?', roomId);
+  if (!room || num(room.is_closed)) throw bad('الغرفة غير متاحة', 404);
+  const prof = await userProfileRow(env, phone);
+  const name = isOfficial(phone) ? OFFICIAL_NAME : ((prof && prof.display_name) || String(b.name || '').slice(0, 40) || maskPhone(phone));
+  let payload = String(b.payload == null ? '' : b.payload).slice(0, 4000);
+  if (kind === 'gift') {
+    const g = GIFT_CATALOG[String(b.gift_key || '')];
+    if (!g) throw bad('هدية غير معروفة');
+    const isOff = isOfficial(phone);
+    if (!isOff) {
+      const bal = await jewelEnsure(env, phone);
+      if (bal < g.price) throw bad('رصيدك من المجوهرات لا يكفي لهذه الهدية 💎 (تحتاج ' + g.price + ')', 402);
+      await jewelAdd(env, phone, -g.price, 'gift_sent', '🎁 ' + g.name + ' (غرفة صوتية)', String(b.gift_key));
+    }
+    payload = JSON.stringify({ key: String(b.gift_key), name: g.name, icon: g.icon, price: g.price });
+  } else if (kind === 'react' || kind === 'sound') {
+    payload = payload.slice(0, 24);
+  }
+  const t = now();
+  const r = await env.DB.prepare('INSERT INTO voice_room_messages(room_id,from_phone,from_name,kind,payload,created_at) VALUES(?,?,?,?,?,?)')
+    .bind(roomId, phone, name, kind, payload, t).run();
+  await env.DB.prepare('UPDATE voice_rooms SET updated_at=? WHERE id=?').bind(t, roomId).run();
+  return json({ ok: true, id: r.meta.last_row_id });
+}
+// 📥 قراءة رسائل الغرفة الجديدة منذ آخر معرّف (إشارات WebRTC تُصفّى لصاحبها فقط)
+async function voiceMsgGet(req, env, url) {
+  if (!(await voiceReady(env))) return json({ ok: true, enabled: false, messages: [], cursor: 0 });
+  const roomId = Math.floor(num(url.searchParams.get('room_id'), 0));
+  const since = Math.floor(num(url.searchParams.get('since'), 0));
+  const me = officialId(normPhone(url.searchParams.get('phone')) || '');
+  if (!roomId) throw bad('معرّف الغرفة مطلوب');
+  const rows = await safeAll(env, 'SELECT id,from_phone,from_name,kind,payload,created_at FROM voice_room_messages WHERE room_id=? AND id>? ORDER BY id ASC LIMIT 200', roomId, since);
+  let cursor = since; const out = [];
+  for (const m of rows) {
+    cursor = Math.max(cursor, num(m.id));
+    if (m.kind === 'rtc') {
+      let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch { }
+      if (p && p.to && officialId(p.to) !== me) continue;   // إشارة موجّهة لرقم آخر
+    }
+    out.push({ id: num(m.id), mine: m.from_phone === me, phone: m.from_phone, name: m.from_name, kind: m.kind, payload: m.payload, created_at: num(m.created_at) });
+  }
+  return json({ ok: true, enabled: true, messages: out, cursor });
+}
+// 🛡️ تبليغ عاجل عن غرفة صوتية (يصل فوراً للمدير العام ومراقبي Theniet Go)
+async function voiceRoomReport(req, env) {
+  if (!(await limit(env, 'vrep:' + ipOf(req), 30, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.voiceReports) throw bad('نظام التبليغ غير مفعّل بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const reporter = officialId(normPhone(b.from_phone || b.phone));
+  const reason = String(b.reason || '').trim().slice(0, 200);
+  const details = String(b.details || '').trim().slice(0, 500);
+  if (!roomId) throw bad('معرّف الغرفة مطلوب');
+  if (!reporter) throw bad('رقم غير صالح');
+  if (!reason && !details) throw bad('⛔ اكتب سبب التبليغ بوضوح');
+  const room = await safeFirst(env, 'SELECT id,name FROM voice_rooms WHERE id=?', roomId);
+  if (!room) throw bad('الغرفة غير موجودة', 404);
+  const repName = isOfficial(reporter) ? OFFICIAL_NAME : (await userDisplayName(env, reporter, maskPhone(reporter)));
+  await env.DB.prepare('INSERT INTO voice_room_reports(room_id,room_name,reporter_phone,reporter_name,reason,details,status,created_at) VALUES(?,?,?,?,?,?,?,?)')
+    .bind(roomId, room.name || null, reporter, repName, reason || null, details || null, 'open', now()).run();
+  try { await notifyStaff(env, 'voice_report', '🛡️ بلاغ عاجل على غرفة صوتية', `${repName} أبلغ عن غرفة «${room.name || roomId}» — السبب: ${reason || details}`, '#voice', String(roomId)); } catch { }
+  return json({ ok: true, reported: true, room_id: roomId }, 201);
+}
+// 🛡️ لوحة الإدارة: كل الغرف المفتوحة (حتى المقفلة) للمراقبة
+async function adminVoiceRooms(env) {
+  const f = await flags(env);
+  if (!f.voiceRooms) return json({ ok: true, enabled: false, rooms: [] });
+  await voiceCleanup(env);
+  const rows = await safeAll(env, 'SELECT * FROM voice_rooms WHERE is_closed=0 ORDER BY updated_at DESC LIMIT 200');
+  const rooms = [];
+  for (const r of rows) {
+    const seats = await safeAll(env, 'SELECT * FROM voice_room_seats WHERE room_id=? ORDER BY seat', r.id);
+    rooms.push(voiceRoomCard(r, seats));
+  }
+  return json({ ok: true, enabled: true, rooms });
+}
+// 🛡️ قائمة بلاغات الغرف الصوتية
+async function adminVoiceReports(env) {
+  const f = await flags(env);
+  if (!f.voiceReports) return json({ ok: true, enabled: false, reports: [] });
+  const rows = await safeAll(env, 'SELECT * FROM voice_room_reports ORDER BY id DESC LIMIT 300');
+  return json({ ok: true, enabled: true, reports: rows });
+}
+// 🛡️ معالجة بلاغ غرفة: ✅ تسوية أو 🗑 رفض
+async function adminVoiceReportHandle(req, env, staff) {
+  const f = await flags(env);
+  if (!f.voiceReports) throw bad('نظام بلاغات الغرف غير مفعّل بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const id = Math.floor(num(b.id, 0));
+  const status = String(b.status || 'handled');
+  if (!id) throw bad('معرّف البلاغ مطلوب');
+  if (!['handled', 'dismissed'].includes(status)) throw bad('حالة غير صالحة');
+  const by = staff && staff.phone ? staff.phone : OFFICIAL_PHONE;
+  const byName = staff && staff.phone ? (await userDisplayName(env, staff.phone, maskPhone(staff.phone))) : OFFICIAL_NAME;
+  await env.DB.prepare('UPDATE voice_room_reports SET status=?, handled_by=?, handled_at=? WHERE id=?').bind(status, by, now(), id).run();
+  await logModerator(env, by, byName, status === 'handled' ? 'resolve_voice_report' : 'dismiss_voice_report', String(id), null);
+  return json({ ok: true, id, status });
+}
+// 🛡️ إجراء إداري على غرفة: 🔒 قفل / 🔓 فتح / 🔚 إغلاق / 🚫 طرد جالس
+async function adminVoiceRoomAction(req, env, staff) {
+  const f = await flags(env);
+  if (!f.voiceRooms) throw bad('منظومة الغرف غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const action = String(b.action || '');
+  if (!roomId) throw bad('معرّف الغرفة مطلوب');
+  const room = await safeFirst(env, 'SELECT id FROM voice_rooms WHERE id=?', roomId);
+  if (!room) throw bad('الغرفة غير موجودة', 404);
+  const by = staff && staff.phone ? staff.phone : OFFICIAL_PHONE;
+  const t = now();
+  if (action === 'lock') await env.DB.prepare('UPDATE voice_rooms SET is_locked=1, updated_at=? WHERE id=?').bind(t, roomId).run();
+  else if (action === 'unlock') await env.DB.prepare('UPDATE voice_rooms SET is_locked=0, updated_at=? WHERE id=?').bind(t, roomId).run();
+  else if (action === 'close') await env.DB.prepare('UPDATE voice_rooms SET is_closed=1, updated_at=? WHERE id=?').bind(t, roomId).run();
+  else if (action === 'kick') await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND seat=?').bind(roomId, Math.floor(num(b.seat, 0))).run();
+  else throw bad('إجراء غير معروف');
+  await logModerator(env, by, isOfficial(by) ? OFFICIAL_NAME : maskPhone(by), 'voice_' + action, String(roomId), null);
+  return json({ ok: true });
+}
+
+// =====================================================================
+//  🔔 إشعار عام فوري لكل مستخدمي المنصة (يُستعمل لمبادرة خيرية جديدة…)
+// =====================================================================
+async function notifyAllUsers(env, kind, title, body, linkUrl, refId) {
+  let rows = [];
+  try { rows = (await env.DB.prepare('SELECT phone FROM user_profiles WHERE phone IS NOT NULL LIMIT 5000').all()).results || []; } catch { rows = []; }
+  const t = now(); const stmts = [];
+  for (const r of rows) {
+    const p = normPhone(r.phone) || (isOfficial(r.phone) ? OFFICIAL_PHONE : null);
+    if (!p) continue;
+    stmts.push(env.DB.prepare('INSERT INTO customer_notifications(phone,kind,title,body,link_url,ref_id,is_read,created_at) VALUES(?,?,?,?,?,?,0,?)')
+      .bind(p, kind || 'system', title || null, body || null, linkUrl || null, refId != null ? String(refId) : null, t));
+  }
+  for (let i = 0; i < stmts.length; i += 40) { try { await env.DB.batch(stmts.slice(i, i + 40)); } catch { } }
+  return stmts.length;
+}
+
+// =====================================================================
+//  🎁 هدايا المنشورات والفيديوهات — تُضاف قيمة الهدية 💎 لمحفظة صاحب المنشور
+//   (الحساب الرسمي 👑 يملك مجوهرات غير محدودة ♾️💎 فلا ينقص رصيده أبداً)
+// =====================================================================
+async function postGiftSend(req, env) {
+  if (!(await limit(env, 'pgift:' + ipOf(req), 90, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await jewelsReady(env))) throw bad('منظومة الهدايا غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const f = await flags(env);
+  if (!f.postGifts) throw bad('جدول هدايا المنشورات غير موجود بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const postId = Math.floor(num(b.post_id, 0));
+  const from = officialId(normPhone(b.from_phone));
+  const key = String(b.gift_key || '');
+  const g = GIFT_CATALOG[key];
+  if (!postId) throw bad('معرّف المنشور مطلوب');
+  if (!from) throw bad('رقم غير صالح');
+  if (!g) throw bad('هدية غير معروفة');
+  await blockGuard(env, from);
+  const post = await safeFirst(env, 'SELECT phone,author_name,is_deleted FROM user_posts WHERE id=?', postId);
+  if (!post || num(post.is_deleted)) throw bad('المنشور غير موجود', 404);
+  const to = post.phone;
+  const isOfficialSender = isOfficial(from);
+  const bal = isOfficialSender ? Number.MAX_SAFE_INTEGER : await jewelEnsure(env, from);
+  if (!isOfficialSender && bal < g.price) throw bad('رصيدك من المجوهرات لا يكفي لهذه الهدية 💎 (تحتاج ' + g.price + ')', 402);
+  const fromProf = await userProfileRow(env, from);
+  const fromName = String(b.from_name || '').trim().slice(0, 40) || (fromProf && fromProf.display_name) || (isOfficialSender ? OFFICIAL_NAME : 'مستخدم');
+  const fromAvatar = (fromProf && fromProf.avatar_fid) || null;
+  const newBal = isOfficialSender
+    ? Number.MAX_SAFE_INTEGER
+    : await jewelAdd(env, from, -g.price, 'gift_sent', '🎁 ' + g.name + ' (منشور ' + postId + ')', 'post:' + postId);
+  // 💎🛡️ إضافة قيمة الهدية إلى محفظة صاحب المنشور بعد خصم نسبة منع التحايل (إن كان شخصاً آخر)
+  const recvAmount = (to && to !== from) ? await giftRecvAmount(env, g.price) : 0;
+  if (to && to !== from && recvAmount > 0) { try { await jewelEnsure(env, to); await jewelAdd(env, to, recvAmount, 'gift_recv', '🎁 ' + g.name + ' على منشورك', 'post:' + postId); } catch { } }
+  const t = now();
+  await env.DB.prepare('INSERT INTO post_gifts(post_id,from_phone,from_name,from_avatar,to_phone,gift_key,icon,price,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+    .bind(postId, from, fromName, fromAvatar, to || null, key, g.icon, g.price, t).run();
+  if (to && to !== from) {
+    try { await pushCustomer(env, to, 'post_gift', '🎁 وصلك ' + g.icon + ' ' + g.name,
+      `${fromName} أهداك ${g.icon} ${g.name} على منشورك (+${recvAmount} 💎)`, '#wall', String(postId)); } catch { }
+  }
+  return json({ ok: true, jewels: newBal, unlimited: isOfficialSender, gift: { key, icon: g.icon, name: g.name, price: g.price } }, 201);
+}
+// 🎁 قائمة الهدايا المستلمة على منشور (لعرض الشريط أسفل المنشور + التكبير/الإعادة)
+async function postGiftsList(req, env, url) {
+  const f = await flags(env);
+  const postId = Math.floor(num(url.searchParams.get('post_id'), 0));
+  if (!f.postGifts || !postId) return json({ ok: true, enabled: false, gifts: [] });
+  const rows = await safeAll(env, 'SELECT from_phone,from_name,from_avatar,gift_key,icon,price,created_at FROM post_gifts WHERE post_id=? ORDER BY id DESC LIMIT 60', postId);
+  const gifts = rows.map(g => ({ from: maskPhone(g.from_phone), from_name: g.from_name || 'مستخدم', from_avatar: g.from_avatar || null, key: g.gift_key, icon: g.icon || (GIFT_CATALOG[g.gift_key] && GIFT_CATALOG[g.gift_key].icon) || '🎁', price: num(g.price), at: g.created_at }));
+  const sum = gifts.reduce((s, g) => s + num(g.price), 0);
+  return json({ ok: true, enabled: true, gifts, total: sum, catalog: GIFT_CATALOG });
+}
+
+// =====================================================================
+//  💝 التبرع برصيد Go للمبادرة الخيرية — خصم من المتبرّع + إضافة فورية لصاحب المبادرة
+// =====================================================================
+async function postDonate(req, env) {
+  if (!(await limit(env, 'pdon:' + ipOf(req), 40, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.postDonations || !f.userGoBal) throw bad('منظومة التبرع غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const b = await req.json().catch(() => ({}));
+  const postId = Math.floor(num(b.post_id, 0));
+  const from = officialId(normPhone(b.from_phone));
+  const amt = Math.floor(num(b.amount));
+  if (!postId) throw bad('معرّف المنشور مطلوب');
+  if (!from) throw bad('رقم غير صالح');
+  await blockGuard(env, from);
+  if (!(amt > 0) || amt > 1000000) throw bad('المبلغ غير صالح');
+  const post = await safeFirst(env, 'SELECT phone,author_name,is_deleted,is_charity FROM user_posts WHERE id=?', postId);
+  if (!post || num(post.is_deleted)) throw bad('المنشور غير موجود', 404);
+  if (!f.postCharity || !num(post.is_charity)) throw bad('هذا المنشور ليس مبادرة خيرية', 400);
+  const to = post.phone;
+  if (!to) throw bad('حساب صاحب المبادرة غير متاح', 400);
+  if (to === from) throw bad('لا يمكنك التبرع لنفسك');
+  const fromRow = await safeFirst(env, 'SELECT display_name,go_balance FROM user_profiles WHERE phone=?', from);
+  const bal = fromRow ? num(fromRow.go_balance) : 0;
+  if (bal < amt) throw bad('رصيدك من Go غير كافٍ للتبرع (' + amt + ' دج)', 400);
+  const t = now();
+  await env.DB.prepare('INSERT INTO user_profiles(phone,display_name,last_seen,created_at,updated_at,go_balance) VALUES(?,?,?,?,?,0) ON CONFLICT(phone) DO NOTHING').bind(to, null, t, t, t).run();
+  const note = String(b.note || '').trim().slice(0, 120) || null;
+  const fromName = isOfficial(from) ? OFFICIAL_NAME : ((fromRow && fromRow.display_name) || maskPhone(from));
+  await env.DB.batch([
+    env.DB.prepare('UPDATE user_profiles SET go_balance=go_balance-?, updated_at=? WHERE phone=?').bind(amt, t, from),
+    env.DB.prepare('UPDATE user_profiles SET go_balance=go_balance+?, updated_at=? WHERE phone=?').bind(amt, t, to),
+    env.DB.prepare('INSERT INTO post_donations(post_id,from_phone,from_name,to_phone,amount_dzd,note,created_at) VALUES(?,?,?,?,?,?,?)').bind(postId, from, fromName, to, amt, note, t)
+  ]);
+  // 🔔 إشعار صاحب المبادرة + وصل للمتبرّع
+  try { await pushCustomer(env, to, 'donation', '💝 وصلك تبرّع برصيد Go', `${fromName} تبرّع بـ ${amt} دج لمبادرتك الخيرية`, '#wall', String(postId)); } catch { }
+  try { await pushCustomer(env, from, 'donation_sent', '💝 تمّ تبرّعك بنجاح', `تبرّعت بـ ${amt} دج من رصيد Go لمبادرة خيرية في ثنية الحد`, '#wall', String(postId)); } catch { }
+  const dt = await safeFirst(env, 'SELECT COALESCE(SUM(amount_dzd),0) AS s, COUNT(*) AS n FROM post_donations WHERE post_id=?', postId);
+  const after = await safeFirst(env, 'SELECT go_balance FROM user_profiles WHERE phone=?', from);
+  return json({ ok: true, amount: amt, balance: after ? num(after.go_balance) : (bal - amt), donation_total: dt ? num(dt.s) : amt, donation_count: dt ? num(dt.n) : 1 }, 201);
+}
+
+// =====================================================================
+//  💵 تسليم نقدي / سحب رصيد Go بتصوير بطاقة التعريف (توثيق دائم)
+//   المدير العام (admin.html) أو محل شريك (partner.html) — خصم فوري من رصيد الزبون
+// =====================================================================
+async function walletCashout(req, env) {
+  if (!(await limit(env, 'cash:' + ipOf(req), 40, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.cashoutProofs || !f.userGoBal) throw bad('منظومة السحب النقدي غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, file = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'id_photo' || k === 'photo' || k === 'img' || k === 'image') && v && v.size) file = v;
+    }
+  } else b = await req.json().catch(() => ({}));
+  // 🔐 التصريح: توكن الإدارة (admin.html) أو رمز محل شريك فعّال (partner.html)
+  const shopCode = String(b.shop_code || b.code || '').trim().toUpperCase();
+  let operatorKind = 'admin', operatorName = String(b.by || b.operator_name || '').trim().slice(0, 60) || 'المدير العام', shop = null;
+  const bearer = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  let isAdmin = false;
+  try { if (bearer && env.ADMIN_PASSWORD && safeEq(bearer, await adminToken(env))) isAdmin = true; } catch { isAdmin = false; }
+  if (!isAdmin) {
+    if (!shopCode) throw bad('التسليم من محل يتطلّب رمز المحل المعتمد', 401);
+    shop = await sellerResolve(env, shopCode);
+    if (!shop || !shop.active || shop.frozen) throw bad('المحل غير معتمد أو موقوف', 403);
+    operatorKind = 'partner'; operatorName = String(b.by || b.operator_name || '').trim().slice(0, 60) || shop.name || 'محل شريك';
+  }
+  const phone = normPhone(b.phone || b.target_phone);
+  if (!phone) throw bad('رقم هاتف صاحب الحساب غير صالح');
+  const amount = Math.floor(num(b.amount || b.amount_dzd));
+  if (!(amount > 0) || amount > 100000000) throw bad('المبلغ غير صالح');
+  const row = await safeFirst(env, 'SELECT display_name,go_balance FROM user_profiles WHERE phone=?', phone);
+  if (!row) throw bad('لا يوجد حساب بهذا الرقم', 404);
+  const bal = num(row.go_balance);
+  if (bal < amount) throw bad('رصيد Go للزبون لا يغطّي المبلغ (المتاح: ' + bal + ' دج)', 400);
+  const idPhoto = file ? await uploadToTg(env, file, 'id_card.jpg') : (String(b.id_photo_fid || '').trim() || null);
+  if (!idPhoto) throw bad('📸 صورة بطاقة التعريف إلزامية للتوثيق');
+  const t = now();
+  const shopPhone = shop && shop.phone ? normPhone(shop.phone) : null;
+  const stmts = [env.DB.prepare('UPDATE user_profiles SET go_balance=go_balance-?, updated_at=? WHERE phone=? AND go_balance>=?').bind(amount, t, phone, amount)];
+  // 🏪 تعويض رصيد المحل (partner_balance) عند التسليم من محل شريك
+  if (shopPhone && f.userPartnerBal) {
+    stmts.push(env.DB.prepare('INSERT INTO user_profiles(phone,last_seen,created_at,updated_at) VALUES(?,?,?,?) ON CONFLICT(phone) DO NOTHING').bind(shopPhone, t, t, t));
+    stmts.push(env.DB.prepare('UPDATE user_profiles SET partner_balance=partner_balance+?, updated_at=? WHERE phone=?').bind(amount, t, shopPhone));
+  }
+  stmts.push(env.DB.prepare('INSERT INTO cashout_proofs(target_phone,target_name,amount_dzd,id_photo_fid,operator_kind,operator_name,shop_code,shop_phone,balance_after,note,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(phone, (row && row.display_name) || null, amount, idPhoto, operatorKind, operatorName, shopCode || null, shopPhone || null, bal - amount, String(b.note || '').trim().slice(0, 200) || null, t));
+  const res = await env.DB.batch(stmts);
+  if (!res || !res[0] || !res[0].meta || res[0].meta.changes === 0) throw bad('تعذّر الخصم — تأكّد من كفاية الرصيد', 400);
+  const balAfter = bal - amount;
+  try { await pushCustomer(env, phone, 'cashout', '💵 وصل سحب نقدي', `تم تسليمك ${amount} دج نقداً — الرصيد المتبقي: ${balAfter} دج. المُسلِّم: ${operatorName}`, '#account', null); } catch { }
+  return json({ ok: true, phone: maskPhone(phone), amount, balance: balAfter, operator: operatorName, id_photo: !!idPhoto }, 201);
+}
+// 💵 لوحة المدير: سجل السحب النقدي الموثّق (بحث بالهاتف)
+async function adminCashoutProofs(req, env, url) {
+  const f = await flags(env);
+  if (!f.cashoutProofs) return json({ ok: true, enabled: false, proofs: [] });
+  const q = normPhone(url.searchParams.get('q'));
+  const rows = q
+    ? await safeAll(env, 'SELECT * FROM cashout_proofs WHERE target_phone=? ORDER BY id DESC LIMIT 200', q)
+    : await safeAll(env, 'SELECT * FROM cashout_proofs ORDER BY id DESC LIMIT 200');
+  return json({ ok: true, enabled: true, proofs: rows });
+}
+// 🔎 جلب اسم ورصيد Go لصاحب حساب (لنموذج التسليم النقدي) — بتصريح الإدارة أو رمز محل شريك فعّال
+async function walletCashoutLookup(req, env, url) {
+  const f = await flags(env);
+  if (!f.userGoBal) return json({ ok: true, found: false, enabled: 0 });
+  const shopCode = String(url.searchParams.get('code') || url.searchParams.get('shop_code') || '').trim().toUpperCase();
+  let ok = false;
+  const bearer = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  try { if (bearer && env.ADMIN_PASSWORD && safeEq(bearer, await adminToken(env))) ok = true; } catch { ok = false; }
+  if (!ok) {
+    if (!shopCode) throw bad('التصريح مطلوب (توكن الإدارة أو رمز محل شريك)', 401);
+    const shop = await sellerResolve(env, shopCode);
+    if (!shop || !shop.active || shop.frozen) throw bad('المحل غير معتمد أو موقوف', 403);
+  }
+  const phone = normPhone(url.searchParams.get('phone'));
+  if (!phone) throw bad('رقم غير صالح');
+  const row = await safeFirst(env, 'SELECT display_name,go_balance FROM user_profiles WHERE phone=?', phone);
+  if (!row) return json({ ok: true, found: false });
+  return json({ ok: true, found: true, name: row.display_name || '', balance: num(row.go_balance) });
+}
+
+// =====================================================================
+//  🛍️🎁 49) هدايا المنتجات الحقيقية لصديق  +  🔑 50) التسوية المالية (matene #MTN-XXXX)
+//   المُرسِل يشتري هدية حقيقية من محلات المنصة ويُوصِلها لصديقه داخل المحادثة،
+//   مع بطاقة احتفالية + إشعار 🔔 + تتبّع مباشر حسب مرحلة الطلبية (تجهيز → سائق → تسليم).
+//   وكل بيع/توصيل يولّد كود تسوية فريد (#MTN-XXXX) لتصفية المستحقات من لوحة المدير العام.
+// =====================================================================
+const GIFT_TAG = '🎁GIFT|';
+const GF_CODE_RE = /^GF-[0-9A-F]{3,10}$/;
+const newGiftCode = () => 'GF-' + randHex(2).toUpperCase();
+const newMtnCode = () => '#MTN-' + randHex(2).toUpperCase();
+const normMtnCode = v => {
+  let c = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!c) return '';
+  if (c[0] !== '#') c = '#' + c;
+  return c;
+};
+
+// 🔑 توليد كود تسوية فريد يُسجّل مستحقّات التاجر/السائق لدى إدارة المنصة (matene)
+async function createSettlementCode(env, o) {
+  const f = await flags(env);
+  if (!f.settlementCodes) return null;
+  const amount = Math.max(0, Math.floor(num(o.amount, 0)));
+  if (amount <= 0) return null;
+  const kind = (o.kind === 'driver') ? 'driver' : 'shop';
+  let code = null;
+  for (let i = 0; i < 8; i++) {
+    const c = newMtnCode();
+    const dup = await safeFirst(env, 'SELECT 1 AS x FROM settlement_codes WHERE code=?', c);
+    if (!dup) { code = c; break; }
+  }
+  if (!code) return null;
+  try {
+    await env.DB.prepare(
+      `INSERT INTO settlement_codes(code,account_kind,account_id,account_name,account_phone,order_ref,product_name,amount_dzd,status,created_at)
+       VALUES(?,?,?,?,?,?,?,?,'unused',?)`)
+      .bind(code, kind, o.accountId != null ? String(o.accountId) : null, o.accountName || null,
+        o.accountPhone || null, o.orderRef || null, o.productName || null, amount, now()).run();
+    return { code, amount, kind };
+  } catch (e) { console.log('createSettlementCode', e.message); return null; }
+}
+
+function settlementShape(r) {
+  return {
+    id: r.id, code: r.code, account_kind: r.account_kind, account_id: r.account_id || '',
+    account_name: r.account_name || '', has_phone: !!r.account_phone,
+    order_ref: r.order_ref || '', product_name: r.product_name || '',
+    amount_dzd: num(r.amount_dzd), status: r.status, used_at: r.used_at || null, created_at: r.created_at
+  };
+}
+
+// 🎁 مزامنة حالة هدية المنتج مع الطلبية المرتبطة بها (عند انطلاق السائق/التسليم/الإلغاء)
+async function syncGiftFromOrder(env, orderId, status) {
+  const f = await flags(env);
+  if (!f.productGifts) return;
+  const g = await safeFirst(env,
+    'SELECT id,code,to_phone,from_name,product_name,status FROM product_gifts WHERE order_code=(SELECT code FROM orders WHERE id=?)', orderId);
+  if (!g) return;
+  const next = status === 'on_the_way' ? 'on_the_way' : status === 'delivered' ? 'delivered' : status === 'cancelled' ? 'cancelled' : null;
+  if (!next || g.status === next || g.status === 'delivered') return;
+  await env.DB.prepare('UPDATE product_gifts SET status=?, updated_at=? WHERE id=?').bind(next, now(), g.id).run();
+  try {
+    if (next === 'on_the_way') {
+      await pushCustomer(env, g.to_phone, 'gift_track', '🛵 هديتك في الطريق إليك!',
+        `هدية «${g.product_name}» من ${g.from_name} خرجت مع سائق التوصيل — تابع السائق مباشرة على الخريطة.`, null, g.code);
+    } else if (next === 'delivered') {
+      await pushCustomer(env, g.to_phone, 'gift_done', '🏁 وصلت هديتك!',
+        `هدية «${g.product_name}» من ${g.from_name} وصلت — استلمها عند باب المنزل 🎁`, null, g.code);
+    }
+  } catch { }
+}
+
+// 🔎 بحث ذكي في كل منتجات المحلات والرواقات (لاختيار هدية حقيقية بالصورة والسعر واسم المحل)
+async function giftProductSearch(req, env, url) {
+  if (!(await limit(env, 'gfs:' + ipOf(req), 150, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.productGifts) throw bad('منظومة هدايا المنتجات غير مفعّلة بعد — طبّق ملف الترحيل', 503);
+  const q = String(url.searchParams.get('q') || '').trim().slice(0, 60);
+  const rows = q
+    ? ((await env.DB.prepare("SELECT * FROM seller_products WHERE active=1 AND stock_qty>0 AND name LIKE ? ORDER BY id DESC LIMIT 80").bind('%' + q + '%').all()).results || [])
+    : ((await env.DB.prepare("SELECT * FROM seller_products WHERE active=1 AND stock_qty>0 ORDER BY id DESC LIMIT 80").all()).results || []);
+  const cache = new Map();
+  const items = [];
+  for (const p of rows) {
+    let s = cache.get(p.seller_code);
+    if (s === undefined) { s = await sellerResolve(env, p.seller_code); cache.set(p.seller_code, s); }
+    if (!s || !s.active || s.frozen) continue;
+    const imgs = JSON_ARR(p.images);
+    const price = Math.max(0, Math.floor(num(p.price_dzd, 0)));
+    if (price <= 0) continue;
+    items.push({
+      product_id: p.id, name: p.name, price, stock_qty: p.stock_qty,
+      image: imgs.length ? imgs[0] : null, details: String(p.details || '').slice(0, 140) || null,
+      shop_code: s.code, shop_name: s.name, shop_logo: s.logo_file_id || null,
+      shop_area: s.area || null, shop_street: s.street || null
+    });
+    if (items.length >= 40) break;
+  }
+  return json({ ok: true, q, count: items.length, items });
+}
+
+// 🛍️🎁 شراء هدية حقيقية من محلات المنصة لصديق مع خدمة التوصيل
+async function productGiftSend(req, env) {
+  if (!(await limit(env, 'pgf:' + ipOf(req), 20, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.productGifts) throw bad('منظومة هدايا المنتجات غير مفعّلة بعد — طبّق ملف الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const from = officialId(normPhone(b.from_phone));
+  const to = isOfficial(b.to_phone) ? OFFICIAL_PHONE : normPhone(b.to_phone);
+  if (!from || !to) throw bad('رقم غير صالح');
+  if (from === to) throw bad('لا يمكنك إهداء نفسك 🎁');
+  await blockGuard(env, from);
+  const rel = await friendRel(env, from, to);
+  if (rel !== 'friends') throw bad('الأصدقاء المقبولون فقط — أضِف صديقك أولاً', 403);
+  const pid = Number(b.product_id), qty = Math.max(1, Math.min(20, Math.floor(num(b.qty, 1))));
+  if (!pid) throw bad('اختر الهدية أولاً');
+  const s = await sellerResolve(env, b.shop_code);
+  if (!s || !s.active || s.frozen) throw bad('المحل غير متوفر حالياً', 404);
+  const p = await env.DB.prepare('SELECT * FROM seller_products WHERE id=? AND seller_code=? AND active=1').bind(pid, s.code).first();
+  if (!p) throw bad('المنتج غير متوفر', 404);
+  if (p.stock_qty < qty) throw bad(`⚠️ الكمية غير متوفرة — المتوفر ${p.stock_qty} فقط`, 409);
+  const price = Math.max(0, Math.floor(num(p.price_dzd, 0)));
+  if (price <= 0) throw bad('سعر هذه الهدية غير محدّد — اختر هدية أخرى', 409);
+  const S = await getSettings(env);
+  const amount = price * qty;
+  const fromName = isOfficial(from) ? OFFICIAL_NAME : (String(b.from_name || '').trim().slice(0, 60) || await userDisplayName(env, from, maskPhone(from)));
+  const toName = String(b.to_name || '').trim().slice(0, 60) || await userDisplayName(env, to, 'صديقك');
+  // 📍 عنوان/موقع المستلم: من حسابه تلقائياً أو يحدّده المُرسِل
+  let address = String(b.address || '').trim().slice(0, 200) || null;
+  let dlat = Number(b.drop_lat), dlng = Number(b.drop_lng);
+  if (!Number.isFinite(dlat) || Math.abs(dlat) > 90) dlat = null;
+  if (!Number.isFinite(dlng) || Math.abs(dlng) > 180) dlng = null;
+  if (dlat == null || dlng == null) {
+    const cust = await safeFirst(env, 'SELECT last_lat,last_lng FROM customers WHERE phone=?', to);
+    if (cust && cust.last_lat != null && cust.last_lng != null) { dlat = cust.last_lat; dlng = cust.last_lng; }
+  }
+  if (!address && dlat == null) throw bad('حدّد عنوان توصيل الهدية (أو اكتب عنوان صديقك)');
+  if (!address) address = 'موقع الصديق على الخريطة (GPS)';
+  const giftNote = String(b.note || '').trim().slice(0, 300) || null;
+  const ts = now();
+  const gcode = newGiftCode();
+  const localFee = Math.max(0, Math.floor(num(S.local_fee_dzd, 100)));
+  // 🛵 طلبية توصيل حقيقية بمنظومة السائقين (تتبّع حيّ + إسناد) موسومة 🎁 (الهدية مدفوعة مسبقاً ⇒ بلا تحصيل من المستلم)
+  const ins = await env.DB.prepare(
+    `INSERT INTO orders(code,track_token,service,customer_phone,customer_name,seats,
+       pickup_lat,pickup_lng,pickup_label,drop_lat,drop_lng,drop_label,
+       note,items_total,fee_base,free_delivery,shop_name,item_type,shop_id,routing_mode,status,created_at,updated_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .bind('TMP-' + randHex(6), randHex(12), 'delivery', to, toName, 1,
+      s.lat, s.lng, (s.name + (s.street ? ' — ' + s.street : '')), dlat, dlng, address,
+      `🎁 هدية من ${fromName} — ${p.name} × ${qty}` + (giftNote ? ' | ' + giftNote : ''),
+      amount, localFee, 1, s.name, 'gift', (s.table === 'go_partners' ? s.id : null), 'paid', 'accepted', ts, ts).run();
+  const oid = ins.meta.last_row_id;
+  const ocode = 'TH-' + (100 + oid);
+  await env.DB.prepare('UPDATE orders SET code=? WHERE id=?').bind(ocode, oid).run();
+  // 📉 خصم المخزون + تسجيل البيع في حساب المحل
+  await env.DB.prepare('UPDATE seller_products SET stock_qty=stock_qty-?, updated_at=? WHERE id=? AND stock_qty>=?').bind(qty, ts, p.id, qty).run();
+  await posRecord(env, s.code, p, qty, 'gift', '🎁 هدية لصديق ' + ocode);
+  const imgs = JSON_ARR(p.images);
+  await env.DB.prepare(
+    `INSERT INTO product_gifts(code,order_code,from_phone,from_name,from_avatar,to_phone,to_name,product_id,product_name,product_image,shop_code,shop_ref,shop_name,price_dzd,qty,delivery,address,gift_note,status,created_at,updated_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .bind(gcode, ocode, from, fromName, String(b.from_avatar || '').slice(0, 300) || null, to, toName, p.id, p.name,
+      imgs.length ? imgs[0] : null, s.code, s.code, s.name, price, qty, 1, address, giftNote, 'preparing', ts, ts).run();
+  // 💰 تسجيل مستحقّات المحل لدى matene + توليد كود التسوية #MTN-XXXX
+  const st = await createSettlementCode(env, { kind: 'shop', accountId: s.code, accountName: s.name, accountPhone: s.phone, orderRef: ocode, productName: '🎁 ' + p.name, amount });
+  const ord = await getOrder(env, ocode);
+  const trackLink = orderTrackLink(ord);
+  // 🔔 إشعار المستلم (ببطاقة احتفالية ورابط تتبع مباشر) + إشعار صاحب المحل
+  try { await pushCustomer(env, to, 'gift', '🎁 مفاجأة من ' + fromName + '!', `اشترى لك هدية حقيقية (${p.name}) من محل ${s.name} وهي الآن قيد التجهيز والتوصيل إليك!`, trackLink, gcode); } catch { }
+  try { await notifySeller(env, s.code, 'gift', '🎁 طلبية هدية لصديق', `${fromName} اشترى «${p.name} × ${qty}» هديةً لصديقه ${toName} — جهّزها وأرسلها مع سائق التوصيل (${ocode}).`, ocode); } catch { }
+  // 💬 بطاقة الهدية الاحتفالية داخل المحادثة (تظهر للطرفين)
+  try {
+    const thread = friendThread(from, to);
+    await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,is_read,created_at) VALUES(?,?,?,?,?,0,?)')
+      .bind(thread, from, fromName, to, GIFT_TAG + gcode, ts).run();
+  } catch { }
+  try { await botSend(env, 'admin', `🛍️🎁 <b>هدية منتج جديدة</b> — ${esc(ocode)}\n🎁 ${esc(p.name)} × ${qty} = ${money(amount)}\n🏪 ${esc(s.name)} (${esc(s.code)})\n🧑 من: ${esc(fromName)} → 🎯 إلى: ${esc(toName)}${st ? '\n🔑 كود التسوية: <b>' + esc(st.code) + '</b>' : ''}`); } catch { }
+  return json({ ok: true, gift_code: gcode, order_code: ocode, k: ord ? ord.track_token : null, amount_dzd: amount,
+    shop: sellerPublicView(s), product: p.name, qty, settlement_code: st ? st.code : null }, 201);
+}
+
+// 🎁 قائمة هدايا المنتجات (الواردة + المُرسَلة) لصاحب رقم معيّن
+async function productGiftsList(req, env, url) {
+  const f = await flags(env);
+  if (!f.productGifts) return json({ ok: true, incoming: [], outgoing: [] });
+  const phone = officialId(normPhone(url.searchParams.get('phone')));
+  if (!phone) throw bad('رقم غير صالح');
+  const box = url.searchParams.get('box') === 'out' ? 'out' : (url.searchParams.get('box') === 'all' ? 'all' : 'in');
+  const cols = 'id,code,order_code,from_phone,from_name,from_avatar,to_phone,to_name,product_name,product_image,shop_code,shop_name,price_dzd,qty,address,gift_note,status,created_at,updated_at';
+  const map = g => ({
+    code: g.code, order_code: g.order_code, from_name: g.from_name, from_avatar: g.from_avatar,
+    to_name: g.to_name, product_name: g.product_name, product_image: g.product_image,
+    shop_code: g.shop_code, shop_name: g.shop_name, price_dzd: g.price_dzd, qty: g.qty,
+    address: g.address, gift_note: g.gift_note, status: g.status, mine: g.from_phone === phone, created_at: g.created_at
+  });
+  const incoming = box === 'out' ? [] : ((await safeAll(env, `SELECT ${cols} FROM product_gifts WHERE to_phone=? ORDER BY id DESC LIMIT 50`, phone)) || []).map(map);
+  const outgoing = box === 'in' ? [] : ((await safeAll(env, `SELECT ${cols} FROM product_gifts WHERE from_phone=? ORDER BY id DESC LIMIT 50`, phone)) || []).map(map);
+  return json({ ok: true, incoming, outgoing });
+}
+
+// 🎁 تفاصيل هدية واحدة بكودها أو بكود طلبيتها (لبطاقة المحادثة + صفحة التتبّع)
+async function productGiftGet(req, env, url) {
+  const f = await flags(env);
+  if (!f.productGifts) throw bad('منظومة الهدايا غير مفعّلة بعد', 503);
+  const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
+  const orderParam = String(url.searchParams.get('order') || '').trim().toUpperCase();
+  let g;
+  if (orderParam) g = await safeFirst(env, 'SELECT * FROM product_gifts WHERE order_code=?', orderParam);
+  else { if (!GF_CODE_RE.test(code)) throw bad('كود الهدية غير صالح'); g = await safeFirst(env, 'SELECT * FROM product_gifts WHERE code=?', code); }
+  if (!g) throw bad('الهدية غير موجودة', 404);
+  let order = null, driver = null;
+  if (g.order_code) {
+    order = await getOrder(env, g.order_code);
+    if (order && order.assigned_driver_id) {
+      const d = await safeFirst(env, 'SELECT id,name FROM drivers WHERE id=?', order.assigned_driver_id);
+      if (d) driver = { name: d.name };
+    }
+  }
+  const shop = g.shop_code ? await sellerResolve(env, g.shop_code) : null;
+  return json({ ok: true, gift: {
+    code: g.code, order_code: g.order_code, k: order ? order.track_token : null,
+    from_name: g.from_name, from_avatar: g.from_avatar, to_name: g.to_name,
+    product_name: g.product_name, product_image: g.product_image, price_dzd: g.price_dzd, qty: g.qty,
+    shop_code: g.shop_code, shop_name: g.shop_name, shop_logo: shop ? shop.logo_file_id : null,
+    address: g.address, gift_note: g.gift_note, status: g.status,
+    order_status: order ? order.status : null, driver, created_at: g.created_at, updated_at: g.updated_at
+  } });
+}
+
+// 🎁 هدايا المنتجات الواردة لمحل (تُعرض في بوابة الشريك مع وسم 🎁)
+async function partnerGiftsRows(env, code) {
+  const f = await flags(env);
+  if (!f.productGifts) return [];
+  return (await safeAll(env,
+    `SELECT id,code,order_code,from_name,to_name,product_name,product_image,price_dzd,qty,address,gift_note,status,created_at,updated_at
+       FROM product_gifts WHERE shop_ref=? ORDER BY id DESC LIMIT 100`, code)) || [];
+}
+
+// 🚀 إجراء صاحب المحل على هدية: إرسال مع سائق التوصيل (dispatch) أو تأكيد التسليم (delivered)
+async function partnerGiftAction(req, env) {
+  if (!(await limit(env, 'pga:' + ipOf(req), 120, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.productGifts) throw bad('منظومة الهدايا غير مفعّلة بعد — طبّق ملف الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const g = await safeFirst(env, 'SELECT * FROM product_gifts WHERE code=? AND shop_ref=?', String(b.gift_code || '').trim().toUpperCase(), s.code);
+  if (!g) throw bad('الهدية غير موجودة', 404);
+  if (g.status === 'delivered') return json({ ok: true, already: 1, status: 'delivered' });
+  const act = b.action === 'delivered' ? 'delivered' : b.action === 'dispatch' ? 'dispatch' : null;
+  if (!act) throw bad('إجراء غير صالح');
+  const ts = now();
+  const S = await getSettings(env), base = siteBase(env, S, req);
+  if (act === 'dispatch') {
+    // 📢 إعلان الطلبية للسائقين (بلا تحصيل — الهدية مدفوعة مسبقاً) + تنبيه الإدارة
+    const o = g.order_code ? await getOrder(env, g.order_code) : null;
+    try {
+      await botSend(env, 'drivers', driversText(`🎁 <b>توصيل هدية محصولة ${esc(g.order_code || g.code)}</b> — 🏪 ${esc(s.name)}\n👤 المستلم: ${esc(g.to_name || '')} — ${maskDz(g.to_phone)}\n📍 ${esc(g.address || 'ثنية الحد')}\n💰 الأجرة: محسوبة على المنصة (بلا تحصيل من المستلم)\n🔗 ${o ? trackUrl(base, o) : ''}`));
+    } catch { }
+    try { await botSend(env, 'admin', `🚀 <b>صاحب المحل ${esc(s.name)} أرسل الهدية ${esc(g.code)} مع سائق التوصيل</b>\n👤 من: ${esc(g.from_name || '')} → 🎯 إلى: ${esc(g.to_name || '')}\n📍 ${esc(g.address || '')}\n⏳ بانتظار إسناد سائق من لوحة الإدارة (أو التقاطه من قناة السائقين).`); } catch { }
+    return json({ ok: true, status: g.status, dispatched: 1 });
+  }
+  // ✅ تأكيد التسليم يدوياً من المحل
+  await env.DB.prepare("UPDATE product_gifts SET status='delivered', updated_at=? WHERE id=?").bind(ts, g.id).run();
+  if (g.order_code) {
+    const o = await getOrder(env, g.order_code);
+    if (o && o.status !== 'delivered') { try { await setStatus(env, o, 'delivered', 'shop:' + s.name); } catch { } }
+  }
+  try { await pushCustomer(env, g.to_phone, 'gift_done', '🏁 وصلت هديتك!', `هدية «${g.product_name}» من ${g.from_name} وصلت — استلمها عند باب المنزل 🎁`, null, g.code); } catch { }
+  return json({ ok: true, status: 'delivered' });
+}
+
+// 💰 مستحقّات المحل لدى matene + أكواد التسوية (لعرضها في بوابة الشريك)
+async function partnerSettlements(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const s = await sellerAuth(env, b.code);
+  const f = await flags(env);
+  if (!f.settlementCodes) return json({ ok: true, enabled: 0, dues: [], total_dzd: 0, history: [] });
+  const rows = (await safeAll(env,
+    `SELECT code,order_ref,product_name,amount_dzd,status,used_at,created_at
+       FROM settlement_codes WHERE account_kind='shop' AND account_id=? ORDER BY id DESC LIMIT 300`, s.code)) || [];
+  const dues = rows.filter(r => r.status === 'unused');
+  return json({ ok: true, enabled: 1,
+    dues: dues.map(r => ({ code: r.code, order_ref: r.order_ref || '', product_name: r.product_name || '', amount_dzd: num(r.amount_dzd), created_at: r.created_at })),
+    total_dzd: dues.reduce((a, r) => a + num(r.amount_dzd), 0),
+    history: rows.filter(r => r.status === 'used').slice(0, 30).map(r => ({ code: r.code, amount_dzd: num(r.amount_dzd), used_at: r.used_at })) });
+}
+
+// 💰 مستحقّات سائق التوصيل لدى matene + أكواد التسوية
+async function driverSettlements(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const d = await driverByPin(req, env, b.pin);
+  const f = await flags(env);
+  if (!f.settlementCodes) return json({ ok: true, enabled: 0, dues: [], total_dzd: 0, history: [] });
+  const rows = (await safeAll(env,
+    `SELECT code,order_ref,product_name,amount_dzd,status,used_at,created_at
+       FROM settlement_codes WHERE account_kind='driver' AND account_id=? ORDER BY id DESC LIMIT 300`, String(d.id))) || [];
+  const dues = rows.filter(r => r.status === 'unused');
+  return json({ ok: true, enabled: 1,
+    dues: dues.map(r => ({ code: r.code, order_ref: r.order_ref || '', product_name: r.product_name || '', amount_dzd: num(r.amount_dzd), created_at: r.created_at })),
+    total_dzd: dues.reduce((a, r) => a + num(r.amount_dzd), 0),
+    history: rows.filter(r => r.status === 'used').slice(0, 30).map(r => ({ code: r.code, amount_dzd: num(r.amount_dzd), used_at: r.used_at })) });
+}
+
+// 🔑 قائمة أكواد التسوية للوحة الإدارة (مستعملة/غير مستعملة + الجرد)
+async function adminSettlementsList(env) {
+  const f = await flags(env);
+  if (!f.settlementCodes) return json({ ok: true, enabled: 0, codes: [], stats: { unused: 0, used: 0, unused_dzd: 0, used_dzd: 0 } });
+  const rows = (await env.DB.prepare('SELECT * FROM settlement_codes ORDER BY id DESC LIMIT 400').all()).results || [];
+  const stats = { unused: 0, used: 0, unused_dzd: 0, used_dzd: 0 };
+  for (const r of rows) {
+    if (r.status === 'unused') { stats.unused++; stats.unused_dzd += num(r.amount_dzd); }
+    else { stats.used++; stats.used_dzd += num(r.amount_dzd); }
+  }
+  return json({ ok: true, enabled: 1, codes: rows.map(settlementShape), stats });
+}
+
+// 🔍 تحقّق المدير العام من كود تسوية (يعرض اسم التاجر/السائق + السلعة + المبلغ)
+async function adminSettlementVerify(req, env) {
+  const f = await flags(env);
+  if (!f.settlementCodes) throw bad('منظومة التسوية غير مفعّلة بعد — طبّق ملف الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const code = normMtnCode(b.code);
+  if (!code || code.length < 5) throw bad('اكتب كود التسوية كاملاً (مثال: #MTN-1A2B)');
+  const row = await safeFirst(env, 'SELECT * FROM settlement_codes WHERE code=?', code);
+  if (!row) return json({ ok: true, found: false, valid: false, message: '❌ الكود غير صحيح — تأكّد من كتابته كاملاً.' });
+  if (row.status === 'used') {
+    return json({ ok: true, found: true, valid: false, used: true, message: '⚠️ هذا الكود مُستعمل ومُصفّى سابقاً — لا يمكن استعماله مرتين.',
+      settlement: settlementShape(row) });
+  }
+  return json({ ok: true, found: true, valid: true, message: '✅ الكود صحيح ومطابق', settlement: settlementShape(row) });
+}
+
+// ✅ تأكيد التسليم وتصفية المبلغ (يصبح الكود مُستعملاً ولا يُستعمل مرتين أبداً + إشعار التاجر/السائق)
+async function adminSettlementSettle(req, env) {
+  const f = await flags(env);
+  if (!f.settlementCodes) throw bad('منظومة التسوية غير مفعّلة بعد — طبّق ملف الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const code = normMtnCode(b.code);
+  if (!code || code.length < 5) throw bad('اكتب كود التسوية كاملاً');
+  const row = await safeFirst(env, 'SELECT * FROM settlement_codes WHERE code=?', code);
+  if (!row) throw bad('الكود غير صحيح', 404);
+  if (row.status === 'used') return json({ ok: true, already: 1, code: row.code, message: '⚠️ هذا الكود مُستعمل ومُصفّى سابقاً.', used_at: row.used_at });
+  const ts = now();
+  const upd = await env.DB.prepare("UPDATE settlement_codes SET status='used', used_at=? WHERE id=? AND status='unused'").bind(ts, row.id).run();
+  if (!upd.meta.changes) return json({ ok: true, already: 1, code: row.code, message: '⚠️ تمّت تصفية هذا الكود من طرف آخر.' });
+  // 🔔 إشعار التاجر/السائق بتأكيد استلام مستحقاته
+  const desc = `💰 ${money(row.amount_dzd)} — عن «${row.product_name || row.order_ref || 'عملية'}» (كود ${row.code}).`;
+  if (row.account_kind === 'shop') {
+    try { await notifySeller(env, row.account_id, 'settle', '✅ تمّت تصفية مستحقاتك لدى matene', `استلمت مستحقاتك: ${desc} شكراً لتعاملك مع Theniet Go.`, row.order_ref); } catch { }
+  } else if (row.account_phone) {
+    try { await pushCustomer(env, row.account_phone, 'settle', '✅ تمّت تصفية مستحقاتك لدى matene', `استلمت مستحقاتك: ${desc}`, null, row.order_ref); } catch { }
+  }
+  try { await botSend(env, 'admin', `✅ <b>تصفية مستحقات matene</b>\n🔑 ${esc(row.code)}\n👤 ${esc(row.account_name || '')} (${row.account_kind === 'driver' ? '🛵 سائق توصيل' : '🏪 تاجر'})\n💵 ${money(row.amount_dzd)}\n📦 ${esc(row.product_name || row.order_ref || '')}`); } catch { }
+  return json({ ok: true, code: row.code, amount_dzd: num(row.amount_dzd), settled_at: ts, account_kind: row.account_kind, account_name: row.account_name || '' });
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), path = url.pathname.replace(/(.)\/+$/, '$1');
@@ -12210,6 +14322,23 @@ export default {
     try {
       if (path === '/telegram/webhook' && req.method === 'POST') return await webhook(req, env, ctx);
       if (path.startsWith('/api/')) {
+        // 🛡️ تصريح «موظف»: المدير العام (توكن الإدارة) أو نائب مراقب نشط (توكن النيابة) — رقابة المبادرات والبلاغات
+        if (path === '/api/staff/login' && req.method === 'POST') return await staffLogin(req, env);
+        if (path === '/api/admin/charity/queue' && req.method === 'GET') { await requireStaff(req, env); return await adminCharityQueue(env); }
+        if (path === '/api/admin/charity/review' && req.method === 'POST') { const s = await requireStaff(req, env); return await adminCharityReview(req, env, s); }
+        if (path === '/api/admin/post-reports' && req.method === 'GET') { await requireStaff(req, env); return await adminPostReports(env); }
+        if (path === '/api/admin/post-reports' && req.method === 'POST') { const s = await requireStaff(req, env); return await adminPostReportHandle(req, env, s); }
+        // 🎙️ إدارة الغرف الصوتية (المراقبون/الإدارة)
+        if (path === '/api/admin/voice/rooms' && req.method === 'GET') { await requireStaff(req, env); return await adminVoiceRooms(env); }
+        if (path === '/api/admin/voice/reports' && req.method === 'GET') { await requireStaff(req, env); return await adminVoiceReports(env); }
+        if (path === '/api/admin/voice/report' && req.method === 'POST') { const s = await requireStaff(req, env); return await adminVoiceReportHandle(req, env, s); }
+        if (path === '/api/admin/voice/action' && req.method === 'POST') { const s = await requireStaff(req, env); return await adminVoiceRoomAction(req, env, s); }
+        // 💳🛡️ رواق الشحن والرصيد: المدير العام + النائب + وكيل الشحن (وضع الشحن فقط) — العدّاد والطلبات
+        if (path === '/api/admin/staff/me' && req.method === 'GET') return await staffMe(req, env);
+        if (path === '/api/admin/topup/requests' && req.method === 'GET') { await requireAgent(req, env); return await adminTopupList(req, env, url); }
+        if (path === '/api/admin/topup/location' && req.method === 'POST') { const s = await requireAgent(req, env); return await adminTopupLocation(req, env, s); }
+        if (path === '/api/admin/topup/activate' && req.method === 'POST') { const s = await requireAgent(req, env); return await adminTopupActivate(req, env, s); }
+        if (path === '/api/admin/agent-stats' && req.method === 'GET') { const s = await requireAgent(req, env); return await agentStats(req, env, s); }
               if (path.startsWith('/api/admin/') && !['/api/admin/login','/api/admin/go-rasidi','/api/admin/vip/resolve','/api/admin/vip-data','/api/admin/partner','/api/admin/vip-catalog'].includes(path)) return await adminRoutes(req, env, url, path);
                 
         if (path === '/api/admin/login' && req.method === 'POST') {
@@ -12247,6 +14376,7 @@ export default {
         if (path === '/api/driver/shift' && req.method === 'POST') return await driverShift(req, env);
         if (path === '/api/driver/bermanos' && req.method === 'POST') return await driverJoinBermanos(req, env);
         if (path === '/api/driver/dashboard' && req.method === 'POST') return await driverDashboard(req, env);
+        if (path === '/api/driver/notifications/read' && req.method === 'POST') return await driverNotificationsRead(req, env);
         if (path === '/api/driver/locate' && req.method === 'POST') return await driverLocate(req, env);
         if (path === '/api/driver/deliver' && req.method === 'POST') return await driverDeliver(req, env);
         // 📡 الرادار الذكي (البحث عن الأقرب) + 🤝 سلفلي (سائق التوصيل/الطاكسي المحلي)
@@ -12308,6 +14438,8 @@ export default {
         if (path === '/api/market/order' && req.method === 'POST') return await marketOrder(req, env);
         if (path === '/api/market/mark-sold' && req.method === 'POST') return await marketMarkSold(req, env);
         if (path === '/api/photo-market' && req.method === 'GET') return await marketPhoto(req, env, url);
+        // 📱 التوثيق الذكي للهواتف المستعملة بدون باطة (PDF للفاتورة / بطاقة التعريف / السيلفي)
+        if (path === '/api/market/proof' && req.method === 'GET') return await marketProof(req, env, url);
         // 🔍 محرك البحث الذكي الشامل عبر جميع الرواقات والأقسام
         if (path === '/api/search' && req.method === 'GET') return await globalSearch(req, env, url);
         if (path === '/api/promos' && req.method === 'GET') return await promosPublic(req, env, url);
@@ -12384,6 +14516,17 @@ export default {
         if (path === '/api/games/result' && req.method === 'POST') return await gameResultPost(req, env);
         if (path === '/api/games/privacy' && req.method === 'POST') return await gamePrivacySet(req, env);
         if (path === '/api/games/spectate' && req.method === 'POST') return await gameSpectate(req, env);
+        // 🎙️ الغرف الصوتية المباشرة: مقاعد 8 + مايك WebRTC + يوتيوب + ألعاب تحدّي + هدايا + تبليغ
+        if (path === '/api/voice/rooms' && req.method === 'GET') return await voiceRoomsList(req, env, url);
+        if (path === '/api/voice/create' && req.method === 'POST') return await voiceRoomCreate(req, env);
+        if (path === '/api/voice/join' && req.method === 'POST') return await voiceRoomJoin(req, env);
+        if (path === '/api/voice/leave' && req.method === 'POST') return await voiceRoomLeave(req, env);
+        if (path === '/api/voice/state' && req.method === 'GET') return await voiceRoomState(req, env, url);
+        if (path === '/api/voice/seat' && req.method === 'POST') return await voiceSeatSet(req, env);
+        if (path === '/api/voice/stage' && req.method === 'POST') return await voiceStageSet(req, env);
+        if (path === '/api/voice/msg' && req.method === 'POST') return await voiceMsgPost(req, env);
+        if (path === '/api/voice/msgs' && req.method === 'GET') return await voiceMsgGet(req, env, url);
+        if (path === '/api/voice/report' && req.method === 'POST') return await voiceRoomReport(req, env);
         if (path === '/api/users/report' && req.method === 'POST') return await userReportCreate(req, env);
         if (path === '/api/user-avatar' && req.method === 'GET') return await userAvatar(req, env, url);
         if (path === '/api/messages/threads' && req.method === 'GET') return await messagesThreads(req, env, url);   // 💬 سجل المحادثات
@@ -12401,6 +14544,9 @@ export default {
         if (path === '/api/jewels/ledger' && req.method === 'GET') return await jewelsLedgerGet(req, env, url);
         if (path === '/api/gifts/send' && req.method === 'POST') return await giftSend(req, env);
         if (path === '/api/gifts/top' && req.method === 'GET') return await giftsTop(req, env, url);
+        // 💳🛡️ رواق الشحن والرصيد: باقات الشحن العامة + إرسال طلب شحن تلقائي للإدارة والمناوب
+        if (path === '/api/topup/packages' && req.method === 'GET') return await topupPackagesGet(req, env);
+        if (path === '/api/topup/request' && req.method === 'POST') return await topupRequestCreate(req, env);
         // 🧱 جدار المنشورات الشخصية + ❤️👍😂😢 التفاعلات + 💬 التعليقات + 🔁 المشاركة
         if (path === '/api/posts' && req.method === 'GET') return await postsFeed(req, env, url);
         if (path === '/api/posts/create' && req.method === 'POST') return await postCreate(req, env);
@@ -12408,11 +14554,33 @@ export default {
         if (path === '/api/posts/comment' && req.method === 'POST') return await postCommentCreate(req, env);
         if (path === '/api/posts/comments' && req.method === 'GET') return await postCommentsList(req, env, url);
         if (path === '/api/posts/delete' && req.method === 'POST') return await postDelete(req, env);
+        // 🎁 هدايا المنشورات والفيديوهات + 💝 التبرع برصيد Go للمبادرة الخيرية
+        if (path === '/api/posts/gift' && req.method === 'POST') return await postGiftSend(req, env);
+        if (path === '/api/posts/gifts' && req.method === 'GET') return await postGiftsList(req, env, url);
+        if (path === '/api/posts/donate' && req.method === 'POST') return await postDonate(req, env);
+        // 🛡️ تبليغ عن منشور مخالف (يُرسل فوراً للمدير العام ومراقبي Theniet Go)
+        if (path === '/api/posts/report' && req.method === 'POST') return await postReport(req, env);
+        // 💵 تسليم نقدي / سحب رصيد Go بتصوير بطاقة التعريف (المدير العام أو محل شريك)
+        if (path === '/api/wallet/cashout' && req.method === 'POST') return await walletCashout(req, env);
+        if (path === '/api/wallet/cashout/lookup' && req.method === 'GET') return await walletCashoutLookup(req, env, url);
         // 💬 محادثة الزبون مع البائع/صاحب الإعلان (بلا كشف الأرقام) + 📥 صندوق وارد التجّار
         if (path === '/api/contact/send' && req.method === 'POST') return await contactSend(req, env);
         if (path === '/api/contact/thread' && req.method === 'GET') return await contactThread(req, env, url);
         if (path === '/api/contact/inbox' && req.method === 'GET') return await contactInbox(req, env, url);
         if (path === '/api/contact/media' && req.method === 'GET') return await contactMedia(req, env, url);
+        // ⭐ المفضّلون (Favorites) — قائمة متبادلة زبون↔سائق/تاجر مع مؤشر 🟢 أونلاين
+        if (path === '/api/favorites/add' && req.method === 'POST') return await favoritesAdd(req, env);
+        if (path === '/api/favorites/list' && req.method === 'POST') return await favoritesList(req, env);
+        if (path === '/api/favorites/remove' && req.method === 'POST') return await favoritesRemove(req, env);
+        if (path === '/api/driver/message' && req.method === 'POST') return await customerToDriverMessage(req, env);
+        // 🛍️🎁 هدايا المنتجات الحقيقية لصديق (بحث عن المنتجات + الشراء + القائمة + التفاصيل)
+        if (path === '/api/gifts/products/search' && req.method === 'GET') return await giftProductSearch(req, env, url);
+        if (path === '/api/gifts/product/send' && req.method === 'POST') return await productGiftSend(req, env);
+        if (path === '/api/gifts/product/list' && req.method === 'GET') return await productGiftsList(req, env, url);
+        if (path === '/api/gifts/product' && req.method === 'GET') return await productGiftGet(req, env, url);
+        // 🔑 مستحقات matene + أكواد التسوية (للتاجر والسائق)
+        if (path === '/api/partner/settlements' && req.method === 'POST') return await partnerSettlements(req, env);
+        if (path === '/api/driver/settlements' && req.method === 'POST') return await driverSettlements(req, env);
       if (path === '/api/partner/topup' && req.method === 'POST') return await partnerGoRasidiTopup(req, env);
       if (path === '/api/partner/car' && req.method === 'POST') return await carPartner(req, env);
       if (path === '/api/partner/car/toggle' && req.method === 'POST') return await carPartnerToggle(req, env);
@@ -12462,6 +14630,7 @@ export default {
       if (path === '/api/partner/store/product/delete' && req.method === 'POST') return await partnerStoreProductDelete(req, env);
       if (path === '/api/partner/pos/sale' && req.method === 'POST') return await partnerPosSale(req, env);
       if (path === '/api/partner/store/order' && req.method === 'POST') return await partnerStoreOrder(req, env);
+      if (path === '/api/partner/gift/action' && req.method === 'POST') return await partnerGiftAction(req, env);   // 🎁 إرسال مع سائق التوصيل / تأكيد التسليم
       // 🎨 الشعار الشخصي + 🔑 تغيير كود الدخول + 📍 إلزامية الموقع (GPS)
       if (path === '/api/partner/logo' && req.method === 'POST') return await partnerLogoUpload(req, env);
       if (path === '/api/partner/change-code' && req.method === 'POST') return await partnerChangeCode(req, env);

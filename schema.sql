@@ -370,12 +370,21 @@ CREATE TABLE IF NOT EXISTS vtc_bookings (
 CREATE TABLE IF NOT EXISTS market_posts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ref TEXT NOT NULL UNIQUE,
-  category TEXT NOT NULL CHECK (category IN ('phones','furniture','vehicles','clothing','misc')),
+  category TEXT NOT NULL CHECK (category IN ('phones','furniture','vehicles','clothing','misc','animals')),
   title TEXT NOT NULL,
   details TEXT,
   item_condition TEXT NOT NULL DEFAULT 'used' CHECK (item_condition IN ('new','used')),
   price INTEGER NOT NULL DEFAULT 0,             -- السعر بالدج (0 = عند التحدث)
   price_on_talk INTEGER NOT NULL DEFAULT 0,     -- 1 = 💬 السعر عند التحدث
+  -- 🐾 قسم بيع الحيوانات: نوع الحيوان + العمر + السلالة
+  animal_type TEXT,                             -- نوع الحيوان (قطط/كلاب/أحصنة/طيور/مواشي...)
+  animal_age TEXT,                              -- العمر (Age)
+  animal_breed TEXT,                            -- السلالة (Breed)
+  -- 📱 التوثيق الذكي للهواتف النقالة المستعملة (قسم الهواتف فقط)
+  has_box INTEGER,                              -- 1 = تتوفّر علبة الهاتف الأصلية (الباطة) · 0 = بدون باطة
+  proof_type TEXT,                              -- invoice = فاتورة شراء (الحالة أ) · idcard = بطاقة تعريف + سيلفي (الحالة ب)
+  id_proof_image TEXT,                          -- صورة الوثيقة (file_id): فاتورة الشراء في الحالة (أ) أو بطاقة التعريف في الحالة (ب)
+  seller_selfie_image TEXT,                     -- 🤳 صورة شخصية لوجه البائع (Selfie) — الحالة (ب) فقط
   -- 🚗 بيع سيارات ودراجات (قسم المركبات): النوع الفرعي + حقول خاصة
   sub_kind TEXT,                                -- car | moto | bike (فقط لقسم المركبات)
   car_year INTEGER,                             -- السنة (سيارة/دراجة نارية)
@@ -485,6 +494,7 @@ CREATE TABLE IF NOT EXISTS partner_signups (
   frozen INTEGER NOT NULL DEFAULT 0,            -- ❄️ 1 = حساب مجمّد
   frozen_reason TEXT,
   active INTEGER NOT NULL DEFAULT 1,
+  sub_expires_at INTEGER,                       -- 💼 تاريخ انتهاء اشتراك الشريك (epoch) — يُستعمل في القفل الذكي
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_partner_signups ON partner_signups(kind, frozen, created_at);
@@ -629,6 +639,7 @@ CREATE TABLE IF NOT EXISTS drivers (
   last_loc_at    INTEGER,
   gps_frozen     INTEGER NOT NULL DEFAULT 0,    -- ❄️ إجبارية GPS: تجميد تلقائي عند إغلاق/رفض الموقع أثناء الأونلاين
   gps_frozen_at  INTEGER,                       -- وقت التجميد التلقائي (لعرضه في لوحة الإدارة)
+  sub_expires_at INTEGER,                       -- 💳 تاريخ انتهاء اشتراك السائق (نظام الاشتراك المدفوع)
   created_at     INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_drivers_pin ON drivers(pin_hash);
@@ -1268,9 +1279,14 @@ CREATE TABLE IF NOT EXISTS cgo_ledger (
   kind       TEXT    NOT NULL DEFAULT 'topup',   -- topup/sub/bonus/vip/promo/fee/adjust
   reason     TEXT,
   actor      TEXT,                               -- admin / agent / system
+  payment_status TEXT NOT NULL DEFAULT 'paid',   -- 💵 paid = مدفوع نقداً (دراهم جايين) · ⏳ debt = دين كريدي (دراهم غايبين)
+  settled_at INTEGER,                            -- تاريخ تسديد الدين (epoch) عند القبض
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_cgo_ledger ON cgo_ledger(code, created_at);
+-- لترقية قاعدة قائمة (D1 لا يدعم ADD COLUMN IF NOT EXISTS) — نفّذ السطرين يدوياً مرّة واحدة:
+-- ALTER TABLE cgo_ledger ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'paid';
+-- ALTER TABLE cgo_ledger ADD COLUMN settled_at INTEGER;
 
 -- =====================================================================
 --  📰 18) أخبار ثنية الحد وإعلانات الوفيات والدفن (النشر بالكود الخاص)
@@ -1896,9 +1912,16 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   show_phone   INTEGER NOT NULL DEFAULT 0,         -- 🔒 0 = إخفاء رقم الهاتف عن الناس (افتراضي) · 1 = إظهاره في حسابي
   show_birthdate INTEGER NOT NULL DEFAULT 0,       -- 🔒 0 = إخفاء تاريخ الميلاد عن الزوار · 1 = إظهاره في حسابي
   go_balance   INTEGER NOT NULL DEFAULT 0,         -- 💰 رصيد Go بالدج (محفظة الحساب الاجتماعي + التحويل للأصدقاء)
+  partner_balance INTEGER NOT NULL DEFAULT 0,      -- 🏪 رصيد المحل الشريك (يُعوَّض تلقائياً عند تسليم نقدي لزبون من المحل)
   last_seen    INTEGER NOT NULL DEFAULT 0,         -- 🟢 نبضة الحضور (يُحدّثها POST /api/users/ping كل 30 ثانية)
   is_blocked   INTEGER NOT NULL DEFAULT 0,         -- ⛔ حظر نهائي من المنصة بقرار المدير العام
   blocked_reason TEXT,
+  is_moderator INTEGER NOT NULL DEFAULT 0,         -- 🛡️ 1 = مراقب Theniet Go (مشرف مُعيَّن من المدير العام)
+  moderated_by TEXT,                               -- 🛡️ مَن عيّن هذا المراقب (رقم المدير العام)
+  moderated_at INTEGER,                            -- 🛡️ وقت التعيين
+  is_recharge_agent INTEGER NOT NULL DEFAULT 0,    -- 🛡️💳 1 = مسؤول الشحن والرصيد (Recharge Agent)
+  recharge_by  TEXT,                               -- 🛡️💳 مَن عيّنه وكيل شحن (رقم المدير العام)
+  recharge_at  INTEGER,                            -- 🛡️💳 وقت التعيين وكيل شحن
   created_at   INTEGER NOT NULL,
   updated_at   INTEGER NOT NULL
 );
@@ -1910,6 +1933,65 @@ CREATE INDEX IF NOT EXISTS idx_user_profiles_seen ON user_profiles(last_seen DES
 INSERT OR IGNORE INTO user_profiles(phone,display_name,avatar_fid,bio,password_hash,is_official,last_seen,created_at,updated_at)
 VALUES('0774748484','Theniet Go 👑',NULL,'الحساب الرسمي الموثّق لمنصة Theniet Go — ثنية الحد · خدمة 24/24',NULL,1,0,
        CAST(strftime('%s','now') AS INTEGER),CAST(strftime('%s','now') AS INTEGER));
+
+-- 👑🖋️ الحساب الشخصي الفخم للمدير العام (hamza matene) — بإطار ذهبي وشارة توثيق رسمية.
+--   رقم الدخول: 0771727334 · كلمة السر: hamzahamza123 (تُخزَّن مُجزَّأة SHA-256 من الخادم عند أول دخول).
+--   له كل صلاحيات المنصة: النشر العام (Global Broadcast) · صداقة محميّة من الحظر · الحظر الشامل برقم الهاتف · مجوهرات غير محدودة ♾️💎.
+INSERT OR IGNORE INTO user_profiles(phone,display_name,avatar_fid,bio,password_hash,is_official,last_seen,created_at,updated_at)
+VALUES('0771727334','hamza matene',NULL,'🖋️ matene hamza — المدير العام لمنصة Theniet Go · ثنية الحد',NULL,1,0,
+       CAST(strftime('%s','now') AS INTEGER),CAST(strftime('%s','now') AS INTEGER));
+
+-- 🛡️🕐 النيابة المؤقتة (Temporary Acting Manager) — يمنحها المدير العام لأحد مراقبي Theniet Go في غيابه.
+--   الاسترجاع التلقائي: بمجرد دخول المدير العام (0771727334 / 0774748484) يُنهى كل سجلّ نشط فوراً ويُعاد كامل التحكّم.
+CREATE TABLE IF NOT EXISTS admin_delegates (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  moderator_phone TEXT    NOT NULL,                 -- 🛡️ رقم المراقب النائب
+  moderator_name  TEXT,                             -- اسم المراقب الظاهر
+  granted_by      TEXT,                             -- مَن فوّضه (رقم المدير العام)
+  granted_at      INTEGER NOT NULL,                 -- وقت التفويض
+  expires_at      INTEGER,                          -- 🕐 وقت انتهاء النيابة (NULL = مفتوحة حتى استرجاع المدير)
+  active          INTEGER NOT NULL DEFAULT 1,       -- 1 = نيابة جارية · 0 = مُنهَاة
+  ended_at        INTEGER,                          -- وقت إنهاء النيابة
+  ended_reason    TEXT,                             -- سبب الإنهاء (auto_login_revert | manual | expired)
+  note            TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_admin_delegates_active ON admin_delegates(active, id DESC);
+
+-- 🛡️ حسابات مراقبي Theniet Go (نظام النيابة المؤقتة + الرقابة)
+--   is_moderator=1 في user_profiles يمنح الشارة الرسمية 🛡️ مراقبو Theniet Go وصلاحيات المراجعة.
+CREATE TABLE IF NOT EXISTS moderator_logs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_phone TEXT    NOT NULL,                     -- 🛡️ رقم المراقب/النائب
+  actor_name  TEXT,                                 -- اسم الفاعل الظاهر
+  action      TEXT    NOT NULL,                     -- approve_charity | reject_charity | resolve_report | dismiss_report | block_user | grant_delegate | revert_delegate
+  target      TEXT,                                 -- هدف الإجراء (معرّف منشور/رقم/سجلّ)
+  detail      TEXT,                                 -- تفاصيل الإجراء
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_moderator_logs_actor ON moderator_logs(actor_phone, id DESC);
+
+-- 💳🛡️ طلبات الشحن والرصيد (Top-Up Requests) — من رواق الشحن الموحّد للزبون.
+--   kind: 'gems' مجوهرات 💎 | 'go' رصيد Go 💵 · status: pending | located | done | cancelled
+--   يُرسل الطلب تلقائياً للمدير العام الرسمي + مسؤول الشحن المناوب + لوحة الإدارة.
+CREATE TABLE IF NOT EXISTS topup_requests (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone        TEXT    NOT NULL,                      -- 👤 رقم الزبون صاحب الطلب
+  name         TEXT,                                  -- اسم الزبون الظاهر
+  kind         TEXT    NOT NULL,                      -- gems 💎 | go 💵
+  pkg_no       INTEGER,                               -- رقم الباقة المختارة (1..4) لباقات المجوهرات
+  amount_dzd   INTEGER NOT NULL DEFAULT 0,            -- 💵 المبلغ المطلوب شحنه بالدج
+  gems         INTEGER NOT NULL DEFAULT 0,            -- 💎 عدد المجوهرات المطلوب
+  status       TEXT    NOT NULL DEFAULT 'pending',    -- pending | located | done | cancelled
+  note         TEXT,                                  -- ملاحظات إضافية من الزبون
+  agent_phone  TEXT,                                  -- 🛡️💳 وكيل الشحن الذي عالج الطلب
+  agent_name   TEXT,                                  -- اسم وكيل الشحن
+  location_text TEXT,                                 -- 📍 نص مكان التوجّه للدفع أُرسل للزبون
+  paid_kind    TEXT,                                  -- cash 🟢 دراهم جايين | credit 🔴 دين (دراهم غايبين)
+  done_at      INTEGER,                               -- وقت التفعيل/الشحن الفعلي
+  created_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_topup_requests_status ON topup_requests(status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_topup_requests_phone  ON topup_requests(phone, id DESC);
 
 -- ➕👥 طلبات الإضافة والحظر (status: pending | accepted | rejected | blocked)
 --   يُسجَّل الحظر كصفّ status='blocked' بحيث يكون from_phone = الحاظر و to_phone = المحظور.
@@ -1993,6 +2075,14 @@ CREATE TABLE IF NOT EXISTS user_posts (
   comment_policy TEXT    NOT NULL DEFAULT 'all', -- all مفتوح للجميع | friends للأصدقاء فقط | none ممنوع
   audience       TEXT    NOT NULL DEFAULT 'public',-- 🌍 public عام للجميع | 👥 friends للأصدقاء المقبولين فقط
   video_url      TEXT,                           -- 🎬 رابط فيديو (فيسبوك/ريلز · يوتيوب · MP4) يُعرض بمشغّل نظيف داخل التطبيق
+  is_charity     INTEGER NOT NULL DEFAULT 0,     -- 🤝 1 = منشور مبادرة خيرية/حالة تبرع (يتيح التبرع برصيد Go)
+  charity_show_total INTEGER NOT NULL DEFAULT 1, -- 👁️ 1 = إظهار مجموع التبرعات للجميع · 0 = إخفاؤه عن الزوار (يبقى لصاحبه والإدارة)
+  charity_total_dzd INTEGER NOT NULL DEFAULT 0,  -- 💰 المبلغ الإجمالي المطلوب للمبادرة الخيرية بالدج
+  charity_docs   TEXT,                           -- 📄 صور الوثائق والأدلة الرسمية (JSON array من Telegram file_ids)
+  charity_status TEXT    NOT NULL DEFAULT 'approved', -- ⏳ حالة المبادرة: pending قيد المراجعة (بلا وثائق) | approved منشورة | rejected مرفوضة
+  charity_reject_reason TEXT,                    -- 🚫 سبب الرفض (إن رُفضت المبادرة من الإدارة/المراقبين)
+  charity_reviewed_by TEXT,                       -- 🛡️ مَن راجعها (المدير العام أو أحد مراقبي Theniet Go)
+  charity_reviewed_at INTEGER,                    -- وقت المراجعة
   shared_from_id INTEGER,                        -- 🔁 إن كان مشاركة: معرّف المنشور الأصلي
   shared_from_name TEXT,                         -- 🔁 اسم صاحب المنشور الأصلي
   is_deleted     INTEGER NOT NULL DEFAULT 0,     -- 🗑️ حذف ناعم
@@ -2003,7 +2093,40 @@ CREATE INDEX IF NOT EXISTS idx_user_posts_feed  ON user_posts(is_deleted, id DES
 -- 🔼 ترقية قاعدة قائمة (نفّذها مرة واحدة يدوياً إن كان user_posts موجوداً مسبقاً — D1 لا يدعم ADD COLUMN IF NOT EXISTS):
 -- ALTER TABLE user_posts ADD COLUMN audience TEXT NOT NULL DEFAULT 'public';   -- 🌍 عام | 👥 للأصدقاء فقط
 -- ALTER TABLE user_posts ADD COLUMN video_url TEXT;                              -- 🎬 رابط فيديو المنشور
+-- ALTER TABLE user_posts ADD COLUMN is_charity INTEGER NOT NULL DEFAULT 0;       -- 🤝 نشر كمبادرة خيرية / حالة تبرع
+-- ALTER TABLE user_posts ADD COLUMN charity_show_total INTEGER NOT NULL DEFAULT 1; -- 👁️ 1 إظهار مجموع التبرعات للجميع · 0 إخفاؤه عن الزوار
+-- ALTER TABLE user_posts ADD COLUMN charity_total_dzd INTEGER NOT NULL DEFAULT 0;  -- 💰 المبلغ الإجمالي المطلوب للمبادرة
+-- ALTER TABLE user_posts ADD COLUMN charity_docs TEXT;                          -- 📄 صور الوثائق والأدلة الرسمية (JSON)
+-- ALTER TABLE user_posts ADD COLUMN charity_status TEXT NOT NULL DEFAULT 'approved'; -- ⏳ pending/approved/rejected
+-- ALTER TABLE user_posts ADD COLUMN charity_reject_reason TEXT;                 -- 🚫 سبب الرفض
+-- ALTER TABLE user_posts ADD COLUMN charity_reviewed_by TEXT;                   -- 🛡️ مَن راجعها
+-- ALTER TABLE user_posts ADD COLUMN charity_reviewed_at INTEGER;                -- وقت المراجعة
+-- ALTER TABLE user_profiles ADD COLUMN partner_balance INTEGER NOT NULL DEFAULT 0; -- 🏪 رصيد المحل الشريك (تعويض السحب النقدي)
+-- ALTER TABLE user_profiles ADD COLUMN is_moderator INTEGER NOT NULL DEFAULT 0;  -- 🛡️ مراقب Theniet Go
+-- ALTER TABLE user_profiles ADD COLUMN moderated_by TEXT;                        -- 🛡️ مَن عيّنه
+-- ALTER TABLE user_profiles ADD COLUMN moderated_at INTEGER;                     -- 🛡️ وقت التعيين
+-- ALTER TABLE user_profiles ADD COLUMN is_recharge_agent INTEGER NOT NULL DEFAULT 0;  -- 🛡️💳 مسؤول الشحن والرصيد
+-- ALTER TABLE user_profiles ADD COLUMN recharge_by TEXT;                         -- 🛡️💳 مَن عيّنه وكيل شحن
+-- ALTER TABLE user_profiles ADD COLUMN recharge_at INTEGER;                      -- 🛡️💳 وقت تعيينه وكيل شحن
 -- ALTER TABLE group_messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0;     -- 💬 حالة قراءة رسائل المجموعات
+
+-- 🛡️ بلاغات المنشورات (خاصّة بمنشورات التبرع — سبب التبليغ يصل فوراً للمدير العام ومراقبي Theniet Go)
+CREATE TABLE IF NOT EXISTS post_reports (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_id        INTEGER NOT NULL,               -- 🧱 معرّف المنشور المُبلَّغ عنه
+  post_phone     TEXT,                           -- 👤 صاحب المنشور (لتسهيل المتابعة)
+  reporter_phone TEXT,                           -- 🛡️ رقم المُبلِّغ
+  reporter_name  TEXT,                           -- اسم المُبلِّغ
+  reason         TEXT    NOT NULL,               -- 📝 سبب التبليغ (وثائق غير صحيحة · احتيال · انتحال …)
+  details        TEXT,                           -- تفاصيل إضافية
+  status         TEXT    NOT NULL DEFAULT 'pending', -- pending | handled | dismissed
+  handled_by     TEXT,                           -- 🛡️ مَن عالج البلاغ
+  handled_at     INTEGER,                        -- وقت المعالجة
+  created_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_post_reports_status ON post_reports(status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_post_reports_post   ON post_reports(post_id, id DESC);
+
 
 CREATE TABLE IF NOT EXISTS post_reactions (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2164,6 +2287,64 @@ CREATE INDEX IF NOT EXISTS idx_gifts_to   ON gifts(to_phone, id DESC);
 CREATE INDEX IF NOT EXISTS idx_gifts_from ON gifts(from_phone, id DESC);
 
 -- =====================================================================
+--  🎁 44.1) هدايا المنشورات والفيديوهات — تُضاف قيمة الهدية 💎 لمحفظة صاحب المنشور
+--   وتُعرض أيقونات الهدايا أسفل المنشور مع اسم وصورة المُرسِل (تكبير/إعادة عند الضغط)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS post_gifts (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_id     INTEGER NOT NULL,                 -- المنشور/الفيديو المستهدف
+  from_phone  TEXT    NOT NULL,                 -- المُهدي (محميّ)
+  from_name   TEXT,                             -- اسم المُهدي الظاهر
+  from_avatar TEXT,                             -- 🖼️ صورة المُهدي (Telegram file_id)
+  to_phone    TEXT,                             -- صاحب المنشور (مستلم المجوهرات)
+  gift_key    TEXT    NOT NULL,                 -- rose | heart | cedar | coffee | car | lion | crown
+  icon        TEXT,                             -- رمز الهدية
+  price       INTEGER NOT NULL DEFAULT 0,       -- 💎 القيمة المضافة لمحفظة صاحب المنشور
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_post_gifts_post ON post_gifts(post_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_post_gifts_to   ON post_gifts(to_phone, id DESC);
+
+-- =====================================================================
+--  💝 44.2) تبرعات رصيد Go للمبادرات الخيرية — منشور خيري يستقبل تبرعات برصيد Go
+--   يُخصم المبلغ من رصيد المتبرّع ويُضاف فوراً لرصيد صاحب المبادرة (مع التحقّق قبل الإرسال)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS post_donations (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_id     INTEGER NOT NULL,                 -- منشور المبادرة الخيرية (أو أي منشور مفعّل فيه التبرع)
+  from_phone  TEXT    NOT NULL,                 -- المتبرّع (محميّ)
+  from_name   TEXT,                             -- اسم المتبرّع الظاهر (أو «متبرّع» مجهول)
+  to_phone    TEXT    NOT NULL,                 -- صاحب المبادرة (مستلم التبرّع)
+  amount_dzd  INTEGER NOT NULL,                 -- 💰 المبلغ بالدج من رصيد Go
+  note        TEXT,                             -- رسالة تشجيعية (اختياري)
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_post_donations_post ON post_donations(post_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_post_donations_to   ON post_donations(to_phone, id DESC);
+
+-- =====================================================================
+--  💵 44.3) سجل السحب النقدي الموثّق — تسليم أموال نقدية لصاحب الحساب بتصوير بطاقة التعريف
+--   يُخصم المبلغ فوراً من رصيد Go للزبون · وإذا كان التسليم من محل يُضاف لرصيد المحل (تعويض)
+--   وثيقة إثبات دائمة (صورة البطاقة + المبلغ + الهاتف + التاريخ والساعة + اسم المُسلِّم)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS cashout_proofs (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  target_phone  TEXT    NOT NULL,               -- صاحب الحساب (المستلم نقداً) — محميّ
+  target_name   TEXT,                           -- اسم صاحب الحساب وقت التسليم
+  amount_dzd    INTEGER NOT NULL,               -- 💵 المبلغ المُسلَّم نقداً بالدج
+  id_photo_fid  TEXT,                           -- 📸 صورة بطاقة التعريف الوطنية (Telegram file_id)
+  operator_kind TEXT    NOT NULL DEFAULT 'admin',-- admin (المدير العام) | partner (محل شريك)
+  operator_name TEXT,                           -- اسم المُسلِّم (من سلّم المبلغ نقداً)
+  shop_code     TEXT,                           -- كود المحل الشريك (إن كان التسليم من محل)
+  shop_phone    TEXT,                           -- رقم/معرّف حساب المحل (لتعويض رصيده — partner_balance)
+  balance_after INTEGER,                        -- رصيد Go المتبقي للزبون بعد الخصم (لقطة)
+  note          TEXT,                           -- ملاحظة (اختياري)
+  created_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cashout_proofs_target ON cashout_proofs(target_phone, id DESC);
+CREATE INDEX IF NOT EXISTS idx_cashout_proofs_shop   ON cashout_proofs(shop_code, id DESC);
+
+-- =====================================================================
 --  💬 45) محادثة غرفة اللعب + التفاعلات السريعة + المايك + إشارات الصوت WebRTC
 --   كل حدث موجّه لغرفة معيّنة ويُقرأ بالاقتراع حسب «منذ آخر معرّف»
 -- =====================================================================
@@ -2217,3 +2398,168 @@ CREATE TABLE IF NOT EXISTS game_spectators (
   PRIMARY KEY (room_id, phone)
 );
 CREATE INDEX IF NOT EXISTS idx_game_spectators_room ON game_spectators(room_id, last_seen DESC);
+
+-- =====================================================================
+--  🛍️🎁 49) هدايا المنتجات الحقيقية — إرسال هدية حقيقية من محلات المنصة لصديق
+--   المُرسِل يشتري منتجاً فعلياً من محل ويُوصَل لصديقه مع خدمة التوصيل (Delivery)
+--   وتصل بطاقة احتفالية + إشعار في جرس 🔔 + تتبع مباشر حسب مرحلة الطلبية
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS product_gifts (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  code          TEXT    NOT NULL UNIQUE,        -- كود الهدية GF-XXXX
+  order_code    TEXT,                           -- رمز الطلبية المرتبطة TH-xxx (للتتبع الحيّ والسائق)
+  from_phone    TEXT    NOT NULL,               -- المُهدي (محميّ)
+  from_name     TEXT,                           -- اسم المُهدي الظاهر
+  from_avatar   TEXT,                           -- 🖼️ صورة المُهدي (Telegram file_id)
+  to_phone      TEXT    NOT NULL,               -- المُهدى إليه (المستلم)
+  to_name       TEXT,                           -- اسم المستلم
+  product_id    INTEGER,                        -- معرّف المنتج في seller_products (إن كان منتج محل)
+  product_name  TEXT    NOT NULL,               -- اسم الهدية
+  product_image TEXT,                           -- 🖼️ صورة الهدية (Telegram file_id)
+  shop_code     TEXT,                           -- كود المحل المصدر
+  shop_ref      TEXT,                           -- معرّف المحل (seller_code) أو ref الرواق
+  shop_name     TEXT,                           -- اسم المحل
+  price_dzd     INTEGER NOT NULL DEFAULT 0,     -- سعر الوحدة (دج)
+  qty           INTEGER NOT NULL DEFAULT 1,     -- الكمية
+  delivery      INTEGER NOT NULL DEFAULT 1,     -- 1 = توصيل لباب الدار
+  address       TEXT,                           -- عنوان التوصيل (يُجلب من حساب المستلم أو يحدّده المُرسِل)
+  gift_note     TEXT,                           -- رسالة الهدية (اختياري)
+  status        TEXT    NOT NULL DEFAULT 'preparing'
+                CHECK (status IN ('preparing','on_the_way','delivered','cancelled')),
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_product_gifts_to   ON product_gifts(to_phone, id DESC);
+CREATE INDEX IF NOT EXISTS idx_product_gifts_from ON product_gifts(from_phone, id DESC);
+CREATE INDEX IF NOT EXISTS idx_product_gifts_shop ON product_gifts(shop_ref, id DESC);
+
+-- =====================================================================
+--  🔑 50) أكواد التسوية المالية (matene Settlement Code #MTN-XXXX)
+--   تُسجَّل مستحقات التاجر/السائق لدى المنصة عند كل بيع أو توصيل،
+--   وتُصفّى بإدخال كودها في لوحة المدير العام — ولا يُستعمل الكود مرتين أبداً.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS settlement_codes (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  code          TEXT    NOT NULL UNIQUE,        -- كود التسوية #MTN-XXXX
+  account_kind  TEXT    NOT NULL,               -- shop | driver
+  account_id    TEXT,                           -- كود المحل (SHP-XXXX) أو معرّف السائق
+  account_name  TEXT,                           -- اسم التاجر أو السائق
+  account_phone TEXT,                           -- رقمه (محميّ — للإدارة فقط)
+  order_ref     TEXT,                           -- مرجع الطلبية/العملية (TH-xxx / STO-xxxx / GF-xxxx)
+  product_name  TEXT,                           -- اسم السلعة / وصف العملية
+  amount_dzd    INTEGER NOT NULL,               -- 💰 المبلغ المستحق لدى matene
+  status        TEXT    NOT NULL DEFAULT 'unused'
+                CHECK (status IN ('unused','used')),
+  used_at       INTEGER,                        -- تاريخ التصفية (NULL = لم تُصفّ بعد)
+  created_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_settlement_codes_status  ON settlement_codes(status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_settlement_codes_account ON settlement_codes(account_kind, account_id, status, id DESC);
+
+-- =====================================================================
+--  ⭐ 51) قائمة المفضّلين المتبادلة (Favorites) — الزبون↔السائق/الطاكسي · السائق/المحل↔الزبون
+--   owner = صاحب القائمة · peer = الطرف المفضّل · تُستعمل للتواصل السريع وإرسال الموقع (GPS)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS favorite_links (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_kind   TEXT    NOT NULL,                 -- customer | driver | shop
+  owner_ref    TEXT    NOT NULL,                 -- customer: هاتف الزبون · driver: معرّف السائق · shop: كود المحل
+  owner_phone  TEXT,                             -- هاتف صاحب القائمة إن وُجد (customer)
+  peer_kind    TEXT    NOT NULL,                 -- driver | taxi | customer
+  peer_ref     TEXT    NOT NULL,                 -- driver/taxi: معرّف السائق · customer: هاتف الزبون
+  peer_phone   TEXT,                             -- هاتف الطرف الآخر (محميّ — للاستعمال الداخلي فقط)
+  peer_name    TEXT,
+  peer_service TEXT,                             -- delivery | taxi
+  note         TEXT,
+  created_at   INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_favorite_links_uniq  ON favorite_links(owner_kind, owner_ref, peer_kind, peer_ref);
+CREATE INDEX IF NOT EXISTS idx_favorite_links_owner ON favorite_links(owner_kind, owner_ref, id DESC);
+CREATE INDEX IF NOT EXISTS idx_favorite_links_peer  ON favorite_links(peer_kind, peer_ref, id DESC);
+
+-- =====================================================================
+--  🔔 52) إشعارات السائقين (Driver Notifications) — جرس 🔔 في لوحة السائق
+--   تُسجَّل عند إسناد طلبية/رحلة جديدة أو وصول رسالة/ملاحظة من زبون
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS driver_notifications (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  driver_id  INTEGER NOT NULL,
+  kind       TEXT    NOT NULL DEFAULT 'order',   -- order | message | system
+  title      TEXT,
+  body       TEXT,
+  ref_id     TEXT,
+  is_read    INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_driver_notifications ON driver_notifications(driver_id, is_read, id DESC);
+
+-- 💳 تفعيل نظام الاشتراك المدفوع إجبارياً (0 = الوضع المجاني الكامل) — يُضبط من لوحة الإدارة
+INSERT OR IGNORE INTO settings(key,value) VALUES ('subscription_required','0');
+
+-- =====================================================================
+--  🎙️ 53) الغرف الصوتية المباشرة (Voice Rooms) — دردشة صوتية بمقاعد 8 + شاشة يوتيوب + ألعاب التحدي
+--   صاحب الغرفة = المالك (seat 1) · عامة أو خاصة بكود PIN · مسرح قابل للتبديل (يوتيوب/ألعاب)
+--   الإدارة والمراقبون يدخلون أي غرفة (حتى المقفلة) بلا كود · زرّ تبليغ فوري
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS voice_rooms (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  name        TEXT    NOT NULL,                 -- اسم الغرفة
+  topic       TEXT,                             -- 📌 الموضوع المثبّت في الأعلى
+  cover_fid   TEXT,                             -- 🖼️ صورة غلاف الغرفة (Telegram file_id)
+  is_private  INTEGER NOT NULL DEFAULT 0,       -- 0 عامة | 1 خاصة بكود PIN
+  pin         TEXT,                             -- 🔑 الكود السري للغرفة الخاصة
+  owner_phone TEXT    NOT NULL,                 -- صاحب الغرفة (المالك)
+  owner_name  TEXT,
+  stage       TEXT    NOT NULL DEFAULT 'none',  -- none | youtube | games (مسرح الغرفة القابل للتبديل)
+  youtube_id  TEXT,                             -- 🎬 معرّف فيديو اليوتيوب المشترك
+  game        TEXT,                             -- 🎮 لعبة التحدي الحالية: ludo | pool | uno | jackaroo
+  is_locked   INTEGER NOT NULL DEFAULT 0,       -- 🔒 1 = أغلقها المدير العام/المراقبون (دخول الإدارة فقط)
+  is_closed   INTEGER NOT NULL DEFAULT 0,       -- 🔚 1 = أُغلقت من صاحبها
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_voice_rooms_open  ON voice_rooms(is_closed, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_voice_rooms_owner ON voice_rooms(owner_phone, id DESC);
+
+CREATE TABLE IF NOT EXISTS voice_room_seats (
+  room_id    INTEGER NOT NULL,                 -- معرّف الغرفة
+  seat       INTEGER NOT NULL,                 -- رقم المقعد 1..8 (1 = المالك/المضيف)
+  phone      TEXT    NOT NULL,                 -- رقم الجالس (محميّ — لا يُعرض للغرباء)
+  name       TEXT,                             -- الاسم الظاهر
+  avatar_fid TEXT,                             -- 🖼️ الصورة (Telegram file_id)
+  is_host    INTEGER NOT NULL DEFAULT 0,       -- 🎙️ المضيف (صاحب الغرفة)
+  is_coh     INTEGER NOT NULL DEFAULT 0,       -- 🛡️ مشرف مساعد (Co-Host)
+  hand       INTEGER NOT NULL DEFAULT 0,       -- ✋ رفع اليد / طلب المايك
+  mic_on     INTEGER NOT NULL DEFAULT 0,       -- 🎙️ المايك مفتوح (متحدّث الآن)
+  last_seen  INTEGER NOT NULL,                 -- 🟢 نبضة الحضور
+  PRIMARY KEY (room_id, seat)
+);
+CREATE INDEX IF NOT EXISTS idx_voice_seats_room  ON voice_room_seats(room_id, seat);
+CREATE INDEX IF NOT EXISTS idx_voice_seats_phone ON voice_room_seats(phone);
+
+CREATE TABLE IF NOT EXISTS voice_room_messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id    INTEGER NOT NULL,                 -- الغرفة
+  from_phone TEXT,                             -- المرسل
+  from_name  TEXT,                             -- الاسم الظاهر
+  kind       TEXT    NOT NULL,                 -- chat | gift | react | sound | sys | rtc
+  payload    TEXT,                             -- النصّ أو رمز الهدية أو JSON (إشارة WebRTC موجّهة للمقصود)
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_voice_msgs_room ON voice_room_messages(room_id, id);
+
+CREATE TABLE IF NOT EXISTS voice_room_reports (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id        INTEGER NOT NULL,             -- الغرفة المُبلَّغ عنها
+  room_name      TEXT,
+  reporter_phone TEXT,                         -- المُبلِّغ (محميّ)
+  reporter_name  TEXT,
+  reason         TEXT,                         -- سبب التبليغ
+  details        TEXT,                         -- تفاصيل إضافية
+  status         TEXT    NOT NULL DEFAULT 'open', -- open | handled | dismissed
+  handled_by     TEXT,
+  handled_at     INTEGER,
+  created_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_voice_reports_status ON voice_room_reports(status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_voice_reports_room   ON voice_room_reports(room_id, id DESC);
