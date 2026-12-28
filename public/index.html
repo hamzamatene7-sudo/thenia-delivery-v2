@@ -38,9 +38,16 @@
   header.top #tbCartSlot { display: flex; align-items: center; gap: 8px; }
   header.top #socFollowMount { display: flex; align-items: center; gap: 8px; }
   /* 👑 كبسولة الشعار Theniet Go — في المنتصف تماماً */
-  header.top .brand-mini { grid-column: 2; justify-self: center; display: flex; align-items: center; justify-content: center; gap: 7px; text-decoration: none; color: var(--gold2);
-    font-weight: 900; font-size: 16px; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; background: rgba(212,175,55,.08); white-space: nowrap; }
-  header.top .brand-mini .bm-logo { font-size: 19px; }
+  header.top .brand-mini { grid-column: 2; justify-self: center; display: inline-flex; direction: ltr; align-items: flex-end; justify-content: center; gap: 6px; text-decoration: none; color: var(--gold2);
+    font-weight: 900; font-size: 16px; line-height: 1; border: 1px solid var(--line); border-radius: 999px; padding: 13px 15px 9px; background: rgba(212,175,55,.08); white-space: nowrap; overflow: visible;
+    filter: drop-shadow(0 0 6px rgba(212,175,55,.4)); }
+  /* ✨ Theniet Go بخط ذهبي فاخر متدرّج (Gold Gradient) + تاج ذهبي متلاصق مباشرةً بحرفي Go بلمعان ناعم */
+  header.top .brand-mini .bm-txt, header.top .brand-mini .bm-go-txt { background: linear-gradient(180deg,#fff8d8 0%,#f7dd7d 36%,#d4af37 68%,#a67c1f 100%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
+  header.top .brand-mini .bm-go { position: relative; display: inline-flex; align-items: flex-end; }
+  header.top .brand-mini .bm-crown { position: absolute; left: 50%; bottom: calc(100% - 4px); transform: translateX(-50%); width: 22px; height: 16px; display: block; pointer-events: none;
+    animation: bmGlow 2.4s ease-in-out infinite; }
+  @keyframes bmGlow { 0%, 100% { filter: drop-shadow(0 0 4px rgba(247,221,125,.6)); } 50% { filter: drop-shadow(0 0 9px rgba(255,240,170,1)); } }
   /* 👈 يسار الصف الأول: 👤 حسابي */
   header.top .head-right { grid-column: 3; justify-self: end; position: relative; z-index: 5; display: flex; align-items: center; gap: 6px; }
   /* 💬 + 🔔 + 💳: صفّ ثانٍ متمركز تماماً في منتصف الشاشة تحت الشعار وفوق خانة البحث */
@@ -61,11 +68,19 @@
   header.top .soc-txtbtn .lbl { font-size: 12.5px; line-height: 1; }
   header.top .soc-txtbtn .bdg { position: absolute; top: -6px; right: -6px; background: #D4AF37; color: #0B0D12; border-radius: 999px; min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; font-weight: 800; padding: 0 4px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
   /* 🛒 شارة السلة الذهبية على أيقونتها المتناظرة يميناً */
-  header.top #tbCartSlot .tg-ic { position: relative; }
+  header.top #tbCartSlot .tg-ic { position: relative; width: 32px; height: 32px; }
   header.top #tbCartSlot .tg-ic .bdg { position: absolute; top: -6px; right: -6px; background: #D4AF37; color: #0B0D12; border-radius: 999px; min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; font-weight: 800; padding: 0 4px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
-  header.top .brand-mini .bm-logo svg { display: block; width: 21px; height: 21px; }
-  /* 📱 ضمان بقاء أزرار الصفّ الثاني ظاهرة ومتناسقة على أصغر شاشات الهاتف (بلا overflow) */
-  @media (max-width: 380px) { header.top .soc-txtbtn { padding: 6px 9px; gap: 5px; font-size: 11.5px; } header.top .soc-txtbtn .tgi { width: 18px; height: 18px; } }
+  /* 📱 ضمان ظهور كل أيقونات الهيدر (الصفّ الأول: 4 أيقونات + الشعار) والصفّ الثاني بلا overflow على أصغر شاشات الهاتف */
+  @media (max-width: 420px) {
+    header.top { gap: 6px 6px; padding: 8px 10px; }
+    header.top .brand-mini { font-size: 14.5px; gap: 5px; padding: 11px 11px 8px; }
+    header.top .brand-mini .bm-crown { width: 19px; height: 14px; }
+    header.top .head-start, header.top .head-right, header.top #tbCartSlot, header.top #socFollowMount, header.top #socUserMount { gap: 5px; }
+    header.top .soc-ubtn { width: 31px; height: 31px; }
+    header.top #tbCartSlot .tg-ic { width: 31px; height: 31px; }
+    header.top .soc-txtbtn { padding: 6px 9px; gap: 5px; font-size: 11.5px; }
+    header.top .soc-txtbtn .tgi { width: 18px; height: 18px; }
+  }
   /* 🔍 شريط البحث الذكي — كما هو تماماً، يمتدّ بعرض كامل تحت الصفوف */
   header.top #gsearch { grid-column: 1 / -1; min-width: 0; width: 100%; margin: 0 auto; text-align: center; }
   header.top .duty-bar { grid-column: 1 / -1; margin: 4px 0 0; text-align: center; }
@@ -597,8 +612,14 @@
 <header class="top">
   <!-- 🛒 السلة + 🏪 متابَعاتي (يميناً) -->
   <div class="head-start"><div id="tbCartSlot"></div><div id="socFollowMount"></div></div>
-  <!-- 👑 شعار Theniet Go الفخم (وسطاً) -->
-  <a class="brand-mini" href="/" title="Theniet Go — الرئيسية"><span class="bm-logo"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#D4AF37" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l4 5 5-7 5 7 4-5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg></span><span>Theniet Go</span></a>
+  <!-- 👑 شعار Theniet Go الفخم (وسطاً): خط ذهبي متدرّج + تاج ذهبي متلاصق بحرفي Go بلمعان ناعم -->
+  <a class="brand-mini" href="/" title="Theniet Go — الرئيسية" aria-label="Theniet Go">
+    <span class="bm-txt">Theniet</span>
+    <span class="bm-go">
+      <svg class="bm-crown" viewBox="0 0 32 22" aria-hidden="true"><defs><linearGradient id="bmGoldGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8d8"/><stop offset=".42" stop-color="#f7dd7d"/><stop offset="1" stop-color="#b8912a"/></linearGradient></defs><path d="M2 18h28l2-12-8.5 5L16 2 8.5 11 0 6l2 12z" fill="url(#bmGoldGrad)" stroke="#8a6d1f" stroke-width="1" stroke-linejoin="round"/><rect x="3" y="18" width="26" height="3.4" rx="1.4" fill="url(#bmGoldGrad)" stroke="#8a6d1f" stroke-width=".8"/><circle cx="16" cy="3.2" r="1.7" fill="#fff8d8"/><circle cx="1.6" cy="6" r="1.3" fill="#fff8d8"/><circle cx="30.4" cy="6" r="1.3" fill="#fff8d8"/></svg>
+      <span class="bm-go-txt">Go</span>
+    </span>
+  </a>
   <!-- 👤 حسابي + 🌐 التواصل الاجتماعي (يساراً) -->
   <div class="head-right"><div id="socUserMount"></div><div id="socSocialMount"></div></div>
   <!-- 💬 الرسائل + 🔔 الإشعارات + 💳 الشحن (وسط الشاشة) -->
@@ -1202,7 +1223,7 @@
   </div>
 </div>
 
-<script src="/js/common.js"></script>
+<script src="/js/common.js?v=20261229f"></script>
 <script>
 // مربّعات شبكة «خدماتنا» العلوية: روابط الأقسام الداخلية (مثل الصيدلية المناوبة) → فتح القسم والتمرير إليه
 document.getElementById('servicesGrid8').addEventListener('click', e => {
@@ -2588,7 +2609,7 @@ document.getElementById('bloodPublish').onclick = async () => {
 </script>
 <script src="/js/global-search.js?v=20261225" defer></script>
 <script src="/js/install-bubble.js" defer></script>
-<script src="/js/social.js?v=20261229d" defer></script>
+<script src="/js/social.js?v=20261229f" defer></script>
 <script>
 // 👁️ عدّاد الزوار الحيّ (§2): طلب تلقائي خفيف غير محظور لتسجيل الزيارة عند فتح أي زائر للمنصة
 (function () {
