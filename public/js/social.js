@@ -40,7 +40,7 @@
   function logoUrl(code, logo) { return logo ? '/api/storefront-photo?fid=' + encodeURIComponent(logo) : ''; }
 
   // 🎨 أيقونات خطية ذهبية فخمة (#D4AF37) بديل إيموجي الكيبورد في الهيدر — أسلوب موحّد (Feather/Lucide)
-  const _gi = p => '<svg class="tgi" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+  const _gi = p => '<svg class="tgi" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#D4AF37" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
   const HDR_ICO = {
     bell: _gi('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
     msg: _gi('<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>'),
@@ -49,6 +49,9 @@
     posts: _gi('<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9h4"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8z"/>'),
     user: _gi('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),
     crown: _gi('<path d="M3 7l4 5 5-7 5 7 4-5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>'),
+    // 🛒 سلة المشتريات + 💳 محفظة/بطاقة الشحن (SVG ذهبي — بدون إيموجي كيبورد)
+    cart: _gi('<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>'),
+    wallet: _gi('<path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2"/><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 10h-5a2 2 0 0 0 0 4h5z"/>'),
     // 🌐 التواصل الاجتماعي — شبكة أشخاص مترابطين (مجتمع ثنية الحد)
     socSocial: _gi('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.7 13.5l6.6 4M15.3 6.5l-6.6 4"/>')
   };
@@ -81,9 +84,14 @@
   .soc-bell{position:relative;background:none;border:0;color:#f5d76e;font-size:22px;cursor:pointer;padding:4px 6px}
   .soc-bell .bdg{position:absolute;top:-2px;right:-3px;background:#ef4444;color:#fff;border-radius:999px;font-size:10px;font-weight:800;min-width:17px;height:17px;line-height:17px;padding:0 4px;text-align:center;font-family:Cairo,system-ui,sans-serif}
   .tgi{display:block;pointer-events:none}
-  .soc-bell .tgi{width:22px;height:22px}
-  .soc-ubtn .tgi{width:19px;height:19px}
+  .soc-bell .tgi{width:20px;height:20px}
+  .soc-ubtn .tgi{width:20px;height:20px}
   .soc-ubtn img+.tgi,.soc-bell img+.tgi{display:none}
+  /* 💬🔔💳 أزرار الهيدر النصّية (SVG ذهبي + كلمة + شارة العدد) — بلا إيموجي كيبورد */
+  .soc-txtbtn{position:relative;display:inline-flex;align-items:center;gap:6px;background:rgba(212,175,55,.1);border:1px solid var(--line,rgba(212,175,55,.22));color:#f5d76e;font:inherit;font-size:12.5px;font-weight:800;border-radius:999px;padding:7px 13px;cursor:pointer;white-space:nowrap}
+  .soc-txtbtn .tgi{width:20px;height:20px}
+  .soc-txtbtn .lbl{font-size:12.5px;line-height:1}
+  .soc-txtbtn .bdg{position:absolute;top:-6px;right:-6px;background:#D4AF37;color:#0B0D12;border-radius:999px;min-width:18px;height:18px;line-height:18px;font-size:11px;font-weight:800;padding:0 4px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.45);font-family:Cairo,system-ui,sans-serif}
   .soc-drop{position:absolute;top:120%;left:0;z-index:9999;width:min(340px,92vw);max-height:70vh;overflow:auto;background:#141b20;border:1px solid rgba(212,175,55,.35);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:6px}
   .soc-drop.hide{display:none}
   .soc-note{padding:10px 12px;border-radius:10px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.06)}
@@ -1029,8 +1037,8 @@
     el.classList.add('soc-bell-wrap');
     el.style.position = 'relative';
     // afterbegin: يحافظ على زرّ 🛒 السلة الذي أضافه common.js بجانب الجرس
-    el.insertAdjacentHTML('afterbegin', `<button type="button" class="soc-bell" id="socBellBtn" aria-label="الإشعارات">${HDR_ICO.bell}<span class="bdg hide" id="socBellBdg">0</span></button>
-      <div class="soc-drop hide" id="socDrop"><div class="soc-empty">🔔 لا إشعارات بعد</div></div>`);
+    el.insertAdjacentHTML('afterbegin', `<button type="button" class="soc-txtbtn" id="socBellBtn" aria-label="الإشعارات">${HDR_ICO.bell}<span class="lbl">الإشعارات</span><span class="bdg hide" id="socBellBdg">0</span></button>
+      <div class="soc-drop hide" id="socDrop"><div class="soc-empty">لا إشعارات بعد</div></div>`);
     $('socBellBtn').onclick = () => { const d = $('socDrop'); d.classList.toggle('hide'); if (!d.classList.contains('hide')) SOC.loadNotifs(true); };
     document.addEventListener('click', e => { if (!el.contains(e.target)) $('socDrop').classList.add('hide'); });
     SOC.loadNotifs(false);
@@ -1118,9 +1126,9 @@
   // 🧩 تركيب زرّي 👤 حسابي + 👥 تواصل الأصدقاء في الهيدر
   SOC.mountUser = function (el) {
     if (!el) return;
-    el.innerHTML = `<button type="button" class="soc-ubtn" id="socUserBtn" title="👤 حسابي">${HDR_ICO.user}</button>
+    el.innerHTML = `<button type="button" class="soc-ubtn" id="socUserBtn" title="حسابي — الملف الشخصي ومحفظة Go والمجوهرات">${HDR_ICO.user}</button>
       <span class="soc-uname hide" id="socUserName"></span>
-      <button type="button" class="soc-ubtn" id="socFriendsBtn" title="👥 تواصل الأصدقاء">${HDR_ICO.users}<span class="bdg hide" id="socFrBdg">0</span></button>`;
+      <button type="button" class="soc-ubtn" id="socFriendsBtn" title="تواصل الأصدقاء">${HDR_ICO.users}<span class="bdg hide" id="socFrBdg">0</span></button>`;
     $('socUserBtn').onclick = () => SOC.openProfile();
     $('socFriendsBtn').onclick = () => SOC.openFriends();
     SOC.loadProfile();
@@ -3178,14 +3186,20 @@
 
   SOC.mountMsg = function (el) {
     if (!el) return;
-    el.innerHTML = `<button type="button" class="soc-ubtn" id="socMsgBtn" title="💬 تواصل الأصدقاء والرسائل">${HDR_ICO.msg}<span class="bdg hide" id="socMsgBdg">0</span></button>`;
+    el.innerHTML = `<button type="button" class="soc-txtbtn" id="socMsgBtn" title="الرسائل والمحادثات">${HDR_ICO.msg}<span class="lbl">الرسائل</span><span class="bdg hide" id="socMsgBdg">0</span></button>`;
     $('socMsgBtn').onclick = () => SOC.openFriends();
   };
   // 🌐 أيقونة «التواصل الاجتماعي — ثنية الحد» الذهبية بجانب أيقونة الرسائل — التحوّل الكامل للمنصة
   SOC.mountSocial = function (el) {
     if (!el) return;
-    el.innerHTML = `<button type="button" class="soc-ubtn soc-social-gold" id="socSocialBtn" title="🌐 التواصل الاجتماعي — ثنية الحد">${HDR_ICO.socSocial}<span class="bdg hide" id="socSocialBdg" style="background:#D4AF37;color:#1a1408;font-weight:900">0</span></button>`;
+    el.innerHTML = `<button type="button" class="soc-ubtn soc-social-gold" id="socSocialBtn" title="التواصل الاجتماعي — ثنية الحد">${HDR_ICO.socSocial}<span class="bdg hide" id="socSocialBdg" style="background:#D4AF37;color:#1a1408;font-weight:900">0</span></button>`;
     $('socSocialBtn').onclick = () => SOC.openSocial();
+  };
+  // 💳 رواق الشحن والرصيد (الطبقة الثانية بالهيدر) — يفتح نافذة شحن المجوهرات ورصيد Go
+  SOC.mountTopup = function (el) {
+    if (!el) return;
+    el.innerHTML = `<button type="button" class="soc-txtbtn" id="socTopupBtn" title="رواق الشحن والرصيد">${HDR_ICO.wallet}<span class="lbl">الشحن</span></button>`;
+    $('socTopupBtn').onclick = () => SOC.openTopup();
   };
   // 🌐 الدخول إلى منصة التواصل الاجتماعي (التحوّل الكامل) — انتقال سلس مع فتح الصفحة
   SOC.openSocial = function () { try { location.href = '/social.html'; } catch (e) { } };
@@ -3927,7 +3941,7 @@
   };
   SOC.mountFollow = function (el) {
     if (!el) return;
-    el.innerHTML = `<button type="button" class="soc-ubtn" id="socFwBtn" title="🏪 متابَعاتي">${HDR_ICO.store}<span class="bdg hide" id="socFwBdg" style="background:#D4AF37;color:#1a1408;font-weight:900">0</span></button>`;
+    el.innerHTML = `<button type="button" class="soc-ubtn" id="socFwBtn" title="متابَعاتي — متاجري وكل من أتابعه">${HDR_ICO.store}<span class="bdg hide" id="socFwBdg" style="background:#D4AF37;color:#1a1408;font-weight:900">0</span></button>`;
     $('socFwBtn').onclick = () => SOC.openFollowing();
   };
   SOC.refreshFollowCount = async function () {
@@ -4820,17 +4834,20 @@
   // ---------------------------------------------------------------
   SOC.init = function () {
     injectCSS();
-    const st = $('socStories'); if (st) SOC.mountStories(st);
-    const bell = $('socBellMount'); if (bell) SOC.mountBell(bell);
-    const feed = $('socFeedMount'); if (feed) SOC.mountFeed(feed);
-    const user = $('socUserMount'); if (user) SOC.mountUser(user);
-    // 💬 الرسائل والمحادثات (السطر الثاني وسط الشاشة) + 📰 المنشورات + 🏪 متابَعاتي (بجانب السلة)
-    const msg = $('socMsgMount'); if (msg) SOC.mountMsg(msg);
-    const social = $('socSocialMount'); if (social) SOC.mountSocial(social);
-    const posts = $('socPostsMount'); if (posts) SOC.mountPosts(posts);
-    const fw = $('socFollowMount'); if (fw) SOC.mountFollow(fw);
+    // 🛡️ تركيب آمن: أي فشل في أيقونة واحدة لا يمنع تركيب بقية أيقونات الهيدر (تظهر دائماً)
+    const sm = (id, fn) => { const e = $(id); if (e && typeof fn === 'function') { try { fn(e); } catch (err) { try { console.warn('SOC mount ' + id, err); } catch (_) { } } } };
+    sm('socStories', SOC.mountStories);
+    sm('socBellMount', SOC.mountBell);
+    sm('socFeedMount', SOC.mountFeed);
+    sm('socUserMount', SOC.mountUser);
+    // 💬 الرسائل + 🔔 الإشعارات + 💳 الشحن (السطر الثاني وسط الشاشة) + 🌐 التواصل الاجتماعي + 🏪 متابَعاتي (بجانب السلة)
+    sm('socMsgMount', SOC.mountMsg);
+    sm('socSocialMount', SOC.mountSocial);
+    sm('socTopupMount', SOC.mountTopup);
+    sm('socPostsMount', SOC.mountPosts);
+    sm('socFollowMount', SOC.mountFollow);
     // 🧱 جدار المنشورات (يُعرض داخل نافذة مستقلة عند الحاجة فقط — لا يُركَّب داخل جسم الصفحة الرئيسية)
-    const wall = $('socWallMount'); if (wall) SOC.mountWall(wall);
+    sm('socWallMount', SOC.mountWall);
     SOC.wire(document);
     // 💬 زرّ المحادثة في بطاقات المنتجات/الإعلانات/الخدمات (مفوَّض على مستوى الصفحة)
     document.addEventListener('click', e => {
