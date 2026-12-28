@@ -643,6 +643,16 @@
   </section>
   <section id="t-news" class="hide">
    <div class="card">
+    <h3>✍️ نشر خبر محلي مباشرةً</h3>
+    <div class="sec-note">انشر خبراً أو مستجدّاً من ثنية الحد أو ولاية تيسمسيلت (إعلان البلدية · انقطاع المياه أو الكهرباء · فتح الطرقات · فعالية محلية · أخبار المدينة) فيظهر فوراً في تبويب «📰 أخبار ثنية الحد» بالصفحة الرئيسية. اكتب العنوان والنصّ وأرفق صورة (اختياري) ثم اضغط «🚀 نشر الخبر الآن».</div>
+    <input id="nwn-title" maxlength="120" placeholder="عنوان الخبر (مثال: إعلان البلدية عن انقطاع المياه)">
+    <textarea id="nwn-body" rows="4" maxlength="2000" placeholder="تفاصيل الخبر…"></textarea>
+    <label class="upload" for="nwn-img">📷 أرفق صورة (اختياري)</label>
+    <input id="nwn-img" type="file" accept="image/*" class="hide">
+    <div class="msg" id="nwn-msg"></div>
+    <button class="btn green" id="nwn-pub" type="button">🚀 نشر الخبر الآن</button>
+   </div>
+   <div class="card">
     <h3>🔑 ناشرو الأخبار المعتمدون (NWS-XXXX)</h3>
     <div class="sec-note">أنشئ ناشراً معتمداً فيُولّد النظام كوده NWS-XXXX تلقائياً — سلّمه له، فينشر إعلانات الوفيات وأخبار ثنية الحد من صفحة /news بالكود الخاص دون تدخّل منك.</div>
     <div class="row"><input id="nwp-name" placeholder="اسم الناشر"><input id="nwp-phone" type="tel" inputmode="numeric" placeholder="هاتفه 05XXXXXXXX"></div>
@@ -654,6 +664,11 @@
     <h3>📰 المنشورات — إخفاء · نشر · حذف</h3>
     <div class="sec-note">كل إعلان وفاة أو خبر يظهر مباشرة في صفحة «📰 أخبار ثنية الحد وإعلانات الوفيات» بالموقع. يمكنك إخفاء أي منشور مخالف أو حذفه نهائياً ببياناته وتعليقاته.</div>
     <table id="nw-table"></table>
+   </div>
+   <div class="card">
+    <h3>📥 اقتراحات الأخبار من الزوّار — مراجعة ونشر</h3>
+    <div class="sec-note">كل خبر محلي يقترحه زائر من الصفحة الرئيسية (✍️ اقترح خبراً محلياً) يظهر هنا بانتظار مراجعتك. اضغط «✅ نشر» ليصبح خبراً رسمياً في تبويب «📰 أخبار ثنية الحد»، أو «🚫 رفض»، أو «🗑 حذف نهائياً».</div>
+    <table id="nwsg-table"></table>
    </div>
    <div class="card">
     <h3>💬 آخر التعليقات — حذف المسيء</h3>

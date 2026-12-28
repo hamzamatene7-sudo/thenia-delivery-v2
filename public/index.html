@@ -28,8 +28,8 @@
   html { overflow-x: hidden; }
   body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; overflow-x: hidden; max-width: 100%; }
   /* 👑 الهيدر الرسمي (3 صفوف هندسية دقيقة):
-     الصف 1: 🛒 السلة + ❤️ متابَعاتي (يميناً) — الشعار Theniet Go وسطاً — 👤 حسابي (يساراً)
-     الصف 2: 💬 الرسائل والمحادثات + 🔔 الإشعارات (وسط الشاشة تماماً)
+     الصف 1: 🛒 السلة + ❤️ متابَعاتي (يميناً) — الشعار Theniet Go وسطاً — 👤 حسابي + 💳 الشحن/المحفظة (يساراً)
+     الصف 2: 💬 الرسائل والمحادثات + 🔔 الإشعارات + 🌐 تواصل (وسط الشاشة تماماً)
      الصف 3: شريط البحث الذكي كما هو بعرض كامل */
   header.top { position: relative; max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px 10px; padding: 10px 14px; text-align: center;
     border-bottom: 1px solid var(--line); background: rgba(10,15,13,.82); backdrop-filter: blur(14px); }
@@ -54,8 +54,8 @@
   header.top .head-mid { grid-column: 1 / -1; justify-self: center; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: nowrap; }
   header.top #socMsgMount { position: relative; display: flex; align-items: center; gap: 8px; }
   header.top #socSocialMount { position: relative; display: flex; align-items: center; gap: 8px; }
-  header.top #socSocialMount .soc-ubtn.soc-social-gold { border:1px solid rgba(212,175,55,.75); background:linear-gradient(160deg,rgba(212,175,55,.28),rgba(212,175,55,.08)); box-shadow:0 0 10px rgba(212,175,55,.45) }
-  header.top #socSocialMount .soc-social-gold svg { filter:drop-shadow(0 0 4px rgba(245,215,110,.85)) }
+  header.top #socSocialMount .soc-txtbtn.soc-txtbtn-globe { border:1px solid rgba(212,175,55,.75); background:linear-gradient(160deg,rgba(212,175,55,.28),rgba(212,175,55,.08)); box-shadow:0 0 10px rgba(212,175,55,.45) }
+  header.top #socSocialMount .soc-txtbtn-globe svg { filter:drop-shadow(0 0 4px rgba(245,215,110,.85)) }
   header.top #socPostsMount { position: relative; display: flex; align-items: center; gap: 8px; }
   header.top #socBellMount, header.top #socTopupMount { position: relative; display: flex; align-items: center; gap: 8px; }
   header.top #socUserMount { display: flex; align-items: center; gap: 6px; }
@@ -372,6 +372,8 @@
   .md-box { width: 100%; max-width: 420px; background: #0f1714; border: 1.5px solid var(--gold); border-radius: 16px; padding: 16px; box-shadow: 0 14px 44px rgba(0,0,0,.6); }
   .md-box h3 { margin: 0 0 10px; color: var(--gold2); font-size: 16px; }
   .md-box input { width: 100%; margin-top: 8px; padding: 11px; border-radius: 12px; border: 1px solid var(--line); background: #0a0f0d; color: var(--txt); font: inherit; }
+  .md-box textarea { width: 100%; margin-top: 8px; padding: 11px; border-radius: 12px; border: 1px solid var(--line); background: #0a0f0d; color: var(--txt); font: inherit; resize: vertical; min-height: 84px; }
+  .md-box input:focus, .md-box textarea:focus { outline: none; border-color: var(--gold); }
   .md-upload { display: block; margin-top: 8px; border: 1.5px dashed var(--line); border-radius: 12px; background: rgba(212,175,55,.06); color: var(--gold2); font-weight: 800; font-size: 13.5px; text-align: center; padding: 12px; cursor: pointer; }
   .md-upload:hover { background: rgba(212,175,55,.13); }
   .md-prev { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -476,9 +478,18 @@
   .news-mini .nm-kind { font-size: 11px; font-weight: 800; color: var(--gold2); }
   .news-mini .nm-name { font-size: 16px; font-weight: 900; color: #e5e7eb; margin-top: 4px; line-height: 1.45; }
   .news-mini .nm-time { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+  .news-mini .nm-body { font-size: 12.5px; color: #cbd5e1; margin-top: 6px; line-height: 1.6; }
   .news-mini.ob { border-color: rgba(148,163,184,.4); background: linear-gradient(180deg, rgba(30,41,59,.7), rgba(10,15,13,.6)); }
   .news-mini img { width: 100%; height: 120px; object-fit: cover; display: block; }
   .news-more { display: block; text-align: center; margin-top: 10px; padding: 12px; border-radius: 14px; text-decoration: none; font-weight: 800; font-size: 15px; color: #161206; background: linear-gradient(135deg, var(--gold), #b8912a); }
+  /* 🗂️ تبويبا قسم «أخبار ووفيات»: 📰 أخبار ثنية الحد · 🕊️ الوفيات والتعازي */
+  .news-tabs { display: flex; gap: 8px; margin: 10px 0 8px; }
+  .news-tab { flex: 1 1 0; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; font-family: inherit; font-size: 13px; font-weight: 900; cursor: pointer; color: var(--mut); background: rgba(255,255,255,.04); transition: background .18s ease, color .18s ease, border-color .18s ease; }
+  .news-tab.on { color: #161206; border-color: transparent; background: linear-gradient(135deg, var(--gold2), var(--gold)); box-shadow: 0 4px 14px rgba(212,175,55,.28); }
+  .news-panel { display: block; }
+  .news-panel.hide { display: none; }
+  .news-suggest-btn { width: 100%; margin-top: 10px; border: 1px dashed var(--line); border-radius: 14px; padding: 11px; font-family: inherit; font-size: 13.5px; font-weight: 800; color: var(--gold2); background: rgba(212,175,55,.07); cursor: pointer; }
+  .news-suggest-btn:active { transform: scale(.99); }
   /* 🏘️ الرواق المجتمعي لثنية الحد — 4 بطاقات منفصلة وأنيقة (Public Community Hub) */
   .hub { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 8px 0 6px; }
   .hub-card { border: 1px solid var(--line); border-radius: 18px; padding: 14px 13px; background: var(--card); backdrop-filter: blur(10px); box-shadow: 0 6px 20px rgba(0,0,0,.22); }
@@ -608,7 +619,7 @@
 </style>
 </head>
 <body>
-<!-- 👑 الهيدر الرسمي (3 صفوف، أيقونات SVG ذهبية فقط بلا إيموجي كيبورد): [🛒 السلة + 🏪 متابَعاتي | الشعار | 👤 حسابي + 🌐 التواصل] ثم [💬 الرسائل + 🔔 الإشعارات + 💳 الشحن وسطاً] ثم شريط البحث الذكي -->
+<!-- 👑 الهيدر الرسمي (3 صفوف، أيقونات SVG ذهبية فقط بلا إيموجي كيبورد): [🛒 السلة + 🏪 متابَعاتي | الشعار | 👤 حسابي + 💳 الشحن] ثم [💬 الرسائل + 🔔 الإشعارات + 🌐 تواصل وسطاً] ثم شريط البحث الذكي -->
 <header class="top">
   <!-- 🛒 السلة + 🏪 متابَعاتي (يميناً) -->
   <div class="head-start"><div id="tbCartSlot"></div><div id="socFollowMount"></div></div>
@@ -620,20 +631,15 @@
       <span class="bm-go-txt">Go</span>
     </span>
   </a>
-  <!-- 👤 حسابي + 🌐 التواصل الاجتماعي (يساراً) -->
-  <div class="head-right"><div id="socUserMount"></div><div id="socSocialMount"></div></div>
-  <!-- 💬 الرسائل + 🔔 الإشعارات + 💳 الشحن (وسط الشاشة) -->
-  <div class="head-mid"><div id="socMsgMount"></div><div id="socBellMount"></div><div id="socTopupMount"></div></div>
+  <!-- 👤 حسابي + 💳 الشحن/المحفظة (يساراً) — أيقونتان متناظرتان مع 🛒 السلة و ❤️ متابَعاتي يميناً -->
+  <div class="head-right"><div id="socUserMount"></div><div id="socTopupMount"></div></div>
+  <!-- 💬 الرسائل + 🔔 الإشعارات + 🌐 تواصل (وسط الشاشة) -->
+  <div class="head-mid"><div id="socMsgMount"></div><div id="socBellMount"></div><div id="socSocialMount"></div></div>
   <div id="gsearch" data-scope="all" data-compact="1"></div>
   <div class="duty-bar" id="dutyBar"></div>
 </header>
 
 <main>
-  <!-- 🎬 إطار الإشهار البصري الجديد (Hero Promo Banner) — استعراض بانورامي ذكي (Ken Burns) على أجزاء الإعلان + زرّ عرض الإعلان كاملاً -->
-  <section id="heroPromoBanner" class="hero-promo" aria-label="الإشهار البصري">
-    <div class="hp-zoom"><img id="hpImg" class="hp-pan" src="/ads/main-promo.png" alt="إشهار Theniet Go — ثنية الحد" loading="eager" onerror="this.onerror=null;if(this.parentNode)this.parentNode.classList.add('hp-fallback');this.style.display='none'"></div>
-    <button class="hp-full" type="button" id="hpFull" title="عرض الإعلان كاملاً">🔍 عرض الإعلان كاملاً</button>
-  </section>
   <!-- 🌐 جدار النشر والمنشورات والستوريات نُقل بالكامل إلى منصة «التواصل الاجتماعي — ثنية الحد» (اضغط أيقونة 🌐 في الشريط العلوي) -->
   <!-- 🏘️ الرواق المجتمعي لثنية الحد — صفّ 5 أزرار سريعة مطوية افتراضياً (المحتوى يظهر عند الضغط فقط) -->
   <div class="sec-title">🏘️ الرواق المجتمعي لثنية الحد</div>
@@ -675,11 +681,24 @@
       <div class="medad-strip" id="medadStrip"><div class="medad-empty">⏳ جاري تحميل صور المداد…</div></div>
     </section>
 
-    <!-- 4️⃣ قسم أخبار ثنية الحد وإعلانات الوفيات والدفن (نشر سريع بالكود الخاص) -->
+    <!-- 4️⃣ قسم 📰 أخبار ثنية الحد + 🕊️ الوفيات والتعازي (تبويبان رئيسيان واضحان) -->
     <section class="hub-card news-card hide" id="newsSec" data-hub-panel="news">
-      <div class="hub-head">📰 أخبار ثنية الحد وإعلانات الوفيات والدفن</div>
-      <div class="hub-sub">🕊️ إعلانات الوفاة وموعد الدفن والمقبرة ومكان التعزية (مع 🧭 التوجّه GPS) · 📢 أخبار ومستجدات البلدية — بنشر سريع بالكود الخاص للمنشرين المعتمدين.</div>
-      <div class="news-strip" id="newsStrip"><div class="loading-mini">⏳ جاري تحميل الأخبار…</div></div>
+      <div class="hub-head">📰 أخبار ثنية الحد 🕊️ الوفيات والتعازي</div>
+      <div class="hub-sub">📢 مستجدات مدينة ثنية الحد وولاية تيسمسيلت (إعلانات البلدية · انقطاع المياه والكهرباء · فتح الطرقات · الفعاليات المحلية) — ويمكنك ✍️ اقتراح خبر محلي ليراجعه المدير العام. · 🕊️ إعلانات الوفاة وموعد الدفن والمقبرة ومكان التعزية (مع 🧭 التوجّه GPS).</div>
+      <!-- 🗂️ التبويبان الرئيسيان -->
+      <div class="news-tabs" id="newsTabs" role="tablist">
+        <button class="news-tab on" type="button" role="tab" data-ntab="news">📰 أخبار ثنية الحد</button>
+        <button class="news-tab" type="button" role="tab" data-ntab="ob">🕊️ الوفيات والتعازي</button>
+      </div>
+      <!-- 📰 التبويب الأول: أخبار ثنية الحد -->
+      <div class="news-panel" id="newsNewsPanel" data-npanel="news">
+        <div class="news-strip" id="newsStrip"><div class="loading-mini">⏳ جاري تحميل الأخبار…</div></div>
+        <button class="news-suggest-btn" type="button" id="nsOpen">✍️ اقترح خبراً محلياً</button>
+      </div>
+      <!-- 🕊️ التبويب الثاني: الوفيات والتعازي -->
+      <div class="news-panel hide" id="newsObPanel" data-npanel="ob">
+        <div class="news-strip" id="newsObStrip"><div class="loading-mini">⏳ جاري تحميل إعلانات الوفيات…</div></div>
+      </div>
       <a class="news-more" href="/news">👁️ عرض كل الأخبار وإعلانات الوفيات →</a>
     </section>
 
@@ -1047,6 +1066,26 @@
     <div class="row-btns">
       <button class="vip-btn" type="button" id="mdSend">📤 إرسال الصورة للمراجعة</button>
       <button class="btn-cancel" type="button" id="mdClose">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- ✍️ نافذة اقتراح خبر محلي — يرسله الزائر ليراجعه المدير العام وينشره في تبويب «📰 أخبار ثنية الحد» -->
+<div id="nsModal" class="md-modal hide">
+  <div class="md-box">
+    <h3>✍️ اقترح خبراً محلياً</h3>
+    <div class="wx-tip">شارك خبراً من ثنية الحد أو ولاية تيسمسيلت (إعلان البلدية · انقطاع المياه أو الكهرباء · فتح الطرقات · فعالية محلية · مستجدات المدينة) — يراجعه المدير العام وينشره في تبويب «📰 أخبار ثنية الحد» 📢</div>
+    <input id="nsName" maxlength="60" placeholder="اسمك *">
+    <input id="nsPhone" class="ltr" type="tel" inputmode="tel" maxlength="20" placeholder="رقم هاتفك (اختياري)">
+    <input id="nsTitle" maxlength="120" placeholder="عنوان الخبر (مثال: إعلان البلدية عن انقطاع المياه)">
+    <textarea id="nsBody" rows="4" maxlength="1500" placeholder="تفاصيل الخبر…"></textarea>
+    <label class="md-upload" for="nsFile">📷 أرفق صورة (اختياري) — من هاتفك</label>
+    <input id="nsFile" type="file" accept="image/*" capture="environment" class="hide">
+    <div class="md-prev" id="nsPrev"></div>
+    <div class="msg" id="nsMsg"></div>
+    <div class="row-btns">
+      <button class="vip-btn" type="button" id="nsSend">📤 إرسال الاقتراح للمراجعة</button>
+      <button class="btn-cancel" type="button" id="nsClose">إلغاء</button>
     </div>
   </div>
 </div>
@@ -1466,33 +1505,93 @@ const gmapLink = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destinati
   } catch { box.innerHTML = '<div class="loading-mini">تعذّر تحميل المنشورات</div>'; }
 })();
 
-// 📰 قسم أخبار ثنية الحد وإعلانات الوفيات (الصفحة الرئيسية) — أحدث المنشورات
+// 📰 قسم «أخبار ثنية الحد + 🕊️ الوفيات والتعازي» (الصفحة الرئيسية) — تبويبان رئيسيان واضحان
+(() => {
+  const tabs = document.getElementById('newsTabs');
+  if (!tabs) return;
+  tabs.querySelectorAll('[data-ntab]').forEach(b => b.onclick = () => {
+    const t = b.dataset.ntab;
+    tabs.querySelectorAll('[data-ntab]').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.news-panel[data-npanel]').forEach(p => p.classList.toggle('hide', p.dataset.npanel !== t));
+  });
+})();
+// 🗓️ تنسيق تاريخ المنشور (created_at بالثواني)
+const nsWhen = ts => { try { return ts ? new Date(ts * 1000).toLocaleDateString('ar-DZ', { day: '2-digit', month: 'long', year: 'numeric' }) : ''; } catch { return ''; } };
+// 📢 بطاقة خبر محلي (صورة + عنوان + تفاصيل + تاريخ)
+function nsNewsCard(p) {
+  const img = (p.has_image && p.image_fid) ? `<img src="/api/news-photo?fid=${encodeURIComponent(p.image_fid)}" alt="${escH(p.title || 'خبر')}" loading="lazy">` : '';
+  const dt = nsWhen(p.created_at);
+  return `<a class="news-mini" href="/news#p${p.id}">${img}
+    <div class="nm-top"><span class="nm-kind">📢 خبر ومستجدات</span>
+    <div class="nm-name">${escH(p.title || (p.body || '').slice(0, 70))}</div>
+    ${p.body ? `<div class="nm-body">${escH((p.body || '').slice(0, 130))}</div>` : ''}
+    <div class="nm-time">${dt ? '🗓️ ' + escH(dt) + ' · ' : ''}👁️ ${p.views || 0} · ❤️ ${p.likes || 0}</div></div></a>`;
+}
+// 🕊️ بطاقة إعلان وفاة (دفن + مقبرة + تعزية + أزرار GPS) — كما هي دون أي تغيير
+function nsObCard(p) {
+  const cemGo = (p.cemetery && p.cemetery.lat != null) ? `<a class="nm-go" href="${gmapLink(p.cemetery.lat, p.cemetery.lng)}" target="_blank" rel="noopener">📍 تتبّع طريق المقبرة (GPS)</a>` : '';
+  const conGo = (p.condolence && p.condolence.lat != null) ? `<a class="nm-go" href="${gmapLink(p.condolence.lat, p.condolence.lng)}" target="_blank" rel="noopener">🏠 تتبّع طريق مكان العزاء (GPS)</a>` : '';
+  return `<div class="news-mini ob">
+    <a class="nm-top" href="/news#p${p.id}"><span class="nm-kind">🕊️ إعلان وفاة</span>
+    <div class="nm-name">${escH(p.deceased_name || '')} رحمه الله</div>
+    <div class="nm-time">⏱ الدفن: ${escH(p.burial_time || '—')}${p.burial_time_extra ? ' — ' + escH(p.burial_time_extra) : ''}</div>
+    ${p.cemetery_name ? `<div class="nm-time">🪦 ${escH(p.cemetery_name)}</div>` : ''}
+    ${p.neighborhood ? `<div class="nm-time">🏠 التعزية: ${escH(p.neighborhood)}</div>` : ''}</a>
+    ${(cemGo || conGo) ? `<div class="nm-gos">${cemGo}${conGo}</div>` : ''}</div>`;
+}
 (async () => {
-  const box = document.getElementById('newsStrip');
-  if (!box) return;
-  try {
-    const d = await api('news');
-    const posts = (d.posts || []).slice(0, 8);
-    if (!posts.length) { box.innerHTML = '<div class="loading-mini">لا توجد أخبار أو إعلانات بعد 📭</div>'; return; }
-    box.innerHTML = posts.map(p => {
-      if (p.kind === 'obituary') {
-        const cemGo = (p.cemetery && p.cemetery.lat != null) ? `<a class="nm-go" href="${gmapLink(p.cemetery.lat, p.cemetery.lng)}" target="_blank" rel="noopener">📍 تتبّع طريق المقبرة (GPS)</a>` : '';
-        const conGo = (p.condolence && p.condolence.lat != null) ? `<a class="nm-go" href="${gmapLink(p.condolence.lat, p.condolence.lng)}" target="_blank" rel="noopener">🏠 تتبّع طريق مكان العزاء (GPS)</a>` : '';
-        return `<div class="news-mini ob">
-          <a class="nm-top" href="/news#p${p.id}"><span class="nm-kind">🕊️ إعلان وفاة</span>
-          <div class="nm-name">${escH(p.deceased_name || '')} رحمه الله</div>
-          <div class="nm-time">⏱ الدفن: ${escH(p.burial_time || '—')}${p.burial_time_extra ? ' — ' + escH(p.burial_time_extra) : ''}</div>
-          ${p.cemetery_name ? `<div class="nm-time">🪦 ${escH(p.cemetery_name)}</div>` : ''}
-          ${p.neighborhood ? `<div class="nm-time">🏠 التعزية: ${escH(p.neighborhood)}</div>` : ''}</a>
-          ${(cemGo || conGo) ? `<div class="nm-gos">${cemGo}${conGo}</div>` : ''}</div>`;
-      }
-      const img = (p.has_image && p.image_fid) ? `<img src="/api/news-photo?fid=${encodeURIComponent(p.image_fid)}" alt="${escH(p.title || '')}" loading="lazy">` : '';
-      return `<a class="news-mini" href="/news#p${p.id}">${img}
-        <div class="nm-top"><span class="nm-kind">📢 خبر ومستجدات</span>
-        <div class="nm-name">${escH(p.title || (p.body || '').slice(0, 70))}</div>
-        <div class="nm-time">👁️ ${p.views || 0} · ❤️ ${p.likes || 0}</div></div></a>`;
-    }).join('');
-  } catch { box.innerHTML = '<div class="loading-mini">تعذّر تحميل الأخبار</div>'; }
+  const nBox = document.getElementById('newsStrip'), oBox = document.getElementById('newsObStrip');
+  if (nBox) {
+    try {
+      const d = await api('news?kind=news');
+      const posts = (d.posts || []).slice(0, 8);
+      nBox.innerHTML = posts.length ? posts.map(nsNewsCard).join('')
+        : '<div class="loading-mini">لا توجد أخبار بعد 📭 — اقترح خبراً محلياً عبر الزر أدناه ليُعتمد وينشر هنا</div>';
+    } catch { nBox.innerHTML = '<div class="loading-mini">تعذّر تحميل الأخبار</div>'; }
+  }
+  if (oBox) {
+    try {
+      const d = await api('news?kind=obituary');
+      const posts = (d.posts || []).slice(0, 8);
+      oBox.innerHTML = posts.length ? posts.map(nsObCard).join('')
+        : '<div class="loading-mini">لا توجد إعلانات وفيات حالياً 🤲</div>';
+    } catch { oBox.innerHTML = '<div class="loading-mini">تعذّر تحميل إعلانات الوفيات</div>'; }
+  }
+})();
+// ✍️ نافذة «اقترح خبراً محلياً» — يرسله الزائر ليُراجعه المدير العام وينشره
+(() => {
+  const modal = document.getElementById('nsModal'); if (!modal) return;
+  const open = document.getElementById('nsOpen'), close = document.getElementById('nsClose');
+  const file = document.getElementById('nsFile'), prev = document.getElementById('nsPrev');
+  const send = document.getElementById('nsSend'), msg = document.getElementById('nsMsg');
+  if (open) open.onclick = () => { if (msg) { msg.className = 'msg'; msg.textContent = ''; } modal.classList.remove('hide'); };
+  if (close) close.onclick = () => modal.classList.add('hide');
+  modal.onclick = e => { if (e.target === modal) modal.classList.add('hide'); };
+  if (file) file.onchange = () => {
+    if (!prev) return; prev.innerHTML = '';
+    const f = file.files && file.files[0]; if (!f) return;
+    const im = document.createElement('img'); im.src = URL.createObjectURL(f); im.alt = 'معاينة'; prev.appendChild(im);
+  };
+  if (send) send.onclick = async () => {
+    const name = (document.getElementById('nsName').value || '').trim();
+    const phone = (document.getElementById('nsPhone').value || '').trim();
+    const title = (document.getElementById('nsTitle').value || '').trim();
+    const body = (document.getElementById('nsBody').value || '').trim();
+    msg.className = 'msg'; msg.textContent = '';
+    if (name.length < 2) { msg.className = 'msg err'; msg.textContent = '❌ اكتب اسمك'; return; }
+    if (title.length < 4 && body.length < 10) { msg.className = 'msg err'; msg.textContent = '❌ اكتب عنوان الخبر أو تفاصيله'; return; }
+    send.disabled = true; msg.textContent = '⏳ جارٍ إرسال الاقتراح للمراجعة…';
+    try {
+      const fd = new FormData();
+      fd.append('name', name); fd.append('phone', phone); fd.append('title', title); fd.append('body', body);
+      const f = file && file.files && file.files[0]; if (f) fd.append('image', f, f.name || 'news.jpg');
+      await api('news/suggest', { body: fd });
+      msg.className = 'msg ok'; msg.textContent = '✅ تم إرسال اقتراحك، شكراً لك! يراجعه المدير العام وينشره بعد الموافقة 📢';
+      ['nsName', 'nsPhone', 'nsTitle', 'nsBody'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
+      if (file) file.value = ''; if (prev) prev.innerHTML = '';
+    } catch (e) { msg.className = 'msg err'; msg.textContent = '❌ ' + e.message; }
+    send.disabled = false;
+  };
 })();
 
 // 🔥 العروض الخاصة والتخفيضات (PROMO) — من /api/promos · عارض شرائح تلقائي يتبدّل كل 10 ثوانٍ
@@ -2609,7 +2708,7 @@ document.getElementById('bloodPublish').onclick = async () => {
 </script>
 <script src="/js/global-search.js?v=20261225" defer></script>
 <script src="/js/install-bubble.js" defer></script>
-<script src="/js/social.js?v=20261229f" defer></script>
+<script src="/js/social.js?v=20261230a" defer></script>
 <script>
 // 👁️ عدّاد الزوار الحيّ (§2): طلب تلقائي خفيف غير محظور لتسجيل الزيارة عند فتح أي زائر للمنصة
 (function () {
