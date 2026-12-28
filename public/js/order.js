@@ -211,9 +211,25 @@ function drawRadar(drivers) {
     const item = el('div', { className: 'radar-item' + (chosenDriverId === dr.id ? ' sel' : ''), title: 'اضغط لإرسال طلبك له فوراً' });
     item.append(el('span', { textContent: `${i + 1}. ${dr.service === 'taxi' ? '🚕' : '🛵'} ${dr.name}` }),
       el('span', { className: 'dist', textContent: fmtDist(dr.distance_m) }));
+    // ⭐ إضافة السائق إلى «سائقيني المفضّلين» (قائمة خاصة لكل زبون)
+    const star = el('button', { type: 'button', className: 'radar-fav', title: '⭐ أضِف إلى سائقيني المفضّلين', textContent: '⭐' });
+    star.onclick = e => { e.stopPropagation(); addFavDriver(dr, star); };
+    item.append(star);
     item.onclick = () => sendToDriver(dr);
     list.append(item);
   });
+}
+// ⭐ إضافة سائق إلى قائمة الزبون المفضّلين (تُعرض في شريط «⭐ سائقيني المفضّلين» أعلى الصفحة)
+async function addFavDriver(dr, btn) {
+  const ph = normPhone($('phone').value);
+  if (!ph) { alert('📞 اكتب رقم هاتفك أولاً لإضافة السائق إلى مفضّلتك.'); return; }
+  btn.disabled = true;
+  try {
+    await api('favorites/add', { json: { role: 'customer', phone: ph, name: $('name').value.trim(), peer_kind: 'driver', driver_id: dr.id } });
+    btn.textContent = '✔️';
+    alert('⭐ تم إضافة ' + dr.name + ' إلى «سائقيني المفضّلين».');
+    if (window.__loadFavDrivers) window.__loadFavDrivers();
+  } catch (e) { alert('❌ ' + e.message); btn.disabled = false; }
 }
 async function sendToDriver(dr) {
   if (!confirm(`إرسال طلبك فوراً إلى: ${dr.name} (يبعد ${fmtDist(dr.distance_m)})؟`)) return;

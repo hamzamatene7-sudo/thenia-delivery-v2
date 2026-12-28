@@ -18,10 +18,37 @@ $('lgo').onclick = async () => {
   catch (e) { $('lerr').textContent = e.message; }
 };
 $('pw').onkeydown = e => { if (e.key === 'Enter') $('lgo').click(); };
+// 🛡️💳 دخول مسؤولي الشحن والرصيد / المراقبين بالنيابة (رقم الحساب + كلمة سرّه)
+if ($('sgo')) $('sgo').onclick = async () => {
+  try {
+    const d = await api('staff/login', { json: { phone: ($('sphone') && $('sphone').value || '').trim(), password: ($('spw') && $('spw').value || '') } });
+    TOKEN = d.token; try { sessionStorage.setItem('th_admin', TOKEN); } catch { } start();
+  } catch (e) { if ($('serr')) $('serr').textContent = e.message; }
+};
+if ($('spw')) $('spw').onkeydown = e => { if (e.key === 'Enter' && $('sgo')) $('sgo').click(); };
 let timer = null;
-function start() {
+// 🛡️💳 كشف الدور: مدير عام كامل · مناوب المنصة 🔄 (كامل) · وكيل شحن 💳 (وضع الشحن فقط)
+window.__ROLE = 'admin';
+async function applyRole() {
+  let me = null;
+  try { me = await api('admin/staff/me', { token: TOKEN }); } catch (e) { me = null; }
+  const role = (me && me.role) || 'admin';
+  window.__ROLE = role;
+  document.body.classList.toggle('agent-only', role === 'recharge');
+  return role;
+}
+function switchTab(t) { const b = document.querySelector('#tabs button[data-t="' + t + '"]'); if (b) b.click(); }
+async function start() {
   $('login').classList.add('hide'); $('app').classList.remove('hide'); $('logout').classList.remove('hide');
-  clearInterval(timer); loadOrders(true); refreshDrivers(); loadRecov(); loadViews(); loadAnalytics();
+  clearInterval(timer);
+  const role = await applyRole();
+  if (role === 'recharge') {
+    // 🛡️💳 وضع الشحن فقط: واجهة الشحن والرصيد حصراً (تُخفى كل الأقسام والتبويبات)
+    switchTab('topup');
+    timer = setInterval(() => { if ($('t-topup') && !$('t-topup').classList.contains('hide')) loadTopup(); }, 10000);
+    return;
+  }
+  loadOrders(true); refreshDrivers(); loadRecov(); loadViews(); loadAnalytics();
   timer = setInterval(() => { loadOrders(false); refreshDrivers(); loadRecov(); loadViews(); loadAnalytics(); if (!$('t-night').classList.contains('hide') && !$('npools').querySelector('.dispres')) loadNight(); }, 8000);
 }
 const TAB_LOADERS = { hoods: loadHoods, settings: loadSettings, customers: loadCustomers, users: loadUsers, orders: () => loadOrders(true), drivers: refreshDrivers, night: loadNight };
@@ -1443,7 +1470,43 @@ async function loadFree() {
     } catch (e) { msg.className = 'msg err'; msg.textContent = '❌ ' + e.message; }
   };
   drawToggle();
-  b.append(toggle, el('div', { className: 'msg', textContent: mode ? '🎁 الوضع المجاني: تنشر المحلات عروضها مجاناً وتصل الطلبيات مباشرة للمزوّد/صاحب المحل مع بقاء الرقابة الكاملة للإدارة — ما عدا 🎮 البلاي ستيشن.' : '💳 الوضع المدفوع: أسبوع تجريبي مجاني ثم خصم رسوم النشر من رصيد Go أو اشتراك شهري، والطلبيات عبر أسبقية المدير ثم المشرفين.' }), box, msg);
+  // 💳 قفل الاشتراك المدفوع (subscription_required) — يتحكّم بتمويه بيانات الزبون عند انتهاء الاشتراك
+  let subReq = Number(s.subscription_required) ? 1 : 0;
+  const subMsg = el('div', { className: 'msg' });
+  const subToggle = el('button', { type: 'button', className: 'btn big' });
+  const drawSub = () => {
+    subToggle.textContent = subReq ? '🔒 الاشتراك المدفوع إجباري مفعّل (تُموّه بيانات الزبون عند انتهاء الاشتراك)' : '🟢 الاشتراك غير إجباري — الوضع المجاني الكامل (0 دج مستحقات على المنصة)';
+    subToggle.className = 'btn big ' + (subReq ? 'red' : 'green');
+  };
+  subToggle.onclick = async () => {
+    const next = subReq ? 0 : 1;
+    try {
+      await A('settings', jbody('PUT', { subscription_required: next }));
+      subReq = next; drawSub();
+      subMsg.className = 'msg';
+      subMsg.textContent = '✔ تم الحفظ — ' + (subReq ? 'الاشتراك المدفوع إجباري: عند انتهاء اشتراك أي تاجر/سائق يبقى يستلم الإشعارات الحيّة لكن اسم الزبون ورقمه والتفاصيل تظهر مموّهة (🔒) حتى التجديد.' : 'الوضع المجاني الكامل: لا رسوم اشتراك ولا تمويه — كل الحسابات مفتوحة ومستحقات المنصة 0 دج.');
+    } catch (e) { subMsg.className = 'msg err'; subMsg.textContent = '❌ ' + e.message; }
+  };
+  drawSub();
+  // 💎 أسعار باقات الاشتراك — تُحتسب تلقائياً فقط عند تفعيل الاشتراك المدفوع
+  const priceWrap = el('div', { className: 'card', style: 'margin-top:12px' });
+  priceWrap.append(el('div', { className: 'msg', textContent: '💎 أسعار باقات الاشتراك (دج) — تُحتسب تلقائياً فقط عند تفعيل الاشتراك المدفوع أعلاه:' }));
+  const subInp = {};
+  [['sub_price_once', 'مرة واحدة'], ['sub_price_month', 'شهري'], ['sub_price_6m', '6 أشهر'], ['sub_price_year', 'سنوي']].forEach(([k, l]) => {
+    subInp[k] = el('input', { type: 'number', min: 0, step: 'any', value: s[k] != null ? s[k] : '' });
+    priceWrap.append(el('label', { className: 'l', textContent: l }), subInp[k]);
+  });
+  const subSave = el('button', { type: 'button', className: 'btn big green', textContent: '💾 حفظ أسعار الباقات' });
+  const subSaveMsg = el('div', { className: 'msg' });
+  subSave.onclick = async () => {
+    const body = {};
+    ['sub_price_once', 'sub_price_month', 'sub_price_6m', 'sub_price_year'].forEach(k => { body[k] = Number(subInp[k].value || 0); });
+    try { await A('settings', jbody('PUT', body)); subSaveMsg.className = 'msg'; subSaveMsg.textContent = '✔ تم حفظ أسعار باقات الاشتراك.'; }
+    catch (e) { subSaveMsg.className = 'msg err'; subSaveMsg.textContent = '❌ ' + e.message; }
+  };
+  priceWrap.append(subSave, subSaveMsg);
+  b.append(toggle, el('div', { className: 'msg', textContent: mode ? '🎁 الوضع المجاني: تنشر المحلات عروضها مجاناً وتصل الطلبيات مباشرة للمزوّد/صاحب المحل مع بقاء الرقابة الكاملة للإدارة — ما عدا 🎮 البلاي ستيشن.' : '💳 الوضع المدفوع: أسبوع تجريبي مجاني ثم خصم رسوم النشر من رصيد Go أو اشتراك شهري، والطلبيات عبر أسبقية المدير ثم المشرفين.' }), box, msg,
+    el('hr'), subToggle, subMsg, priceWrap);
 }
 window.SERVICE_LOADERS['free'] = loadFree;
 
@@ -2650,6 +2713,95 @@ async function jwRecharge() {
 }
 window.SERVICE_LOADERS['jewels'] = loadJewels;
 
+// ---------- 💵 التسليم النقدي / سحب رصيد Go (بتصوير بطاقة التعريف) ----------
+let CO_WIRED = false, CO_PHOTO = null, CO_TARGET = null;
+async function loadCashout() {
+  const t = $('coTable'); if (!t) return;
+  if (!CO_WIRED) {
+    CO_WIRED = true;
+    const ph = $('coPhone'); if (ph) ph.addEventListener('change', coLookup);
+    const lk = $('coLookup'); if (lk) lk.onclick = coLookup;
+    const go = $('coGo'); if (go) go.onclick = coSubmit;
+    const rl = $('coReload'); if (rl) rl.onclick = () => loadCashout();
+    const sb = $('coSearch'); if (sb) sb.addEventListener('keydown', e => { if (e.key === 'Enter') loadCashout(); });
+    const fi = $('coIdCard');
+    if (fi) fi.onchange = function () {
+      const f = this.files && this.files[0]; CO_PHOTO = f || null;
+      const nm = $('coIdName'); if (nm) nm.textContent = f ? '📎 ' + f.name.slice(0, 24) : '';
+    };
+  }
+  const q = (($('coSearch') && $('coSearch').value) || '').trim();
+  try {
+    const d = await A('cashouts' + (q ? '?q=' + encodeURIComponent(q) : ''));
+    const cc = $('coRecCount');
+    if (cc) cc.textContent = d.enabled === false ? '⚠️ منظومة السحب النقدي غير مفعّلة بعد — طبّق ملف الترحيل migration-all-final.sql.' : `عدد العمليات الموثّقة: ${(d.proofs || []).length}`;
+    t.textContent = '';
+    t.append(el('tr', {}, ...['التاريخ والساعة', 'صاحب الحساب', 'المبلغ نقداً', 'الرصيد بعده', 'المُسلِّم', 'بطاقة التعريف', 'ملاحظة'].map(x => el('th', { textContent: x }))));
+    (d.proofs || []).forEach(p => {
+      const who = el('td');
+      who.append(el('div', { textContent: p.target_name || '—' }));
+      who.append(el('div', { className: 'msg', style: 'direction:ltr;font-size:11px', textContent: p.target_phone || '' }));
+      const op = el('td', { textContent: (p.operator_kind === 'partner' ? '🏪 ' : '👑 ') + (p.operator_name || '—') + (p.shop_code ? ' (' + p.shop_code + ')' : '') });
+      const idc = el('td');
+      if (p.id_photo_fid) idc.append(el('a', { href: '/api/contact/media?fid=' + encodeURIComponent(p.id_photo_fid), target: '_blank', rel: 'noopener', textContent: '📸 عرض البطاقة' }));
+      else idc.textContent = '—';
+      t.append(el('tr', {},
+        el('td', { className: 'msg', textContent: p.created_at ? new Date(p.created_at * 1000).toLocaleString('ar') : '—' }),
+        who,
+        el('td', { style: 'font-weight:800;color:#d4af37', textContent: money(p.amount_dzd || 0) }),
+        el('td', { textContent: money(p.balance_after || 0) }),
+        op, idc,
+        el('td', { className: 'msg', textContent: p.note || '✅ موثّق' })));
+    });
+    if (!(d.proofs || []).length) t.append(el('tr', {}, el('td', { colSpan: 7, textContent: 'لا عمليات تسليم نقدي موثّقة بعد.' })));
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+}
+async function coLookup() {
+  const box = $('coPreview');
+  const phone = (($('coPhone') && $('coPhone').value) || '').trim();
+  if (!phone) { if (box) box.textContent = '⚠️ أدخل رقم هاتف صاحب الحساب أولاً.'; return; }
+  if (box) box.textContent = '⏳ جارٍ جلب بيانات الحساب…';
+  try {
+    const d = await A('users');
+    const u = (d.users || []).find(x => x.phone === phone);
+    if (!u) { CO_TARGET = null; if (box) box.textContent = '⚠️ لا يوجد حساب بهذا الرقم «' + phone + '» — تحقّق جيداً قبل تسليم أي مبلغ.'; return; }
+    CO_TARGET = u;
+    if (box) {
+      box.textContent = '';
+      box.append(el('div', { style: 'font-weight:800;color:#f5d76e', textContent: '👤 ' + (u.name || 'بدون اسم') + (u.official ? ' 👑 موثّق' : '') }),
+        el('div', { style: 'direction:ltr', textContent: '📱 ' + u.phone }),
+        el('div', { textContent: '💳 رصيد Go الحالي: ' + money(u.go_balance || 0) }),
+        el('div', { className: 'msg', textContent: u.blocked ? '⛔ حساب محظور — تأكّد جيداً قبل التسليم.' : '✅ تأكّد أن هذا هو الحساب الشخصي الفعلي قبل التسليم.' }));
+    }
+  } catch (e) { if (box) box.textContent = '❌ ' + e.message; }
+}
+async function coSubmit() {
+  const msg = $('coMsg');
+  const phone = (($('coPhone') && $('coPhone').value) || '').trim();
+  const amount = Math.floor(Number(($('coAmount') && $('coAmount').value) || 0));
+  if (!phone) { alert('أدخل رقم هاتف صاحب الحساب'); return; }
+  if (!(amount > 0)) { alert('أدخل المبلغ المُسلَّم نقداً بالدج'); return; }
+  if (!CO_PHOTO) { alert('📸 صوّر بطاقة التعريف الوطنية كوثيقة إثبات إلزامية'); return; }
+  if (!confirm('تأكيد: تسليم ' + amount + ' دج نقداً لصاحب الحساب ' + phone + ' وخصمها فوراً من رصيد Go؟')) return;
+  const btn = $('coGo'); if (btn) { btn.disabled = true; btn.textContent = '⏳…'; }
+  if (msg) msg.textContent = '';
+  try {
+    const fd = new FormData();
+    fd.append('target_phone', phone);
+    fd.append('amount', String(amount));
+    fd.append('note', (($('coNote') && $('coNote').value) || '').trim());
+    fd.append('id_photo', CO_PHOTO, CO_PHOTO.name || 'id_card.jpg');
+    const d = await api('wallet/cashout', { token: TOKEN, body: fd }).catch(e => { if (e.status === 401) logout(); throw e; });
+    if (msg) msg.textContent = '✅ تمّ تسليم ' + money(d.amount || amount) + ' — رصيد الحساب الآن: ' + money(d.balance || 0) + ' · وُثّقت البطاقة في السجل.';
+    if ($('coAmount')) $('coAmount').value = ''; if ($('coNote')) $('coNote').value = '';
+    CO_PHOTO = null; CO_TARGET = null;
+    const fi = $('coIdCard'); if (fi) fi.value = ''; if ($('coIdName')) $('coIdName').textContent = '';
+    loadCashout();
+  } catch (e) { if (msg) msg.textContent = '❌ ' + e.message; }
+  finally { if (btn) { btn.disabled = false; btn.textContent = '✅ تأكيد تسليم المبلغ وخصم الرصيد'; } }
+}
+window.SERVICE_LOADERS['cashout'] = loadCashout;
+
 // ---------- 💬 رسائل الحساب الرسمي Theniet Go (ردّ المدير باسم المنصة) ----------
 let OF_PHONE = null, OF_WIRED = false;
 async function loadOfficial() {
@@ -2745,17 +2897,120 @@ async function loadCgo() {
       el('td', { textContent: x.reason || '—' }),
       el('td', { textContent: x.actor || '—' }))));
     if (!(d.ledger || []).length) lg.append(el('tr', {}, el('td', { colSpan: 6, textContent: 'لا حركات بعد.' })));
+    // 💵 الجرد المالي: دراهم جايين / دراهم غايبين + قائمة الديون المستحقة
+    const pt = $('cgoPaidTotal'), dt = $('cgoDebtTotal'), nt = $('cgoPayNote'), dtab = $('cgoDebtTable');
+    if (pt) pt.textContent = money(d.paid_total || 0) + ' دج';
+    if (dt) dt.textContent = money(d.debt_total || 0) + ' دج';
+    if (nt) { nt.className = 'msg'; nt.textContent = d.pay_enabled ? '' : '⚠️ منظومة تصنيف الشحن غير مفعّلة بعد — طبّق ملف الترحيل migration-all-final.sql لتفعيل «دراهم جايين / دراهم غايبين».'; }
+    if (dtab) {
+      dtab.textContent = '';
+      dtab.append(el('tr', {}, ...['المحل', 'الهاتف', 'المبلغ (دج)', 'تاريخ الشحن', 'ملاحظة', 'إجراء'].map(x => el('th', { textContent: x }))));
+      (d.debts || []).forEach(x => {
+        const st = el('button', { type: 'button', className: 'btn sm green', textContent: '✅ تم القبض / تسديد الدين' });
+        st.onclick = () => cgoSettle(x.id, st);
+        dtab.append(el('tr', {},
+          el('td', { textContent: (x.shop_name || '—') + (x.shop_ref ? ' (' + x.shop_ref + ')' : '') }),
+          el('td', { style: 'direction:ltr', textContent: x.shop_phone || '—' }),
+          el('td', { style: 'font-weight:800;color:#f87171', textContent: money(x.amount_dzd) }),
+          el('td', { className: 'msg', textContent: x.created_at ? new Date(x.created_at * 1000).toLocaleString('ar-DZ') : '—' }),
+          el('td', { className: 'msg', textContent: x.reason || '—' }),
+          el('td', {}, st)));
+      });
+      if (!(d.debts || []).length) dtab.append(el('tr', {}, el('td', { colSpan: 6, textContent: 'لا ديون مستحقة حالياً 🎉' })));
+    }
   } catch (e) { $('cgoTable').textContent = '❌ ' + e.message; }
 }
+// ✅ تم القبض / تسديد الدين — تحويل المبلغ من «دراهم غايبين» إلى «دراهم جايين» + تسجيل تاريخ التسديد
+async function cgoSettle(id, btn) {
+  const row = btn && btn.closest ? btn.closest('tr') : null;
+  const shop = row ? (row.children[0] && row.children[0].textContent) : '';
+  const amt = row ? (row.children[2] && row.children[2].textContent) : '';
+  if (!confirm('تأكيد القبض / تسديد دين «' + shop + '» بمبلغ ' + amt + '؟\nسينتقل المبلغ من «دراهم غايبين» إلى «دراهم جايين» ويُسجّل تاريخ التسديد.')) return;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳…'; }
+  try { await A('cgo/settle', jbody('POST', { id })); await loadCgo(); }
+  catch (e) { alert('❌ ' + e.message); if (btn) { btn.disabled = false; btn.textContent = '✅ تم القبض / تسديد الدين'; } }
+}
 window.SERVICE_LOADERS['cgo'] = loadCgo;
+// ===== 🔑 تسوية مستحقات matene: إدخال كود التسوية + التحقق + تأكيد التصفية =====
+async function loadSettle() {
+  const t = $('stTable'); if (!t) return;
+  try {
+    const d = await A('settlements');
+    const en = d.enabled, st = d.stats || {};
+    const uu = $('stUnused'), ud = $('stUnusedDzd'), su = $('stUsed'), sd = $('stUsedDzd');
+    if (uu) uu.textContent = en ? String(st.unused || 0) : '—';
+    if (ud) ud.textContent = en ? money(st.unused_dzd || 0) : 'غير مفعّل';
+    if (su) su.textContent = en ? String(st.used || 0) : '—';
+    if (sd) sd.textContent = en ? money(st.used_dzd || 0) : '';
+    const m = $('stMsg');
+    if (m && !en) { m.className = 'msg err'; m.textContent = '⚠️ منظومة التسوية غير مفعّلة بعد — طبّق ملف الترحيل migration-all-final.sql.'; }
+    t.textContent = '';
+    t.append(el('tr', {}, ...['كود التسوية', 'الحساب', 'النوع', 'السلعة / الطلبية', 'المبلغ (دج)', 'الحالة', 'التاريخ'].map(x => el('th', { textContent: x }))));
+    (d.codes || []).forEach(x => t.append(el('tr', {},
+      el('td', { style: 'direction:ltr;font-weight:900;color:#f5d76e', textContent: x.code }),
+      el('td', { textContent: x.account_name || '—' }),
+      el('td', { textContent: x.account_kind === 'driver' ? '🛵 سائق توصيل' : '🏪 تاجر' }),
+      el('td', { textContent: (x.product_name || '—') + (x.order_ref ? ' (' + x.order_ref + ')' : '') }),
+      el('td', { style: 'font-weight:800', textContent: money(x.amount_dzd) }),
+      el('td', { textContent: x.status === 'used' ? '✅ مُصفّاة' + (x.used_at ? ' — ' + new Date(x.used_at * 1000).toLocaleDateString('ar-DZ') : '') : '⏳ غير مُصفّاة' }),
+      el('td', { className: 'msg', textContent: x.created_at ? new Date(x.created_at * 1000).toLocaleString('ar-DZ') : '—' }))));
+    if (!(d.codes || []).length) t.append(el('tr', {}, el('td', { colSpan: 7, textContent: 'لا أكواد تسوية بعد.' })));
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+}
+window.SERVICE_LOADERS['settle'] = loadSettle;
+function renderSettleResult(s, valid) {
+  const r = $('stResult'); if (!r) return;
+  r.textContent = '';
+  const box = el('div', { style: 'margin-top:10px;padding:14px;border-radius:14px;border:1px solid ' + (valid ? 'rgba(16,185,129,.5)' : 'rgba(239,68,68,.5)') + ';background:' + (valid ? 'rgba(16,185,129,.1)' : 'rgba(239,68,68,.1)') });
+  box.append(el('div', { style: 'font-size:16px;font-weight:900;color:#f5d76e;direction:ltr;text-align:center', textContent: '🔑 ' + s.code }));
+  box.append(el('div', { style: 'margin-top:8px', textContent: '👤 ' + (s.account_name || '—') + ' — ' + (s.account_kind === 'driver' ? '🛵 سائق توصيل' : '🏪 تاجر') }));
+  box.append(el('div', { textContent: '📦 ' + (s.product_name || '—') + (s.order_ref ? ' — طلبية ' + s.order_ref : '') }));
+  box.append(el('div', { style: 'font-weight:900;color:#34d399;margin-top:6px', textContent: '💰 المبلغ: ' + money(s.amount_dzd) + ' دج' }));
+  if (s.status === 'used') box.append(el('div', { className: 'msg', style: 'color:#f87171', textContent: '⚠️ مُستعمل ومُصفّى سابقاً — لا يمكن استعماله مرتين.' }));
+  else {
+    const b = el('button', { type: 'button', className: 'btn green', style: 'margin-top:10px', textContent: '✅ تأكيد التسليم وتصفية المبلغ' });
+    b.onclick = () => settleNow(s, b);
+    box.append(b);
+  }
+  r.append(box);
+}
+async function settleNow(s, btn) {
+  if (!confirm('تأكيد تسليم مستحقات «' + (s.account_name || '') + '» بمبلغ ' + money(s.amount_dzd) + ' دج؟\nسيُخصم المبلغ من ديونه ويصبح الكود مُستعملاً ولا يُستعمل مرتين أبداً.')) return;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ جارٍ التصفية…'; }
+  try {
+    const d = await A('settlement/settle', jbody('POST', { code: s.code }));
+    alert(d.already ? ('⚠️ ' + d.message) : ('✅ تمّت تصفية ' + money(d.amount_dzd) + ' دج لصالح ' + (d.account_name || '') + ' — وأُشعر باستلام مستحقاته.'));
+    $('stResult').textContent = ''; $('stCode').value = '';
+    const m = $('stMsg'); m.className = 'msg'; m.textContent = d.message || '✅ تمّت التصفية.';
+    loadSettle();
+  } catch (e) { alert('❌ ' + e.message); if (btn) { btn.disabled = false; btn.textContent = '✅ تأكيد التسليم وتصفية المبلغ'; } }
+}
+if ($('stVerify')) $('stVerify').onclick = async () => {
+  const code = ($('stCode').value || '').trim();
+  const m = $('stMsg'), r = $('stResult'); r.textContent = '';
+  if (!code) { m.className = 'msg err'; m.textContent = 'اكتب كود التسوية أولاً (مثال: #MTN-1A2B).'; return; }
+  m.className = 'msg'; m.textContent = '⏳ جارٍ التحقق من الكود…';
+  try {
+    const d = await A('settlement/verify', jbody('POST', { code }));
+    m.className = 'msg'; m.textContent = d.message || '';
+    if (d.found && d.settlement) renderSettleResult(d.settlement, !!d.valid);
+  } catch (e) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; }
+};
 $('cgoSave').onclick = async () => {
   const em = $('cgoErr'); em.textContent = '';
   const shop_id = Number($('cgoShop').value);
   if (!shop_id) { em.textContent = 'اختر المحل أولاً'; return; }
   const kind = $('cgoKind').value;
-  const body = { shop_id, kind, amount_dzd: Number($('cgoAmount').value), reason: $('cgoReason').value };
+  const amount = Number($('cgoAmount').value);
+  const payEl = document.querySelector('input[name="cgoPay"]:checked');
+  const payment_status = payEl ? payEl.value : '';
+  // 💵 التصنيف إلزامي عند شحن رصيد موجب (topup/adjust) للمحل أو الشريك
+  if ((kind === 'topup' || kind === 'adjust') && amount > 0 && payment_status !== 'paid' && payment_status !== 'debt') {
+    em.textContent = 'حدّد نوع الدفع قبل التأكيد: 💵 مدفوع نقداً أو ⏳ دين (كريدي)'; return;
+  }
+  const body = { shop_id, kind, amount_dzd: amount, reason: $('cgoReason').value, payment_status };
   if (kind === 'sub') { body.months = Number($('cgoMonths').value) || 12; if ($('cgoPlan').value.trim()) body.plan = $('cgoPlan').value.trim(); }
-  try { const r = await A('cgo/adjust', { method: 'POST', json: body }); em.className = 'msg'; em.textContent = `✔ تم التنفيذ — الرصيد التجاري الجديد: ${money(r.balance_dzd)}`; $('cgoAmount').value = ''; $('cgoReason').value = ''; loadCgo(); }
+  try { const r = await A('cgo/adjust', { method: 'POST', json: body }); em.className = 'msg'; em.textContent = `✔ تم التنفيذ — الرصيد التجاري الجديد: ${money(r.balance_dzd)}` + (r.payment_status === 'debt' ? ' · ⏳ دين (دراهم غايبين)' : (r.payment_status === 'paid' ? ' · 💵 مدفوع نقداً' : '')); $('cgoAmount').value = ''; $('cgoReason').value = ''; loadCgo(); }
   catch (e) { em.className = 'msg err'; em.textContent = '❌ ' + e.message; }
 };
 
@@ -2971,3 +3226,323 @@ $('nwp-add').onclick = async () => {
 };
 
 if (TOKEN) start();
+
+// ---------- 🛡️ مراقبو Theniet Go + 🕐 النيابة المؤقتة (Auto-Revert on Login) ----------
+let MOD_WIRED = false;
+async function loadModerators() {
+  const t = $('modTable'); if (!t) return;
+  if (!MOD_WIRED) {
+    MOD_WIRED = true;
+    const add = $('modAdd'), rl = $('modReload'), gr = $('delGrant'), rv = $('delRevert');
+    if (add) add.onclick = () => modSet(1);
+    if (rl) rl.onclick = () => loadModerators();
+    if (gr) gr.onclick = delGrant;
+    if (rv) rv.onclick = delRevert;
+    const mp = $('modPhone'); if (mp) mp.addEventListener('keydown', e => { if (e.key === 'Enter') modSet(1); });
+  }
+  const nowS = Math.floor(Date.now() / 1000);
+  try {
+    const d = await A('moderators');
+    const msg = $('modMsg'); if (msg) msg.textContent = d.enabled ? '' : '⚠️ حقل المراقبين غير مفعّل بعد — طبّق ملف الترحيل migration-all-final.sql.';
+    const mods = d.moderators || [];
+    t.textContent = '';
+    t.append(el('tr', {}, ...['الحساب (الهاتف)', 'الاسم', 'عيّنه', 'التاريخ', 'إجراء'].map(x => el('th', { textContent: x }))));
+    mods.forEach(m => t.append(el('tr', {},
+      el('td', { style: 'direction:ltr', textContent: m.phone }),
+      el('td', { textContent: m.name || m.display_name || '—' }),
+      el('td', { className: 'msg', textContent: m.moderated_by || '—' }),
+      el('td', { className: 'msg', textContent: m.moderated_at ? new Date(m.moderated_at * 1000).toLocaleString('ar') : '—' }),
+      el('td', {}, el('button', { type: 'button', className: 'btn sm red', textContent: '🗑 إلغاء', onclick: () => modSetBy(m.phone, 0) })))));
+    if (!mods.length) t.append(el('tr', {}, el('td', { colSpan: 5, textContent: 'لا مراقبين بعد — عيّن أول مراقب من الأعلى.' })));
+    const dt = $('delTable');
+    if (dt) {
+      dt.textContent = '';
+      dt.append(el('tr', {}, ...['المراقب النائب', 'مُنحت في', 'تنتهي', 'الحالة', 'ملاحظة'].map(x => el('th', { textContent: x }))));
+      const dels = d.delegates || [];
+      dels.slice(0, 30).forEach(x => {
+        const ended = !Number(x.active) || (Number(x.expires_at) && Number(x.expires_at) <= nowS);
+        dt.append(el('tr', {},
+          el('td', { style: 'direction:ltr', textContent: (x.moderator_name || '') + ' ' + (x.moderator_phone || '') }),
+          el('td', { className: 'msg', textContent: x.granted_at ? new Date(x.granted_at * 1000).toLocaleString('ar') : '—' }),
+          el('td', { className: 'msg', textContent: Number(x.expires_at) ? new Date(Number(x.expires_at) * 1000).toLocaleString('ar') : '♾️ مفتوحة' }),
+          el('td', { textContent: ended ? '⏹ منتهية' : '🟢 نشطة حالياً' }),
+          el('td', { className: 'msg', textContent: x.note || '—' })));
+      });
+      if (!dels.length) dt.append(el('tr', {}, el('td', { colSpan: 5, textContent: 'لا نيابات بعد.' })));
+    }
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+}
+async function modSet(on) {
+  const phone = (($('modPhone') && $('modPhone').value) || '').trim();
+  if (!phone) { alert('أدخل رقم هاتف الحساب'); return; }
+  modSetBy(phone, on);
+}
+async function modSetBy(phone, on) {
+  try {
+    await A('moderator', jbody('POST', { phone, moderator: on }));
+    const msg = $('modMsg'); if (msg) msg.textContent = on ? '✅ تمّ تعيين المراقب 🛡️' : '✅ تمّ إلغاء صفة المراقب';
+    if (on && $('modPhone')) $('modPhone').value = '';
+    loadModerators();
+  } catch (e) { alert('❌ ' + e.message); }
+}
+async function delGrant() {
+  const phone = (($('delPhone') && $('delPhone').value) || '').trim();
+  if (!phone) { alert('أدخل رقم هاتف المراقب النائب'); return; }
+  const hours = Number(($('delHours') && $('delHours').value) || 0);
+  const note = (($('delNote') && $('delNote').value) || '').trim();
+  try {
+    await A('delegate', jbody('POST', { action: 'grant', phone, hours, note }));
+    const msg = $('delMsg'); if (msg) msg.textContent = '✅ تمّ منح النيابة المؤقتة — تُنهى تلقائياً عند تسجيل دخولك مجدداً.';
+    if ($('delPhone')) $('delPhone').value = ''; if ($('delNote')) $('delNote').value = '';
+    loadModerators();
+  } catch (e) { alert('❌ ' + e.message); }
+}
+async function delRevert() {
+  if (!confirm('إنهاء كل النيابات الجارية واستعادة كامل صلاحيات الإدارة الآن؟')) return;
+  try {
+    const d = await A('delegate', jbody('POST', { action: 'revert' }));
+    const msg = $('delMsg'); if (msg) msg.textContent = '✅ تمّ إنهاء ' + (d.reverted || 0) + ' نيابة واستعادة الصلاحيات.';
+    loadModerators();
+  } catch (e) { alert('❌ ' + e.message); }
+}
+window.SERVICE_LOADERS['moderators'] = loadModerators;
+
+// ---------- 🤝 المبادرات الخيرية قيد المراجعة + 🛡️ بلاغات المنشورات ----------
+let CH_WIRED = false;
+const chDocUrl = fid => API_ROOT + 'contact/media?fid=' + encodeURIComponent(fid);
+async function loadCharity() {
+  const box = $('chList'); if (!box) return;
+  if (!CH_WIRED) {
+    CH_WIRED = true;
+    if ($('chReload')) $('chReload').onclick = () => loadCharity();
+    if ($('prReload')) $('prReload').onclick = () => loadPostReports();
+  }
+  try {
+    const d = await A('charity/queue');
+    const cc = $('chCount'); if (cc) cc.textContent = d.enabled ? ('⏳ قيد المراجعة: ' + (d.posts || []).length) : '⚠️ منظومة المبادرات غير مفعّلة — طبّق ملف الترحيل.';
+    box.textContent = '';
+    (d.posts || []).forEach(p => {
+      const card = el('div', { className: 'card' });
+      card.style.cssText = 'border:1px solid #d4af37;border-radius:12px;margin:8px 0;padding:10px';
+      card.append(el('div', { style: 'font-weight:800', textContent: '#' + p.id + ' · ' + (p.author_name || 'مستخدم') + ' · ' + (p.phone_masked || '') }));
+      if (p.body) card.append(el('div', { className: 'msg', textContent: p.body }));
+      if (p.charity_total_dzd) card.append(el('div', { textContent: '💰 المبلغ الإجمالي المطلوب: ' + p.charity_total_dzd + ' دج' }));
+      const docs = Array.isArray(p.charity_docs) ? p.charity_docs : [];
+      if (docs.length) {
+        const g = el('div'); g.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0';
+        docs.forEach(fid => g.append(el('a', { href: chDocUrl(fid), target: '_blank', rel: 'noopener', title: 'افتح الوثيقة بالحجم الكامل' }, el('img', { src: chDocUrl(fid), style: 'width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid #d4af37;display:block' }))));
+        card.append(g);
+      } else card.append(el('div', { className: 'msg', textContent: '⚠️ لا وثائق مرفقة — تحقّق من السبب قبل الاعتماد.' }));
+      card.append(el('div', {},
+        el('button', { type: 'button', className: 'btn sm green', textContent: '✅ اعتماد ونشر للجميع', onclick: () => chReview(p.id, 'approve') }), ' ',
+        el('button', { type: 'button', className: 'btn sm red', textContent: '🚫 رفض', onclick: () => chReview(p.id, 'reject') })));
+      box.append(card);
+    });
+    if (!(d.posts || []).length) box.append(el('div', { className: 'msg', textContent: 'لا مبادرات قيد المراجعة حالياً.' }));
+    loadPostReports();
+  } catch (e) { box.textContent = '❌ ' + e.message; }
+}
+async function chReview(id, action) {
+  let reason = '';
+  if (action === 'reject') { reason = prompt('اكتب سبب الرفض ليصل لصاحب المبادرة:') || ''; if (!reason.trim()) return; }
+  else if (!confirm('اعتماد المبادرة ونشرها لكل مستخدمي التطبيق مع إشعار الجميع؟')) return;
+  try { await A('charity/review', jbody('POST', { post_id: id, action, reason })); loadCharity(); }
+  catch (e) { alert('❌ ' + e.message); }
+}
+window.SERVICE_LOADERS['charity'] = loadCharity;
+
+const PR_ST = { open: '🆕 بلاغ جديد', handled: '✅ تمّت التسوية', dismissed: '🗑 مرفوض' };
+async function loadPostReports() {
+  const t = $('prTable'); if (!t) return;
+  try {
+    const d = await A('post-reports');
+    const cc = $('prCount'); if (cc) cc.textContent = d.enabled ? ('إجمالي البلاغات: ' + (d.reports || []).length) : '⚠️ نظام بلاغات المنشورات غير مفعّل.';
+    t.textContent = '';
+    t.append(el('tr', {}, ...['#', 'المنشور', 'المُبلِّغ', 'سبب التبليغ', 'الحالة', 'إجراء'].map(x => el('th', { textContent: x }))));
+    (d.reports || []).forEach(r => {
+      const reason = el('td');
+      reason.append(el('div', { className: 'msg', textContent: r.reason || '—' }));
+      if (r.details) reason.append(el('div', { className: 'msg', textContent: r.details }));
+      const act = el('td');
+      if (r.status === 'open') {
+        act.append(el('button', { type: 'button', className: 'btn sm green', textContent: '✅ تسوية', onclick: () => prHandle(r.id, 'handled') }), ' ',
+          el('button', { type: 'button', className: 'btn sm grey', textContent: '🗑 رفض', onclick: () => prHandle(r.id, 'dismissed') }));
+      } else act.append(el('span', { className: 'msg', textContent: '—' }));
+      t.append(el('tr', {},
+        el('td', { textContent: '#' + r.id }),
+        el('td', {}, el('a', { href: '/social#post' + r.post_id, target: '_blank', rel: 'noopener', textContent: '👁️ منشور #' + r.post_id })),
+        el('td', { textContent: r.reporter_name || (r.reporter_phone || '—') }),
+        reason,
+        el('td', { textContent: PR_ST[r.status] || r.status }),
+        act));
+    });
+    if (!(d.reports || []).length) t.append(el('tr', {}, el('td', { colSpan: 6, textContent: 'لا بلاغات بعد.' })));
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+}
+async function prHandle(id, status) {
+  try { await A('post-reports', jbody('POST', { id, status })); loadPostReports(); }
+  catch (e) { alert('❌ ' + e.message); }
+}
+
+// =====================================================================
+//  💳🛡️ رواق الشحن والرصيد + 💎 اقتصاد المجوهرات + 🛡️ وكلاء الشحن والمناوبة
+// =====================================================================
+// ---------- 💳 طلبات الشحن الواردة + العدّاد الحيّ ----------
+let TU_WIRED = false;
+const TU_KIND = { gems: '💎 مجوهرات', go: '💵 رصيد Go' };
+const TU_ST = { pending: ['⏳ قيد الانتظار', 'tu-pending'], located: ['📍 أُرسل مكان التوجّه', 'tu-located'], done: ['✅ مُفعَّل ومُشحون', 'tu-done'], cancelled: ['❌ ملغى', 'tu-pending'] };
+async function loadTopup() {
+  const t = $('tuTable'); if (!t) return;
+  if (!TU_WIRED) {
+    TU_WIRED = true;
+    if ($('tuReload')) $('tuReload').onclick = () => loadTopup();
+    if ($('tuFilter')) $('tuFilter').onchange = () => loadTopup();
+  }
+  const filt = ($('tuFilter') && $('tuFilter').value) || '';
+  t.textContent = '... جارٍ التحميل';
+  try {
+    const d = await A('topup/requests' + (filt ? '?status=' + encodeURIComponent(filt) : ''));
+    const msg = $('tuMsg');
+    if (msg) msg.textContent = d.enabled ? '' : '⚠️ منظومة الشحن غير مفعّلة بعد — طبّق ملف الترحيل migration-all-final.sql.';
+    // 📊 العدّاد الحيّ: كم شُحن من رصيد ومجوهرات، وكم قُبض نقداً
+    try {
+      const st = await A('agent-stats');
+      const s2 = $('tuStats');
+      if (s2) s2.textContent = st.enabled ? ('📊 العدّاد الحيّ — عدد العمليات: ' + st.count + ' · 💎 مجوهرات مشحونة: ' + st.gems + ' · 💵 رصيد Go: ' + st.go + ' دج · 🟢 مقبوض نقداً: ' + st.cash + ' دج · 🔴 دين: ' + st.credit + ' دج') : '';
+    } catch { }
+    const list = d.requests || [];
+    t.textContent = '';
+    t.append(el('tr', {}, ...['#', 'الزبون', 'النوع', 'المبلغ / الباقة', 'الحالة', 'الدفع', 'إجراء'].map(x => el('th', { textContent: x }))));
+    list.forEach(r => {
+      const stt = TU_ST[r.status] || [r.status, 'tu-pending'];
+      const act = el('td');
+      if (r.status !== 'done' && r.status !== 'cancelled') {
+        act.append(el('button', { type: 'button', className: 'btn sm blue', textContent: '📍 إرسال مكان التوجّه', onclick: () => tuLoc(r.id) }));
+        const sel = el('select', { style: 'margin:4px 0' },
+          el('option', { value: 'cash', textContent: '🟢 دراهم جايين (نقداً)' }),
+          el('option', { value: 'credit', textContent: '🔴 دين (دراهم غايبين)' }));
+        act.append(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px' }, sel,
+          el('button', { type: 'button', className: 'btn sm green', textContent: '✅ تفعيل وشحن', onclick: () => tuActivate(r.id, sel.value) })));
+      } else if (r.status === 'done') {
+        act.append(el('span', { className: 'msg', textContent: '🛡️ ' + (r.agent_name || 'الإدارة العامة') }));
+      }
+      t.append(el('tr', {},
+        el('td', { textContent: '#' + r.id }),
+        el('td', {}, el('div', { style: 'font-weight:800', textContent: r.name || 'زبون' }), el('div', { className: 'msg', style: 'direction:ltr', textContent: r.phone || '' })),
+        el('td', { textContent: TU_KIND[r.kind] || r.kind }),
+        el('td', { textContent: r.kind === 'gems' ? ('💎 ' + (r.gems || 0) + ' (' + (r.amount_dzd || 0) + ' دج)') : ('💵 ' + (r.amount_dzd || 0) + ' دج') }),
+        el('td', {}, el('span', { className: 'tu-badge ' + stt[1], textContent: stt[0] }), r.location_text ? el('div', { className: 'msg', textContent: r.location_text }) : el('span')),
+        el('td', { className: 'msg', textContent: r.paid_kind === 'cash' ? '🟢 نقداً' : (r.paid_kind === 'credit' ? '🔴 دين' : '—') }),
+        act));
+    });
+    if (!list.length) t.append(el('tr', {}, el('td', { colSpan: 7, textContent: 'لا طلبات شحن بعد.' })));
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+}
+async function tuLoc(id) {
+  const loc = prompt('اكتب مكان التوجّه للدفع والشحن (يُرسل للزبون برسالة تلقائية فورية):', 'مكتب Theniet Go — ثنية الحد');
+  if (!loc || !loc.trim()) return;
+  try { await A('topup/location', jbody('POST', { id, location: loc.trim() })); const m = $('tuMsg'); if (m) m.textContent = '📍 أُرسل مكان التوجّه للزبون.'; loadTopup(); }
+  catch (e) { alert('❌ ' + e.message); }
+}
+async function tuActivate(id, paid_kind) {
+  if (!confirm('تفعيل وشحن حساب الزبون فوراً؟')) return;
+  try { await A('topup/activate', jbody('POST', { id, paid_kind })); const m = $('tuMsg'); if (m) m.textContent = '✅ تم التفعيل وشحن الرصيد.'; loadTopup(); }
+  catch (e) { alert('❌ ' + e.message); }
+}
+window.SERVICE_LOADERS['topup'] = loadTopup;
+
+// ---------- 💎 اقتصاد المجوهرات وباقات الشحن ومنع التحايل ----------
+let GEM_WIRED = false;
+async function loadGems() {
+  const pkgT = $('gemPkgs'); if (!pkgT) return;
+  if (!GEM_WIRED) { GEM_WIRED = true; if ($('gemSave')) $('gemSave').onclick = gemSave; }
+  try {
+    const d = await A('settings'); const S = d.settings || {};
+    if ($('gemWelcome')) $('gemWelcome').value = (S.welcome_gems != null ? S.welcome_gems : 10000);
+    if ($('gemRecvPct')) $('gemRecvPct').value = (S.gift_recv_pct != null ? S.gift_recv_pct : 60);
+    pkgT.textContent = '';
+    pkgT.append(el('tr', {}, ...['الباقة', 'السعر (دج)', 'عدد المجوهرات (💎)'].map(x => el('th', { textContent: x }))));
+    for (let i = 1; i <= 4; i++) {
+      const dzd = el('input', { type: 'number', min: '0', step: '50', value: (S['pkg' + i + '_dzd'] != null ? S['pkg' + i + '_dzd'] : '') }); dzd.id = 'gempkg' + i + 'dzd';
+      const gems = el('input', { type: 'number', min: '0', step: '50', value: (S['pkg' + i + '_gems'] != null ? S['pkg' + i + '_gems'] : '') }); gems.id = 'gempkg' + i + 'gems';
+      pkgT.append(el('tr', {}, el('td', { textContent: '💳 باقة ' + i }), el('td', {}, dzd), el('td', {}, gems)));
+    }
+    const m = $('gemMsg'); if (m) { m.className = 'msg'; m.textContent = ''; }
+  } catch (e) { pkgT.textContent = '❌ ' + e.message; }
+}
+async function gemSave() {
+  const body = {
+    welcome_gems: Math.max(0, Math.floor(Number(($('gemWelcome') && $('gemWelcome').value) || 0) || 0)),
+    gift_recv_pct: Math.min(100, Math.max(0, Math.floor(Number(($('gemRecvPct') && $('gemRecvPct').value) || 0) || 0)))
+  };
+  for (let i = 1; i <= 4; i++) {
+    body['pkg' + i + '_dzd'] = Math.max(0, Math.floor(Number(($('gempkg' + i + 'dzd') && $('gempkg' + i + 'dzd').value) || 0) || 0));
+    body['pkg' + i + '_gems'] = Math.max(0, Math.floor(Number(($('gempkg' + i + 'gems') && $('gempkg' + i + 'gems').value) || 0) || 0));
+  }
+  const m = $('gemMsg');
+  try { await A('settings', jbody('PUT', body)); if (m) { m.className = 'msg'; m.textContent = '✔ تم حفظ إعدادات الاقتصاد والباقات.'; } }
+  catch (e) { if (m) { m.className = 'msg err'; m.textContent = '❌ ' + e.message; } }
+}
+window.SERVICE_LOADERS['gems'] = loadGems;
+
+// ---------- 🛡️💳 وكلاء الشحن والرصيد + 🔄 المناوبة اليومية ----------
+let AG_WIRED = false;
+async function loadReagents() {
+  const t = $('agTable'); if (!t) return;
+  if (!AG_WIRED) {
+    AG_WIRED = true;
+    if ($('agAdd')) $('agAdd').onclick = agAdd;
+    if ($('agReload')) $('agReload').onclick = () => loadReagents();
+    if ($('dutySet')) $('dutySet').onclick = dutySet;
+    if ($('dutyClear')) $('dutyClear').onclick = dutyClear;
+  }
+  try {
+    const d = await A('recharge-agents');
+    const m = $('agMsg'); if (m) m.textContent = d.enabled ? '' : '⚠️ نظام وكلاء الشحن غير مفعّل بعد — طبّق ملف الترحيل.';
+    const list = d.agents || [];
+    t.textContent = '';
+    t.append(el('tr', {}, ...['الحساب (الهاتف)', 'الاسم', 'عيّنه في', 'إجراء'].map(x => el('th', { textContent: x }))));
+    list.forEach(a => {
+      const duty = d.duty && d.duty === a.phone;
+      t.append(el('tr', {},
+        el('td', { style: 'direction:ltr', textContent: a.phone + (duty ? ' 🔄' : '') }),
+        el('td', { textContent: (a.name || a.display_name || '—') }),
+        el('td', { className: 'msg', textContent: a.recharge_at ? new Date(a.recharge_at * 1000).toLocaleString('ar') : '—' }),
+        el('td', {}, el('button', { type: 'button', className: 'btn sm red', textContent: '🗑 إلغاء الوكالة', onclick: () => agSet(a.phone, 0) }))));
+    });
+    if (!list.length) t.append(el('tr', {}, el('td', { colSpan: 4, textContent: 'لا وكلاء شحن بعد — عيّن واحداً بالأعلى.' })));
+    const ds = $('dutySelect');
+    if (ds) {
+      ds.textContent = '';
+      ds.append(el('option', { value: '', textContent: '— اختر المسؤول المناوب —' }));
+      list.forEach(a => ds.append(el('option', { value: a.phone, textContent: (a.name || a.display_name || a.phone) + ' · ' + a.phone })));
+      if (d.duty) ds.value = d.duty;
+    }
+    const dm = $('dutyMsg'); if (dm) dm.textContent = d.duty ? ('🔄 مناوب اليوم: ' + d.duty + ' (' + (d.duty_date || '') + ')') : 'لا مناوب معيَّن اليوم.';
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+}
+async function agAdd() {
+  const phone = (($('agPhone') && $('agPhone').value) || '').trim();
+  if (!phone) { alert('أدخل رقم هاتف الحساب'); return; }
+  agSet(phone, 1);
+}
+async function agSet(phone, on) {
+  try {
+    await A('recharge-agent', jbody('POST', { phone, agent: on }));
+    const m = $('agMsg'); if (m) m.textContent = on ? '✅ تم تعيين وكيل الشحن 🛡️💳' : '✅ تم إلغاء الوكالة';
+    if (on && $('agPhone')) $('agPhone').value = '';
+    loadReagents();
+  } catch (e) { alert('❌ ' + e.message); }
+}
+async function dutySet() {
+  const phone = (($('dutySelect') && $('dutySelect').value) || '').trim();
+  if (!phone) { alert('اختر المسؤول المناوب'); return; }
+  try { await A('platform-duty', jbody('POST', { action: 'set', phone })); const m = $('dutyMsg'); if (m) m.textContent = '✅ تم تعيين مناوب اليوم 🔄'; loadReagents(); }
+  catch (e) { alert('❌ ' + e.message); }
+}
+async function dutyClear() {
+  if (!confirm('إلغاء مناوبة اليوم؟ سيعود المناوب إلى وضع الشحن فقط.')) return;
+  try { await A('platform-duty', jbody('POST', { action: 'clear' })); const m = $('dutyMsg'); if (m) m.textContent = '✅ تم إلغاء المناوبة'; loadReagents(); }
+  catch (e) { alert('❌ ' + e.message); }
+}
+window.SERVICE_LOADERS['ragents'] = loadReagents;

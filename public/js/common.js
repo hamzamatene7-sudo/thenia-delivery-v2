@@ -209,6 +209,7 @@ async function loadAvailability(box) {
   .tg-ic{position:relative;background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.35);border-radius:999px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;color:#f5d76e;padding:0;flex:0 0 auto}
   .tg-ic .bdg{position:absolute;top:-3px;right:-3px;background:#ef4444;color:#fff;border-radius:999px;font-size:10px;font-weight:800;min-width:17px;height:17px;line-height:17px;padding:0 4px;text-align:center;font-family:Cairo,system-ui,sans-serif}
   .tg-ic .bdg.hide{display:none}
+  .tg-ic .tgi{width:20px;height:20px;display:block;pointer-events:none}
   .tg-sheet{position:fixed;inset:0;z-index:99998;background:rgba(5,8,7,.8);backdrop-filter:blur(5px);display:flex;align-items:flex-end;justify-content:center}
   .tg-sheet.hide{display:none}
   .tg-card{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:#121a23;border:1px solid rgba(212,175,55,.35);border-bottom:0;border-radius:18px 18px 0 0;padding:16px;color:#f4f4f0;font-family:Cairo,system-ui,sans-serif;direction:rtl}
@@ -327,20 +328,24 @@ async function loadAvailability(box) {
   }
   async function openNotes() { await loadNotes(); openSheet('notes'); }
 
+  // 🎨 أيقونات ذهبية فخمة (#D4AF37) بديل إيموجي السلة/الجرس في الهيدر
+  const CART_SVG = '<svg class="tgi" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>';
+  const BELL_SVG = '<svg class="tgi" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+
   function buildBtn(ico, badgeId) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tg-ic'; b.innerHTML = ico + '<span class="bdg hide" id="' + badgeId + '">0</span>'; return b; }
   function init() {
     if (document.getElementById('tgCartBtn')) return;
     const socialBell = document.getElementById('socBellMount');
     if (socialBell) {
-      const cartBtn = buildBtn('🛒', 'tgCartBdg'); cartBtn.id = 'tgCartBtn'; cartBtn.style.width = '32px'; cartBtn.style.height = '32px';
+      const cartBtn = buildBtn(CART_SVG, 'tgCartBdg'); cartBtn.id = 'tgCartBtn'; cartBtn.style.width = '32px'; cartBtn.style.height = '32px';
       cartBtn.onclick = () => openSheet('cart');
       socialBell.appendChild(cartBtn);
       paintCart(); return;
     }
     const header = document.querySelector('header.top') || document.querySelector('header');
     const cluster = document.createElement('div'); cluster.className = 'tg-acts'; cluster.id = 'tgActs';
-    const bellBtn = buildBtn('🔔', 'tgBellBdg'); bellBtn.id = 'tgBellBtn'; bellBtn.onclick = openNotes;
-    const cartBtn = buildBtn('🛒', 'tgCartBdg'); cartBtn.id = 'tgCartBtn'; cartBtn.onclick = () => openSheet('cart');
+    const bellBtn = buildBtn(BELL_SVG, 'tgBellBdg'); bellBtn.id = 'tgBellBtn'; bellBtn.onclick = openNotes;
+    const cartBtn = buildBtn(CART_SVG, 'tgCartBdg'); cartBtn.id = 'tgCartBtn'; cartBtn.onclick = () => openSheet('cart');
     cluster.append(bellBtn, cartBtn);
     (header || document.body).appendChild(cluster);
     paintCart(); loadNotes(); setInterval(loadNotes, 45000);

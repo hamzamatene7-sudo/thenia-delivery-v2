@@ -39,6 +39,20 @@
 
   function logoUrl(code, logo) { return logo ? '/api/storefront-photo?fid=' + encodeURIComponent(logo) : ''; }
 
+  // 🎨 أيقونات خطية ذهبية فخمة (#D4AF37) بديل إيموجي الكيبورد في الهيدر — أسلوب موحّد (Feather/Lucide)
+  const _gi = p => '<svg class="tgi" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+  const HDR_ICO = {
+    bell: _gi('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
+    msg: _gi('<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>'),
+    users: _gi('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
+    store: _gi('<path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/><path d="M9 20v-6h6v6"/>'),
+    posts: _gi('<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9h4"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8z"/>'),
+    user: _gi('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),
+    crown: _gi('<path d="M3 7l4 5 5-7 5 7 4-5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>'),
+    // 🌐 التواصل الاجتماعي — شبكة أشخاص مترابطين (مجتمع ثنية الحد)
+    socSocial: _gi('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.7 13.5l6.6 4M15.3 6.5l-6.6 4"/>')
+  };
+
   // ---------------------------------------------------------------
   //  التنسيقات (تُحقن مرّة واحدة)
   // ---------------------------------------------------------------
@@ -66,6 +80,10 @@
   .soc-feed-btn span{font-size:11.5px;font-weight:600;color:#9aa8a0}
   .soc-bell{position:relative;background:none;border:0;color:#f5d76e;font-size:22px;cursor:pointer;padding:4px 6px}
   .soc-bell .bdg{position:absolute;top:-2px;right:-3px;background:#ef4444;color:#fff;border-radius:999px;font-size:10px;font-weight:800;min-width:17px;height:17px;line-height:17px;padding:0 4px;text-align:center;font-family:Cairo,system-ui,sans-serif}
+  .tgi{display:block;pointer-events:none}
+  .soc-bell .tgi{width:22px;height:22px}
+  .soc-ubtn .tgi{width:19px;height:19px}
+  .soc-ubtn img+.tgi,.soc-bell img+.tgi{display:none}
   .soc-drop{position:absolute;top:120%;left:0;z-index:9999;width:min(340px,92vw);max-height:70vh;overflow:auto;background:#141b20;border:1px solid rgba(212,175,55,.35);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:6px}
   .soc-drop.hide{display:none}
   .soc-note{padding:10px 12px;border-radius:10px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.06)}
@@ -145,6 +163,7 @@
   .soc-mini.ok{border-color:rgba(16,185,129,.55);background:rgba(16,185,129,.16);color:#34d399}
   .soc-mini.no{border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.12);color:#fca5a5}
   .soc-mini.block{border-color:rgba(239,68,68,.6);background:rgba(239,68,68,.2);color:#fecaca}
+  .soc-mini.gift{border-color:rgba(212,175,55,.7);background:linear-gradient(135deg,rgba(212,175,55,.28),rgba(212,175,55,.1));color:#f5d76e}
   /* نافذة المحادثة */
   .soc-chat{width:100%;max-width:470px;height:min(88vh,640px);background:#0c1210;border:1px solid rgba(212,175,55,.35);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;color:#f4f4f0}
   .soc-chat-top{display:flex;align-items:center;gap:9px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.08);background:#101613}
@@ -201,6 +220,11 @@
   .soc-post-img{width:100%;max-height:340px;object-fit:cover;border-radius:12px;border:1px solid rgba(255,255,255,.1);margin:4px 0 8px}
   .soc-shared{border:1px dashed rgba(212,175,55,.45);border-radius:12px;padding:8px 10px;margin:4px 0 8px;background:rgba(212,175,55,.05)}
   .soc-shared .lbl{font-size:11.5px;color:#f5d76e;font-weight:800}
+  /* 🎬 مشغّل الفيديو النظيف بهوية Theniet Go — إطار موحّد يُخفي الشريط الخارجي (بلا شعارات فيسبوك/يوتيوب) */
+  .soc-vid{margin:6px 0 8px;background:#000;border:1px solid rgba(212,175,55,.28);border-radius:14px;overflow:hidden;width:100%}
+  .soc-vid iframe,.soc-vid video{display:block;width:100%;aspect-ratio:16/9;border:0;background:#000}
+  .soc-vid video{object-fit:contain}
+  .soc-vid-link{display:inline-flex;align-items:center;gap:8px;margin:6px 0 8px;padding:10px 14px;border-radius:12px;background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.4);color:#f5d76e;font-weight:800;font-size:13px;text-decoration:none}
   .soc-react{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;border-top:1px solid rgba(255,255,255,.08);padding-top:8px}
   .soc-react button{border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);color:#dfe9e4;border-radius:999px;padding:6px 11px;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer}
   .soc-react button.on{border-color:rgba(212,175,55,.8);background:rgba(212,175,55,.2);color:#f5d76e}
@@ -213,6 +237,149 @@
   .soc-cmt-in{display:flex;gap:7px;margin-top:7px}
   .soc-cmt-in input{flex:1;padding:9px 11px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:#f4f4f0;font-family:inherit;font-size:14px}
   .soc-cmt-in button{padding:0 14px;border:0;border-radius:11px;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206;font-weight:900;cursor:pointer;font-family:inherit}
+  /* 🎁 هدايا المنشورات + 💝 التبرع برصيد Go + 🤝 المبادرة الخيرية */
+  .soc-gift-strip{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px;padding:7px 8px;border-radius:12px;background:linear-gradient(135deg,rgba(212,175,55,.14),rgba(212,175,55,.05));border:1px solid rgba(212,175,55,.4)}
+  .soc-gift-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(212,175,55,.5);background:rgba(0,0,0,.32);color:#f5e7b0;border-radius:999px;padding:4px 9px;font-size:17px;cursor:pointer;font-family:inherit;line-height:1}
+  .soc-gift-chip .gwho{font-size:10.5px;color:#dfe9e4;font-weight:700}
+  .soc-charity{margin:6px 0;padding:10px;border-radius:13px;background:linear-gradient(135deg,rgba(220,38,38,.16),rgba(212,175,55,.14));border:1px solid rgba(212,175,55,.55)}
+  .soc-charity-btn{width:100%;border:0;border-radius:12px;padding:12px 14px;background:linear-gradient(135deg,#e0b84a,#c0392b);color:#fff;font-weight:900;font-size:15px;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;gap:3px;align-items:center}
+  .soc-charity-btn span{font-size:11.5px;font-weight:700;opacity:.95}
+  .soc-charity-total{margin-top:8px;text-align:center;font-weight:900;color:#f5d76e;font-size:14px}
+  .soc-charity-hidden{margin-top:8px;text-align:center;font-size:12px;color:#9aa8a0}
+  .soc-charity-verify{margin-top:8px;font-size:11.5px;line-height:1.7;color:#ffd9d3;background:rgba(192,57,43,.22);border:1px solid rgba(220,38,38,.55);border-radius:10px;padding:8px 10px}
+  .soc-gift-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
+  .soc-gift-pick{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:13px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.3);color:#f4f4f0;cursor:pointer;font-family:inherit}
+  .soc-gift-pick:hover{border-color:rgba(212,175,55,.75);background:rgba(212,175,55,.14)}
+  .soc-gift-pick .gi{font-size:26px;line-height:1}
+  .soc-gift-pick .gn{font-size:10.5px;font-weight:800;text-align:center}
+  .soc-gift-pick .gp{font-size:10.5px;color:#f5d76e;font-weight:900}
+  .soc-gift-zoom{position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.82);padding:20px}
+  .soc-gift-stage{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+  .soc-gift-stage .big{font-size:120px;line-height:1;filter:drop-shadow(0 10px 30px rgba(212,175,55,.6));animation:socGiftPop 1.1s ease-out}
+  .soc-gift-stage .who{color:#f5d76e;font-weight:900;font-size:16px}
+  .soc-gift-stage .nm{color:#dfe9e4;font-weight:700;font-size:13.5px}
+  .soc-gift-stage .sig{color:#9aa8a0;font-size:11.5px;letter-spacing:1px}
+  /* 🧽 هدية سبونج بوب — SVG ملوّن متحرّك (بديل إيموجي الكيبورد 🧽/😍) بعيون قلبين نابضين وقفز مبهج */
+  .sponge-svg{height:32px;width:auto;display:inline-block;vertical-align:middle}
+  @keyframes spgHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+  @keyframes spgBeat{0%,100%{transform:scale(1)}30%{transform:scale(1.3)}60%{transform:scale(.94)}}
+  .sponge-svg .spg-hop{animation:spgHop .9s ease-in-out infinite}
+  .sponge-svg .spg-beat{transform-box:fill-box;transform-origin:center;animation:spgBeat .8s ease-in-out infinite}
+  .sponge-svg .spg-beat:last-of-type{animation-delay:.14s}
+  .soc-gift-item b .sponge-svg{height:30px}
+  .soc-gift-pick .gi .sponge-svg{height:34px;display:block;margin:0 auto}
+  .soc-gift-chip .sponge-svg{height:22px}
+  .soc-gift-log .sponge-svg,.soc-gifter-row .sponge-svg{height:20px}
+  .soc-gift-stage .big .sponge-svg{height:180px;display:block}
+  .soc-gift-stage .em .sponge-svg{height:180px;display:block;filter:drop-shadow(0 0 26px rgba(245,215,110,.85))}
+  .horse-svg,.tiger-svg{height:32px;width:auto;display:inline-block;vertical-align:middle}
+  .soc-gift-item b .horse-svg,.soc-gift-item b .tiger-svg{height:30px}
+  .soc-gift-pick .gi .horse-svg,.soc-gift-pick .gi .tiger-svg{height:34px;display:block;margin:0 auto}
+  .soc-gift-chip .horse-svg,.soc-gift-chip .tiger-svg{height:22px}
+  .soc-gift-log .horse-svg,.soc-gift-log .tiger-svg,.soc-gifter-row .horse-svg,.soc-gifter-row .tiger-svg{height:20px}
+  .soc-gift-stage .big .horse-svg,.soc-gift-stage .big .tiger-svg{height:180px;display:block}
+  .soc-gift-stage .em .horse-svg,.soc-gift-stage .em .tiger-svg{height:180px;display:block;filter:drop-shadow(0 0 26px rgba(245,215,110,.85))}
+  .horse-svg .horse-run{animation:horseRun .9s ease-in-out infinite}
+  @keyframes horseRun{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .horse-svg .hl{transform-box:fill-box;transform-origin:top center;animation:horseLeg .5s ease-in-out infinite alternate}
+  .horse-svg .hl2{animation-delay:.12s}.horse-svg .hl3{animation-delay:.06s}.horse-svg .hl4{animation-delay:.18s}
+  @keyframes horseLeg{from{transform:rotate(-15deg)}to{transform:rotate(15deg)}}
+  .horse-svg .mane{transform-box:fill-box;transform-origin:bottom right;animation:horseMane .8s ease-in-out infinite alternate}
+  .horse-svg .m2{animation-delay:.15s}.horse-svg .m3{animation-delay:.3s}
+  @keyframes horseMane{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
+  .horse-svg .tail{transform-box:fill-box;transform-origin:right center;animation:horseTail .7s ease-in-out infinite alternate}
+  @keyframes horseTail{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
+  .soc-gift-stage .em.gallop{animation:socGallop 3.6s ease-in-out forwards;position:relative;left:-38%}
+  @keyframes socGallop{0%{left:-42%;transform:translateY(12px)}25%{transform:translateY(-20px)}50%{transform:translateY(8px)}75%{transform:translateY(-22px)}100%{left:56%;transform:translateY(-6px)}}
+  .tiger-svg .tiger-head{transform-box:fill-box;transform-origin:center;animation:tigerRoar 1.4s ease-in-out infinite}
+  @keyframes tigerRoar{0%,100%{transform:scale(1)}45%{transform:scale(1.06)}}
+  .tiger-svg .tiger-jaw{transform-box:fill-box;transform-origin:top center;animation:tigerJaw .85s ease-in-out infinite}
+  @keyframes tigerJaw{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.6)}}
+  .tiger-svg .tiger-eyes{animation:tigerGlow 1.3s ease-in-out infinite}
+  @keyframes tigerGlow{0%,100%{filter:drop-shadow(0 0 3px rgba(255,120,0,.6))}50%{filter:drop-shadow(0 0 12px rgba(255,200,0,1))}}
+  .soc-gift-stage .em.tigerpulse{animation:socTiger 1.6s ease-in-out infinite}
+  @keyframes socTiger{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+  /* 🎁 الهدايا الجديدة المرسومة بالكود (Custom Animated SVG — بلا إيموجي كيبورد) بتوقيع matene hamza */
+  .gfxgift{height:32px;width:auto;display:inline-block;vertical-align:middle}
+  .gfxp{width:26px;height:26px;display:block}
+  .gfx-sig{font-size:8.5px;fill:#c9a227;font-family:'Cairo',sans-serif;font-weight:700;letter-spacing:.4px}
+  .soc-gift-item b .gfxgift{height:30px}
+  .soc-gift-pick .gi .gfxgift{height:34px;display:block;margin:0 auto}
+  .soc-gift-chip .gfxgift{height:22px}
+  .soc-gift-log .gfxgift,.soc-gifter-row .gfxgift{height:20px}
+  .soc-gift-stage .big .gfxgift,.soc-gift-stage .em .gfxgift{height:190px;display:block;filter:drop-shadow(0 0 26px rgba(245,215,110,.85))}
+  .soc-gift-stage .em.wave{animation:socWaveG 4.6s ease-in-out forwards}
+  @keyframes socWaveG{0%{transform:scale(.7) rotate(-4deg);opacity:0}20%{transform:scale(1.1) rotate(2deg);opacity:1}80%{transform:scale(1);opacity:1}100%{transform:scale(1.08);opacity:0}}
+  /* 🇩🇿 علم الجزائر الخفّاق */
+  .dzflag-svg .dz-wave{transform-box:fill-box;transform-origin:left center;animation:dzWave 1.6s ease-in-out infinite}
+  @keyframes dzWave{0%,100%{transform:skewY(0deg) scaleX(1)}25%{transform:skewY(-3deg) scaleX(.985)}75%{transform:skewY(3deg) scaleX(.985)}}
+  /* 🏹 طفل كيوبيد */
+  .cupid-svg .cp-fly{transform-box:fill-box;transform-origin:center;animation:cpFly 2.2s ease-in-out infinite}
+  @keyframes cpFly{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+  .cupid-svg .cp-wing{transform-box:fill-box;transform-origin:right center;animation:cpWingW .5s ease-in-out infinite alternate}
+  .cupid-svg .cp-w2{transform-origin:left center}
+  @keyframes cpWingW{from{transform:scaleX(.82)}to{transform:scaleX(1.06)}}
+  .cupid-svg .cp-arrow{transform-box:fill-box;transform-origin:left center;animation:cpArrow 2.2s ease-in-out infinite}
+  @keyframes cpArrow{0%,60%,100%{transform:translateX(0)}30%{transform:translateX(14px)}}
+  /* 💋 قبلة الحب المتفجّرة */
+  .lovekiss-svg .lk-lips{transform-box:fill-box;transform-origin:center;animation:lkPulse .9s ease-in-out infinite}
+  @keyframes lkPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+  .soc-gift-stage .em.burst{animation:lkBurst 3.4s ease-in-out forwards}
+  @keyframes lkBurst{0%{transform:scale(.7);opacity:0}25%{transform:scale(1.25);opacity:1}70%{transform:scale(1);opacity:1}100%{transform:scale(1.5);opacity:0}}
+  /* 🐱 رقصة القطط */
+  .catdance-svg .ct-dance{transform-box:fill-box;transform-origin:bottom center}
+  .catdance-svg .ct-left{animation:ctDance .7s ease-in-out infinite}
+  .catdance-svg .ct-right{animation:ctDance .7s ease-in-out infinite;animation-delay:.35s}
+  @keyframes ctDance{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-9px) rotate(5deg)}}
+  .catdance-svg .ct-tail{transform-box:fill-box;transform-origin:left center;animation:ctTail .6s ease-in-out infinite alternate}
+  .catdance-svg .ct-right .ct-tail{transform-origin:right center}
+  @keyframes ctTail{from{transform:rotate(-12deg)}to{transform:rotate(14deg)}}
+  /* ✨ الخط العربي الفني (السلام عليكم · مرحباً) */
+  .sl-ar,.mr-ar{font-size:33px;font-weight:900;fill:#f7e08a;font-family:'Cairo','Amiri',serif}
+  .salam-svg .sl-ar,.marhaba-svg .mr-ar{animation:gfxGlow 1.8s ease-in-out infinite}
+  @keyframes gfxGlow{0%,100%{filter:drop-shadow(0 0 4px rgba(245,215,110,.7))}50%{filter:drop-shadow(0 0 15px rgba(255,225,120,1))}}
+  .salam-svg .sl-spark,.marhaba-svg .mr-spark{transform-box:fill-box;transform-origin:center;animation:gfxSpark 1.4s ease-in-out infinite}
+  @keyframes gfxSpark{0%,100%{opacity:.4;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+  /* 👑 التاج الملكي النازل */
+  .soc-gift-stage .em.crown-drop{animation:rcDrop 4.2s ease-in-out forwards}
+  @keyframes rcDrop{0%{transform:translateY(-46vh) scale(.4);opacity:0}25%{transform:translateY(0) scale(1.15);opacity:1}45%{transform:translateY(6px) scale(.72)}80%{transform:translateY(2px) scale(.62);opacity:1}100%{transform:translateY(-14vh) scale(.5);opacity:0}}
+  .royalcrown-svg .rc-crown{transform-box:fill-box;transform-origin:center bottom;animation:rcShine 1.5s ease-in-out infinite}
+  @keyframes rcShine{0%,100%{filter:drop-shadow(0 0 8px rgba(245,215,110,.6))}50%{filter:drop-shadow(0 0 22px rgba(255,225,120,1))}}
+  /* 💰 صندوق الكنز الذهبي */
+  .treasure-svg .tr-lid{transform-box:fill-box;transform-origin:left bottom;animation:trLid 1.2s ease-in-out infinite alternate}
+  @keyframes trLid{from{transform:rotate(-4deg)}to{transform:rotate(-16deg)}}
+  .treasure-svg .tr-coins{transform-box:fill-box;transform-origin:center;animation:trCoins 1.1s ease-in-out infinite}
+  @keyframes trCoins{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  /* 💳🛡️ رواق الشحن والرصيد (نافذة الزبون) */
+  .soc-topup-tabs{display:flex;gap:8px;margin-bottom:10px}
+  .soc-topup-tabs button{flex:1;border:1px solid rgba(212,175,55,.45);border-radius:12px;background:rgba(212,175,55,.08);color:#e8f0ec;font:inherit;font-weight:900;padding:11px;cursor:pointer}
+  .soc-topup-tabs button.on{background:linear-gradient(135deg,#d4af37,#8a6a10);color:#161206;border-color:#f5d76e}
+  .soc-topup-packs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:6px 0}
+  .soc-topup-pack{display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid rgba(212,175,55,.4);border-radius:13px;background:rgba(212,175,55,.08);color:#f4f4f0;padding:12px;font:inherit;cursor:pointer}
+  .soc-topup-pack.on{border-color:#f5d76e;background:linear-gradient(160deg,rgba(212,175,55,.32),rgba(212,175,55,.1));box-shadow:0 0 14px rgba(212,175,55,.45)}
+  .soc-topup-pack b{font-size:18px;color:#f5d76e}
+  .soc-topup-pack span{font-size:12.5px;font-weight:800}
+  .soc-topup-quick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .soc-topup-quick button{flex:1;min-width:70px;border:1px solid rgba(212,175,55,.4);border-radius:11px;background:rgba(212,175,55,.08);color:#f5d76e;font:inherit;font-weight:900;padding:9px;cursor:pointer}
+  .soc-topup-quick button:hover{background:rgba(212,175,55,.22)}
+  /* 🌐 أيقونة التواصل الاجتماعي الذهبية + 🛍️ زرّ العودة العائم إلى خدمات ثنية الحد */
+  .soc-ubtn.soc-social-gold{border:1px solid rgba(212,175,55,.75);background:linear-gradient(160deg,rgba(212,175,55,.28),rgba(212,175,55,.08));box-shadow:0 0 10px rgba(212,175,55,.45)}
+  .soc-social-gold svg{filter:drop-shadow(0 0 4px rgba(245,215,110,.85))}
+  .soc-back-services{position:fixed;top:10px;inset-inline-start:12px;z-index:100050;border:1px solid rgba(212,175,55,.8);background:linear-gradient(160deg,#1c2a24,#0f1714);color:#f5d76e;font-family:inherit;font-weight:900;font-size:13.5px;padding:11px 16px;border-radius:999px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 18px rgba(212,175,55,.4)}
+  .soc-back-services:hover{background:rgba(212,175,55,.2)}
+  @keyframes socGiftPop{0%{transform:scale(.3) rotate(-12deg);opacity:0}45%{transform:scale(1.25) rotate(6deg);opacity:1}75%{transform:scale(.96) rotate(-2deg)}100%{transform:scale(1) rotate(0);opacity:1}}
+  .soc-heart-glow{animation:socHeartGlow 1s ease-in-out 3}
+  @keyframes socHeartGlow{0%,100%{filter:drop-shadow(0 0 6px rgba(239,68,68,.6))}50%{filter:drop-shadow(0 0 40px rgba(239,68,68,1))}}
+  .soc-charity-btn-mini{border:1px solid rgba(212,175,55,.7);background:rgba(212,175,55,.16);color:#f5d76e;border-radius:999px;padding:6px 11px;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer}
+  .soc-charity-btn-mini.on{background:linear-gradient(135deg,#e0b84a,#c0392b);color:#fff;border-color:#e0b84a}
+  .soc-charity-row{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
+  .soc-charity-row .soc-charity-btn{width:auto;flex:1}
+  .soc-charity-row .soc-charity-btn-mini{flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:0 14px}
+  .soc-docs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin-top:8px}
+  .soc-docs-grid img{width:100%;border-radius:11px;border:1px solid rgba(212,175,55,.5);display:block;cursor:zoom-in}
+  .soc-charity-badge{display:inline-block;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;margin-bottom:6px}
+  .soc-charity-badge.pending{background:rgba(234,179,8,.18);color:#fde047;border:1px solid rgba(234,179,8,.6)}
+  .soc-charity-badge.rejected{background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid rgba(239,68,68,.6)}
   /* 💬 محادثة البائع */
   .soc-anon{display:flex;align-items:center;gap:7px;font-size:12px;color:#cfe6dc;background:rgba(212,175,55,.09);border:1px solid rgba(212,175,55,.4);border-radius:11px;padding:8px 10px;margin-bottom:8px;cursor:pointer}
   .soc-anon.on{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.55);color:#bbf7d0}
@@ -243,6 +410,17 @@
   .soc-game-foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;color:#cfe6dc;font-size:13px}
   .soc-game-foot button{border:0;border-radius:12px;padding:12px 16px;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206;font:inherit;font-weight:900;cursor:pointer}
   .soc-game-foot button.ghost{background:rgba(255,255,255,.1);color:#f4f4f0}
+  /* 💬 إشعار الرسائل الخاص داخل شاشة اللعب (Private Toast) — يراه اللاعب وحده */
+  .soc-pt-wrap{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100001;display:flex;flex-direction:column;gap:8px;width:min(94vw,420px);pointer-events:none}
+  .soc-pt{pointer-events:auto;display:flex;align-items:center;gap:10px;background:linear-gradient(160deg,#141b20,#0d1418);border:1px solid rgba(212,175,55,.6);border-radius:16px;padding:10px 12px;box-shadow:0 16px 50px rgba(0,0,0,.6),0 0 0 1px rgba(212,175,55,.15);animation:socPtIn .35s ease}
+  @keyframes socPtIn{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+  .soc-pt .av{width:42px;height:42px;border-radius:50%;overflow:hidden;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:22px;background:#0f1714;border:2px solid rgba(212,175,55,.55)}
+  .soc-pt .av img{width:100%;height:100%;object-fit:cover}
+  .soc-pt .mn{flex:1;min-width:0}
+  .soc-pt .nm{color:#f5d76e;font-weight:900;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .soc-pt .bd{color:#e7efe9;font-size:12.5px;line-height:1.5;max-height:2.9em;overflow:hidden;text-overflow:ellipsis}
+  .soc-pt .rp{flex:0 0 auto;border:0;border-radius:11px;padding:8px 11px;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206;font:inherit;font-weight:900;font-size:12px;cursor:pointer}
+  .soc-pt .xx{flex:0 0 auto;border:1px solid rgba(255,255,255,.2);background:transparent;color:#cfe6dc;border-radius:50%;width:24px;height:24px;line-height:1;cursor:pointer;font-size:12px}
   .soc-track{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-width:320px;width:100%}
   .soc-cell{aspect-ratio:1;border:1px solid rgba(255,255,255,.12);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;background:rgba(255,255,255,.04);min-width:0}
   .soc-cell.fin{border-color:#d4af37;background:rgba(212,175,55,.16)}
@@ -330,6 +508,15 @@
   @keyframes socFall{0%{transform:translateY(-40px) rotate(0)}100%{transform:translateY(108vh) rotate(360deg)}}
   .soc-fire{position:absolute;font-size:34px;animation:socFire 1.1s ease-out forwards}
   @keyframes socFire{0%{opacity:0;transform:scale(.2)}40%{opacity:1}100%{opacity:0;transform:scale(1.6)}}
+  /* 💍✨ مؤثّرات الهدايا الجديدة (خاتم ألماس · ساعة ذهبية · نسر · شخصية كرتونية) — بتوقيع matene hamza */
+  .soc-gift-stage .em.shine{animation:socShine 1.4s ease-in-out infinite}
+  @keyframes socShine{0%,100%{transform:scale(1);filter:drop-shadow(0 0 22px rgba(190,230,255,.9))}50%{transform:scale(1.14);filter:drop-shadow(0 0 46px rgba(255,255,255,1))}}
+  .soc-gift-stage .em.glow{animation:socGold 1.6s ease-in-out infinite}
+  @keyframes socGold{0%,100%{filter:drop-shadow(0 0 24px rgba(245,215,110,.8))}50%{filter:drop-shadow(0 0 52px rgba(255,215,0,1))}}
+  .soc-gift-stage .em.fly{animation:socFly 3.4s ease-in-out forwards;position:relative;left:-40%}
+  @keyframes socFly{0%{left:-45%;transform:translateY(18px) rotate(-8deg)}50%{transform:translateY(-26px) rotate(6deg)}100%{left:55%;transform:translateY(-6px) rotate(-4deg)}}
+  .soc-gift-stage .em.hop{animation:socHop .8s ease-in-out infinite}
+  @keyframes socHop{0%,100%{transform:translateY(0) scale(1)}30%{transform:translateY(-34px) scale(1.08)}60%{transform:translateY(0) scale(.96)}}
   /* 🤝 ميثاق الاحترام */
   .soc-charter .t{font-size:15px;font-weight:900;color:#f5d76e;line-height:1.9;text-align:center}
   .soc-charter .b{margin-top:12px;font-size:13px;color:#e6efe9;line-height:1.9;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px}
@@ -337,6 +524,43 @@
   .soc-ev-shot{max-width:100%;border-radius:10px;border:1px solid #dbe3f2;margin-top:6px;cursor:zoom-in}
   .soc-vip-row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
   .soc-vip-row .rk{font-weight:900;color:#f5d76e;width:26px;text-align:center}
+  /* 🛍️🎁 بطاقة هدية المنتج الحقيقية داخل المحادثة (ذهبي/أسود) */
+  .soc-pgcard{max-width:88%;border:1px solid rgba(212,175,55,.75);border-radius:18px;overflow:hidden;background:linear-gradient(160deg,#1b1508,#0a0d12 68%);box-shadow:0 12px 34px rgba(0,0,0,.5),0 0 0 1px rgba(212,175,55,.16);color:#f4f4f0}
+  .soc-pgcard.me{align-self:flex-start}
+  .soc-pgcard.you{align-self:flex-end}
+  .soc-pgcard .ph{position:relative;height:132px;background:#0c1116 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:46px;overflow:hidden}
+  .soc-pgcard .ph img{width:100%;height:100%;object-fit:cover}
+  .soc-pgcard .ph .frm{position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(10,13,18,.85))}
+  .soc-pgcard .bd{padding:12px 14px 14px}
+  .soc-pgcard .sur{font-weight:900;font-size:13.5px;color:#f5d76e;display:flex;align-items:center;gap:6px}
+  .soc-pgcard .gd{font-size:12.5px;line-height:1.75;color:#e7efe9;margin-top:5px}
+  .soc-pgcard .gd b{color:#f5d76e}
+  .soc-pgcard .shop{font-size:11.5px;color:#9aa8a0;margin-top:6px}
+  .soc-pgcard .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+  .soc-pgcard .acts button,.soc-pgcard .acts a{flex:1;min-width:112px;text-align:center;text-decoration:none;border:1px solid rgba(212,175,55,.5);background:rgba(212,175,55,.14);color:#f5d76e;border-radius:11px;padding:10px 8px;font:inherit;font-weight:800;font-size:12.5px;cursor:pointer;box-sizing:border-box}
+  .soc-pgcard .acts button.go,.soc-pgcard .acts a.go{background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206;border:0}
+  .soc-pgcard .st{font-size:11px;opacity:.78;margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .soc-pgcard .st .badge{border:1px solid rgba(212,175,55,.5);border-radius:999px;padding:2px 8px;font-weight:800;background:rgba(212,175,55,.12)}
+  .soc-pgcard .st .badge.on{border-color:rgba(34,197,94,.6);background:rgba(34,197,94,.16);color:#bbf7d0}
+  /* 🛍️🎁 نافذة اختيار الهدية */
+  .soc-gf-search{display:flex;gap:8px;margin-bottom:10px}
+  .soc-gf-search input{flex:1;min-width:0;border:1px solid rgba(212,175,55,.5);border-radius:12px;background:rgba(255,255,255,.06);color:#f4f4f0;padding:12px;font:inherit;font-size:15px}
+  .soc-gf-search button{border:0;border-radius:12px;padding:12px 14px;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206;font:inherit;font-weight:900;cursor:pointer}
+  .soc-gf-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-height:52vh;overflow:auto}
+  .soc-gf-item{border:1px solid rgba(212,175,55,.35);border-radius:14px;overflow:hidden;background:rgba(255,255,255,.03);cursor:pointer;text-align:right;padding:0;font:inherit;color:#f4f4f0}
+  .soc-gf-item .im{height:104px;background:#0c1116 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:34px}
+  .soc-gf-item .im img{width:100%;height:100%;object-fit:cover}
+  .soc-gf-item .bd{padding:8px 10px}
+  .soc-gf-item .nm{font-weight:800;font-size:13px;line-height:1.5;color:#fff}
+  .soc-gf-item .pr{font-weight:900;color:#f5d76e;font-size:13.5px;margin-top:3px}
+  .soc-gf-item .sh{font-size:11px;color:#9aa8a0;margin-top:3px}
+  .soc-gf-confirm .row{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .soc-gf-confirm .row img{width:76px;height:76px;object-fit:cover;border-radius:12px;border:1px solid rgba(212,175,55,.4)}
+  .soc-gf-confirm .row .ph{width:76px;height:76px;border-radius:12px;background:rgba(212,175,55,.12);display:flex;align-items:center;justify-content:center;font-size:34px}
+  .soc-gf-qty{display:flex;align-items:center;gap:10px;margin:8px 0}
+  .soc-gf-qty button{width:40px;height:40px;border-radius:11px;border:1px solid rgba(212,175,55,.5);background:rgba(212,175,55,.12);color:#f5d76e;font-size:20px;font-weight:900;cursor:pointer}
+  .soc-gf-qty b{min-width:40px;text-align:center;font-size:17px;color:#fff}
+  .soc-gf-total{font-weight:900;color:#f5d76e;font-size:15px;margin:8px 0}
   `;
   function injectCSS() { if ($('soc-css')) return; const s = document.createElement('style'); s.id = 'soc-css'; s.textContent = CSS; document.head.appendChild(s); }
   function toast(msg) { const t = document.createElement('div'); t.className = 'soc-toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
@@ -740,24 +964,24 @@
   // ---------------------------------------------------------------
   SOC.mountFeed = function (el) {
     if (!el) return;
-    el.innerHTML = `<button type="button" class="soc-feed-btn" id="socFeedBtn">❤️ متابَعاتي <span>جديد المحلات التي أتابعها — منشورات وعروض وستوريات مرتّبة من الأحدث</span></button>`;
+    el.innerHTML = `<button type="button" class="soc-feed-btn" id="socFeedBtn">🏪 متابَعاتي <span>جديد المحلات التي أتابعها — منشورات وعروض وستوريات مرتّبة من الأحدث</span></button>`;
     $('socFeedBtn').onclick = () => SOC.openFeed();
   };
   SOC.openFeed = async function () {
     const phone = SOC.phone();
     const ov = document.createElement('div'); ov.className = 'soc-ov';
-    ov.innerHTML = `<div class="soc-sheet"><button class="x" type="button">✕</button><h3>❤️ متابَعاتي</h3><div id="socFeedBody"><div class="soc-empty">⏳ جارٍ التحميل…</div></div></div>`;
+    ov.innerHTML = `<div class="soc-sheet"><button class="x" type="button">✕</button><h3>🏪 متابَعاتي</h3><div id="socFeedBody"><div class="soc-empty">⏳ جارٍ التحميل…</div></div></div>`;
     document.body.appendChild(ov);
     const close = () => ov.remove();
     ov.querySelector('.x').onclick = close;
     ov.addEventListener('click', e => { if (e.target === ov) close(); });
     const body = ov.querySelector('#socFeedBody');
-    if (!phone) { body.innerHTML = `<div class="soc-empty">❤️ اضغط ➕ متابعة على أي محل لتصلك منشوراته هنا فوراً.</div>`; return; }
+    if (!phone) { body.innerHTML = `<div class="soc-empty">🏪 اضغط ➕ متابعة على أي محل لتصلك منشوراته هنا فوراً.</div>`; return; }
     let d;
     try { d = await api('my/feed', { json: { phone } }); }
     catch (e) { body.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; return; }
     const items = d.items || [];
-    if (!items.length) { body.innerHTML = `<div class="soc-empty">لا جديد بعد من المحلات التي تتابعها — تابع المزيد من المحلات! ❤️</div>`; return; }
+    if (!items.length) { body.innerHTML = `<div class="soc-empty">لا جديد بعد من المحلات التي تتابعها — تابع المزيد من المحلات! 🏪</div>`; return; }
     body.innerHTML = items.map(it => feedItemHTML(it)).join('');
     body.querySelectorAll('[data-feed-story]').forEach(b => b.onclick = () => { close(); SOC.openStory(b.dataset.feedStory); });
     body.querySelectorAll('[data-feed-shop]').forEach(b => b.onclick = () => { close(); location.href = '/shops.html#s-' + b.dataset.feedShop; });
@@ -805,7 +1029,7 @@
     el.classList.add('soc-bell-wrap');
     el.style.position = 'relative';
     // afterbegin: يحافظ على زرّ 🛒 السلة الذي أضافه common.js بجانب الجرس
-    el.insertAdjacentHTML('afterbegin', `<button type="button" class="soc-bell" id="socBellBtn" aria-label="الإشعارات">🔔<span class="bdg hide" id="socBellBdg">0</span></button>
+    el.insertAdjacentHTML('afterbegin', `<button type="button" class="soc-bell" id="socBellBtn" aria-label="الإشعارات">${HDR_ICO.bell}<span class="bdg hide" id="socBellBdg">0</span></button>
       <div class="soc-drop hide" id="socDrop"><div class="soc-empty">🔔 لا إشعارات بعد</div></div>`);
     $('socBellBtn').onclick = () => { const d = $('socDrop'); d.classList.toggle('hide'); if (!d.classList.contains('hide')) SOC.loadNotifs(true); };
     document.addEventListener('click', e => { if (!el.contains(e.target)) $('socDrop').classList.add('hide'); });
@@ -833,6 +1057,7 @@
         // 👥 إشعارات منظومة الأصدقاء: طلب إضافة · قبول · رسالة خاصة
         if (k === 'friend_req' || k === 'friend_accept' || u === '#friends') { SOC.openFriends(); return; }
         if (k === 'friend_msg') { const other = threadOther(ref); if (other) { SOC.openChat(other); return; } SOC.openFriends(); return; }
+        if (u === '#wall') { SOC.openPosts(); return; }   // 📰 إشعارات المنشورات ⇒ نافذة المنشورات
         location.href = u || '/shops.html';
       });
     }
@@ -879,7 +1104,7 @@
     const b = $('socUserBtn'); if (!b) return;
     const fid = PROFILE && PROFILE.avatar_fid;
     const off = !!(PROFILE && (PROFILE.official || PROFILE.verified));   // 👑 حساب المنصة الرسمي
-    b.innerHTML = fid ? userAvatarHTML(fid, '👤') : (off ? '👑' : '👤');
+    b.innerHTML = fid ? userAvatarHTML(fid, '👤') : HDR_ICO[off ? 'crown' : 'user'];
     b.title = (PROFILE && PROFILE.name) ? ('👤 ' + PROFILE.name) : '👤 حسابي';
     const nm = $('socUserName');
     if (nm) {
@@ -893,9 +1118,9 @@
   // 🧩 تركيب زرّي 👤 حسابي + 👥 تواصل الأصدقاء في الهيدر
   SOC.mountUser = function (el) {
     if (!el) return;
-    el.innerHTML = `<button type="button" class="soc-ubtn" id="socUserBtn" title="👤 حسابي">👤</button>
+    el.innerHTML = `<button type="button" class="soc-ubtn" id="socUserBtn" title="👤 حسابي">${HDR_ICO.user}</button>
       <span class="soc-uname hide" id="socUserName"></span>
-      <button type="button" class="soc-ubtn" id="socFriendsBtn" title="👥 تواصل الأصدقاء">👥<span class="bdg hide" id="socFrBdg">0</span></button>`;
+      <button type="button" class="soc-ubtn" id="socFriendsBtn" title="👥 تواصل الأصدقاء">${HDR_ICO.users}<span class="bdg hide" id="socFrBdg">0</span></button>`;
     $('socUserBtn').onclick = () => SOC.openProfile();
     $('socFriendsBtn').onclick = () => SOC.openFriends();
     SOC.loadProfile();
@@ -949,6 +1174,7 @@
         <div><div style="font-size:11.5px;color:#9aa8a0">💰 رصيدي Go</div><b id="pfBal">${(Number(p.go_balance) || 0)} دج</b></div>
         <button class="soc-mini ok" type="button" id="pfTransfer" style="font-size:13px;padding:10px 12px">💸 إرسال رصيد Go إلى صديق</button>
       </div>
+      <button class="soc-mini ok" type="button" id="pfTopup" style="width:100%;margin-top:8px;font-size:13.5px;padding:11px">💳 رواق الشحن والرصيد (مجوهرات 💎 / رصيد Go 💵)</button>
       <label style="font-size:12px;color:#9aa8a0">👤 الاسم الظاهر</label>
       ${gpHTML}
       <input class="soc-field" id="pfName" maxlength="60" placeholder="اسمك الظاهر للآخرين" value="${esc(p.name || SOC.name() || '')}">
@@ -991,6 +1217,7 @@
       s.ov.querySelectorAll('#pfBirthPriv button').forEach(x => x.classList.toggle('on', x === b));
     });
     s.ov.querySelector('#pfTransfer').onclick = () => SOC.transferGo(phone, Number(p.go_balance) || 0, () => SOC.loadProfile());
+    const pfTu = s.ov.querySelector('#pfTopup'); if (pfTu) pfTu.onclick = () => SOC.openTopup();
     s.ov.querySelector('#pfFile').onchange = function () {
       const f = this.files && this.files[0]; if (!f) return; avatarFile = f; removeAvatar = false;
       const av = s.ov.querySelector('#pfAv'); av.innerHTML = '';
@@ -1063,69 +1290,135 @@
     };
   };
 
-  // 👥 نافذة تواصل الأصدقاء: بحث + طلبات + شريط أونلاين + محظورون
+  // 👥 نافذة تواصل الأصدقاء والرسائل — الترتيب: 🟢 أونلاين + قروب ← 👥 مستخدمون فاتحون ← 📥/📤 الطلبات ← 💬 سجل المحادثات
   SOC.openFriends = async function () {
     const ph0 = SOC.phone();
     if (!ph0) { await SOC.ensurePhone({ title: '👥 تواصل الأصدقاء', note: 'أدخل رقمك للبحث عن أصدقائك وتبادل الرسائل داخل التطبيق بأمان.' }); }
     const phone = SOC.phone(); if (!phone) return;
-    const s = sheet('👥 تواصل الأصدقاء', `<div id="frBody"><div class="soc-empty">⏳ جارٍ التحميل…</div></div>`);
+    const s = sheet('💬 تواصل الأصدقاء والرسائل', `<div id="frBody"><div class="soc-empty">⏳ جارٍ التحميل…</div></div>`);
+    let DISC = null;
     async function render() {
       await SOC.refreshFriends();
       const body = s.ov.querySelector('#frBody'); if (!body) return;
       const fr = FRIENDS.friends || [], inc = FRIENDS.incoming || [], out = FRIENDS.outgoing || [], bl = FRIENDS.blocked || [];
-      const barHTML = fr.length ? fr.map(f => `<button class="soc-fr" type="button" data-fphone="${esc(f.phone)}" data-fname="${esc(f.name || '')}" data-ffid="${esc(f.avatar_fid || '')}">
+      // 💬 سجل المحادثات الخاصة والجماعية (الأحدث أولاً)
+      let th = { threads: [] }, gr = { groups: [] };
+      try { th = await api('messages/threads?phone=' + encodeURIComponent(phone)); } catch (e) { }
+      try { gr = await api('friends/groups?phone=' + encodeURIComponent(phone)); } catch (e) { }
+      const convo = (th.threads || []).map(t => ({ kind: 'dm', at: t.last_at || 0, t }))
+        .concat((gr.groups || []).map(g => ({ kind: 'grp', at: g.last_at || 0, g })))
+        .sort((a, b) => (b.at || 0) - (a.at || 0));
+      const convoHTML = convo.map(row => {
+        if (row.kind === 'grp') {
+          const g = row.g;
+          return `<div class="soc-u" data-grp="${g.id}"><div class="soc-u-av">👥</div>
+            <div class="soc-u-main"><div class="soc-u-nm">${esc(g.name || 'مجموعة')} <span style="font-size:11px;color:#9aa8a0">(${g.member_count || 0} أعضاء)</span></div>
+            <div class="soc-u-sub">${g.last_body ? (g.last_from ? esc(g.last_from) + ': ' : '') + esc(g.last_body) : '👥 مجموعة جماعية'}</div></div>
+            <div class="soc-u-act">${g.unread ? `<span class="soc-fr-un" style="position:static">${g.unread}</span>` : ''}</div></div>`;
+        }
+        const t = row.t, o = t.other_info || {};
+        const av = o.official ? '👑' : userAvatarHTML(o.avatar_fid, '👤');
+        return `<div class="soc-u ${o.official ? 'soc-th-off' : ''}" data-thphone="${esc(t.other)}">
+          <div class="soc-u-av">${av}</div>
+          <div class="soc-u-main"><div class="soc-u-nm">${esc(o.name || 'مستخدم')} ${o.official ? '<span class="soc-ver">✔️ موثّق</span>' : ''} ${(o.online && !o.official) ? '<span style="color:#22c55e;font-size:11px">🟢</span>' : ''} ${t.pinned ? '<span style="font-size:10px;color:#f5d76e">📌</span>' : ''}</div>
+            <div class="soc-u-sub">${esc((t.last_mine ? 'أنت: ' : '') + (t.last_body || ''))}</div></div>
+          <div class="soc-u-act">${t.unread ? `<span class="soc-fr-un" style="position:static">${t.unread}</span>` : ''}</div></div>`;
+      }).join('');
+      // 1) شريط الأصدقاء المتصلين الآن + زرّ 👥 إنشاء قروب
+      const onlineFr = fr.filter(f => f.online);
+      const barList = onlineFr.length ? onlineFr : fr;
+      let barHTML = barList.map(f => `<button class="soc-fr" type="button" data-fphone="${esc(f.phone)}">
           <div class="soc-fr-av">${userAvatarHTML(f.avatar_fid, '👤')}<span class="soc-fr-dot${f.online ? ' on' : ''}"></span>${f.unread ? `<span class="soc-fr-un">${f.unread}</span>` : ''}</div>
           <div class="soc-fr-name">${esc(f.name || 'صديق')}</div>
-          <div class="soc-fr-onl">${f.online ? '🟢 أونلاين' : ''}${f.playing ? '<span class="soc-live-badge" style="margin-right:2px">🎮 يلعب الآن</span>' : ''}</div>
-        </button>`).join('') : '<div class="soc-empty" style="padding:8px">لا أصدقاء بعد — ابحث بالاسم وأرسل ➕ طلب إضافة.</div>';
+          <div class="soc-fr-onl">${f.online ? '🟢 أونلاين' : ''}${f.playing ? '<span class="soc-live-badge" style="margin-right:2px">🎮 يلعب</span>' : ''}</div>
+        </button>`).join('');
+      if (fr.length) barHTML = `<button class="soc-fr" type="button" id="frNewGroup"><div class="soc-fr-av" style="border-style:dashed;color:#f5d76e;font-size:26px">👥</div><div class="soc-fr-name">إنشاء قروب</div><div class="soc-fr-onl" style="color:#f5d76e">➕ مع الأصدقاء</div></button>` + barHTML;
+      else barHTML = '<div class="soc-empty" style="padding:8px">لا أصدقاء بعد — أرسل ➕ إضافة من الشريط أدناه.</div>';
       // 🎮 أصدقاء يلعبون الآن داخل Theniet Games + زرّ 👁️ مشاهدة اللعب الحيّة
       const playFr = fr.filter(f => f.playing);
-      const liveHTML = playFr.length ? `<div style="font-weight:800;color:#f5d76e;font-size:13px;margin:10px 0 2px">🎮 أصدقاؤك يلعبون الآن</div>
+      const liveHTML = playFr.length ? `<div style="font-weight:800;color:#f5d76e;font-size:13px;margin:8px 0 2px">🎮 أصدقاؤك يلعبون الآن</div>
         <div class="soc-live-row">` + playFr.map(f => {
         const g = GAMES[f.playing] || { icon: '🎮', name: 'لعبة' };
         return `<div class="soc-live-badge">🎮 <b>${esc(f.name || 'صديق')}</b> · ${g.icon} ${esc(g.name)}<button type="button" data-watch="${esc(f.phone)}" data-wgame="${esc(f.playing)}" data-wroom="${num0(f.room_no)}">👁️ شاهد اللعب</button></div>`;
       }).join('') + `</div>` : '';
-      const incHTML = inc.length ? inc.map(r => userRow(r, `<button class="soc-mini ok" type="button" data-acc="${esc(r.phone)}">✅ قبول</button><button class="soc-mini no" type="button" data-rej="${esc(r.phone)}">❌ رفض</button><button class="soc-mini block" type="button" data-blk="${esc(r.phone)}">🚫 حظر</button>`)).join('') : '<div class="soc-empty" style="padding:8px">لا طلبات إضافة واردة.</div>';
-      const outHTML = out.length ? out.map(r => userRow(r, `<span style="font-size:11.5px;color:#9aa8a0">⏳ بانتظار القبول</span><button class="soc-mini no" type="button" data-blk="${esc(r.phone)}">🚫 حظر</button>`)).join('') : '<div class="soc-empty" style="padding:8px">لا طلبات صادرة.</div>';
+      // 3) 📥 الواردة + 📤 المرسلة
+      const incHTML = inc.length ? inc.map(r => userRow(r, `<button class="soc-mini ok" type="button" data-acc="${esc(r.phone)}">✅ قبول</button><button class="soc-mini no" type="button" data-rej="${esc(r.phone)}">❌ رفض</button><button class="soc-mini block" type="button" data-blk="${esc(r.phone)}">🚫 حظر</button>`)).join('') : '<div class="soc-empty" style="padding:8px">لا طلبات واردة.</div>';
+      const outHTML = out.length ? out.map(r => userRow(r, `<span style="font-size:11.5px;color:#9aa8a0">⏳ في انتظار القبول</span><button class="soc-mini no" type="button" data-cancel="${esc(r.phone)}">↩️ إلغاء</button><button class="soc-mini block" type="button" data-blk="${esc(r.phone)}">🚫 حظر</button>`)).join('') : '<div class="soc-empty" style="padding:8px">لا طلبات مرسلة.</div>';
       const blHTML = bl.length ? bl.map(r => userRow(r, `<button class="soc-mini" type="button" data-ublk="${esc(r.phone)}">↩️ إلغاء الحظر</button>`)).join('') : '<div class="soc-empty" style="padding:8px">لا مستخدمين محظورين.</div>';
       body.innerHTML = `
         <div style="font-weight:800;color:#f5d76e;font-size:13px;margin-bottom:2px">🟢 الأصدقاء المتصلون الآن</div>
         <div class="soc-fr-bar">${barHTML}</div>
+        <button type="button" class="soc-hall-btn" id="frHall">🎮 صالة الألعاب — لودو · 8 بول · أونو 🌐</button>
         ${liveHTML}
-        <div class="soc-tabs">
-          <button type="button" data-frtab="add" class="on">🔍 إضافة صديق</button>
-          <button type="button" data-frtab="in">📥 الواردة${inc.length ? ' (' + inc.length + ')' : ''}</button>
-          <button type="button" data-frtab="out">📤 الصادرة</button>
-          <button type="button" data-frtab="blk">🚫 المحظورون</button>
-        </div>
-        <div data-frpane="add">
-          <input class="soc-field" id="frQ" maxlength="60" placeholder="🔍 ابحث عن صديق بالاسم الظاهر…">
+        <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:10px 0 2px">👥 مستخدمون فاتحون حسابات في المنصة <span style="font-weight:600;color:#9aa8a0;font-size:11px">(أشخاص لا تعرفهم بعد — أرسل لهم إضافة)</span></div>
+        <div class="soc-fr-bar" id="frDisc"><div class="soc-empty" style="padding:8px">⏳…</div></div>
+        <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:10px 0 2px">📥 شكون بعثلك إضافة (طلبات واردة)${inc.length ? ' · ' + inc.length : ''}</div>
+        <div>${incHTML}</div>
+        <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:10px 0 2px">📤 شكون بعثتلو إضافة (طلبات مرسلة)</div>
+        <div>${outHTML}</div>
+        <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:14px 0 2px">💬 سجل المحادثات (خاصة وجماعية) — الأحدث أولاً</div>
+        <div>${convoHTML || '<div class="soc-empty" style="padding:8px">لا محادثات بعد — ابدأ مع صديق 💬</div>'}</div>
+        <details style="margin-top:14px"><summary style="cursor:pointer;color:#9aa8a0;font-size:12.5px;font-weight:700">🔍 البحث بالاسم · 🚫 المحظورون</summary>
+          <input class="soc-field" id="frQ" maxlength="60" placeholder="🔍 ابحث عن مستخدم بالاسم الظاهر…" style="margin-top:8px">
           <div id="frResults"></div>
-        </div>
-        <div data-frpane="in" class="hide">${incHTML}</div>
-        <div data-frpane="out" class="hide">${outHTML}</div>
-        <div data-frpane="blk" class="hide">${blHTML}</div>`;
-      // تبويبات
-      body.querySelectorAll('[data-frtab]').forEach(b => b.onclick = () => {
-        body.querySelectorAll('[data-frtab]').forEach(x => x.classList.toggle('on', x === b));
-        body.querySelectorAll('[data-frpane]').forEach(p => p.classList.toggle('hide', p.dataset.frpane !== b.dataset.frtab));
-      });
-      // فتح محادثة صديق
-      body.querySelectorAll('.soc-fr').forEach(b => b.onclick = () => { s.close(); SOC.openChat(b.dataset.fphone); });
-      // 👁️ مشاهدة صديق يلعب الآن (Spectator) — يدخل الغرفة كمشاهد ثم ينضمّ للجولة القادمة
+          <div style="font-weight:800;color:#f5d76e;font-size:12.5px;margin:10px 0 2px">🚫 المحظورون</div>
+          <div>${blHTML}</div>
+        </details>`;
+      // ربط الأحداث
+      body.querySelectorAll('.soc-fr').forEach(b => b.onclick = () => { if (b.dataset.fphone) { s.close(); SOC.openChat(b.dataset.fphone); } });
+      const ng = body.querySelector('#frNewGroup'); if (ng) ng.onclick = () => openNewGroup();
+      const hb = body.querySelector('#frHall'); if (hb) hb.onclick = () => { s.close(); SOC._gameCtx = null; SOC.openHall(); };
+      body.querySelectorAll('[data-grp]').forEach(el => el.onclick = () => { s.close(); SOC.openGroupChat(Number(el.dataset.grp)); });
+      body.querySelectorAll('[data-thphone]').forEach(el => el.onclick = () => { s.close(); SOC.openChat(el.dataset.thphone); });
       body.querySelectorAll('[data-watch]').forEach(b => b.onclick = () => { s.close(); SOC.spectateGame(b.dataset.wgame, num0(b.dataset.wroom)); });
-      // إجراءات الطلبات
       body.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => respond(b.dataset.acc, 'accept'));
       body.querySelectorAll('[data-rej]').forEach(b => b.onclick = () => respond(b.dataset.rej, 'reject'));
       body.querySelectorAll('[data-blk]').forEach(b => b.onclick = () => doBlock(b.dataset.blk, render));
+      body.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => cancelReq(b.dataset.cancel));
       body.querySelectorAll('[data-ublk]').forEach(b => b.onclick = () => doUnblock(b.dataset.ublk, render));
-      // بحث
-      const q = body.querySelector('#frQ'); let tmr = null;
-      q.oninput = () => { clearTimeout(tmr); tmr = setTimeout(doSearch, 350); };
+      loadDiscover();
+      const q = body.querySelector('#frQ'); if (q) { let tmr = null; q.oninput = () => { clearTimeout(tmr); tmr = setTimeout(doSearch, 350); }; }
+    }
+    // 2) الشريط الأفقي: مستخدمون فاتحون حسابات (غير مضافين) + ➕ إضافة صديق
+    async function loadDiscover() {
+      const box = s.ov.querySelector('#frDisc'); if (!box) return;
+      if (!DISC) { box.innerHTML = '<div class="soc-empty" style="padding:8px">⏳…</div>'; try { const d = await api('users/discover?me=' + encodeURIComponent(phone)); DISC = d.users || []; } catch (e) { box.innerHTML = `<div class="soc-empty" style="padding:8px">⚠️ ${esc(e.message)}</div>`; return; } }
+      const list = DISC.filter(u => u.rel === 'none');
+      if (!list.length) { box.innerHTML = '<div class="soc-empty" style="padding:8px">لا مستخدمين جدد حالياً — عُد لاحقاً.</div>'; return; }
+      box.innerHTML = list.map(u => `<div class="soc-fr soc-disc">
+        <div class="soc-fr-av" data-file="${esc(u.phone)}">${userAvatarHTML(u.avatar_fid, '👤')}<span class="soc-fr-dot${u.online ? ' on' : ''}"></span></div>
+        <div class="soc-fr-name">${esc(u.name || 'مستخدم')}</div>
+        <button class="soc-mini" type="button" data-add="${esc(u.phone)}" style="margin-top:4px">➕ إضافة صديق</button>
+        <button class="soc-mini gift" type="button" data-gift="${esc(u.phone)}" data-gname="${esc(u.name || '')}" title="🎁 أرسل هدية" style="margin-top:4px">🎁 هدية</button></div>`).join('');
+      box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => sendReq(b.dataset.add));
+      box.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => SOC.giftToUser(b.dataset.gift, b.dataset.gname));
+      box.querySelectorAll('.soc-disc .soc-fr-av[data-file]').forEach(b => b.onclick = () => SOC.openUserFile(b.dataset.file));
+    }
+    // 👥 نافذة إنشاء قروب مع الأصدقاء
+    function openNewGroup() {
+      const fr = FRIENDS.friends || [];
+      const gs = sheet('👥 إنشاء قروب مع الأصدقاء', `
+        <label style="font-size:12px;color:#9aa8a0">👥 اسم القروب</label>
+        <input class="soc-field" id="ngName" maxlength="60" placeholder="مثال: أصدقاء الحي">
+        <label style="font-size:12px;color:#9aa8a0">➕ اختر الأصدقاء</label>
+        <div>${fr.length ? fr.map(f => `<label class="soc-u" style="cursor:pointer;gap:8px"><input type="checkbox" value="${esc(f.phone)}" data-ngm style="width:20px;height:20px;flex:0 0 auto"><div class="soc-u-av">${userAvatarHTML(f.avatar_fid, '👤')}</div><div class="soc-u-main"><div class="soc-u-nm">${esc(f.name || 'صديق')}</div><div class="soc-u-sub">${f.online ? '🟢 أونلاين' : '⚪ غير متصل'}</div></div></label>`).join('') : '<div class="soc-empty">لا أصدقاء لإضافتهم.</div>'}</div>
+        <div id="ngMsg" style="font-size:12.5px;color:#f87171;min-height:16px;margin:6px 0"></div>
+        <button class="soc-prime" type="button" id="ngOk">👥 إنشاء القروب</button>`);
+      gs.ov.querySelector('#ngOk').onclick = async () => {
+        const name = (gs.ov.querySelector('#ngName').value || '').trim();
+        const members = [...gs.ov.querySelectorAll('[data-ngm]:checked')].map(x => x.value);
+        const msg = gs.ov.querySelector('#ngMsg');
+        if (!name) { msg.textContent = '❌ اكتب اسم القروب'; return; }
+        if (!members.length) { msg.textContent = '❌ اختر صديقاً واحداً على الأقل'; return; }
+        msg.textContent = '⏳ جارٍ الإنشاء…';
+        try { const d = await api('friends/groups/create', { json: { phone, name, members } }); toast('✅ تم إنشاء القروب'); gs.close(); render(); if (d.id) SOC.openGroupChat(d.id); }
+        catch (e) { msg.textContent = '⚠️ ' + (e.message || 'تعذّر الإنشاء'); }
+      };
     }
     async function doSearch() {
       const body = s.ov.querySelector('#frBody'); if (!body) return;
-      const q = (body.querySelector('#frQ').value || '').trim();
+      const qEl = body.querySelector('#frQ'); if (!qEl) return;
+      const q = (qEl.value || '').trim();
       const res = body.querySelector('#frResults'); if (!res) return;
       if (q.length < 2) { res.innerHTML = '<div class="soc-empty" style="padding:8px">اكتب حرفين على الأقل للبحث.</div>'; return; }
       res.innerHTML = '<div class="soc-empty" style="padding:8px">⏳ جارٍ البحث…</div>';
@@ -1140,17 +1433,22 @@
           else if (u.rel === 'pending_in') act = `<button class="soc-mini ok" type="button" data-acc="${esc(u.phone)}">✅ قبول</button>`;
           else if (u.rel === 'blocked') act = '<span style="font-size:11.5px;color:#fca5a5">🚫 محظور</span>';
           else act = `<button class="soc-mini" type="button" data-add="${esc(u.phone)}">➕ إضافة</button>`;
-          return userRow(u, act + `<button class="soc-mini" type="button" data-file="${esc(u.phone)}">👤 ملف</button>`);
+          return userRow(u, act + `<button class="soc-mini gift" type="button" data-gift="${esc(u.phone)}" data-gname="${esc(u.name || '')}" title="🎁 أرسل هدية">🎁</button><button class="soc-mini" type="button" data-file="${esc(u.phone)}">👤 ملف</button>`);
         }).join('');
-        res.querySelectorAll('[data-add]').forEach(b => b.onclick = () => sendReq(b.dataset.add, render));
+        res.querySelectorAll('[data-add]').forEach(b => b.onclick = () => sendReq(b.dataset.add));
         res.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => respond(b.dataset.acc, 'accept'));
         res.querySelectorAll('[data-chat]').forEach(b => b.onclick = () => { s.close(); SOC.openChat(b.dataset.chat); });
+        res.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => SOC.giftToUser(b.dataset.gift, b.dataset.gname));
         res.querySelectorAll('[data-file]').forEach(b => b.onclick = () => SOC.openUserFile(b.dataset.file));
       } catch (e) { res.innerHTML = `<div class="soc-empty" style="padding:8px">⚠️ ${esc(e.message)}</div>`; }
     }
     async function sendReq(to, after) {
-      try { const d = await api('friends/request', { json: { from_phone: phone, to_phone: to } }); toast(d.status === 'friends' ? '✅ أصبحتما صديقين' : '📨 أُرسل طلب الإضافة'); if (after) after(); }
+      try { const d = await api('friends/request', { json: { from_phone: phone, to_phone: to } }); toast(d.status === 'friends' ? '✅ أصبحتما صديقين' : '📨 أُرسل طلب الإضافة'); DISC = null; if (after) after(); render(); }
       catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإرسال')); }
+    }
+    async function cancelReq(to) {
+      try { await api('friends/respond', { json: { phone, from_phone: to, action: 'cancel' } }); toast('↩️ تم إلغاء الطلب'); render(); }
+      catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإلغاء')); }
     }
     async function respond(from, action) {
       try { await api('friends/respond', { json: { phone, from_phone: from, action } }); toast(action === 'accept' ? '✅ تم القبول' : action === 'reject' ? 'تم الرفض' : '🚫 تم الحظر'); render(); }
@@ -1180,20 +1478,27 @@
     if (!phone) return;
     const me = SOC.phone();
     let u = null, rel = 'none';
-    try { const d = await api('users/profile?phone=' + encodeURIComponent(phone)); u = d.profile || null; } catch (e) { }
-    if (me) { try { const d = await api('friends/chat/messages?phone=' + encodeURIComponent(me) + '&with=' + encodeURIComponent(phone)); u = d.other || u; rel = d.rel || 'none'; } catch (e) { } }
+    try { const d = await api('users/profile?phone=' + encodeURIComponent(phone) + '&me=' + encodeURIComponent(me || '')); u = d.profile || null; } catch (e) { }
+    if (me) { try { const d = await api('friends/chat/messages?phone=' + encodeURIComponent(me) + '&with=' + encodeURIComponent(phone)); if (d.other) { u = Object.assign({}, u, d.other); } rel = d.rel || 'none'; } catch (e) { } }
     const nm = (u && u.name) || 'مستخدم';
+    // 🔒 الخصوصية: الرقم/الميلاد يظهران فقط لحساب المدير العام Theniet Go 👑 أو لصاحب الحساب نفسه
+    const privileged = !!(u && u.admin) || !!(me && phone && me === phone);
+    const realPhone = privileged ? ((u && u.phone) || phone) : ((u && u.phone_visible && u.phone) ? u.phone : '');
+    const phoneLine = realPhone ? ('📱 ' + esc(realPhone)) : ((u && u.masked) ? (esc(u.masked) + ' 🔒') : '🔒 الرقم مخفي');
+    const bdLine = (u && u.birthdate) ? ('<div style="font-size:12px;color:#cfe6dc;margin-top:4px">🎂 تاريخ الميلاد: ' + esc(u.birthdate) + '</div>') : '';
     let gpHTML = '';                                     // ⭐🎮 بطاقة ملف اللاعب (نيفو + ربح/خسارة + 👑 أفضل 3 داعمين)
     try { gpHTML = gameProfileHTML(await fetchGameProfile(phone), me === phone); } catch (e) { }
     const s = sheet('👤 ملف المستخدم', `
       <div style="text-align:center;margin-bottom:10px">
         <div class="soc-u-av" style="width:80px;height:80px;font-size:38px;margin:0 auto">${userAvatarHTML(u && u.avatar_fid, '👤')}</div>
         <div style="font-weight:900;font-size:16px;color:#f5d76e;margin-top:8px">${esc(nm)} ${(u && u.online) ? '<span style="color:#22c55e;font-size:12px">🟢 أونلاين</span>' : ''}</div>
-        <div style="font-size:12px;color:#9aa8a0;margin-top:2px">${esc((u && u.masked) || '')} 🔒</div>
+        <div style="font-size:12px;color:#9aa8a0;margin-top:2px">${phoneLine}</div>
+        ${bdLine}
         ${u && u.bio ? `<div style="font-size:12.5px;color:#cfe6dc;margin-top:8px">${esc(u.bio)}</div>` : ''}
       </div>
       <div class="soc-u-act" style="justify-content:center;margin-bottom:12px">
         ${rel === 'friends' ? `<button class="soc-mini ok" type="button" id="ufChat">💬 محادثة</button><button class="soc-mini ok" type="button" id="ufCall">📞 مكالمة</button>` : rel === 'pending_out' ? '<span style="font-size:12px;color:#9aa8a0">⏳ طلب مُرسَل</span>' : rel === 'blocked' ? '<span style="font-size:12px;color:#fca5a5">🚫 محظور</span>' : `<button class="soc-mini" type="button" id="ufAdd">➕ إضافة صديق</button>`}
+        <button class="soc-mini gift" type="button" id="ufGift" title="🎁 أرسل هدية">🎁 هدية</button>
       </div>
       <div style="font-weight:800;color:#f5d76e;font-size:13px;margin-bottom:6px">🛡️ الحماية الفورية</div>
       ${gpHTML}
@@ -1204,6 +1509,7 @@
     bindGameProfile(s.ov, phone);
     const c = s.ov.querySelector('#ufChat'); if (c) c.onclick = () => { s.close(); SOC.openChat(phone); };
     const cl = s.ov.querySelector('#ufCall'); if (cl) cl.onclick = () => { s.close(); SOC.startCall(phone, { name: nm, avatar_fid: u && u.avatar_fid }); };
+    const gf = s.ov.querySelector('#ufGift'); if (gf) gf.onclick = () => { s.close(); SOC.giftToUser(phone, nm); };
     const a = s.ov.querySelector('#ufAdd'); if (a) a.onclick = async () => { try { const d = await api('friends/request', { json: { from_phone: me, to_phone: phone } }); toast(d.status === 'friends' ? '✅ أصبحتما صديقين' : '📨 أُرسل الطلب'); s.close(); } catch (e) { toast('⚠️ ' + e.message); } };
     s.ov.querySelector('#ufBlock').onclick = () => { s.close(); SOC.confirmBlock(phone, nm); };
     s.ov.querySelector('#ufReport').onclick = () => { s.close(); SOC.openReport(phone, nm); };
@@ -1269,7 +1575,7 @@
         </div>
       </div>
       <div class="soc-chat-body" id="chBody"><div class="soc-empty">⏳ جارٍ التحميل…</div></div>
-      <div class="soc-chat-foot"><button type="button" id="chGames" title="🎮 العب مع صديقك">🎮</button><input id="chIn" maxlength="1000" placeholder="اكتب رسالتك…"><button type="button" id="chSend">➤</button></div>
+      <div class="soc-chat-foot"><button type="button" id="chGift" title="🛍️🎁 أهدِ صديقك منتجاً حقيقياً من المحلات">🛍️🎁</button><button type="button" id="chGames" title="🎮 العب مع صديقك">🎮</button><button type="button" id="chTopup" title="💳 رواق الشحن والرصيد">💳</button><input id="chIn" maxlength="1000" placeholder="اكتب رسالتك…"><button type="button" id="chSend">➤</button></div>
     </div>`;
     document.body.appendChild(ov);
     const close = () => { if (chatPoll) { clearInterval(chatPoll); chatPoll = null; } ov.remove(); SOC.refreshFriends(); };
@@ -1298,9 +1604,12 @@
           const sub = g.text ? `<div class="s">${esc(g.text)}</div>` : '';
           return `<div class="soc-gcard ${m.mine ? 'me' : 'you'}"><div class="t">${title}</div>${sub}<button class="play" type="button" data-gplay="${esc(g.gid)}">▶️ ابدأ اللعب الآن</button><div class="s">${who(m)} · ${relTime(m.created_at)}</div></div>`;
         }
+        const gc = parseGift(m.body);
+        if (gc) return `<div class="soc-pgcard ${m.mine ? 'me' : 'you'}" data-gcard="${esc(gc)}" data-gmine="${m.mine ? '1' : '0'}"><div class="bd"><div class="gd">🎁 ⏳ جارٍ تحميل بطاقة الهدية…</div></div></div>`;
         return `<div class="soc-msg ${m.mine ? 'me' : 'you'}">${esc(m.body)}<small>${who(m)} · ${relTime(m.created_at)}</small></div>`;
       }).join('');
       body.querySelectorAll('[data-gplay]').forEach(b => b.onclick = () => SOC.openGame(b.dataset.gplay));
+      fillGiftCards(body);
       body.scrollTop = body.scrollHeight;
     }
     async function load(initial) {
@@ -1327,12 +1636,129 @@
       finally { inp.disabled = false; inp.focus(); }
     }
     SOC._gameCtx = { other, send: sendText };   // سياق الألعاب: إرسال بطاقة الدعوة/النتيجة لنفس الصديق
+    ov.querySelector('#chGift').onclick = () => SOC.openGiftPicker(other, { friendName: (head && head.name) || 'صديقك', reload: () => load(true) });
     ov.querySelector('#chSend').onclick = send;
     ov.querySelector('#chGames').onclick = () => SOC.openHall();
+    const chTu = ov.querySelector('#chTopup'); if (chTu) chTu.onclick = () => SOC.openTopup();
     ov.querySelector('#chIn').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
     await load(true);
     if (chatPoll) clearInterval(chatPoll);
     chatPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(chatPoll); chatPoll = null; return; } load(false); }, 6000);
+  };
+
+  // 👥 نافذة المحادثة الجماعية (قروب الأصدقاء)
+  let grpPoll = null;
+  SOC.openGroupChat = async function (groupId) {
+    const me0 = SOC.phone();
+    if (!me0) { await SOC.ensurePhone({ title: '👥 المحادثة الجماعية', note: 'أدخل رقمك للدخول إلى محادثة مجموعتك.' }); }
+    const me = SOC.phone(); const gid = Number(groupId); if (!me || !gid) return;
+    if (grpPoll) { clearInterval(grpPoll); grpPoll = null; }
+    let info = null;
+    const ov = document.createElement('div'); ov.className = 'soc-ov';
+    ov.innerHTML = `<div class="soc-chat">
+      <div class="soc-chat-top">
+        <div class="soc-u-av" id="gcAv">👥</div>
+        <div><div class="soc-chat-nm" id="gcNm">قروب</div><div class="soc-chat-st" id="gcSt">⏳…</div></div>
+        <div class="soc-chat-acts">
+          <button class="soc-mini" type="button" id="gcClose" title="إغلاق">✕</button>
+        </div>
+      </div>
+      <div class="soc-chat-body" id="gcBody"><div class="soc-empty">⏳ جارٍ التحميل…</div></div>
+      <div class="soc-chat-foot"><input id="gcIn" maxlength="1000" placeholder="اكتب رسالتك للقروب…"><button type="button" id="gcSend">➤</button></div>
+    </div>`;
+    document.body.appendChild(ov);
+    const close = () => { if (grpPoll) { clearInterval(grpPoll); grpPoll = null; } ov.remove(); SOC.refreshFriends(); };
+    ov.querySelector('#gcClose').onclick = close;
+    ov.addEventListener('click', e => { if (e.target === ov) close(); });
+    const body = ov.querySelector('#gcBody');
+    let lastId = 0;
+    function paintHead() {
+      if (!info) return;
+      ov.querySelector('#gcNm').textContent = info.name || 'قروب';
+      const n = info.member_count || (info.members || []).length;
+      const st = ov.querySelector('#gcSt'); st.textContent = '👥 ' + n + ' عضو' + (info.mine ? ' · أنا المالك' : ''); st.classList.add('on');
+    }
+    function paintMsgs(list) {
+      if (!list.length) { body.innerHTML = '<div class="soc-empty">💬 لا رسائل بعد — ابدأ الحديث مع القروب!</div>'; return; }
+      body.innerHTML = list.map(m => {
+        const who = m.mine ? 'أنا' : esc(m.from_name || 'عضو');
+        return `<div class="soc-msg ${m.mine ? 'me' : 'you'}">${esc(m.body)}<small>${who} · ${relTime(m.created_at)}</small></div>`;
+      }).join('');
+      body.scrollTop = body.scrollHeight;
+    }
+    async function load(initial) {
+      try {
+        const d = await api('friends/groups/messages?phone=' + encodeURIComponent(me) + '&group=' + gid);
+        if (!d.found) { body.innerHTML = '<div class="soc-empty">🔒 هذه المجموعة غير متاحة لك.</div>'; return; }
+        info = d.group || info; paintHead();
+        const list = d.messages || [];
+        const newest = list.length ? list[list.length - 1].id : 0;
+        if (initial || newest !== lastId) { paintMsgs(list); lastId = newest; if (!initial && newest > 0) toast('💬 رسالة جديدة في ' + ((info && info.name) || 'قروب')); }
+      } catch (e) { if (initial) body.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; }
+    }
+    async function send() {
+      const inp = ov.querySelector('#gcIn'); const text = (inp.value || '').trim(); if (!text) return;
+      inp.value = ''; inp.disabled = true;
+      try { await api('friends/groups/send', { json: { phone: me, group: gid, text } }); await load(true); }
+      catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإرسال')); inp.value = text; }
+      finally { inp.disabled = false; inp.focus(); }
+    }
+    ov.querySelector('#gcSend').onclick = send;
+    ov.querySelector('#gcIn').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+    await load(true);
+    grpPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(grpPoll); grpPoll = null; return; } load(false); }, 6000);
+  };
+
+  // ===============================================================
+  //  💬 إشعار الرسائل الخاص داخل شاشة اللعب (Private In-Game Message Toast)
+  //     يراه اللاعب وحده فقط ولا يظهر لبقية لاعبي الغرفة — مع زرّ ردّ سريع.
+  // ===============================================================
+  SOC._ptWatch = { poll: null, seen: null };
+  function ptLayer() {
+    let w = document.querySelector('.soc-pt-wrap');
+    if (!w) { w = document.createElement('div'); w.className = 'soc-pt-wrap'; document.body.appendChild(w); }
+    return w;
+  }
+  function ptShow(info) {
+    if (!info) return;
+    const w = ptLayer();
+    const card = document.createElement('div'); card.className = 'soc-pt';
+    card.innerHTML = `<div class="av">${userAvatarHTML(info.avatar_fid, '👤')}</div>
+      <div class="mn"><div class="nm">💬 ${esc(info.name || 'صديق')}</div><div class="bd">${esc(info.body || '')}</div></div>
+      <button class="rp" type="button" title="ردّ سريع دون مغادرة اللعبة">💬 ردّ</button>
+      <button class="xx" type="button" title="إغلاق الإشعار">✕</button>`;
+    const kill = () => card.remove();
+    card.querySelector('.xx').onclick = kill;
+    card.querySelector('.rp').onclick = () => { kill(); SOC.openChat(info.phone); };
+    w.appendChild(card);
+    setTimeout(() => card.remove(), 12000);
+  }
+  SOC.startGameMsgWatch = function () {
+    const me = SOC.phone(); if (!me) return;
+    const st = SOC._ptWatch;
+    if (st.poll) return;
+    st.seen = null;                                  // أول سحب = خطّ الأساس (بلا إشعارات قديمة)
+    st.poll = setInterval(async () => {
+      try {
+        const d = await api('friends/messages/threads?phone=' + encodeURIComponent(me));
+        const map = {};
+        (d.threads || []).forEach(t => { if (t && t.other && !t.pinned) map[t.other] = { unread: t.unread || 0, body: t.last_body || '', info: t.other_info || {} }; });
+        if (st.seen === null) { st.seen = map; return; }
+        Object.keys(map).forEach(k => {
+          const cur = map[k], was = st.seen[k];
+          if ((cur.unread || 0) > (was ? (was.unread || 0) : 0)) {
+            ptShow({ phone: k, name: cur.info.name, avatar_fid: cur.info.avatar_fid, body: cur.body });
+          }
+        });
+        st.seen = map;
+      } catch (e) { }
+    }, 5000);
+  };
+  SOC.stopGameMsgWatch = function () {
+    const st = SOC._ptWatch;
+    if (st.poll) { clearInterval(st.poll); st.poll = null; }
+    st.seen = null;
+    const w = document.querySelector('.soc-pt-wrap'); if (w) w.remove();
   };
 
   // ===============================================================
@@ -1354,6 +1780,156 @@
     if (!GAMES[gid]) return null;
     return { kind, gid, text };
   }
+
+  // ===============================================================
+  //  🛍️🎁 هدية منتج حقيقي لصديق من محلات المنصة (Real Product Gift + Delivery)
+  // ===============================================================
+  const GIFT_TAG = '🎁GIFT|';
+  const PG_CODE_RE = /^GF-[0-9A-F]{3,12}$/;
+  function parseGift(body) {
+    const s = String(body || '');
+    if (s.slice(0, GIFT_TAG.length) !== GIFT_TAG) return null;
+    const code = s.slice(GIFT_TAG.length).trim().toUpperCase();
+    return PG_CODE_RE.test(code) ? code : null;
+  }
+  function pgImg(x) { return !x ? '' : (/^https?:/i.test(x) ? x : ('/api/storefront-photo?fid=' + encodeURIComponent(x))); }
+  const PG_STATUS = {
+    preparing: ['⏳ قيد التجهيز في المحل', ''],
+    on_the_way: ['🛵 سائق التوصيل في الطريق إليك', 'on'],
+    delivered: ['🏁 وصلت — استلمها 🎁', 'on'],
+    cancelled: ['❌ أُلغيت الهدية', '']
+  };
+  function pgCardHTML(g, mine) {
+    const st = PG_STATUS[g.status] || PG_STATUS.preparing;
+    const img = pgImg(g.product_image);
+    const ph = img ? `<img src="${esc(img)}" alt="" onerror="this.remove()"><div class="frm"></div>` : '🎁';
+    const sur = mine ? '🎁 أرسلتَ هدية حقيقية' : '🎁 مفاجأة — هدية حقيقية لك!';
+    const gd = mine
+      ? `أرسلتَ إلى <b>${esc(g.to_name || 'صديقك')}</b> هدية حقيقية: <b>${esc(g.product_name)}</b> × ${g.qty} من محل <b>${esc(g.shop_name || '')}</b>.`
+      : `<b>${esc(g.from_name || 'صديقك')}</b> اشترى لك هدية حقيقية: <b>${esc(g.product_name)}</b> × ${g.qty} من محل <b>${esc(g.shop_name || '')}</b> — ${g.status === 'delivered' ? 'وقد وصلت إليك 🎉' : 'وهي الآن قيد التجهيز والتوصيل إليك!'}`;
+    const acts = [];
+    const ocode = g.order_code, k = g.k;
+    if (!mine && g.status === 'preparing') {
+      if (g.shop_code) acts.push(`<button type="button" data-gshop="${esc(g.shop_code)}" data-gshopname="${esc('محل ' + (g.shop_name || ''))}">💬 تواصل مع صاحب المحل</button>`);
+      if (ocode && k) acts.push(`<a class="go" href="/track?id=${encodeURIComponent(ocode)}&k=${encodeURIComponent(k)}" target="_blank" rel="noopener">📍 تتبع الهدية</a>`);
+    } else if (!mine && g.status === 'on_the_way') {
+      if (ocode && k) acts.push(`<a class="go" href="/track?id=${encodeURIComponent(ocode)}&k=${encodeURIComponent(k)}" target="_blank" rel="noopener">🛵 تتبع سائق التوصيل</a>`);
+      if (ocode) acts.push(`<button type="button" data-gcall="${esc(ocode)}" data-gdrv="${esc((g.driver && g.driver.name) || 'سائق التوصيل')}">💬📞 تواصل ومكالمة مع السائق</button>`);
+    } else if (g.status === 'delivered' && g.shop_code) {
+      acts.push(`<button type="button" data-gshop="${esc(g.shop_code)}" data-gshopname="${esc('محل ' + (g.shop_name || ''))}">💬 شكر صاحب المحل</button>`);
+      if (ocode && k) acts.push(`<a href="/track?id=${encodeURIComponent(ocode)}&k=${encodeURIComponent(k)}" target="_blank" rel="noopener">📍 راجع الطلبية</a>`);
+    } else if (mine) {
+      if (ocode && k) acts.push(`<a href="/track?id=${encodeURIComponent(ocode)}&k=${encodeURIComponent(k)}" target="_blank" rel="noopener">📍 تتبع الهدية</a>`);
+      if (g.shop_code) acts.push(`<button type="button" data-gshop="${esc(g.shop_code)}" data-gshopname="${esc('محل ' + (g.shop_name || ''))}">💬 المحل</button>`);
+    }
+    return `<div class="ph">${ph}</div>
+      <div class="bd">
+        <div class="sur">${sur}</div>
+        <div class="gd">${gd}</div>
+        <div class="shop">🏪 ${esc(g.shop_name || 'محل')}${g.address ? ' · 📍 ' + esc(g.address) : ''}</div>
+        ${acts.length ? `<div class="acts">${acts.join('')}</div>` : ''}
+        <div class="st"><span class="badge ${st[1]}">${st[0]}</span><span>💰 ${Math.round((g.price_dzd || 0) * (g.qty || 1))} دج</span></div>
+      </div>`;
+  }
+  function bindGiftCard(el, g) {
+    el.querySelectorAll('[data-gshop]').forEach(b => b.onclick = () => SOC.openContact(b.dataset.gshop, b.dataset.gshopname || 'المحل'));
+    el.querySelectorAll('[data-gcall]').forEach(b => b.onclick = async () => {
+      if (!SOC.phone()) { await SOC.ensurePhone({ title: '📞 مكالمة السائق', note: 'أكّد رقمك لربط المكالمة بهديّتك بأمان.' }); }
+      if (!SOC.phone()) return;
+      SOC.startCall(null, { to_alias: 'ord:' + b.dataset.gcall + ':driver', context: 'order', name: b.dataset.gdrv || 'سائق التوصيل' });
+    });
+  }
+  // يملأ بطاقات الهدايا (التي تُرسم كعنصر مُبهم) بتفاصيلها الحقيقية من الخادم
+  const PG_CACHE = new Map();
+  async function fillGiftCards(scope) {
+    const cards = scope.querySelectorAll('[data-gcard]');
+    for (const el of cards) {
+      if (el.dataset.done) continue;
+      const code = el.dataset.gcard, mine = el.dataset.gmine === '1';
+      let gift = PG_CACHE.get(code);
+      if (!gift) {
+        try { const d = await api('gifts/product?code=' + encodeURIComponent(code)); gift = d.gift; PG_CACHE.set(code, gift); }
+        catch (e) { gift = null; }
+      }
+      if (gift) { el.innerHTML = pgCardHTML(gift, mine); bindGiftCard(el, gift); }
+      else { el.innerHTML = '<div class="bd"><div class="gd">🎁 هدية حقيقية من محلات المنصة</div></div>'; }
+      el.dataset.done = '1';
+    }
+  }
+  // 🛍️🎁 نافذة اختيار الهدية وشراءها مع التوصيل
+  SOC.openGiftPicker = async function (other, opts) {
+    opts = opts || {};
+    if (!SOC.phone()) { await SOC.ensurePhone({ title: '🛍️🎁 هدية لصديق', note: 'أدخل رقمك لتشتري هدية حقيقية لصديقك من محلات المنصة مع خدمة التوصيل.' }); }
+    const me = SOC.phone(); if (!me || !other) return;
+    const who = opts.friendName || 'صديقك';
+    const s = sheet('🛍️🎁 أهدِ ' + esc(who) + ' منتجاً من المحلات', `
+      <div style="font-size:12.5px;color:#9aa8a0;margin-bottom:10px">ابحث عن الهدية (عطر، ساعة، باقة ورد، حلويات، هاتف…) وسنعرضها لك فوراً بالصورة والسعر واسم المحل.</div>
+      <div class="soc-gf-search"><input id="gfQ" maxlength="60" placeholder="اكتب اسم الهدية…"><button type="button" id="gfGo">🔍 ابحث</button></div>
+      <div class="soc-gf-grid" id="gfGrid"><div class="soc-empty">🔎 اكتب اسماً وابحث في كل منتجات المحلات…</div></div>`);
+    const grid = s.body.querySelector('#gfGrid'), q = s.body.querySelector('#gfQ');
+    let items = [];
+    async function search() {
+      const term = (q.value || '').trim();
+      grid.innerHTML = '<div class="soc-empty">⏳ جارٍ البحث في منتجات المحلات…</div>';
+      try {
+        const d = await api('gifts/products/search?q=' + encodeURIComponent(term));
+        items = d.items || [];
+        if (!items.length) { grid.innerHTML = '<div class="soc-empty">😕 لا توجد نتائج — جرّب اسماً آخر (عطر، ساعة، ورد…).</div>'; return; }
+        grid.innerHTML = items.map(it => {
+          const img = pgImg(it.image);
+          return `<button type="button" class="soc-gf-item" data-i="${items.indexOf(it)}">
+            <div class="im">${img ? `<img src="${esc(img)}" alt="" onerror="this.remove()">` : '🎁'}</div>
+            <div class="bd"><div class="nm">${esc(it.name)}</div><div class="pr">${Math.round(it.price)} دج</div><div class="sh">🏪 ${esc(it.shop_name)}${it.shop_area ? ' — ' + esc(it.shop_area) : ''}</div></div></button>`;
+        }).join('');
+        grid.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const it = items[Number(b.dataset.i)]; if (it) { s.close(); confirmGift(it); } });
+      } catch (e) { grid.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; }
+    }
+    s.body.querySelector('#gfGo').onclick = search;
+    q.addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
+    search();
+
+    function confirmGift(it) {
+      let qty = 1, busy = false;
+      const c = sheet('🎁 تأكيد شراء الهدية', `
+        <div class="soc-gf-confirm">
+          <div class="row">
+            ${it.image ? `<img src="${esc(pgImg(it.image))}" alt="" onerror="this.remove()">` : '<div class="ph">🎁</div>'}
+            <div><div style="font-weight:800">${esc(it.name)}</div><div style="color:#f5d76e;font-weight:900;margin-top:3px">${Math.round(it.price)} دج للوحدة</div><div style="font-size:11px;color:#9aa8a0;margin-top:3px">🏪 ${esc(it.shop_name)} · المتوفّر ${it.stock_qty}</div></div>
+          </div>
+          <div class="soc-gf-qty"><button type="button" id="gfMinus">−</button><b id="gfQty">1</b><button type="button" id="gfPlus">+</button><span style="font-size:12px;color:#9aa8a0">الكمية</span></div>
+          <label style="font-size:12px;color:#9aa8a0">📍 عنوان توصيل الهدية (اتركه فارغاً لاستخدام موقع ${esc(who)} المسجّل في حسابه)</label>
+          <input class="soc-field" id="gfAddr" maxlength="200" placeholder="مثال: حي النصر، عمارة 5 — ثنية الحد">
+          <label style="font-size:12px;color:#9aa8a0">✍️ رسالة مع الهدية (اختياري)</label>
+          <input class="soc-field" id="gfNote" maxlength="200" placeholder="كل عام وأنت بخير 🎉">
+          <div class="soc-gf-total">💰 الإجمالي: <b id="gfTotal">${Math.round(it.price)} دج</b> — الهدية + التوصيل مدفوعان مقدّماً</div>
+          <div id="gfMsg" style="font-size:12px;color:#fca5a5;min-height:16px"></div>
+          <div style="display:flex;gap:8px;margin-top:6px">
+            <button type="button" class="soc-mini" id="gfBack" style="flex:0 0 auto">↩ رجوع</button>
+            <button type="button" id="gfPay" style="flex:1;border:0;border-radius:12px;padding:12px;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206;font:inherit;font-weight:900;font-size:14px;cursor:pointer">🛍️🎁 تأكيد الشراء مع التوصيل</button>
+          </div>
+        </div>`);
+      const setQty = v => { qty = Math.max(1, Math.min(20, Math.min(it.stock_qty, v))); c.body.querySelector('#gfQty').textContent = qty; c.body.querySelector('#gfTotal').textContent = Math.round(it.price * qty) + ' دج'; };
+      c.body.querySelector('#gfMinus').onclick = () => setQty(qty - 1);
+      c.body.querySelector('#gfPlus').onclick = () => setQty(qty + 1);
+      c.body.querySelector('#gfBack').onclick = () => { c.close(); SOC.openGiftPicker(other, opts); };
+      c.body.querySelector('#gfPay').onclick = async () => {
+        if (busy) return; busy = true;
+        const btn = c.body.querySelector('#gfPay'), msg = c.body.querySelector('#gfMsg');
+        btn.disabled = true; msg.style.color = '#9aa8a0'; msg.textContent = '⏳ جارٍ تنفيذ الشراء والتوصيل…';
+        try {
+          const d = await api('gifts/product/send', { json: {
+            from_phone: me, from_name: SOC.name(), from_avatar: (PROFILE && PROFILE.avatar_fid) || '',
+            to_phone: other, to_name: opts.friendName || '', product_id: it.product_id, shop_code: it.shop_code, qty,
+            address: (c.body.querySelector('#gfAddr').value || '').trim(), note: (c.body.querySelector('#gfNote').value || '').trim()
+          } });
+          c.close();
+          toast('🎁 تم إرسال الهدية إلى ' + who + ' — كود ' + d.gift_code);
+          if (typeof opts.reload === 'function') opts.reload();
+        } catch (e) { msg.style.color = '#fca5a5'; msg.textContent = '❌ ' + (e.message || 'تعذّر إتمام الشراء'); }
+        busy = false; btn.disabled = false;
+      };
+    }
+  };
   // ---------------------------------------------------------------
   //  🌐 طبقة شبكة الغرف العامة (join · switch · leave · room · state)
   // ---------------------------------------------------------------
@@ -1424,7 +2000,7 @@
       const gifts = d.gifts || [];
       if (gifts.length) {
         h += `<div class="hd" style="font-weight:800;color:#f5d76e;font-size:13px;margin-top:10px">🎁 سجل الهدايا المستلمة</div><div class="soc-gift-log">` +
-          gifts.map(x => { const c = (d.catalog && d.catalog[x.gift_key]) || {}; return `<span>${c.icon || '🎁'} ${esc(x.from_name)}</span>`; }).join('') + `</div>`;
+          gifts.map(x => { const c = (d.catalog && d.catalog[x.gift_key]) || {}; return `<span>${giftIconOf(x.gift_key, c.icon)} ${esc(x.from_name)}</span>`; }).join('') + `</div>`;
       }
     }
     return h + `</div>`;
@@ -1543,7 +2119,9 @@
         <span style="flex:1"></span>
         <button type="button" class="soc-gbtn" id="gmSwitch" title="🔄 الانتقال فوراً إلى غرفة عامة أخرى مختلفة">🔄 تبديل الغرفة</button>
         <button type="button" class="soc-gbtn" id="gmShare" title="🏆 إرسال نتيجة الفوز في المحادثة">🏆 مشاركة النتيجة</button>
+        <button type="button" class="soc-gbtn" id="gmInvite" title="📤 شارك / ادعُ أصدقاءك للعب هذه اللعبة"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#06B6D4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg> دعوة</button>
         <button type="button" class="soc-gbtn" id="gmGift" title="🎁 صندوق الهدايا">🎁 هدية</button>
+        <button type="button" class="soc-gbtn" id="gmTopup" title="💳 رواق الشحن والرصيد">💳 شحن</button>
         <button type="button" class="soc-gbtn" id="gmReport" title="🛡️ تبليغ مع لقطة شاشة">🛡️ تبليغ</button>
         <button type="button" class="soc-gbtn no" id="gmExit" title="❌ العودة إلى المحادثة">❌ خروج</button>
       </div>
@@ -1560,6 +2138,7 @@
       </div>
     </div>`;
     document.body.appendChild(ov);
+    SOC.startGameMsgWatch();   // 💬 إشعار الرسائل الخاص داخل شاشة اللعب (يراه اللاعب وحده)
 
     const spectate = !!opts.spectate;
     const net = {
@@ -1681,6 +2260,7 @@
 
     const close = () => {
       stopPoll(); stopEvPoll(); clearTimeout(botTimer);
+      try { SOC.stopGameMsgWatch(); } catch (e) { }
       try { micDisable(); } catch (e) { }
       try { if (net._cleanup) net._cleanup(); } catch (e) { }
       try { if (GAMES._cleanup) { GAMES._cleanup(); GAMES._cleanup = null; } } catch (e) { }
@@ -1749,6 +2329,8 @@
     }
 
     ov.querySelector('#gmShare').onclick = () => { const r = GAMES._result ? GAMES._result() : (G.result ? G.result() : ''); if (r) SOC.shareGameResult(gid, r); };
+    // 📤 شارك / ادعُ أصدقاءك (داخل المنصة وخارجها) إلى هذه اللعبة
+    if (ov.querySelector('#gmInvite')) ov.querySelector('#gmInvite').onclick = () => { if (SOC.voiceInviteMenu) SOC.voiceInviteMenu('game', gid, ''); };
     // 🎁 هدية: في الغرفة تُبثّ لمشاهدة اللاعبين، وفي الوضع الفردي تُرسل للصديق
     ov.querySelector('#gmGift').onclick = () => {
       const opp = mode === 'room' ? (net.players || []).filter(p => !p.me && !p.bot)[0] : null;
@@ -1759,6 +2341,7 @@
         onSent: mode === 'room' ? (k) => { logAdd('<div class="sys">🎁 أهديت هدية للغرفة</div>'); postEv('gift', k); } : null
       });
     };
+    const gmTu = ov.querySelector('#gmTopup'); if (gmTu) gmTu.onclick = () => SOC.openTopup();
     ov.querySelector('#gmExit').onclick = () => { if (mode === 'room') { close(); gameNetLeave(gid); toast('❌ خرجت من الغرفة'); } else close(); };
 
     GAMES._result = null; GAMES._cleanup = null; GAMES._over = null;
@@ -2293,6 +2876,35 @@
   // ===============================================================
   //  💎 محفظة المجوهرات (توقيع matene) + 🎁 صندوق الهدايا الـ7 + 👑 كبار الداعمين
   // ===============================================================
+  // 🧽 هدية سبونج بوب — رسم SVG متجهي ملوّن ومتحرّك (بديل إيموجي الكيبورد 🧽/😍)
+  // إسفنجة صفراء مربّعة + ربطة عنق حمراء + عينان على شكل قلبين أحمرين نابضين + حركة قفز مبهجة + توقيع matene hamza و👑 Theniet Go
+  const SPONGE_SVG = '<svg class="sponge-svg" viewBox="0 0 120 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><path id="spgHeart" d="M12 21s-8-4.9-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.1-8 11-8 11z"/></defs><g class="spg-hop"><rect x="44" y="126" width="10" height="24" rx="3" fill="#e9c93f" stroke="#b8912a" stroke-width="2"/><rect x="66" y="126" width="10" height="24" rx="3" fill="#e9c93f" stroke="#b8912a" stroke-width="2"/><rect x="36" y="148" width="24" height="14" rx="6" fill="#1f1f1f"/><rect x="60" y="148" width="24" height="14" rx="6" fill="#1f1f1f"/><path d="M16 86 q-16 6 -13 24" fill="none" stroke="#e9c93f" stroke-width="7" stroke-linecap="round"/><path d="M104 86 q16 6 13 24" fill="none" stroke="#e9c93f" stroke-width="7" stroke-linecap="round"/><rect x="16" y="20" width="88" height="108" rx="15" fill="#f7d842" stroke="#c9a227" stroke-width="3"/><circle cx="38" cy="52" r="4" fill="#e6c235"/><circle cx="84" cy="66" r="5" fill="#e6c235"/><circle cx="48" cy="118" r="4.5" fill="#e6c235"/><circle cx="82" cy="120" r="3.5" fill="#e6c235"/><circle cx="30" cy="100" r="3" fill="#e6c235"/><g class="spg-beat"><use href="#spgHeart" transform="translate(28,34) scale(1.3)" fill="#e0245e" stroke="#a30f3c" stroke-width="0.9"/></g><g class="spg-beat"><use href="#spgHeart" transform="translate(62,34) scale(1.3)" fill="#e0245e" stroke="#a30f3c" stroke-width="0.9"/></g><path d="M46 90 q14 16 28 0" fill="none" stroke="#8a6a10" stroke-width="3.5" stroke-linecap="round"/><circle cx="36" cy="90" r="5" fill="#ff9eb5" opacity=".75"/><circle cx="84" cy="96" r="5" fill="#ff9eb5" opacity=".75"/><path d="M60 100 l6 5 l-6 5 l-6 -5 z" fill="#c81e3a"/><path d="M54 110 l12 0 l-3 14 l-3 5 l-3 -5 z" fill="#e0245e" stroke="#a30f3c" stroke-width="1.2"/></g></svg>';
+  // 🐎 هدية «الحصان العربي الأصيل» — رسم SVG متجهي ذهبي متحرّك (ركض + رفرفة اللِّبدة والذيل) + توقيع matene hamza
+  const HORSE_SVG = '<svg class="horse-svg" viewBox="0 0 200 180" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="hGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf0b4"/><stop offset=".45" stop-color="#d4af37"/><stop offset="1" stop-color="#8a6a10"/></linearGradient><linearGradient id="hMane" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a6a10"/><stop offset="1" stop-color="#5c430a"/></linearGradient><radialGradient id="hGlow" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#fff6cf" stop-opacity=".85"/><stop offset="1" stop-color="#f5d76e" stop-opacity="0"/></radialGradient></defs><ellipse cx="100" cy="164" rx="58" ry="9" fill="#000" opacity=".2"/><circle cx="100" cy="88" r="74" fill="url(#hGlow)"/><g class="horse-run"><path d="M60 96q-8-28 18-34 22-6 44-3 25 4 34 19 8 13-2 23-8 8-24 9l-52 3q-18 1-18-16z" fill="url(#hGold)" stroke="#8a6a10" stroke-width="2.4" stroke-linejoin="round"/><path d="M138 68q6-24 26-32 12-5 17 5 3 8-5 14-10 7-13 19z" fill="url(#hGold)" stroke="#8a6a10" stroke-width="2.4" stroke-linejoin="round"/><path d="M156 30q4-13 11-13-3 9 1 13z" fill="#d4af37" stroke="#8a6a10" stroke-width="1.6"/><path d="M166 31q6-12 12-11-4 8-1 13z" fill="#d4af37" stroke="#8a6a10" stroke-width="1.6"/><circle cx="171" cy="47" r="2.8" fill="#3a2b06"/><path d="M176 44q8-8 13-2 4 5-4 11" fill="none" stroke="#8a6a10" stroke-width="2.4" stroke-linecap="round"/><path class="mane m1" d="M132 62q-10-14-4-27 5 10 14 16z" fill="url(#hMane)"/><path class="mane m2" d="M118 60q-12-13-8-26 7 10 16 14z" fill="url(#hMane)"/><path class="mane m3" d="M104 62q-12-9-11-22 7 9 15 11z" fill="url(#hMane)" opacity=".9"/><path class="tail t1" d="M58 92q-20-8-34 1" fill="none" stroke="url(#hMane)" stroke-width="9" stroke-linecap="round"/><path class="tail t2" d="M26 96q-12 8-10 24" fill="none" stroke="url(#hMane)" stroke-width="7" stroke-linecap="round"/></g><g class="horse-legs" fill="none" stroke="#8a6a10" stroke-width="7" stroke-linecap="round"><path class="hl hl1" d="M82 118q-10 26-24 34"/><path class="hl hl2" d="M102 121q1 27 11 35"/><path class="hl hl3" d="M128 116q14 21 30 25"/><path class="hl hl4" d="M68 122q-3 27-13 35"/></g></svg>';
+  // 🐅 هدية «النمر الذهبي» — رسم SVG متجهي متحرّك (زئير + فكّ متحرّك + عينان متوهجتان) + توقيع matene hamza
+  const TIGER_SVG = '<svg class="tiger-svg" viewBox="0 0 200 180" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><radialGradient id="tFur" cx=".5" cy=".4" r=".62"><stop offset="0" stop-color="#ffd76b"/><stop offset=".5" stop-color="#f0a021"/><stop offset="1" stop-color="#b96a0c"/></radialGradient><radialGradient id="tGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff2c2" stop-opacity=".8"/><stop offset="1" stop-color="#f5d76e" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="88" r="76" fill="url(#tGlow)"/><g class="tiger-head"><path d="M100 22q-44 0-54 36-8 30 11 54 17 22 43 24 26-2 43-24 19-24 11-54-10-36-54-36z" fill="url(#tFur)" stroke="#7a4a06" stroke-width="2.4"/><path d="M56 40q-11-17-4-27 10 6 17 21z" fill="url(#tFur)" stroke="#7a4a06" stroke-width="2"/><path d="M144 40q11-17 4-27-10 6-17 21z" fill="url(#tFur)" stroke="#7a4a06" stroke-width="2"/><path d="M58 42q-6-10-4-16 5 4 9 12z" fill="#f3b39a"/><path d="M142 42q6-10 4-16-5 4-9 12z" fill="#f3b39a"/><path d="M74 34q8 6 4 16-8-4-10-14z" fill="#5c3a06" opacity=".85"/><path d="M126 34q-8 6-4 16 8-4 10-14z" fill="#5c3a06" opacity=".85"/><path d="M100 46q-8 8-2 16 4 6 2 10" fill="none" stroke="#5c3a06" stroke-width="5" stroke-linecap="round"/><g class="tiger-eyes"><ellipse cx="76" cy="74" rx="13" ry="9" fill="#fff8e6"/><ellipse cx="124" cy="74" rx="13" ry="9" fill="#fff8e6"/><circle cx="76" cy="74" r="6" fill="#7db32a"/><circle cx="124" cy="74" r="6" fill="#7db32a"/><ellipse cx="76" cy="74" rx="2.2" ry="5.4" fill="#1c1c1c"/><ellipse cx="124" cy="74" rx="2.2" ry="5.4" fill="#1c1c1c"/></g><path d="M92 96q8-6 16 0 5 4 0 8-8 4-16 0-5-4 0-8z" fill="#8a4a2a"/><path d="M100 104v6" stroke="#7a4a06" stroke-width="3" stroke-linecap="round"/><path d="M60 66l10 4M60 78l10-2M140 66l-10 4M140 78l-10-2" stroke="#5c3a06" stroke-width="3" stroke-linecap="round"/><path d="M72 100l-11 3M128 100l11 3" stroke="#5c3a06" stroke-width="2.6" stroke-linecap="round" opacity=".8"/><path d="M78 52l4 12M100 48v12M122 52l-4 12" stroke="#5c3a06" stroke-width="3.2" stroke-linecap="round"/><g class="tiger-jaw"><path d="M84 116q16 17 32 0-16 6-32 0z" fill="#7a2b12" stroke="#5c2a0c" stroke-width="2"/><path d="M88 118l4 9 4-9zM104 118l4 9 4-9z" fill="#fff"/><path d="M96 125l4 9 4-9z" fill="#fff"/></g></g></svg>';
+  // 🇩🇿 هدية «علم الجزائر الخفّاق» — رسم SVG متجهي ملوّن يرفرف بفخر (نغمة وطنية Web Audio) + توقيع matene hamza
+  const DZFLAG_SVG = '<svg class="gfxgift dzflag-svg" viewBox="0 0 200 150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><mask id="dzCres"><rect x="0" y="0" width="200" height="150" fill="#000"/><circle cx="104" cy="66" r="27" fill="#fff"/><circle cx="117" cy="66" r="22" fill="#000"/></mask><clipPath id="dzClip"><rect x="20" y="20" width="160" height="92" rx="7"/></clipPath><linearGradient id="dzPole" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf0b4"/><stop offset="1" stop-color="#8a6a10"/></linearGradient></defs><rect x="12" y="14" width="6" height="112" rx="3" fill="url(#dzPole)"/><g class="dz-wave" clip-path="url(#dzClip)"><rect x="20" y="20" width="80" height="92" fill="#006233"/><rect x="100" y="20" width="80" height="92" fill="#ffffff"/><rect x="20" y="20" width="160" height="92" fill="#d21034" mask="url(#dzCres)"/><path d="M119 52.5 L121.6 59.9 L129.5 60.1 L123.2 64.9 L125.5 72.4 L119 67.9 L112.5 72.4 L114.8 64.9 L108.5 60.1 L116.4 59.9 Z" fill="#d21034"/></g><rect x="20" y="20" width="160" height="92" rx="7" fill="none" stroke="#c9a227" stroke-width="3"/><text class="gfx-sig" x="100" y="140" text-anchor="middle">matene hamza · Theniet Go</text></svg>';
+  // 🏹 هدية «طفل كيوبيد يطلق سهم الورد» — رسم SVG متجهي ملوّن (أجنحة ترفرف + سهم ينتهي بوردة حمراء) + توقيع matene hamza
+  const CUPID_SVG = '<svg class="gfxgift cupid-svg" viewBox="0 0 200 184" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="cpWing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfe3ff"/></linearGradient><radialGradient id="cpGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe3ef" stop-opacity=".9"/><stop offset="1" stop-color="#ff9ec4" stop-opacity="0"/></radialGradient><radialGradient id="cpRose" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#ff6b8a"/><stop offset="1" stop-color="#b3123c"/></radialGradient></defs><circle cx="100" cy="84" r="82" fill="url(#cpGlow)"/><g class="cp-fly"><path class="cp-wing cp-w1" d="M78 72 q-40 -36 -62 -8 q24 4 28 30 q-22 2 -24 24 q32 8 60 -16 z" fill="url(#cpWing)" stroke="#a9c8f0" stroke-width="2"/><path class="cp-wing cp-w2" d="M122 72 q40 -36 62 -8 q-24 4 -28 30 q22 2 24 24 q-32 8 -60 -16 z" fill="url(#cpWing)" stroke="#a9c8f0" stroke-width="2"/><path d="M86 84 L60 76" stroke="#e0b083" stroke-width="7" stroke-linecap="round"/><path d="M114 84 L138 76" stroke="#e0b083" stroke-width="7" stroke-linecap="round"/><path d="M86 80 Q100 94 114 80 L110 104 L90 104 Z" fill="#fff7ec" stroke="#e0b083" stroke-width="2"/><circle cx="100" cy="60" r="20" fill="#ffd9b3" stroke="#e0b083" stroke-width="2"/><path d="M100 40 Q112 26 118 38" fill="none" stroke="#f4c542" stroke-width="4" stroke-linecap="round"/><circle cx="92" cy="58" r="2.8" fill="#5a3a1a"/><circle cx="108" cy="58" r="2.8" fill="#5a3a1a"/><circle cx="85" cy="64" r="3.4" fill="#ffb3c6" opacity=".8"/><circle cx="115" cy="64" r="3.4" fill="#ffb3c6" opacity=".8"/><path d="M94 67 Q100 72 106 67" fill="none" stroke="#c96a5a" stroke-width="2.2" stroke-linecap="round"/></g><g class="cp-arrow"><path d="M46 58 Q76 82 46 104" fill="none" stroke="#a9762e" stroke-width="5" stroke-linecap="round"/><line x1="46" y1="81" x2="150" y2="81" stroke="#c9a227" stroke-width="3.4"/><path d="M46 81 L30 73 L30 89 Z" fill="#c9a227"/><g class="cp-rose" transform="translate(150,81)"><circle r="14" fill="url(#cpRose)"/><path d="M0 -14 Q11 -10 0 14 Q-11 -10 0 -14 Z" fill="#ff8fa8" opacity=".65"/><path d="M-12 -5 Q0 6 12 -5" fill="none" stroke="#ffd0dd" stroke-width="1.6"/><circle r="4.2" fill="#ffd7e0"/></g></g><text class="gfx-sig" x="100" y="170" text-anchor="middle">matene hamza · Theniet Go</text></svg>';
+  // 💋 هدية «قبلة الحب المتفجّرة بالقلوب» — رسم SVG متجهي لشفاه حمراء نابضة تتفجّر قلوباً + توقيع matene hamza
+  const LOVEKISS_SVG = '<svg class="gfxgift lovekiss-svg" viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><radialGradient id="lkLip" cx=".5" cy=".4" r=".65"><stop offset="0" stop-color="#ff4d6d"/><stop offset="1" stop-color="#9e0b2e"/></radialGradient><radialGradient id="lkGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd0dd" stop-opacity=".85"/><stop offset="1" stop-color="#ff9ec4" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="76" r="78" fill="url(#lkGlow)"/><g class="lk-lips"><path d="M100 52 Q64 52 44 72 Q70 64 100 76 Q130 64 156 72 Q136 52 100 52 Z" fill="url(#lkLip)" stroke="#7a0a22" stroke-width="2"/><path d="M100 76 Q70 64 44 72 Q66 102 100 104 Q134 102 156 72 Q130 64 100 76 Z" fill="url(#lkLip)" stroke="#7a0a22" stroke-width="2"/><path d="M100 76 Q86 68 70 68" fill="none" stroke="#ffd0dd" stroke-width="2" opacity=".7"/></g><g class="lk-shine"><path d="M70 60 q10 -6 20 -2" fill="none" stroke="#fff" stroke-width="2.4" opacity=".6" stroke-linecap="round"/></g><text class="gfx-sig" x="100" y="148" text-anchor="middle">matene hamza · Theniet Go</text></svg>';
+  // 🐱 هدية «رقصة القطط المرحة» — رسم SVG متجهي لقطّين لطيفين يرقصان (نغمة مرح Web Audio) + توقيع matene hamza
+  const CATDANCE_SVG = '<svg class="gfxgift catdance-svg" viewBox="0 0 200 172" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><radialGradient id="ctGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3d6" stop-opacity=".85"/><stop offset="1" stop-color="#ffd88a" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="80" r="78" fill="url(#ctGlow)"/><g class="ct-dance ct-left"><path class="ct-tail" d="M40 132 q-28 -6 -26 -32" fill="none" stroke="#f6a94a" stroke-width="7" stroke-linecap="round"/><ellipse cx="64" cy="122" rx="24" ry="30" fill="#f6a94a" stroke="#b96a0c" stroke-width="2.4"/><path d="M48 58 l-8 -22 l20 12 z M80 58 l8 -22 l-20 12 z" fill="#f6a94a" stroke="#b96a0c" stroke-width="2.4"/><circle cx="64" cy="72" r="24" fill="#fbc27a" stroke="#b96a0c" stroke-width="2.4"/><circle cx="56" cy="70" r="2.8" fill="#3a2b06"/><circle cx="72" cy="70" r="2.8" fill="#3a2b06"/><path d="M64 78 l-3 4 l6 0 z" fill="#d2694a"/><path d="M64 82 q-6 6 -12 2 M64 82 q6 6 12 2" fill="none" stroke="#8a5a10" stroke-width="1.8" stroke-linecap="round"/></g><g class="ct-dance ct-right"><path class="ct-tail" d="M164 130 q28 -6 26 -32" fill="none" stroke="#8fc7ff" stroke-width="7" stroke-linecap="round"/><ellipse cx="140" cy="120" rx="24" ry="30" fill="#8fc7ff" stroke="#2f6fae" stroke-width="2.4"/><path d="M124 56 l-8 -22 l20 12 z M156 56 l8 -22 l-20 12 z" fill="#8fc7ff" stroke="#2f6fae" stroke-width="2.4"/><circle cx="140" cy="70" r="24" fill="#b7dbff" stroke="#2f6fae" stroke-width="2.4"/><circle cx="132" cy="68" r="2.8" fill="#1c3350"/><circle cx="148" cy="68" r="2.8" fill="#1c3350"/><path d="M140 76 l-3 4 l6 0 z" fill="#e07a8a"/><path d="M140 80 q-6 6 -12 2 M140 80 q6 6 12 2" fill="none" stroke="#2f6fae" stroke-width="1.8" stroke-linecap="round"/></g><text class="gfx-sig" x="100" y="158" text-anchor="middle">matene hamza · Theniet Go</text></svg>';
+  // ✨ هدية «السلام عليكم» — لوحة SVG مزخرفة بخط عربي فني متلألئ (سعر رمزي للترحيب) + توقيع matene hamza
+  const SALAM_SVG = '<svg class="gfxgift salam-svg" viewBox="0 0 220 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="slGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf0b4"/><stop offset=".5" stop-color="#d4af37"/><stop offset="1" stop-color="#8a6a10"/></linearGradient><radialGradient id="slBg" cx=".5" cy=".5" r=".75"><stop offset="0" stop-color="#13322a"/><stop offset="1" stop-color="#07130f"/></radialGradient></defs><rect x="6" y="6" width="208" height="128" rx="18" fill="url(#slBg)" stroke="url(#slGold)" stroke-width="3"/><rect x="16" y="16" width="188" height="108" rx="13" fill="none" stroke="url(#slGold)" stroke-width="1.4" opacity=".7"/><g class="sl-spark" fill="#f5d76e"><path d="M34 34 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/><path d="M186 34 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/><path d="M34 96 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/><path d="M186 96 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/></g><text class="sl-ar" x="110" y="76" text-anchor="middle">السلام عليكم</text><text class="gfx-sig" x="110" y="120" text-anchor="middle">matene hamza · Theniet Go</text></svg>';
+  // ✨ هدية «مرحباً» — لوحة SVG مزخرفة بخط عربي فني متلألئ (سعر رمزي للترحيب) + توقيع matene hamza
+  const MARHABA_SVG = '<svg class="gfxgift marhaba-svg" viewBox="0 0 220 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="mrGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf0b4"/><stop offset=".5" stop-color="#d4af37"/><stop offset="1" stop-color="#8a6a10"/></linearGradient><radialGradient id="mrBg" cx=".5" cy=".5" r=".75"><stop offset="0" stop-color="#1a2438"/><stop offset="1" stop-color="#070b13"/></radialGradient></defs><rect x="6" y="6" width="208" height="128" rx="18" fill="url(#mrBg)" stroke="url(#mrGold)" stroke-width="3"/><rect x="16" y="16" width="188" height="108" rx="13" fill="none" stroke="url(#mrGold)" stroke-width="1.4" opacity=".7"/><g class="mr-spark" fill="#f5d76e"><path d="M34 34 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/><path d="M186 34 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/><path d="M34 96 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/><path d="M186 96 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/></g><text class="mr-ar" x="110" y="76" text-anchor="middle">مرحباً</text><text class="gfx-sig" x="110" y="120" text-anchor="middle">matene hamza · Theniet Go</text></svg>';
+  // 👑 هدية «التاج الملكي النازل» — رسم SVG ذهبي مرصّع بالجواهر ينزل على صورة المُستلِم ثم يختفي + توقيع matene hamza
+  const ROYALCROWN_SVG = '<svg class="gfxgift royalcrown-svg" viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="rcGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".45" stop-color="#d4af37"/><stop offset="1" stop-color="#8a6a10"/></linearGradient><radialGradient id="rcGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6cf" stop-opacity=".85"/><stop offset="1" stop-color="#f5d76e" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="84" r="78" fill="url(#rcGlow)"/><g class="rc-crown"><path d="M34 116 L34 62 L62 88 L100 38 L138 88 L166 62 L166 116 Z" fill="url(#rcGold)" stroke="#8a6a10" stroke-width="3" stroke-linejoin="round"/><rect x="34" y="112" width="132" height="18" rx="6" fill="url(#rcGold)" stroke="#8a6a10" stroke-width="3"/><circle cx="34" cy="58" r="7" fill="#ff5d7a" stroke="#8a6a10" stroke-width="2"/><circle cx="166" cy="58" r="7" fill="#ff5d7a" stroke="#8a6a10" stroke-width="2"/><circle cx="100" cy="34" r="8" fill="#5db9ff" stroke="#8a6a10" stroke-width="2"/><circle cx="66" cy="120" r="6" fill="#4ade80" stroke="#8a6a10" stroke-width="2"/><circle cx="100" cy="120" r="6" fill="#ff5d7a" stroke="#8a6a10" stroke-width="2"/><circle cx="134" cy="120" r="6" fill="#4ade80" stroke="#8a6a10" stroke-width="2"/><path d="M70 64 l6 8 l-6 8 l-6 -8 z" fill="#fff" opacity=".55"/></g><text class="gfx-sig" x="100" y="150" text-anchor="middle">matene hamza · Theniet Go</text></svg>';
+  // 💰 هدية «صندوق الكنز الذهبي المتساقط» — رسم SVG لصندوق كنز يُفتح ويتساقط منه الذهب + توقيع matene hamza
+  const TREASURE_SVG = '<svg class="gfxgift treasure-svg" viewBox="0 0 200 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="trWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9762e"/><stop offset="1" stop-color="#6d4715"/></linearGradient><linearGradient id="trGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#d4af37"/><stop offset="1" stop-color="#8a6a10"/></linearGradient><radialGradient id="trGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6cf" stop-opacity=".85"/><stop offset="1" stop-color="#f5d76e" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="88" r="80" fill="url(#trGlow)"/><g class="tr-coins"><circle cx="70" cy="76" r="11" fill="url(#trGold)" stroke="#8a6a10" stroke-width="2"/><circle cx="100" cy="70" r="12" fill="url(#trGold)" stroke="#8a6a10" stroke-width="2"/><circle cx="130" cy="76" r="11" fill="url(#trGold)" stroke="#8a6a10" stroke-width="2"/><circle cx="85" cy="58" r="9" fill="url(#trGold)" stroke="#8a6a10" stroke-width="2"/><circle cx="116" cy="58" r="9" fill="url(#trGold)" stroke="#8a6a10" stroke-width="2"/></g><g class="tr-lid"><path d="M40 84 q0 -34 60 -34 q60 0 60 34 z" fill="url(#trWood)" stroke="#4a2f0c" stroke-width="3"/><rect x="40" y="80" width="120" height="10" rx="4" fill="url(#trGold)" stroke="#8a6a10" stroke-width="2"/></g><rect x="40" y="90" width="120" height="56" rx="8" fill="url(#trWood)" stroke="#4a2f0c" stroke-width="3"/><rect x="40" y="90" width="120" height="12" fill="url(#trGold)" opacity=".85"/><rect x="92" y="102" width="16" height="26" rx="3" fill="url(#trGold)" stroke="#8a6a10" stroke-width="2"/><circle cx="100" cy="114" r="3.5" fill="#4a2f0c"/><text class="gfx-sig" x="100" y="160" text-anchor="middle">matene hamza · Theniet Go</text></svg>';
+  const GIFT_FX_ICON = { cartoon: SPONGE_SVG, horse: HORSE_SVG, tiger: TIGER_SVG, dzflag: DZFLAG_SVG, cupid: CUPID_SVG, lovekiss: LOVEKISS_SVG, catdance: CATDANCE_SVG, salam: SALAM_SVG, marhaba: MARHABA_SVG, royalcrown: ROYALCROWN_SVG, treasure: TREASURE_SVG };
+  // 🎯 جزيئات ملوّنة مرسومة بالكود (قلوب/نجوم/عملات ذهبية) — بديل إيموجي الكيبورد في المؤثّرات الجديدة
+  const MINI_HEART = '<svg class="gfxp" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-4.9-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.1-8 11-8 11z" fill="#ff4d6d" stroke="#a30f3c" stroke-width="1"/></svg>';
+  const MINI_STAR = '<svg class="gfxp" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 7l7 .6l-5.3 4.6L18.3 22L12 18l-6.3 4l1.6-7.8L2 9.6L9 9z" fill="#f5d76e" stroke="#c9a227" stroke-width="1"/></svg>';
+  const MINI_COIN = '<svg class="gfxp" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#d4af37" stroke="#8a6a10" stroke-width="1.6"/><circle cx="12" cy="12" r="6.4" fill="#f7e08a"/><path d="M12 7l4 5l-4 5l-4 -5z" fill="#8a6a10"/></svg>';
+  const giftIconOf = (key, fallback) => GIFT_FX_ICON[String(key || '')] || esc(fallback || '🎁');
   const GIFT_META = {
     rose:   { icon: '🌹', name: 'وردة فاخرة',            price: 50,    fx: 'rose' },
     heart:  { icon: '❤️', name: 'قلب متوهج',              price: 100,   fx: 'heart' },
@@ -2300,7 +2912,22 @@
     coffee: { icon: '☕', name: 'فنجان قهوة ثنية الحد',   price: 500,   fx: 'coffee' },
     car:    { icon: '🏎️', name: 'سيارة رياضية ذهبية',     price: 2000,  fx: 'car' },
     lion:   { icon: '🦁', name: 'الأسد الملكي',           price: 5000,  fx: 'lion' },
-    crown:  { icon: '👑', name: 'تاج ثنية الحد الأسطوري', price: 10000, fx: 'crown' }
+    crown:  { icon: '👑', name: 'تاج ثنية الحد الأسطوري', price: 10000, fx: 'crown' },
+    kiss:   { icon: '💋', name: 'بوسة متوهجة',            price: 300,   fx: 'kiss' },
+    cartoon:{ icon: SPONGE_SVG, name: 'سبونج بوب بعيون قلوب', price: 750,   fx: 'cartoon' },
+    ring:   { icon: '💍', name: 'خاتم ألماس متلألئ',       price: 1000,  fx: 'ring' },
+    watch:  { icon: '⌚', name: 'ساعة فاخرة ذهبية',        price: 1500,  fx: 'watch' },
+    eagle:  { icon: '🦅', name: 'نسر جبال الونشريس',      price: 3000,  fx: 'eagle' },
+    horse:  { icon: HORSE_SVG, name: 'الحصان العربي الأصيل', price: 4000, fx: 'horse' },
+    tiger:  { icon: TIGER_SVG, name: 'النمر الذهبي',         price: 4500, fx: 'tiger' },
+    dzflag:     { icon: DZFLAG_SVG,     name: 'علم الجزائر الخفّاق 🇩🇿',  price: 500,  fx: 'dzflag' },
+    cupid:      { icon: CUPID_SVG,      name: 'طفل كيوبيد يطلق سهم الورد', price: 1200, fx: 'cupid' },
+    lovekiss:   { icon: LOVEKISS_SVG,   name: 'قبلة الحب المتفجّرة بالقلوب', price: 800, fx: 'lovekiss' },
+    catdance:   { icon: CATDANCE_SVG,   name: 'رقصة القطط المرحة',        price: 600,  fx: 'catdance' },
+    salam:      { icon: SALAM_SVG,      name: 'السلام عليكم',             price: 50,   fx: 'salam' },
+    marhaba:    { icon: MARHABA_SVG,    name: 'مرحباً',                   price: 50,   fx: 'marhaba' },
+    royalcrown: { icon: ROYALCROWN_SVG, name: 'التاج الملكي النازل',       price: 3500, fx: 'royalcrown' },
+    treasure:   { icon: TREASURE_SVG,   name: 'صندوق الكنز الذهبي',       price: 4500, fx: 'treasure' }
   };
   let GEMS = { enabled: false, jewels: 0 };
   SOC.gemsBalance = async function () {
@@ -2313,9 +2940,9 @@
     opts = opts || {};
     const me = SOC.phone(); if (!me) { toast('⚠️ أدخل رقمك أولاً'); return; }
     await SOC.gemsBalance();
-    const s = sheet('🎁 صندوق الهدايا الـ7', `<div class="soc-gift-bal">💎 رصيدك: <b id="giftBal">${GEMS.jewels}</b> مجوهرة</div>
+    const s = sheet('🎁 صندوق الهدايا', `<div class="soc-gift-bal">💎 رصيدك: <b id="giftBal">${GEMS.jewels}</b> مجوهرة</div>
       <div class="soc-gift-grid">${Object.keys(GIFT_META).map(k => { const g = GIFT_META[k]; return `<button type="button" class="soc-gift-item" data-k="${k}"><b>${g.icon}</b><span>${g.name}</span><small>${g.price} 💎</small></button>`; }).join('')}</div>
-      <div class="soc-gift-sign">👑 Theniet Go · توقيع matene</div>`);
+      <div class="soc-gift-sign">👑 Theniet Go · matene hamza</div>`);
     s.body.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
       const k = b.dataset.k, g = GIFT_META[k];
       if (GEMS.jewels < g.price) { toast('💎 رصيدك لا يكفي — تحتاج ' + g.price + ' مجوهرة'); return; }
@@ -2323,18 +2950,25 @@
       try {
         const d = await api('gifts/send', { json: { from_phone: me, from_name: SOC.name(), to_phone: opts.to_phone || null, to_name: opts.to_name || null, gift_key: k, context: opts.context || 'chat', game: opts.game || null, room_no: opts.room_no || null } });
         GEMS.jewels = num0(d.jewels); const b2 = s.ov.querySelector('#giftBal'); if (b2) b2.textContent = GEMS.jewels;
-        toast('🎁 أُهديت ' + g.name + ' ' + g.icon);
+        toast('🎁 أُهديت ' + g.name + (k === 'cartoon' ? '' : ' ' + g.icon));
         if (typeof opts.onSent === 'function') { try { opts.onSent(k, g); } catch (e) { } }
         SOC.playGiftFx(k, SOC.name());
         s.close();
       } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإهداء')); b.disabled = false; }
     });
   };
-  // 🎬 تشغيل مؤثّر الهدية على كامل الشاشة (شعار Theniet Go 👑 + توقيع matene)
+  // 🎁 إهداء سريع لأي مستخدم — زرّ صغير بجانب «➕ إضافة صديق» (قبل الإضافة أو بعدها)
+  SOC.giftToUser = async function (toPhone, toName) {
+    if (!toPhone) return;
+    if (!SOC.phone()) { try { await SOC.askPhone({ title: '🎁 إرسال هدية', note: 'أدخل رقمك لإرسال هدية لهذا المستخدم.' }); } catch (e) { } }
+    const me = SOC.phone(); if (!me) return;
+    SOC.openGiftBox({ to_phone: toPhone, to_name: toName || '', context: 'friend' });
+  };
+  // 🎬 تشغيل مؤثّر الهدية على كامل الشاشة (شعار Theniet Go 👑 + توقيع matene hamza)
   SOC.playGiftFx = function (key, giverName) {
     const g = GIFT_META[key]; if (!g || !g.fx) return;
     const who = String(giverName || '').slice(0, 24);
-    const sign = `<div class="brand">👑 Theniet Go</div><div class="sig">توقيع matene</div>`;
+    const sign = `<div class="brand">👑 Theniet Go</div><div class="sig">matene hamza</div>`;
     const layer = document.createElement('div'); layer.className = 'soc-gift-stage';
     const cleanup = ms => setTimeout(() => layer.remove(), ms);
     if (g.fx === 'heart') {
@@ -2348,9 +2982,10 @@
       for (let i = 0; i < 14; i++) { const r = document.createElement('div'); r.className = 'soc-fall'; r.textContent = '🌹'; r.style.left = (4 + Math.random() * 92) + '%'; r.style.animationDuration = (2.2 + Math.random() * 1.4) + 's'; layer.appendChild(r); }
     }
     if (g.fx === 'cedar') {
-      layer.innerHTML = `<div class="box"><div class="em">🌲</div><div class="cap">${who ? esc(who) + ' أهداك أرز المداد الثلجي' : 'أرز المداد الثلجي'}</div>${sign}</div>`;
-      document.body.appendChild(layer); cleanup(3400);
-      for (let i = 0; i < 26; i++) { const r = document.createElement('div'); r.className = 'soc-fall'; r.textContent = '❄️'; r.style.left = (2 + Math.random() * 96) + '%'; r.style.animationDuration = (2.4 + Math.random() * 2) + 's'; r.style.animationDelay = (Math.random() * 0.9) + 's'; layer.appendChild(r); }
+      layer.innerHTML = `<div class="box"><div class="em">🌲</div><div class="cap">${who ? esc(who) + ' أهداك شجرة أرز المداد الثلجية' : 'شجرة أرز المداد'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4600);
+      // ❄️ تساقط ثلج أبيض كثيف وناعم على كامل الشاشة حول شجرة الأرز
+      for (let i = 0; i < 70; i++) { const r = document.createElement('div'); r.className = 'soc-fall'; r.textContent = Math.random() < 0.25 ? '❄' : '❄️'; r.style.left = (Math.random() * 98) + '%'; r.style.fontSize = (10 + Math.random() * 20) + 'px'; r.style.animationDuration = (3 + Math.random() * 3.2) + 's'; r.style.animationDelay = (Math.random() * 2.4) + 's'; r.style.opacity = String(0.5 + Math.random() * 0.5); layer.appendChild(r); }
     }
     if (g.fx === 'coffee') {
       layer.innerHTML = `<div class="box"><div class="em">☕</div><div class="cap">${who ? esc(who) + ' أهداك فنجان قهوة ثنية الحد' : 'فنجان قهوة ثنية الحد'}</div>${sign}</div>`;
@@ -2372,6 +3007,91 @@
       document.body.appendChild(layer);
       for (let i = 0; i < 30; i++) { const r = document.createElement('div'); r.className = 'soc-fire'; r.textContent = '🎆'; r.style.left = (4 + Math.random() * 92) + '%'; r.style.top = (6 + Math.random() * 62) + '%'; r.style.animationDelay = (Math.random() * 1.6) + 's'; layer.appendChild(r); }
       cleanup(4200);
+    }
+    if (g.fx === 'ring') {
+      try { const ac = new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'sine'; o.frequency.value = 880; gn.gain.value = 0.05; o.connect(gn); gn.connect(ac.destination); o.start(); o.frequency.exponentialRampToValueAtTime(1760, ac.currentTime + 0.5); gn.gain.linearRampToValueAtTime(0.001, ac.currentTime + 1.2); o.stop(ac.currentTime + 1.3); } catch (e) { }
+      layer.innerHTML = `<div class="box"><div class="em shine">💍</div><div class="cap">${who ? esc(who) + ' أهداك خاتم ألماس متلألئ' : 'خاتم ألماس متلألئ'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(3800);
+      for (let i = 0; i < 24; i++) { const r = document.createElement('div'); r.className = 'soc-fall'; r.textContent = '✨'; r.style.left = (6 + Math.random() * 88) + '%'; r.style.animationDuration = (1.6 + Math.random() * 1.6) + 's'; r.style.animationDelay = (Math.random() * 1.2) + 's'; layer.appendChild(r); }
+    }
+    if (g.fx === 'watch') {
+      layer.innerHTML = `<div class="box"><div class="em glow">⌚</div><div class="cap">${who ? esc(who) + ' أهداك ساعة فاخرة ذهبية' : 'ساعة فاخرة ذهبية'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4000);
+      for (let i = 0; i < 26; i++) { const r = document.createElement('div'); r.className = 'soc-fire'; r.textContent = '✨'; r.style.left = (6 + Math.random() * 88) + '%'; r.style.top = (10 + Math.random() * 60) + '%'; r.style.animationDelay = (Math.random() * 1.4) + 's'; layer.appendChild(r); }
+    }
+    if (g.fx === 'kiss') {
+      layer.innerHTML = `<div class="box"><div class="em pulse">💋</div><div class="cap">${who ? esc(who) + ' أهداك بوسة متوهجة' : 'بوسة متوهجة'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(3600);
+      for (let i = 0; i < 22; i++) { const r = document.createElement('div'); r.className = 'soc-fall'; r.textContent = '💋'; r.style.left = (4 + Math.random() * 92) + '%'; r.style.animationDuration = (1.8 + Math.random() * 1.6) + 's'; r.style.animationDelay = (Math.random() * 1) + 's'; layer.appendChild(r); }
+    }
+    if (g.fx === 'eagle') {
+      try { const ac = new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(1700, ac.currentTime); o.frequency.exponentialRampToValueAtTime(2600, ac.currentTime + 0.18); o.frequency.exponentialRampToValueAtTime(900, ac.currentTime + 0.7); gn.gain.setValueAtTime(0.0001, ac.currentTime); gn.gain.exponentialRampToValueAtTime(0.12, ac.currentTime + 0.05); gn.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.9); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + 1); } catch (e) { }
+      layer.innerHTML = `<div class="box"><div class="em fly">🦅</div><div class="cap" style="margin-top:44px">${who ? esc(who) + ' أهداك نسر جبال الونشريس' : 'نسر جبال الونشريس'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4200);
+      for (let i = 0; i < 14; i++) { const r = document.createElement('div'); r.className = 'soc-fall'; r.textContent = '🪶'; r.style.left = (6 + Math.random() * 88) + '%'; r.style.animationDuration = (2 + Math.random() * 1.8) + 's'; r.style.animationDelay = (Math.random() * 1.2) + 's'; layer.appendChild(r); }
+    }
+    if (g.fx === 'cartoon') {
+      layer.innerHTML = `<div class="box"><div class="em">${SPONGE_SVG}</div><div class="cap">${who ? esc(who) + ' أهداك سبونج بوب بعيون قلوب' : 'سبونج بوب — شخصية كرتونية بعيون قلوب'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4200);
+      for (let i = 0; i < 18; i++) { const r = document.createElement('div'); r.className = 'soc-fall'; r.textContent = Math.random() < 0.5 ? '💖' : '💛'; r.style.left = (6 + Math.random() * 88) + '%'; r.style.animationDuration = (1.8 + Math.random() * 1.6) + 's'; r.style.animationDelay = (Math.random() * 1) + 's'; layer.appendChild(r); }
+    }
+    if (g.fx === 'horse') {
+      // 🐎 دقّات حوافر متسارعة
+      try { const ac = new (window.AudioContext || window.webkitAudioContext)(); for (let i = 0; i < 5; i++) { const t0 = ac.currentTime + i * 0.2; const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'square'; o.frequency.setValueAtTime(155, t0); o.frequency.exponentialRampToValueAtTime(78, t0 + 0.14); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.13, t0 + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16); o.connect(gn); gn.connect(ac.destination); o.start(t0); o.stop(t0 + 0.2); } setTimeout(() => { try { ac.close(); } catch (e) { } }, 1600); } catch (e) { }
+      layer.innerHTML = `<div class="box"><div class="em gallop">${HORSE_SVG}</div><div class="cap" style="margin-top:30px">${who ? esc(who) + ' أهداك الحصان العربي الأصيل 🐎' : 'الحصان العربي الأصيل 🐎'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4400);
+      for (let i = 0; i < 16; i++) { const r = document.createElement('div'); r.className = 'soc-fire'; r.textContent = '✨'; r.style.left = (4 + Math.random() * 92) + '%'; r.style.top = (18 + Math.random() * 52) + '%'; r.style.animationDelay = (Math.random() * 1.4) + 's'; layer.appendChild(r); }
+    }
+    if (g.fx === 'tiger') {
+      // 🐅 زئير عميق مدوٍّ
+      try { const ac = new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(132, ac.currentTime); o.frequency.exponentialRampToValueAtTime(46, ac.currentTime + 1.6); gn.gain.setValueAtTime(0.0001, ac.currentTime); gn.gain.exponentialRampToValueAtTime(0.28, ac.currentTime + 0.08); gn.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 1.8); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + 1.9); } catch (e) { }
+      layer.innerHTML = `<div class="box"><div class="em tigerpulse">${TIGER_SVG}</div><div class="cap" style="margin-top:26px">${who ? esc(who) + ' أهداك النمر الذهبي 🐅' : 'النمر الذهبي 🐅'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4600);
+      for (let i = 0; i < 20; i++) { const r = document.createElement('div'); r.className = 'soc-fire'; r.textContent = Math.random() < 0.5 ? '🔥' : '⚡'; r.style.left = (4 + Math.random() * 92) + '%'; r.style.top = (6 + Math.random() * 62) + '%'; r.style.animationDelay = (Math.random() * 1.5) + 's'; layer.appendChild(r); }
+    }
+    if (g.fx === 'dzflag') {
+      // 🇩🇿 نغمة وطنية هادئة تتصاعد
+      try { const ac = new (window.AudioContext || window.webkitAudioContext)(); [392, 523, 659, 784].forEach((f, i) => { const t0 = ac.currentTime + i * 0.3; const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t0); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.2, t0 + 0.05); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.55); o.connect(gn); gn.connect(ac.destination); o.start(t0); o.stop(t0 + 0.6); }); setTimeout(() => { try { ac.close(); } catch (e) { } }, 2200); } catch (e) { }
+      layer.innerHTML = `<div class="box"><div class="em wave">${DZFLAG_SVG}</div><div class="cap">${who ? esc(who) + ' أهداك علم الجزائر الخفّاق 🇩🇿' : 'علم الجزائر الخفّاق 🇩🇿'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4800);
+      for (let i = 0; i < 18; i++) { const r = document.createElement('div'); r.className = 'soc-fall'; r.innerHTML = MINI_STAR; r.style.left = (4 + Math.random() * 92) + '%'; r.style.animationDuration = (2 + Math.random() * 2) + 's'; r.style.animationDelay = (Math.random() * 1.4) + 's'; layer.appendChild(r); }
+    }
+    if (g.fx === 'cupid') {
+      try { const ac = new (window.AudioContext || window.webkitAudioContext)(); [659, 880, 1047].forEach((f, i) => { const t0 = ac.currentTime + i * 0.16; const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t0); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.16, t0 + 0.04); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5); o.connect(gn); gn.connect(ac.destination); o.start(t0); o.stop(t0 + 0.55); }); setTimeout(() => { try { ac.close(); } catch (e) { } }, 1600); } catch (e) { }
+      layer.innerHTML = `<div class="box"><div class="em">${CUPID_SVG}</div><div class="cap">${who ? esc(who) + ' أهداك طفل كيوبيد وسهم الورد 🏹' : 'طفل كيوبيد يطلق سهم الورد 🏹'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4600);
+      for (let i = 0; i < 24; i++) { const r = document.createElement('div'); r.className = 'soc-fall'; r.innerHTML = MINI_HEART; r.style.left = (4 + Math.random() * 92) + '%'; r.style.animationDuration = (1.8 + Math.random() * 1.8) + 's'; r.style.animationDelay = (Math.random() * 1.2) + 's'; layer.appendChild(r); }
+    }
+    if (g.fx === 'lovekiss') {
+      layer.innerHTML = `<div class="box"><div class="em burst">${LOVEKISS_SVG}</div><div class="cap">${who ? esc(who) + ' أهداك قبلة حب متفجّرة بالقلوب 💋' : 'قبلة الحب المتفجّرة بالقلوب 💋'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4200);
+      for (let i = 0; i < 40; i++) { const r = document.createElement('div'); r.className = 'soc-fall'; r.innerHTML = MINI_HEART; r.style.left = (4 + Math.random() * 92) + '%'; r.style.animationDuration = (1.4 + Math.random() * 1.6) + 's'; r.style.animationDelay = (Math.random() * 1) + 's'; r.style.transform = 'scale(' + (0.6 + Math.random() * 1) + ')'; layer.appendChild(r); }
+    }
+    if (g.fx === 'catdance') {
+      // 🐱 نغمة مرحـة مضحكة
+      try { const ac = new (window.AudioContext || window.webkitAudioContext)(); [523, 587, 659, 587, 698, 784].forEach((f, i) => { const t0 = ac.currentTime + i * 0.18; const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'square'; o.frequency.setValueAtTime(f, t0); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.13, t0 + 0.03); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15); o.connect(gn); gn.connect(ac.destination); o.start(t0); o.stop(t0 + 0.17); }); setTimeout(() => { try { ac.close(); } catch (e) { } }, 1800); } catch (e) { }
+      layer.innerHTML = `<div class="box"><div class="em">${CATDANCE_SVG}</div><div class="cap">${who ? esc(who) + ' أهداك رقصة القطط المرحة 🐱' : 'رقصة القطط المرحة 🐱'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4400);
+      for (let i = 0; i < 16; i++) { const r = document.createElement('div'); r.className = 'soc-fire'; r.innerHTML = MINI_HEART; r.style.left = (4 + Math.random() * 92) + '%'; r.style.top = (8 + Math.random() * 62) + '%'; r.style.animationDelay = (Math.random() * 1.3) + 's'; layer.appendChild(r); }
+    }
+    if (g.fx === 'salam' || g.fx === 'marhaba') {
+      const isS = g.fx === 'salam';
+      try { const ac = new (window.AudioContext || window.webkitAudioContext)(); [isS ? 523 : 587, isS ? 659 : 740, isS ? 784 : 880].forEach((f, i) => { const t0 = ac.currentTime + i * 0.15; const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t0); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.15, t0 + 0.04); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45); o.connect(gn); gn.connect(ac.destination); o.start(t0); o.stop(t0 + 0.5); }); setTimeout(() => { try { ac.close(); } catch (e) { } }, 1500); } catch (e) { }
+      layer.innerHTML = `<div class="box"><div class="em wave">${isS ? SALAM_SVG : MARHABA_SVG}</div><div class="cap">${who ? esc(who) + ' ' + (isS ? 'يقول لك: السلام عليكم ✨' : 'يرحّب بك: مرحباً ✨') : (isS ? 'السلام عليكم' : 'مرحباً')}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4200);
+      for (let i = 0; i < 20; i++) { const r = document.createElement('div'); r.className = 'soc-fall'; r.innerHTML = MINI_STAR; r.style.left = (4 + Math.random() * 92) + '%'; r.style.animationDuration = (1.8 + Math.random() * 1.8) + 's'; r.style.animationDelay = (Math.random() * 1.2) + 's'; layer.appendChild(r); }
+    }
+    if (g.fx === 'royalcrown') {
+      try { const ac = new (window.AudioContext || window.webkitAudioContext)(); [523, 784, 1047].forEach((f, i) => { const t0 = ac.currentTime + i * 0.2; const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t0); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.2, t0 + 0.05); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.7); o.connect(gn); gn.connect(ac.destination); o.start(t0); o.stop(t0 + 0.75); }); setTimeout(() => { try { ac.close(); } catch (e) { } }, 2000); } catch (e) { }
+      layer.innerHTML = `<div class="box"><div class="em crown-drop">${ROYALCROWN_SVG}</div><div class="cap">${who ? esc(who) + ' أهداك التاج الملكي النازل 👑' : 'التاج الملكي النازل 👑'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4600);
+      for (let i = 0; i < 26; i++) { const r = document.createElement('div'); r.className = 'soc-fire'; r.innerHTML = MINI_STAR; r.style.left = (4 + Math.random() * 92) + '%'; r.style.top = (4 + Math.random() * 60) + '%'; r.style.animationDelay = (Math.random() * 1.4) + 's'; layer.appendChild(r); }
+    }
+    if (g.fx === 'treasure') {
+      try { const ac = new (window.AudioContext || window.webkitAudioContext)(); for (let i = 0; i < 6; i++) { const t0 = ac.currentTime + i * 0.14; const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(880 + i * 90, t0); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.15, t0 + 0.03); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3); o.connect(gn); gn.connect(ac.destination); o.start(t0); o.stop(t0 + 0.32); } setTimeout(() => { try { ac.close(); } catch (e) { } }, 1800); } catch (e) { }
+      layer.innerHTML = `<div class="box"><div class="em">${TREASURE_SVG}</div><div class="cap">${who ? esc(who) + ' أهداك صندوق الكنز الذهبي 💰' : 'صندوق الكنز الذهبي 💰'}</div>${sign}</div>`;
+      document.body.appendChild(layer); cleanup(4800);
+      for (let i = 0; i < 32; i++) { const r = document.createElement('div'); r.className = 'soc-fall'; r.innerHTML = MINI_COIN; r.style.left = (4 + Math.random() * 92) + '%'; r.style.animationDuration = (1.6 + Math.random() * 2) + 's'; r.style.animationDelay = (Math.random() * 1.4) + 's'; r.style.transform = 'scale(' + (0.7 + Math.random() * 0.9) + ')'; layer.appendChild(r); }
     }
   };
   // 👑 محفظة المجوهرات: الرصيد + السجل + لوحة كبار الداعمين VIP
@@ -2396,8 +3116,57 @@
       ${top.length ? top.slice(0, 10).map(t => `<div class="soc-vip-row"><span class="rk">${t.rank}</span><span style="flex:1">${esc(t.name || 'مستخدم')}</span><b style="color:#f5d76e">${t.spent} 💎</b></div>`).join('') : '<div class="soc-empty">لا داعمين بعد — كن أول 👑</div>'}
       <div style="font-weight:900;color:#f5d76e;margin:14px 0 4px">📜 سجل حركاتي</div>
       ${ledger.length ? ledger.slice(0, 30).map(l => `<div class="soc-vip-row"><span style="flex:1;font-size:12.5px">${esc(l.note || l.kind || '')}</span><b style="color:${num0(l.amount) >= 0 ? '#22c55e' : '#f87171'}">${num0(l.amount) >= 0 ? '+' : ''}${num0(l.amount)} 💎</b></div>`).join('') : '<div class="soc-empty">لا حركات بعد</div>'}
-      <div class="soc-gift-sign">👑 Theniet Go · توقيع matene</div>`;
+      <div class="soc-gift-sign">👑 Theniet Go · matene hamza</div>`;
     s.body.querySelector('#wlGift').onclick = () => { s.close(); SOC.openGiftBox({ context: 'wallet' }); };
+  };
+
+  // 💳 رواق الشحن والرصيد — نافذة الزبون الموحّدة (مجوهرات 💎 أو رصيد Go 💵) وإرسال طلب الشحن
+  SOC.openTopup = async function (opts) {
+    opts = opts || {};
+    if (!SOC.phone()) { try { await SOC.ensurePhone({ title: '💳 رواق الشحن والرصيد', note: 'أدخل رقمك لإرسال طلب شحن المجوهرات أو رصيد Go.' }); } catch (e) { } }
+    const phone = SOC.phone(); if (!phone) return;
+    const nm = (opts.to_name || SOC.name() || '');
+    let packs = [], welcome = 0;
+    try { const d = await api('topup/packages'); packs = (d && d.packages) || []; welcome = num0(d && d.welcome_gems); } catch (e) { }
+    if (!packs.length) packs = [{ n: 1, dzd: 500, gems: 500 }, { n: 2, dzd: 1000, gems: 1100 }, { n: 3, dzd: 1500, gems: 1800 }, { n: 4, dzd: 2000, gems: 2600 }];
+    let kind = 'gems', pkgNo = packs[0] ? packs[0].n : 1, amount = 0;
+    const s = sheet('💳 رواق الشحن والرصيد', `
+      <div style="font-size:12.5px;color:#9aa8a0;margin-bottom:8px">اختر نوع الشحن وسيصل طلبك فوراً إلى <b style="color:#f5d76e">المدير العام ومسؤول الشحن المناوب</b> لتحديد مكان الدفع وتفعيل الرصيد لحسابك.</div>
+      ${welcome ? `<div class="soc-gift-bal">🎁 رصيد ترحيبي: <b>${welcome}</b> مجوهرة لكل حساب جديد</div>` : ''}
+      <div class="soc-topup-tabs"><button type="button" data-tb="gems" class="on">💎 شحن مجوهرات</button><button type="button" data-tb="go">💵 شحن رصيد Go</button></div>
+      <div id="tpBody"></div>
+      <input class="soc-field" id="tpNote" maxlength="120" placeholder="✍️ ملاحظة (اختياري)" style="margin-top:8px">
+      <button class="soc-prime" type="button" id="tpGo" style="width:100%;margin-top:10px">⚡ أرسل طلب الشحن الآن</button>
+      <div class="msg" id="tpMsg" style="min-height:16px;font-size:12.5px;color:#f87171;margin-top:8px"></div>
+      <div class="soc-gift-sign">👑 Theniet Go · matene hamza</div>`);
+    const paint = () => {
+      s.body.querySelectorAll('[data-tb]').forEach(b => b.classList.toggle('on', b.dataset.tb === kind));
+      const box = s.body.querySelector('#tpBody');
+      if (kind === 'gems') {
+        box.innerHTML = `<div class="soc-topup-packs">${packs.map(p => `<button type="button" class="soc-topup-pack${p.n === pkgNo ? ' on' : ''}" data-pk="${p.n}"><b>${p.gems} 💎</b><span>${p.dzd} دج</span></button>`).join('')}</div>`;
+        box.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { pkgNo = num0(b.dataset.pk); paint(); });
+      } else {
+        box.innerHTML = `<div class="soc-topup-quick">${[500, 1000, 1500, 2000].map(a => `<button type="button" data-qa="${a}">${a} دج</button>`).join('')}</div>
+          <input class="soc-field" id="tpAmt" type="number" min="50" inputmode="numeric" placeholder="💵 أو اكتب المبلغ بالدج" value="${amount || ''}" style="direction:ltr">`;
+        box.querySelectorAll('[data-qa]').forEach(b => b.onclick = () => { amount = num0(b.dataset.qa); const inp = box.querySelector('#tpAmt'); if (inp) inp.value = amount; });
+        const inp = box.querySelector('#tpAmt'); if (inp) inp.oninput = () => { amount = num0(inp.value); };
+      }
+    };
+    s.body.querySelectorAll('[data-tb]').forEach(b => b.onclick = () => { kind = b.dataset.tb; paint(); });
+    paint();
+    s.body.querySelector('#tpGo').onclick = async () => {
+      const msg = s.body.querySelector('#tpMsg'); const note = (s.body.querySelector('#tpNote').value || '').trim();
+      const btn = s.body.querySelector('#tpGo');
+      const payload = { phone, name: nm, kind, note };
+      if (kind === 'gems') payload.pkg_no = pkgNo;
+      else { payload.amount_dzd = amount; if (!(amount >= 50)) { msg.textContent = '❌ أدخل مبلغاً صالحاً (50 دج على الأقل)'; return; } }
+      btn.disabled = true; btn.textContent = '⏳ جارٍ الإرسال…';
+      try {
+        await api('topup/request', { json: payload });
+        s.close();
+        toast('✅ أُرسل طلب الشحن — سيتواصل معك مسؤول الشحن لتحديد مكان الدفع 💳');
+      } catch (e) { msg.textContent = '⚠️ ' + (e.message || 'تعذّر إرسال الطلب'); btn.disabled = false; btn.textContent = '⚡ أرسل طلب الشحن الآن'; }
+    };
   };
 
   // ===============================================================
@@ -2409,12 +3178,756 @@
 
   SOC.mountMsg = function (el) {
     if (!el) return;
-    el.innerHTML = `<button type="button" class="soc-ubtn" id="socMsgBtn" title="💬 الرسائل والمحادثات">💬<span class="bdg hide" id="socMsgBdg">0</span></button>`;
-    $('socMsgBtn').onclick = () => SOC.openMessages();
+    el.innerHTML = `<button type="button" class="soc-ubtn" id="socMsgBtn" title="💬 تواصل الأصدقاء والرسائل">${HDR_ICO.msg}<span class="bdg hide" id="socMsgBdg">0</span></button>`;
+    $('socMsgBtn').onclick = () => SOC.openFriends();
+  };
+  // 🌐 أيقونة «التواصل الاجتماعي — ثنية الحد» الذهبية بجانب أيقونة الرسائل — التحوّل الكامل للمنصة
+  SOC.mountSocial = function (el) {
+    if (!el) return;
+    el.innerHTML = `<button type="button" class="soc-ubtn soc-social-gold" id="socSocialBtn" title="🌐 التواصل الاجتماعي — ثنية الحد">${HDR_ICO.socSocial}<span class="bdg hide" id="socSocialBdg" style="background:#D4AF37;color:#1a1408;font-weight:900">0</span></button>`;
+    $('socSocialBtn').onclick = () => SOC.openSocial();
+  };
+  // 🌐 الدخول إلى منصة التواصل الاجتماعي (التحوّل الكامل) — انتقال سلس مع فتح الصفحة
+  SOC.openSocial = function () { try { location.href = '/social.html'; } catch (e) { } };
+
+  // ===============================================================
+  //  🎙️ الغرف الصوتية المباشرة (Voice Rooms) — Theniet Go
+  //   8 مقاعد · مايك WebRTC · شاشة يوتيوب مشتركة · ألعاب تحدّي · Co-Hosts · Soundboard
+  //   هدايا 💎 · تبليغ فوري للإدارة والمراقبين · دعوة ذكية داخل/خارج التطبيق
+  // ===============================================================
+  const VR_SEATS = 8;
+  const VR_TAG = '🎙️VRINV|';                 // وسم بطاقة دعوة الغرفة داخل المحادثة
+  const VR_APK = '/ThenietGo.apk';           // رابط تحميل التطبيق
+  const vIco = (p, c) => '<svg class="vr-ic" viewBox="0 0 24 24" fill="none" stroke="' + (c || 'currentColor') + '" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+  const VRI = {
+    mic: vIco('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4M8 22h8"/>'),
+    micOff: vIco('<path d="M2 2l20 20"/><path d="M9 9v3a3 3 0 0 0 4.6 2.4"/><path d="M15 6.5V6a3 3 0 0 0-5.7-1.3"/><path d="M5 11a7 7 0 0 0 10.6 6"/><path d="M12 18v4M8 22h8"/>'),
+    share: vIco('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>'),
+    hand: vIco('<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2a8 8 0 0 1-8-8"/>'),
+    gift: vIco('<path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7S10.5 2 7.5 2 5 5 5 5h7zM12 7s1.5-5 4.5-5S19 5 19 5h-7z"/>'),
+    report: vIco('<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22V4"/>'),
+    yt: vIco('<rect x="2" y="4" width="20" height="16" rx="5"/><path d="M10 9l5 3-5 3z"/>'),
+    game: vIco('<rect x="2" y="6" width="20" height="12" rx="4"/><path d="M7 12h3M8.5 10.5v3M15 11h.01M17.5 13.5h.01"/>'),
+    plus: vIco('<path d="M12 5v14M5 12h14"/>'),
+    exit: vIco('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>'),
+    crown: vIco('<path d="M3 8l4 4 5-7 5 7 4-4v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>'),
+    shield: vIco('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
+    lock: vIco('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'),
+    users: vIco('<path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.9"/>'),
+    sound: vIco('<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'),
+    spark: vIco('<path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/>')
+  };
+  const VR_CSS = `
+  .vr-i{display:inline-flex;align-items:center;gap:7px}
+  .vr-ic{width:19px;height:19px;flex:0 0 auto}
+  /* شريط الغرف أعلى الحائط */
+  .vr-stripwrap{background:linear-gradient(160deg,rgba(37,99,235,.10),rgba(124,58,237,.07));border:1px solid rgba(37,99,235,.30);border-radius:16px;padding:10px 12px}
+  .vr-strip-head{display:flex;align-items:center;gap:8px;font-weight:900;font-size:14px;color:#cfe0ff;margin-bottom:9px}
+  .vr-strip-head .vr-ic{color:#06B6D4}
+  .vr-strip-head .vr-more{margin-inline-start:auto;border:1px solid rgba(37,99,235,.5);background:rgba(37,99,235,.16);color:#bfdbfe;font-family:inherit;font-weight:800;font-size:12px;padding:4px 12px;border-radius:999px;cursor:pointer}
+  .vr-strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+  .vr-card{position:relative;flex:0 0 auto;width:150px;height:104px;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.14);background:linear-gradient(140deg,#1e293b,#0f172a);color:#fff;font-family:inherit;cursor:pointer;text-align:right;padding:0}
+  .vr-card .cov{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.62}
+  .vr-card .live{position:absolute;top:7px;inset-inline-start:7px;width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:linear-gradient(140deg,#7C3AED,#2563EB);box-shadow:0 4px 12px rgba(37,99,235,.5);color:#fff}
+  .vr-card .live .vr-ic{width:14px;height:14px}
+  .vr-card .pin{position:absolute;top:7px;inset-inline-end:7px;width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:rgba(6,182,212,.85);color:#04222b}
+  .vr-card .pin .vr-ic{width:14px;height:14px}
+  .vr-card .ov{position:absolute;inset:auto 0 0 0;padding:8px 9px;background:linear-gradient(0deg,rgba(2,6,23,.94),rgba(2,6,23,.35) 70%,transparent);display:block}
+  .vr-card .ov b{display:block;font-size:12.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vr-card .ov small{display:block;font-size:10.5px;color:#c7d2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .vr-card .ov .n{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;color:#6ee7b7;font-style:normal;margin-top:3px}
+  .vr-card .ov .n .vr-ic{width:12px;height:12px}
+  .vr-crt{flex:0 0 auto;width:150px;height:104px;border-radius:14px;border:1px dashed rgba(37,99,235,.6);background:rgba(37,99,235,.09);color:#cfe0ff;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:800;font-size:12.5px}
+  .vr-crt .ic{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:linear-gradient(140deg,#2563EB,#7C3AED);color:#fff}
+  .vr-crt small{font-size:10px;color:#93c5fd;font-weight:600}
+  .vr-sk{display:flex;align-items:center;flex:0 0 auto;color:#93a3b8;font-size:12px;padding:6px 8px}
+  /* صالة الغرف */
+  .vr-hall{display:flex;flex-direction:column;gap:10px}
+  .vr-new{display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;padding:13px;font-family:inherit;font-weight:900;font-size:14.5px;color:#fff;cursor:pointer;background:linear-gradient(120deg,#2563EB,#7C3AED)}
+  .vr-hall-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .vr-hall-list .vr-card,.vr-hall-list .vr-crt{width:100%;height:118px}
+  @media(max-width:520px){.vr-hall-list{grid-template-columns:1fr}}
+  /* نافذة الغرفة */
+  .vr-ov{position:fixed;inset:0;z-index:99997;background:radial-gradient(1200px 700px at 50% -10%,#1b2a4a 0%,#070b14 60%);display:flex;flex-direction:column;font-family:Cairo,system-ui,sans-serif;direction:rtl;color:#f1f5fb}
+  .vr-top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.09);background:rgba(7,11,20,.75);flex-wrap:wrap}
+  .vr-top .ttl{min-width:0}
+  .vr-top .ttl b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
+  .vr-top .ttl small{display:block;font-size:11px;color:#a9b6cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
+  .vr-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#e7eefc;font-family:inherit;font-weight:800;font-size:12px;padding:8px 11px;border-radius:11px;cursor:pointer}
+  .vr-btn:hover{border-color:rgba(37,99,235,.7);background:rgba(37,99,235,.16)}
+  .vr-btn.blue{background:linear-gradient(120deg,#2563EB,#7C3AED);border:0;color:#fff}
+  .vr-btn.cyan{border-color:rgba(6,182,212,.6);color:#a5f3fc}
+  .vr-btn.green{border-color:rgba(16,185,129,.6);color:#a7f3d0}
+  .vr-btn.red{border-color:rgba(239,68,68,.6);color:#fecaca}
+  .vr-mid{flex:1;overflow:auto;padding:12px;max-width:760px;margin:0 auto;width:100%}
+  .vr-cap{display:flex;align-items:center;gap:6px;font-weight:800;font-size:12.5px;color:#a9b6cc;margin:2px 2px 9px}
+  .vr-stage{margin-bottom:12px;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.10);background:#0b1120}
+  .vr-stage .yta{position:relative;padding-top:56.25%;background:#000}
+  .vr-stage .yta iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .vr-stage .ygrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:11px}
+  .vr-stage .ygrid button{display:flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e7eefc;font-family:inherit;font-weight:800;font-size:12.5px;padding:12px;border-radius:12px;cursor:pointer}
+  .vr-stage .ygrid button:hover{border-color:rgba(6,182,212,.7)}
+  .vr-stage .ygrid button .vr-ic{color:#06B6D4}
+  .vr-board{padding:0 11px 11px}
+  .vr-board .row{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 0;border-top:1px dashed rgba(255,255,255,.1);color:#cbd8ee}
+  .vr-board .row b{margin-inline-start:auto;color:#f5d76e}
+  .vr-seats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  @media(max-width:520px){.vr-seats{grid-template-columns:repeat(2,1fr)}}
+  .vr-seat{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:16px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);cursor:pointer;transition:.15s}
+  .vr-seat:hover{border-color:rgba(37,99,235,.6)}
+  .vr-seat.empty{border-style:dashed;color:#7c8aa3}
+  .vr-av{position:relative;width:62px;height:62px;border-radius:50%;overflow:hidden;background:#111a2e;display:flex;align-items:center;justify-content:center;font-size:26px;border:2px solid rgba(255,255,255,.14)}
+  .vr-seat.me .vr-av{border-color:#06B6D4}
+  .vr-seat.speak .vr-av{border-color:#10B981;box-shadow:0 0 0 0 rgba(16,185,129,.55);animation:vrpulse 1.5s infinite}
+  @keyframes vrpulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.55)}70%{box-shadow:0 0 0 12px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+  .vr-av img{width:100%;height:100%;object-fit:cover}
+  .vr-nm{font-size:11.5px;font-weight:800;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vr-tag{position:absolute;top:-4px;inset-inline-end:-4px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#111a2e;border:1px solid rgba(255,255,255,.2)}
+  .vr-tag.crown{background:linear-gradient(140deg,#2563EB,#7C3AED);color:#fff}
+  .vr-tag.coh{background:linear-gradient(140deg,#06B6D4,#10B981);color:#04222b}
+  .vr-tag .vr-ic{width:13px;height:13px}
+  .vr-micbadge{position:absolute;bottom:-3px;inset-inline-start:-3px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#10B981;color:#04241a;border:2px solid #070b14}
+  .vr-micbadge.off{background:#334155;color:#94a3b8}
+  .vr-micbadge .vr-ic{width:13px;height:13px}
+  .vr-hand{position:absolute;top:-6px;inset-inline-start:-6px;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#7C3AED;color:#fff;animation:vrpulse 1.4s infinite}
+  .vr-hand .vr-ic{width:14px;height:14px}
+  .vr-listeners{margin-top:12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;color:#a9b6cc}
+  .vr-lchip{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:3px 9px}
+  .vr-chat{margin-top:12px;border-top:1px solid rgba(255,255,255,.09);padding-top:10px}
+  .vr-log{max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:5px;font-size:12.5px;padding:2px 2px 6px}
+  .vr-log .sys{color:#93c5fd;font-size:11.5px}
+  .vr-log .giftline{color:#f5d76e}
+  .vr-foot{border-top:1px solid rgba(255,255,255,.10);background:rgba(7,11,20,.92);padding:9px 11px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;max-width:760px;margin:0 auto;width:100%}
+  .vr-foot input{flex:1;min-width:110px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:#f1f5fb;font-family:inherit;font-size:14px}
+  .vr-micbig{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(16,185,129,.6);background:rgba(16,185,129,.16);color:#a7f3d0;font-family:inherit;font-weight:900;font-size:12.5px;padding:10px 13px;border-radius:999px;cursor:pointer}
+  .vr-micbig.on{background:linear-gradient(120deg,#10B981,#06B6D4);color:#04241a;border:0}
+  .vr-pin-in{width:100%;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:#f1f5fb;font-family:inherit;font-size:18px;letter-spacing:4px;text-align:center;margin-top:8px}
+  /* قائمة الدعوة */
+  .vr-inv a{display:flex;align-items:center;gap:9px;text-decoration:none;color:#e7eefc;font-weight:800;font-size:13.5px;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);margin-top:8px}
+  .vr-inv a:hover{border-color:rgba(37,99,235,.7);background:rgba(37,99,235,.14)}
+  .vr-inv a .b{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;color:#fff}
+  .vr-welcome{text-align:center;padding:6px 4px}
+  .vr-welcome .em{width:74px;height:74px;margin:4px auto 10px;border-radius:22px;display:flex;align-items:center;justify-content:center;background:linear-gradient(140deg,#2563EB,#7C3AED,#06B6D4);color:#fff}
+  .vr-welcome .em .vr-ic{width:38px;height:38px}
+  .vr-welcome h4{margin:0 0 6px;font-size:17px;color:#dbeafe}
+  .vr-welcome p{margin:0 0 12px;font-size:13px;color:#b9c6dd;line-height:1.9}
+  .vr-welcome .who{color:#6ee7b7;font-weight:900}
+  `;
+  function vrInjectCSS() { if ($('soc-voice-css')) return; const s = document.createElement('style'); s.id = 'soc-voice-css'; s.textContent = VR_CSS; document.head.appendChild(s); }
+  SOC.downloadApk = function () { try { location.href = VR_APK; } catch (e) { } };
+
+  function vrBase() { try { return (location.origin || '').replace(/\/+$/, ''); } catch (e) { return ''; } }
+  function vrRoomLink(id, inv, pin) { return vrBase() + '/social.html?invite_room=' + encodeURIComponent(id) + (pin ? '&pin=' + encodeURIComponent(pin) : '') + (inv ? '&inv=' + encodeURIComponent(inv) : ''); }
+  function vrGameLink(gid, inv) { return vrBase() + '/games.html?invite_game=' + encodeURIComponent(gid) + (inv ? '&inv=' + encodeURIComponent(inv) : ''); }
+  const vrCover = fid => fid ? ('/api/contact/media?fid=' + encodeURIComponent(fid)) : '';
+  function vrCardHTML(r) {
+    const cov = vrCover(r.cover_fid);
+    return `<button type="button" class="vr-card" data-vr="${esc(String(num0(r.id)))}">` +
+      (cov ? `<span class="cov" style="background-image:url('${esc(cov)}')"></span>` : '') +
+      `<span class="live">${VRI.mic}</span>` +
+      (num0(r.is_private) ? `<span class="pin">${VRI.lock}</span>` : '') +
+      `<span class="ov"><b>${esc(r.name || 'غرفة صوتية')}</b><small>${esc(r.topic || r.owner_name || 'غرفة مباشرة')}</small><i class="n">${VRI.users} ${num0(r.online)}</i></span></button>`;
+  }
+
+  // 🔗 منظر شريط الغرف أعلى حائط التواصل الاجتماعي
+  SOC.mountVoiceStrip = function (el) {
+    if (!el) return;
+    vrInjectCSS();
+    el.classList.add('vr-stripwrap');
+    el.innerHTML = `<div class="vr-strip-head"><span class="vr-i">${VRI.mic} الغرف الصوتية المباشرة</span><button type="button" class="vr-more" id="vrMore">الكل ›</button></div><div class="vr-strip" id="vrStripList"><div class="vr-sk">⏳…</div></div>`;
+    el.querySelector('#vrMore').onclick = () => SOC.openVoiceHall();
+    SOC.refreshVoiceStrip();
+    if (!el._vrT) el._vrT = setInterval(() => { if (!document.body.contains(el)) { clearInterval(el._vrT); return; } SOC.refreshVoiceStrip(); }, 45000);
+  };
+  SOC.refreshVoiceStrip = async function () {
+    const box = $('vrStripList'); if (!box) return;
+    let d = { rooms: [] };
+    try { d = await api('voice/rooms?phone=' + encodeURIComponent(SOC.phone() || '')); } catch (e) { }
+    if (d && d.enabled === false) { box.innerHTML = '<div class="vr-sk">🎙️ تُفتح الغرف الصوتية بعد تطبيق تحديث قاعدة البيانات.</div>'; return; }
+    const rooms = d.rooms || [];
+    const create = `<button type="button" class="vr-crt" id="vrCreateCard"><span class="ic">${VRI.plus}</span><b>إنشاء غرفة صوتية</b><small>افتح غرفتك وادعُ أصدقاءك</small></button>`;
+    box.innerHTML = create + (rooms.length ? rooms.map(vrCardHTML).join('') : '<div class="vr-sk">لا غرف مفتوحة الآن — كن أول من يفتح غرفة 🎙️</div>');
+    box.querySelector('#vrCreateCard').onclick = () => SOC.voiceCreateFlow();
+    box.querySelectorAll('[data-vr]').forEach(b => b.onclick = () => SOC.voiceEnter(Number(b.dataset.vr)));
+  };
+
+  // 🏛️ صالة الغرف: قائمة كاملة + إنشاء
+  SOC.openVoiceHall = async function () {
+    vrInjectCSS();
+    const s = sheet(`<span class="vr-i" style="color:#06B6D4">${VRI.mic} الغرف الصوتية المباشرة</span>`,
+      `<div class="vr-hall"><button type="button" class="vr-new" id="vhNew">${VRI.plus} إنشاء غرفة صوتية جديدة</button>
+       <div id="vhList" class="vr-hall-list"><div class="soc-empty">⏳ جارٍ التحميل…</div></div></div>`);
+    const list = s.body.querySelector('#vhList');
+    s.body.querySelector('#vhNew').onclick = () => { s.close(); SOC.voiceCreateFlow(); };
+    async function load() {
+      let d = { rooms: [] };
+      try { d = await api('voice/rooms?phone=' + encodeURIComponent(SOC.phone() || '')); } catch (e) { list.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; return; }
+      if (d && d.enabled === false) { list.innerHTML = '<div class="soc-empty">🎙️ تُفتح الغرف الصوتية بعد تطبيق تحديث قاعدة البيانات.</div>'; return; }
+      const rooms = d.rooms || [];
+      if (!rooms.length) { list.innerHTML = '<div class="soc-empty">لا غرف مفتوحة الآن — افتح غرفتك الأولى وادعُ أصدقاءك 🎙️.</div>'; return; }
+      list.innerHTML = rooms.map(vrCardHTML).join('');
+      list.querySelectorAll('[data-vr]').forEach(b => b.onclick = () => { s.close(); SOC.voiceEnter(Number(b.dataset.vr)); });
+    }
+    load();
+  };
+  SOC.openVoiceTab = SOC.openVoiceHall;   // 🔁 مرادف للتبويب في شريط التنقّل
+
+  // ➕ إنشاء غرفة صوتية: غلاف + اسم + موضوع مثبّت + عامة/خاصة بكود PIN
+  SOC.voiceCreateFlow = async function () {
+    vrInjectCSS();
+    if (!SOC.phone()) { await SOC.ensurePhone({ title: '🎙️ إنشاء غرفة صوتية', note: 'أدخل رقمك لإنشاء غرفتك الصوتية وادعُ أصدقاءك للتحدّث.' }); }
+    const me = SOC.phone(); if (!me) return;
+    if (!(await SOC.showCharter())) return;
+    const s = sheet(`<span class="vr-i" style="color:#7C3AED">${VRI.mic} إنشاء غرفة صوتية</span>`, `
+      <label class="soc-mini" style="display:inline-block">🖼️ صورة غلاف للغرفة (اختياري)<input id="vcCover" type="file" accept="image/*" style="display:none"></label>
+      <span id="vcCoverName" style="font-size:11.5px;color:#9aa8a0"></span>
+      <input class="soc-field" id="vcName" maxlength="60" placeholder="🏷️ اسم الغرفة (مثال: سهرة ثنية الحد)" style="margin-top:8px">
+      <input class="soc-field" id="vcTopic" maxlength="160" placeholder="📌 الموضوع المثبّت في الأعلى (اختياري)" style="margin-top:8px">
+      <div class="soc-pick2" id="vcVis" style="display:flex;gap:8px;margin-top:8px">
+        <button type="button" class="soc-prime on" data-v="0" style="flex:1">🌍 غرفة عامة</button>
+        <button type="button" class="soc-mini" data-v="1" style="flex:1">🔒 غرفة خاصة (PIN)</button>
+      </div>
+      <input class="soc-field hide" id="vcPin" maxlength="6" inputmode="numeric" placeholder="🔑 كود سري (4 إلى 6 أرقام)" style="margin-top:8px">
+      <button class="soc-prime" id="vcGo" style="margin-top:12px">🎙️ فتح الغرفة الآن</button>
+      <div style="font-size:11.5px;color:#9aa8a0;margin-top:8px">ستُنشأ لك غرفة واحدة في كل مرّة، وتُغلق غرفتك السابقة تلقائياً. 🎙️</div>`);
+    let cover = null;
+    const cf = s.body.querySelector('#vcCover');
+    cf.onchange = function () { cover = this.files && this.files[0] || null; s.body.querySelector('#vcCoverName').textContent = cover ? ('📎 ' + cover.name.slice(0, 24)) : ''; };
+    let priv = 0;
+    const vis = s.body.querySelector('#vcVis'), pin = s.body.querySelector('#vcPin');
+    vis.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+      priv = b.dataset.v === '1' ? 1 : 0;
+      vis.querySelectorAll('button').forEach(x => { x.classList.toggle('soc-prime', x === b); x.classList.toggle('soc-mini', x !== b); if (x !== b) x.classList.remove('on'); });
+      pin.classList.toggle('hide', !priv);
+    });
+    s.body.querySelector('#vcGo').onclick = async () => {
+      const btn = s.body.querySelector('#vcGo');
+      const name = (s.body.querySelector('#vcName').value || '').trim();
+      const topic = (s.body.querySelector('#vcTopic').value || '').trim();
+      const pv = (pin.value || '').replace(/\D/g, '');
+      if (!name) { toast('⚠️ اكتب اسم الغرفة'); return; }
+      if (priv && pv.length < 4) { toast('🔑 الكود السري 4 أرقام على الأقل'); return; }
+      btn.disabled = true; btn.textContent = '⏳ جارٍ الفتح…';
+      try {
+        const fd = new FormData();
+        fd.append('phone', me); fd.append('name', name); fd.append('topic', topic);
+        fd.append('is_private', priv ? '1' : '0'); if (priv) fd.append('pin', pv);
+        if (cover) fd.append('cover', cover);
+        const d = await api('voice/create', { body: fd });
+        s.close();
+        SOC.refreshVoiceStrip();
+        SOC.voiceEnter(d.room_id, { pin: pv, created: true });
+      } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إنشاء الغرفة')); btn.disabled = false; btn.textContent = '🎙️ فتح الغرفة الآن'; }
+    };
+  };
+
+  // 💬 إرسال رسالة/حدث داخل غرفة صوتية
+  SOC.voiceMsgSend = function (roomId, kind, o) {
+    o = o || {};
+    return api('voice/msg', { json: { room_id: roomId, phone: SOC.phone(), name: SOC.name(), kind: kind, payload: o.payload || '', gift_key: o.gift_key || null } });
+  };
+
+  // 🛡️ تبليغ عاجل عن غرفة صوتية (يصل فوراً للإدارة والمراقبين)
+  SOC.voiceReport = function (roomId, roomName) {
+    const s = sheet('🛡️ تبليغ عن غرفة صوتية', `
+      <div style="font-size:12.5px;color:#cfe6dc;line-height:1.9">🎙️ الغرفة: <b style="color:#f5d76e">${esc(roomName || ('#' + roomId))}</b></div>
+      <textarea class="soc-field" id="vrpReason" maxlength="300" placeholder="اكتب سبب التبليغ بوضوح (إزعاج · سبّ · محتوى مخالف …)" style="margin-top:8px"></textarea>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${['إزعاج وضجيج', 'سبّ وإهانة', 'محتوى غير لائق', 'غرفة مقلّدة/احتيال'].map(r => `<button type="button" class="soc-mini" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+      <button class="soc-prime" id="vrpGo" style="margin-top:10px">🛡️ إرسال البلاغ للإدارة الآن</button>
+      <div style="font-size:11px;color:#9aa8a0;margin-top:8px">يُرسل إنذار عاجل للمدير العام ومراقبي Theniet Go لإغلاق الغرفة أو حظر المخالف نهائياً ⛔.</div>`);
+    const ta = s.body.querySelector('#vrpReason');
+    s.body.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { ta.value = b.dataset.r; });
+    s.body.querySelector('#vrpGo').onclick = async () => {
+      const btn = s.body.querySelector('#vrpGo');
+      const reason = (ta.value || '').trim();
+      if (!reason) { toast('⛔ اكتب سبب التبليغ'); return; }
+      btn.disabled = true; btn.textContent = '⏳…';
+      try { await api('voice/report', { json: { room_id: roomId, from_phone: SOC.phone(), reason: reason } }); s.close(); toast('🛡️ أُرسل بلاغك فوراً للإدارة والمراقبين'); }
+      catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإرسال')); btn.disabled = false; btn.textContent = '🛡️ إرسال البلاغ للإدارة الآن'; }
+    };
+  };
+
+  // 🔗 قائمة المشاركة الذكية (داخل التطبيق + خارج التطبيق)
+  SOC.voiceInviteMenu = function (kind, id, name) {
+    const inv = SOC.name() || '';
+    const link = kind === 'game' ? vrGameLink(id, inv) : vrRoomLink(id, inv);
+    const title = kind === 'game' ? ('لعبة ' + ((GAMES[id] && GAMES[id].name) || id)) : ('الغرفة الصوتية «' + (name || '') + '»');
+    const text = kind === 'game'
+      ? ('🎮 تعال والعب معي ' + title + ' على Theniet Go!\n' + link)
+      : ('🎙️ انضمّ معي إلى ' + title + ' على Theniet Go!\n' + link);
+    const s = sheet('🔗 شارك / ادعُ أصدقاءك', `
+      <div class="vr-inv">
+        <div style="font-size:12.5px;color:#b9c6dd;line-height:1.8;margin-bottom:4px">ادعُ أصدقاءك للانضمام إلى <b style="color:#dbeafe">${esc(title)}</b>.</div>
+        <a href="#" id="viInside" style="border-color:rgba(16,185,129,.6)"><span class="b" style="background:linear-gradient(140deg,#10B981,#06B6D4)">${VRI.users}</span> مشاركة مع أصدقائي داخل المنصة</a>
+        <a href="#" id="viWhats"><span class="b" style="background:linear-gradient(140deg,#25D366,#128C7E)">wa</span> واتساب</a>
+        <a href="#" id="viFb"><span class="b" style="background:linear-gradient(140deg,#1877F2,#0a4da3)">f</span> فيسبوك</a>
+        <a href="#" id="viMsg"><span class="b" style="background:linear-gradient(140deg,#0084FF,#005bd4)">m</span> ماسنجر</a>
+        <a href="#" id="viShare"><span class="b" style="background:linear-gradient(140deg,#2563EB,#7C3AED)">${VRI.share}</span> مشاركة عبر التطبيقات (navigator.share)</a>
+        <a href="#" id="viCopy"><span class="b" style="background:linear-gradient(140deg,#06B6D4,#2563EB)">🔗</span> نسخ الرابط الذكي</a>
+        <div style="font-size:11px;color:#93a3b8;margin-top:10px;word-break:break-all">${esc(link)}</div>
+        <div style="font-size:11px;color:#93a3b8;margin-top:6px">📥 من لا يملك التطبيق ستظهر له صفحة ترحيب باسمك بزرّ تحميل ThenietGo.apk، وبمجرد أن يفتح حسابه يدخل تلقائياً.</div>
+      </div>`);
+    const wa = (u, t) => 'https://wa.me/?text=' + encodeURIComponent(t);
+    s.body.querySelector('#viWhats').onclick = e => { e.preventDefault(); window.open(wa('', text), '_blank'); };
+    s.body.querySelector('#viFb').onclick = e => { e.preventDefault(); window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(link) + '&quote=' + encodeURIComponent(text), '_blank'); };
+    s.body.querySelector('#viMsg').onclick = e => { e.preventDefault(); window.open('fb-messenger://share?link=' + encodeURIComponent(link), '_blank'); window.open('https://www.facebook.com/dialog/send?link=' + encodeURIComponent(link) + '&app_id=87741124305&redirect_uri=' + encodeURIComponent(link), '_blank'); };
+    s.body.querySelector('#viShare').onclick = async e => {
+      e.preventDefault();
+      if (navigator.share) { try { await navigator.share({ title: title, text: text, url: link }); } catch (er) { } }
+      else { try { await navigator.clipboard.writeText(text); toast('🔗 نُسخ الرابط — شاركه مع أصدقائك'); } catch (er) { toast('⚠️ تعذّر النسخ'); } }
+    };
+    s.body.querySelector('#viCopy').onclick = async e => { e.preventDefault(); try { await navigator.clipboard.writeText(link); toast('🔗 نُسخ الرابط الذكي'); } catch (er) { toast('⚠️ تعذّر النسخ'); } };
+    s.body.querySelector('#viInside').onclick = e => { e.preventDefault(); s.close(); SOC.voiceInviteFriend(kind, id, name); };
+  };
+
+  // 👥 اختيار الأصدقاء وإرسال بطاقة دعوة تفاعلية فورية داخل المحادثة
+  SOC.voiceInviteFriend = async function (kind, id, name) {
+    const me = SOC.phone();
+    if (!me) { await SOC.ensurePhone({ title: '👥 دعوة أصدقاء', note: 'أدخل رقمك لاختيار الأصدقاء وإرسال بطاقة الدعوة.' }); }
+    if (!SOC.phone()) return;
+    let friends = [];
+    try { const d = await api('friends?phone=' + encodeURIComponent(SOC.phone())); friends = d.friends || []; } catch (e) { }
+    const payload = kind === 'game'
+      ? (GAME_TAG + 'invite|' + id + '|' + vrGameLink(id, SOC.name()))
+      : (VR_TAG + id + '|' + (name || '') + '|' + vrRoomLink(id, SOC.name()));
+    const s = sheet('👥 اختر أصدقاءك للدعوة', friends.length
+      ? `<div style="font-size:12px;color:#b9c6dd;margin-bottom:8px">سيصلهم إشعار وبطاقة دخول مباشرة بضغطة زرّ 🎟️.</div>` +
+      friends.map(f => `<label class="sf-card" style="width:100%;cursor:pointer"><input type="checkbox" class="vi-pick" value="${esc(f.phone)}" style="transform:scale(1.2)"><span class="sf-av">${userAvatarHTML(f.avatar_fid, '👤')}</span><span class="sf-nm">${esc(f.name || 'صديق')}</span></label>`).join('') +
+      `<button class="soc-prime" id="viSend" style="margin-top:12px">📨 إرسال الدعوة للأصدقاء المختارين</button>`
+      : '<div class="soc-empty">لا أصدقاء بعد — أضِف أصدقاء من «👥 زبائن ثنية الحد» ثم أرسل لهم الدعوة، أو استعمل «🔗 مشاركة خارج التطبيق».</div>');
+    const btn = s.body.querySelector('#viSend'); if (!btn) return;
+    btn.onclick = async () => {
+      const picks = Array.from(s.body.querySelectorAll('.vi-pick:checked')).map(x => x.value);
+      if (!picks.length) { toast('⚠️ اختر صديقاً واحداً على الأقل'); return; }
+      btn.disabled = true; btn.textContent = '⏳…';
+      let ok = 0;
+      for (const p of picks) {
+        try { await api('friends/chat/send', { json: { from_phone: SOC.phone(), to_phone: p, from_name: SOC.name(), text: payload } }); ok++; } catch (e) { }
+      }
+      s.close(); toast('🎟️ أُرسلت الدعوة إلى ' + ok + ' صديق');
+    };
+  };
+
+  // 🎟️ بناء بطاقة دعوة الغرفة داخل المحادثة
+  function parseVoiceInvite(body) {
+    const s = String(body || '');
+    if (s.slice(0, VR_TAG.length) !== VR_TAG) return null;
+    const p = s.slice(VR_TAG.length).split('|');
+    const id = Math.floor(Number(p[0] || 0));
+    if (!id) return null;
+    const name = String(p[1] || '').slice(0, 60);
+    const link = p.slice(2).join('|');
+    return { id, name, link };
+  }
+  SOC.parseVoiceInvite = parseVoiceInvite;
+
+  // 🎟️ بطاقة الدعوة الرسومية
+  SOC.voiceInviteCardHTML = function (vi, mine, who, timeHtml) {
+    return `<div class="soc-gcard ${mine ? 'me' : 'you'}"><div class="t">🎙️ دعوة لغرفة صوتية${vi.name ? ' «' + esc(vi.name) + '»' : ''}</div><button class="play" type="button" data-vjoin="${vi.id}">▶️ دخول الغرفة الآن</button><div class="s">${who}${timeHtml ? ' · ' + timeHtml : ''}</div></div>`;
+  };
+
+  // 📥 استقبال روابط الدعوة الذكية (?invite_room=ID أو ?invite_game=ID)
+  SOC.consumeVoiceInvite = function () {
+    vrInjectCSS();
+    let q; try { q = new URLSearchParams(location.search); } catch (e) { return false; }
+    const rid = Math.floor(Number(q.get('invite_room') || 0));
+    const gid = q.get('invite_game') || '';
+    const pin = q.get('pin') || '';
+    const inv = q.get('inv') || '';
+    if (!rid && !gid) return false;
+    const has = !!SOC.phone();
+    if (has) { setTimeout(() => { if (rid) SOC.voiceEnter(rid, { pin: pin }); else SOC.enterPublicRoom(gid); }, 600); }
+    else setTimeout(() => SOC.voiceInviteWelcome({ kind: rid ? 'room' : 'game', id: rid || gid, inv: inv, pin: pin }), 700);
+    // تنظيف الرابط من شريط العنوان بعد المعالجة
+    try { const u = new URL(location.href); u.searchParams.delete('invite_room'); u.searchParams.delete('invite_game'); u.searchParams.delete('pin'); u.searchParams.delete('inv'); history.replaceState(null, '', u.pathname + (u.search || '')); } catch (e) { }
+    return true;
+  };
+
+  // 👋 صفحة ترحيب لمن لا يملك التطبيق/الحساب + زرّ التحميل
+  SOC.voiceInviteWelcome = function (o) {
+    o = o || {}; vrInjectCSS();
+    if (document.querySelector('.vr-wel-ov')) return;
+    const isGame = o.kind === 'game';
+    const gname = isGame ? ((GAMES[o.id] && GAMES[o.id].name) || o.id) : '';
+    const ov = document.createElement('div'); ov.className = 'soc-ov vr-wel-ov';
+    ov.innerHTML = `<div class="soc-sheet"><div class="vr-welcome">
+      <div class="em">${isGame ? VRI.game : VRI.mic}</div>
+      <h4>${isGame ? ('🎮 دعوة للعب ' + esc(gname)) : '🎙️ دعوة إلى غرفة صوتية مباشرة'}</h4>
+      <p>${o.inv ? ('دعاك <span class="who">' + esc(o.inv) + '</span> ') : ''}${isGame ? 'للعب معه على Theniet Go!' : (o.name ? ('إلى غرفة «' + esc(o.name) + '» على Theniet Go!') : 'للانضمام إلى غرفته الصوتية على Theniet Go!')}</p>
+      <p><b>حمّل تطبيق Theniet Go الآن وافتح حسابك في ثوانٍ لتدخل مباشرة مع أصدقائك إلى ${isGame ? 'اللعبة' : 'الغرفة'}!</b></p>
+      <button class="soc-prime" id="vwApk" style="margin-top:4px">📥 تحميل تطبيق ThenietGo.apk</button>
+      <button class="soc-mini" id="vwAcc" style="margin-top:10px;width:100%">👤 لديّ التطبيق — إنشاء حسابي والدخول الآن</button>
+      <button class="soc-mini no" id="vwSkip" style="margin-top:8px;width:100%">لاحقاً</button>
+    </div></div>`;
+    document.body.appendChild(ov);
+    const close = () => ov.remove();
+    ov.addEventListener('click', e => { if (e.target === ov) close(); });
+    ov.querySelector('#vwSkip').onclick = close;
+    ov.querySelector('#vwApk').onclick = () => { try { location.href = VR_APK; } catch (e) { } };
+    ov.querySelector('#vwAcc').onclick = async () => {
+      close();
+      await SOC.ensurePhone({ title: '👤 إنشاء حسابي', note: 'أدخل رقمك واسمك لفتح حسابك — وسيدخلك النظام تلقائياً إلى الدعوة.' });
+      if (SOC.phone()) { if (o.kind === 'game') SOC.enterPublicRoom(o.id); else SOC.voiceEnter(o.id, { pin: o.pin || '' }); }
+    };
+  };
+
+  // 🎙️ الدخول إلى الغرفة الصوتية (النافذة الكاملة)
+  SOC.voiceEnter = async function (roomId, opts) {
+    opts = opts || {}; vrInjectCSS();
+    if (document.querySelector('.vr-ov')) return;
+    if (!SOC.phone()) { await SOC.ensurePhone({ title: '🎙️ الغرف الصوتية', note: 'أدخل رقمك للدخول إلى الغرفة الصوتية والتحدث مع الحاضرين.' }); }
+    const me = SOC.phone(); if (!me) return;
+    if (!(await SOC.showCharter())) return;
+    if (!roomId) { SOC.openVoiceHall(); return; }
+    // دخول الغرفة (مع طلب الكود السري عند الحاجة)
+    let joined = false, tries = 0, pin = opts.pin || '';
+    while (!joined && tries < 3) {
+      try { await api('voice/join', { json: { room_id: roomId, phone: me, name: SOC.name(), pin: pin } }); joined = true; }
+      catch (e) {
+        const msg = String(e.message || '');
+        if (msg.indexOf('كود') >= 0 || msg.indexOf('PIN') >= 0 || msg.indexOf('الغرفة السري') >= 0) {
+          const p = await new Promise(res => { const sx = sheet('🔑 غرفة خاصة', '<div style="font-size:12.5px;color:#b9c6dd">أدخل الكود السري للدخول. (تجاوزه الإدارة والمراقبون تلقائياً)</div><input class="vr-pin-in" id="vpv" maxlength="6" inputmode="numeric" placeholder="0000"><button class="soc-prime" id="vpvGo" style="margin-top:10px">دخول</button>'); sx.body.querySelector('#vpvGo').onclick = () => { const v = (sx.body.querySelector('#vpv').value || '').replace(/\D/g, ''); sx.close(); res(v); }; sx.ov.addEventListener('click', e => { if (e.target === sx.ov) { sx.close(); res(null); } }); });
+          if (p == null) { tries = 3; break; }
+          pin = p; tries++;
+        } else { toast('⚠️ ' + (msg || 'تعذّر الدخول')); return; }
+      }
+    }
+    if (!joined) { toast('⚠️ تعذّر الدخول للغرفة'); return; }
+
+    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, isStaff: 0, micOn: false, handOn: false, stream: null, pcs: {}, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null };
+
+    const ov = document.createElement('div'); ov.className = 'vr-ov';
+    ov.innerHTML = `
+      <div class="vr-top">
+        <div class="ttl"><b id="vrName">🎙️ غرفة صوتية</b><small id="vrTopic">⏳…</small></div>
+        <span style="flex:1"></span>
+        <button class="vr-btn green" id="vrShare" type="button">${VRI.share} مشاركة / دعوة</button>
+        <button class="vr-btn cyan" id="vrStageBtn" type="button" style="display:none">${VRI.yt} المسرح</button>
+        <button class="vr-btn red" id="vrReport" type="button">${VRI.report} تبليغ</button>
+        <button class="vr-btn" id="vrExit" type="button">${VRI.exit} خروج</button>
+      </div>
+      <div class="vr-mid">
+        <div class="vr-stage hide" id="vrStage"></div>
+        <div class="vr-cap"><span id="vrCount">⏳…</span></div>
+        <div class="vr-seats" id="vrSeats"></div>
+        <div class="vr-listeners" id="vrListeners"></div>
+        <div class="vr-chat">
+          <div class="vr-log" id="vrLog"></div>
+        </div>
+      </div>
+      <div class="vr-foot">
+        <button class="vr-micbig" id="vrMic" type="button" style="display:none">${VRI.mic} فتح المايك</button>
+        <button class="vr-btn" id="vrHand" type="button" style="display:none">${VRI.hand} رفع اليد</button>
+        <button class="vr-btn" id="vrGift" type="button">${VRI.gift} هدية</button>
+        <button class="vr-btn" id="vrTopup" type="button">💳 شحن</button>
+        <button class="vr-btn" id="vrSound" type="button">${VRI.sound} مؤثرات</button>
+        <input id="vrIn" maxlength="400" placeholder="💬 اكتب رسالة للحاضرين…">
+        <button class="vr-btn blue" id="vrSend" type="button">➤</button>
+      </div>`;
+    document.body.appendChild(ov);
+    st.el = ov;
+    const q = id => ov.querySelector('#' + id);
+    const logEl = q('vrLog');
+    const logAdd = html => { const d = document.createElement('div'); d.innerHTML = html; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; while (logEl.childElementCount > 80) logEl.removeChild(logEl.firstChild); };
+    const isMe = p => st.meId && String(p) === String(st.meId);
+
+    // 🔊 مؤثرات صوتية تفاعلية (Soundboard) عبر Web Audio
+    function vrBeep(kind) {
+      try {
+        st.ac = st.ac || new (window.AudioContext || window.webkitAudioContext)();
+        const map = { clap: [880, .09, 'square'], laugh: [520, .12, 'sawtooth'], drum: [150, .18, 'triangle'], tada: [660, .32, 'sine'], wow: [300, .22, 'sine'], boom: [90, .26, 'square'] };
+        const m = map[kind] || [440, .12, 'sine'];
+        const o = st.ac.createOscillator(), g = st.ac.createGain();
+        o.type = m[2]; o.frequency.value = m[0];
+        g.gain.setValueAtTime(0.0001, st.ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(.16, st.ac.currentTime + .02);
+        g.gain.exponentialRampToValueAtTime(.0001, st.ac.currentTime + m[1]);
+        o.connect(g); g.connect(st.ac.destination); o.start(); o.stop(st.ac.currentTime + m[1] + .03);
+      } catch (e) { }
+    }
+
+    // 🎙️ WebRTC (Perfect Negotiation mesh) — كل متحدث يبثّ لمن في الغرفة
+    function vrSignal(to, obj) { try { obj.from = st.meId; obj.to = to; } catch (e) { } return api('voice/msg', { json: { room_id: st.roomId, phone: st.me, kind: 'rtc', payload: JSON.stringify(obj) } }).catch(() => { }); }
+    function vrNewPc(peer) {
+      const polite = String(st.meId) < String(peer);
+      const rec = { pc: null, polite: polite, makingOffer: false, ignoreOffer: false, audio: null };
+      const pc = new RTCPeerConnection(CALL_ICE);
+      rec.pc = pc;
+      pc.onnegotiationneeded = async () => {
+        try { rec.makingOffer = true; await pc.setLocalDescription(); vrSignal(peer, { t: 'sdp', sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } }); }
+        catch (e) { } finally { rec.makingOffer = false; }
+      };
+      pc.onicecandidate = ev => { if (ev.candidate) vrSignal(peer, { t: 'ice', c: ev.candidate }); };
+      pc.ontrack = ev => { try { if (!rec.audio) { rec.audio = new Audio(); rec.audio.autoplay = true; } rec.audio.srcObject = ev.streams[0]; rec.audio.play().catch(() => { }); } catch (e) { } };
+      st.pcs[peer] = rec;
+      return rec;
+    }
+    function vrClosePeer(peer) { const r = st.pcs[peer]; if (!r) return; try { r.pc.close(); } catch (e) { } try { if (r.audio) { r.audio.srcObject = null; } } catch (e) { } delete st.pcs[peer]; }
+    function vrApplyMic() {
+      Object.keys(st.pcs).forEach(k => {
+        const pc = st.pcs[k].pc;
+        const senders = pc.getSenders().filter(s => s.track && s.track.kind === 'audio');
+        if (st.stream) { const t = st.stream.getAudioTracks()[0]; if (t && !senders.length) { try { pc.addTrack(t, st.stream); } catch (e) { } } }
+        else senders.forEach(s => { try { pc.removeTrack(s); } catch (e) { } });
+      });
+    }
+    function vrSync() {
+      const occ = {};
+      (st.seats || []).forEach(s => { if (s.phone && !isMe(s.phone)) occ[s.phone] = !!num0(s.mic_on); });
+      Object.keys(occ).forEach(p => {
+        if (st.micOn || occ[p]) { if (!st.pcs[p]) vrNewPc(p); }
+        else if (st.pcs[p]) vrClosePeer(p);
+      });
+      Object.keys(st.pcs).forEach(p => { if (!(p in occ)) vrClosePeer(p); });
+      vrApplyMic();
+    }
+    async function vrHandleRtc(payload, fromPhone) {
+      let m; try { m = JSON.parse(payload); } catch (e) { return; }
+      if (!m || !m.t || !fromPhone || isMe(fromPhone)) return;
+      let rec = st.pcs[fromPhone];
+      if (!rec) rec = vrNewPc(fromPhone);
+      const pc = rec.pc;
+      if (m.t === 'sdp' && m.sdp) {
+        const desc = m.sdp;
+        const collision = desc.type === 'offer' && (rec.makingOffer || pc.signalingState !== 'stable');
+        rec.ignoreOffer = !rec.polite && collision;
+        if (rec.ignoreOffer) return;
+        try {
+          await pc.setRemoteDescription(desc);
+          if (desc.type === 'offer') { await pc.setLocalDescription(); vrSignal(fromPhone, { t: 'sdp', sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } }); }
+        } catch (e) { }
+      } else if (m.t === 'ice') {
+        if (rec.ignoreOffer) return;
+        try { await pc.addIceCandidate(m.c); } catch (e) { }
+      }
+    }
+    async function vrMicEnable() {
+      if (st.micOn) return;
+      try { st.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e) { toast('⚠️ تعذّر الوصول للميكروفون — اسمح بالإذن'); return; }
+      st.micOn = true; paintMic(); vrSync();
+      SOC.voiceMsgSend(st.roomId, 'sys', { payload: (SOC.name() || 'مستخدم') + ' فتح المايك 🎙️' }).catch(() => { });
+    }
+    function vrMicDisable() {
+      if (!st.micOn) return;
+      st.micOn = false; paintMic(); vrSync();
+      try { if (st.stream) st.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
+      st.stream = null; vrApplyMic();
+    }
+    function vrCleanup() {
+      st.ended = true;
+      if (st.poll) { clearInterval(st.poll); st.poll = null; }
+      if (st.msgPoll) { clearInterval(st.msgPoll); st.msgPoll = null; }
+      try { if (st.stream) st.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
+      Object.keys(st.pcs).forEach(p => vrClosePeer(p));
+      try { api('voice/leave', { json: { room_id: st.roomId, phone: st.me } }); } catch (e) { }
+      ov.remove();
+      SOC.refreshVoiceStrip();
+    }
+
+    function paintMic() {
+      const b = q('vrMic'), seated = st.mySeat >= 1 && st.mySeat <= VR_SEATS;
+      if (seated) { b.style.display = ''; b.classList.toggle('on', st.micOn); b.innerHTML = (st.micOn ? VRI.micOff : VRI.mic) + ' ' + (st.micOn ? 'كتم المايك' : 'فتح المايك'); }
+      else b.style.display = 'none';
+      const h = q('vrHand');
+      if (!seated) { h.style.display = ''; h.innerHTML = VRI.hand + ' ' + (st.handOn ? '✋ أُنزل اليد' : 'طلب مايك (رفع اليد)'); }
+      else h.style.display = 'none';
+    }
+
+    function seatHTML(i) {
+      const s = (st.seats || []).find(x => num0(x.seat) === i);
+      if (!s) return `<div class="vr-seat empty" data-seat="${i}"><div class="vr-av">${VRI.plus}</div><div class="vr-nm">مقعد ${i}</div></div>`;
+      const mine = isMe(s.phone);
+      const cls = 'vr-seat' + (mine ? ' me' : '') + (num0(s.mic_on) ? ' speak' : '');
+      return `<div class="${cls}" data-seat="${i}" data-ph="${esc(s.phone)}">` +
+        `<div class="vr-av">${userAvatarHTML(s.avatar_fid, '👤')}` +
+        (num0(s.is_host) ? `<span class="vr-tag crown">${VRI.crown}</span>` : (num0(s.is_coh) ? `<span class="vr-tag coh">${VRI.shield}</span>` : '')) +
+        (num0(s.hand) ? `<span class="vr-hand">${VRI.hand}</span>` : '') +
+        `<span class="vr-micbadge${num0(s.mic_on) ? '' : ' off'}">${num0(s.mic_on) ? VRI.mic : VRI.micOff}</span>` +
+        `</div><div class="vr-nm">${esc(mine ? 'أنا' : (s.name || 'مستخدم'))}</div></div>`;
+    }
+    function paintSeats() {
+      const grid = q('vrSeats');
+      let html = ''; for (let i = 1; i <= VR_SEATS; i++) html += seatHTML(i);
+      grid.innerHTML = html;
+      grid.querySelectorAll('[data-seat]').forEach(c => c.onclick = () => onSeatClick(Number(c.dataset.seat), c.dataset.ph || ''));
+      const listeners = (st.seats || []).filter(s => num0(s.seat) > VR_SEATS);
+      q('vrCount').innerHTML = `${VRI.users} ${num0((st.room || {}).online)} حاضر · ${listeners.length} مستمع · ${num0((st.room || {}).is_private) ? '🔒 خاصة' : '🌍 عامة'}`;
+      q('vrListeners').innerHTML = listeners.length
+        ? '🎧 المستمعون: ' + listeners.map(s => `<span class="vr-lchip">${userAvatarHTML(s.avatar_fid, '👤')} ${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}${num0(s.hand) ? ' ✋' : ''}</span>`).join('')
+        : '';
+      paintMic();
+    }
+    async function onSeatClick(seat, phone) {
+      if (phone && !isMe(phone)) {
+        if (!st.canCtl) return;
+        const t = (st.seats || []).find(x => num0(x.seat) === seat); if (!t) return;
+        const sx = sheet('🛠️ إدارة المقعد', `
+          <div style="font-size:12.5px;color:#cfe6dc">${esc(t.name || 'مستخدم')}</div>
+          <button class="soc-prime" id="smCoh" style="margin-top:10px">${num0(t.is_coh) ? '❌ إزالة مشرف مساعد' : '🛡️ تعيين مشرف مساعد (Co-Host)'}</button>
+          <button class="soc-mini no" id="smKick" style="margin-top:8px;width:100%">🚫 طرد من الغرفة</button>`);
+        sx.body.querySelector('#smCoh').onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'coh', seat: seat, is_coh: num0(t.is_coh) ? 0 : 1 } }); sx.close(); } catch (e) { toast('⚠️ ' + e.message); } };
+        const kb = sx.body.querySelector('#smKick');
+        if (kb) kb.onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'kick', seat: seat } }); sx.close(); toast('🚫 طُرد من الغرفة'); } catch (e) { toast('⚠️ ' + e.message); } };
+        return;
+      }
+      if (!phone) {   // مقعد فارغ → اجلس فيه
+        try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'move', seat: seat } }); vrPollOnce(); }
+        catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الجلوس')); }
+      } else if (isMe(phone)) {   // مقعدي → اكتم/افتح أو اخرج للمستمعين
+        if (num0((st.room || {}).is_locked)) return;
+        if (seat === st.mySeat) { st.micOn ? vrMicDisable() : vrMicEnable(); }
+      }
+    }
+    function paintStage() {
+      const room = st.room || {}, owner = st.canCtl;
+      const box = q('vrStage'), btn = q('vrStageBtn');
+      if (owner) btn.style.display = ''; else btn.style.display = 'none';
+      const stage = room.stage || 'none';
+      if (stage === 'youtube' && room.youtube_id && !st.hideYt) {
+        box.classList.remove('hide');
+        box.innerHTML = `<div class="yta"><iframe src="https://www.youtube.com/embed/${encodeURIComponent(room.youtube_id)}?rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>` +
+          (owner ? `<div style="display:flex;gap:8px;padding:9px"><button class="vr-btn" id="vrYtHide">🙈 إخفاء الشاشة</button><button class="vr-btn" id="vrYtChange">${VRI.yt} تغيير الفيديو</button></div>` : '');
+      } else if (stage === 'games') {
+        box.classList.remove('hide');
+        box.innerHTML = `<div class="ygrid">${Object.keys(GAMES).map(k => `<button type="button" data-lg="${k}">${VRI.game} <b>${esc(GAMES[k].name)}</b></button>`).join('')}</div>` +
+          `<div class="vr-board" id="vrBoard"><div class="vr-cap" style="margin:0">🏆 لوحة نقاط الفائزين</div></div>` +
+          (owner ? `<div style="display:flex;gap:8px;padding:0 11px 11px"><button class="vr-btn" id="vrYtSwitch">${VRI.yt} عرض شاشة يوتيوب</button></div>` : '');
+        box.querySelectorAll('[data-lg]').forEach(b => b.onclick = () => { SOC.enterPublicRoom(b.dataset.lg); });
+        box.querySelector('#vrBoard') && loadBoard();
+      } else {
+        box.classList.add('hide'); box.innerHTML = '';
+      }
+      if (box.querySelector('#vrYtHide')) box.querySelector('#vrYtHide').onclick = () => { st.hideYt = true; paintStage(); };
+      if (box.querySelector('#vrYtChange') || box.querySelector('#vrYtSwitch')) {
+        const c = box.querySelector('#vrYtChange') || box.querySelector('#vrYtSwitch');
+        c.onclick = () => { if (st.hideYt) st.hideYt = false; ownerYtDialog(owner ? true : false); };
+      }
+    }
+    function ownerYtDialog() {
+      const sx = sheet('🎬 شاشة اليوتيوب المشتركة', `<div style="font-size:12.5px;color:#b9c6dd;line-height:1.8">الصق رابط فيديو يوتيوب أو معرّفه لمشاهدته جماعياً داخل الغرفة.</div>
+        <input class="soc-field" id="oyUrl" placeholder="https://youtu.be/xxxx أو معرّف الفيديو" style="margin-top:8px">
+        <button class="soc-prime" id="oyGo" style="margin-top:10px">${VRI.yt} عرض الفيديو</button>
+        <button class="soc-mini" id="oyGames" style="margin-top:8px;width:100%">${VRI.game} التبديل إلى ألعاب التحدّي</button>`);
+      sx.body.querySelector('#oyGo').onclick = async () => {
+        const v = (sx.body.querySelector('#oyUrl').value || '').trim();
+        if (!v) return;
+        try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'youtube', youtube_id: v } }); st.hideYt = false; sx.close(); } catch (e) { toast('⚠️ ' + e.message); }
+      };
+      sx.body.querySelector('#oyGames').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'games' } }); sx.close(); } catch (e) { toast('⚠️ ' + e.message); } };
+    }
+    async function loadBoard() {
+      const b = document.getElementById('vrBoard'); if (!b) return;
+      try {
+        const d = await api('voice/msgs?room_id=' + st.roomId + '&since=0&phone=' + encodeURIComponent(st.me));
+        const rows = (d.messages || []).filter(m => m.kind === 'board').slice(-12).reverse();
+        if (!rows.length) { b.innerHTML = '<div class="vr-cap" style="margin:0">🏆 لوحة نقاط الفائزين</div><div style="font-size:11.5px;color:#93a3b8">لا نتائج بعد — العبوا جولة ثم تُنشر النتائج هنا.</div>'; return; }
+        b.innerHTML = '<div class="vr-cap" style="margin:0">🏆 لوحة نقاط الفائزين</div>' + rows.map(m => { let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch (e) { } return `<div class="row">${esc(p.name || m.from_name || 'لاعب')} · ${esc((GAMES[p.game] && GAMES[p.game].name) || 'لعبة')}<b>${esc(p.score != null ? p.score : '🎉')}</b></div>`; }).join('');
+      } catch (e) { }
+    }
+
+    function handleMsg(m) {
+      if (m.kind === 'sys') { logAdd('<div class="sys">' + esc(m.payload || '') + '</div>'); return; }
+      if (m.kind === 'chat') { logAdd(`<div><b style="color:#93c5fd">${esc(m.name || 'مستخدم')}</b>: ${esc(m.payload || '')}</div>`); return; }
+      if (m.kind === 'gift') { let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch (e) { } SOC.playGiftFx(p.key, m.name); logAdd(`<div class="giftline">🎁 ${esc(m.name || 'مستخدم')} أهدى ${esc(p.name || 'هدية')} ${esc(p.icon || '')}</div>`); return; }
+      if (m.kind === 'sound') { vrBeep(String(m.payload || '')); logAdd(`<div class="sys">🔊 ${esc(m.name || '')}: ${esc({ clap: 'تصفيق', laugh: 'ضحك', drum: 'طبلة', tada: 'تحية', wow: 'إعجاب', boom: 'قصف' }[m.payload] || m.payload || '')}</div>`); return; }
+      if (m.kind === 'react') { logAdd(`<div class="sys">${esc(m.payload || '❤️')} ${esc(m.name || '')}</div>`); return; }
+      if (m.kind === 'board') { let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch (e) { } logAdd(`<div class="giftline">🏆 فاز ${esc(p.name || '')} في ${esc((GAMES[p.game] && GAMES[p.game].name) || 'لعبة')}</div>`); loadBoard(); return; }
+      if (m.kind === 'rtc') { vrHandleRtc(m.payload, m.phone); return; }
+    }
+
+    async function vrPollOnce() {
+      if (st.ended) return;
+      let d;
+      try { d = await api('voice/state?room_id=' + st.roomId + '&phone=' + encodeURIComponent(st.me)); } catch (e) { return; }
+      if (!d || d.gone || d.enabled === false) { if (d && d.gone) { toast('🔚 أُغلقت الغرفة'); vrCleanup(); } return; }
+      st.room = d.room || {}; st.seats = (d.room && d.room.seats) || []; st.rev = num0(d.rev);
+      st.meId = d.me || st.meId; st.canCtl = num0(d.can_control); st.isStaff = num0(d.is_staff);
+      const mine = (st.seats || []).find(s => isMe(s.phone));
+      st.mySeat = mine ? num0(mine.seat) : 0;
+      if (mine) st.handOn = !!num0(mine.hand);
+      q('vrName').textContent = '🎙️ ' + (st.room.name || 'غرفة صوتية');
+      q('vrTopic').textContent = st.room.topic ? ('📌 ' + st.room.topic) : (st.room.is_private ? '🔒 غرفة خاصة' : '🌍 غرفة عامة');
+      paintSeats(); paintStage(); vrSync();
+    }
+    async function msgPollOnce() {
+      if (st.ended) return;
+      let d;
+      try { d = await api('voice/msgs?room_id=' + st.roomId + '&since=' + st.cur + '&phone=' + encodeURIComponent(st.me)); } catch (e) { return; }
+      if (!d || d.enabled === false) return;
+      st.cur = num0(d.cursor) || st.cur;
+      (d.messages || []).forEach(m => { if (m.kind !== 'rtc') handleMsg(m); else vrHandleRtc(m.payload, m.phone || m.from_phone); });
+      (d.messages || []).forEach(() => { });
+      // إشارات rtc مُصفّاة سابقاً قد تُسلَّم هنا عبر kind rtc
+      (d.messages || []).filter(m => m.kind === 'rtc').forEach(() => { });
+    }
+
+    // أزرار
+    q('vrExit').onclick = () => vrCleanup();
+    q('vrShare').onclick = () => SOC.voiceInviteMenu('room', st.roomId, (st.room && st.room.name) || '');
+    q('vrReport').onclick = () => SOC.voiceReport(st.roomId, (st.room && st.room.name) || '');
+    q('vrStageBtn').onclick = () => { const cur = (st.room && st.room.stage) || 'none'; chooseStage(cur); };
+    function chooseStage(cur) {
+      const sx = sheet('🎬 مسرح الغرفة', `<div class="vr-hall">
+        <button class="vr-new" id="csYt">${VRI.yt} شاشة يوتيوب مشتركة</button>
+        <button class="vr-new" id="csGames" style="background:linear-gradient(120deg,#06B6D4,#10B981)">${VRI.game} ألعاب التحدّي الجماعية</button>
+        <button class="soc-mini" id="csNone" style="width:100%">🚫 إخفاء المسرح</button></div>
+        <div style="font-size:11.5px;color:#93a3b8;margin-top:9px">يظهر المسرح لكل الحاضرين فوراً. يمكن لصاحب الغرفة والإدارة فقط تبديله.</div>`);
+      sx.body.querySelector('#csYt').onclick = () => { sx.close(); ownerYtDialog(); };
+      sx.body.querySelector('#csGames').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'games' } }); } catch (e) { toast('⚠️ ' + e.message); } sx.close(); };
+      sx.body.querySelector('#csNone').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'none' } }); } catch (e) { } sx.close(); };
+    }
+    q('vrMic').onclick = () => { st.micOn ? vrMicDisable() : vrMicEnable(); };
+    q('vrHand').onclick = async () => {
+      st.handOn = !st.handOn;
+      try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'hand', hand: st.handOn ? 1 : 0 } }); vrPollOnce(); } catch (e) { }
+    };
+    q('vrGift').onclick = () => {
+      const sx = sheet('🎁 إرسال هدية للحاضرين', `<div class="soc-gift-grid">${Object.keys(GIFT_META).map(k => { const g = GIFT_META[k]; return `<button type="button" class="soc-gift-item" data-k="${k}"><b>${g.icon}</b><span>${g.name}</span><small>${g.price} 💎</small></button>`; }).join('')}</div>`);
+      sx.body.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
+        try { await SOC.voiceMsgSend(st.roomId, 'gift', { gift_key: b.dataset.k }); sx.close(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإهداء')); }
+      });
+    };
+    q('vrTopup').onclick = () => SOC.openTopup();
+    q('vrSound').onclick = () => {
+      const sx = sheet('🔊 مؤثرات صوتية تفاعلية', `<div class="vr-hall" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        ${[['clap', '👏 تصفيق'], ['laugh', '😂 ضحك'], ['drum', '🥁 طبلة'], ['tada', '🎉 تحية'], ['wow', '😮 إعجاب'], ['boom', '💥 قصف']].map(x => `<button class="vr-btn" data-s="${x[0]}">${x[1]}</button>`).join('')}</div>`);
+      sx.body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { SOC.voiceMsgSend(st.roomId, 'sound', { payload: b.dataset.s }).catch(() => { }); sx.close(); });
+    };
+    q('vrSend').onclick = async () => {
+      const inp = q('vrIn'); const t = (inp.value || '').trim(); if (!t) return;
+      inp.value = '';
+      try { await SOC.voiceMsgSend(st.roomId, 'chat', { payload: t }); msgPollOnce(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإرسال')); }
+    };
+    q('vrIn').addEventListener('keydown', e => { if (e.key === 'Enter') q('vrSend').click(); });
+    window.addEventListener('beforeunload', () => { try { api('voice/leave', { json: { room_id: st.roomId, phone: st.me } }); } catch (e) { } });
+
+    logAdd('<div class="sys">' + CHARTER_TEXT + '</div>');
+    await vrPollOnce();
+    await msgPollOnce();
+    st.poll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.poll); return; } vrPollOnce(); }, 2400);
+    st.msgPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.msgPoll); return; } msgPollOnce(); }, 1400);
+    paintMic();
+  };
+  SOC.openVoice = SOC.voiceEnter;
+  // 🛍️ زرّ التبديل العائم الدائم: العودة إلى خدمات ثنية الحد (يُعرض في صفحة التواصل الاجتماعي)
+  SOC.mountSwitchButton = function () {
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'socBackServices'; b.className = 'soc-back-services';
+    b.innerHTML = '🛍️ العودة إلى خدمات ثنية الحد';
+    b.onclick = () => { location.href = '/'; };
+    document.body.appendChild(b);
+  };
+  // عدّاد الأصدقاء المتصلين الآن (🟢) — يُغذّي شارة أيقونة التواصل الاجتماعي الحيّة
+  SOC.refreshSocialBadge = async function () {
+    const ph = SOC.phone(); const b = $('socSocialBdg');
+    if (!ph || !b) { if (b) b.classList.add('hide'); return 0; }
+    try { const d = await api('friends?phone=' + encodeURIComponent(ph)); const n = num0(d.online) || (d.friends || []).filter(f => f.online).length; b.textContent = n; b.classList.toggle('hide', !n); return n; }
+    catch (e) { return 0; }
   };
   SOC.mountFollow = function (el) {
     if (!el) return;
-    el.innerHTML = `<button type="button" class="soc-ubtn" id="socFwBtn" title="❤️ متابَعاتي">❤️<span class="bdg hide" id="socFwBdg">0</span></button>`;
+    el.innerHTML = `<button type="button" class="soc-ubtn" id="socFwBtn" title="🏪 متابَعاتي">${HDR_ICO.store}<span class="bdg hide" id="socFwBdg" style="background:#D4AF37;color:#1a1408;font-weight:900">0</span></button>`;
     $('socFwBtn').onclick = () => SOC.openFollowing();
   };
   SOC.refreshFollowCount = async function () {
@@ -2423,27 +3936,43 @@
     catch (e) { return 0; }
   };
 
+  // 📰 زرّ المنشورات (بجانب 💬 الرسائل و 🔔 الإشعارات) — المنشورات لا تظهر إلا داخل نافذة مستقلة عند الضغط
+  SOC.mountPosts = function (el) {
+    if (!el) return;
+    el.innerHTML = `<button type="button" class="soc-ubtn" id="socPostsBtn" title="📰 المنشورات">${HDR_ICO.posts}</button>`;
+    $('socPostsBtn').onclick = () => SOC.openPosts();
+  };
+  SOC.openPosts = function () {
+    const s = sheet('📰 المنشورات', '<div id="socPostsModal"></div>');
+    const mount = s.body.querySelector('#socPostsModal');
+    SOC.mountWall(mount);
+  };
+
   // ❤️ متابَعاتي: قائمة سريعة بكل من يتابعه الزبون (محلات · كراء سيارات · أجرة/رحلات · حرفيون) للدخول لحسابه
   SOC.openFollowing = async function () {
     const phone = SOC.phone();
-    const s = sheet('❤️ متابَعاتي', `<div id="socFwBody"><div class="soc-empty">⏳ جارٍ التحميل…</div></div>`);
+    const s = sheet('🏪 متابَعاتي', `<div id="socFwBody"><div class="soc-empty">⏳ جارٍ التحميل…</div></div>`);
     const body = s.ov.querySelector('#socFwBody'); if (!body) return;
-    if (!phone) { body.innerHTML = '<div class="soc-empty">❤️ اضغط ➕ متابعة على أي محل أو مهني ليظهر هنا وتصل إليه فوراً.</div>'; return; }
+    if (!phone) { body.innerHTML = '<div class="soc-empty">🏪 اضغط ➕ متابعة على أي محل أو مهني ليظهر هنا وتصل إليه فوراً.</div>'; return; }
     let d; try { d = await api('my/follows', { json: { phone } }); } catch (e) { body.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; return; }
     const shops = d.shops || []; paintFollowBadge(d.count || shops.length);
-    if (!shops.length) { body.innerHTML = '<div class="soc-empty">لا حسابات تتابعها بعد — تابع المحلات والكراء وسيارات الأجرة والحرفيين لتظهر هنا! ❤️</div>'; return; }
-    const KIND = { shop: '🏪 محل', taxi: '🚕 كراء/أجرة', artisan: '🛠️ حرفي', clinic: '🩺 عيادة', est: '🏠 عقارات' };
-    body.innerHTML = shops.map(sh => {
-      const lg = logoUrl(sh.code, sh.logo);
-      return `<div class="soc-u">
-        <div class="soc-u-av">${lg ? `<img src="${esc(lg)}" alt="" onerror="this.parentNode.textContent='🏪'">` : '🏪'}</div>
-        <div class="soc-u-main"><div class="soc-u-nm">${esc(sh.name || 'حساب')}</div>
-          <div class="soc-u-sub">${KIND[sh.kind] || '🏬 حساب'}${sh.area ? ' · ' + esc(sh.area) : ''}${sh.specialization ? ' · ' + esc(sh.specialization) : ''}</div></div>
-        <div class="soc-u-act"><button class="soc-mini ok" type="button" data-callf="${esc(sh.code)}" data-cname="${esc(sh.name || 'حساب')}" title="📞 مكالمة صوتية مجانية">📞</button><button class="soc-mini" type="button" data-goto="${esc(sh.code)}">👁️ فتح الحساب</button></div></div>`;
-    }).join('');
-    body.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => { s.close(); location.href = '/shops.html#s-' + encodeURIComponent(b.dataset.goto); });
-    // 📞 مكالمة صوتية مع الحساب المتابَع (محل · كراء · أجرة · حرفيّ) — دون كشف أي رقم هاتف
-    body.querySelectorAll('[data-callf]').forEach(b => b.onclick = () => { SOC.startCall(null, { to_alias: 'sel:' + b.dataset.callf, context: 'follow', name: b.dataset.cname || 'حساب' }); });
+    const feedBtn = '<button type="button" class="soc-prime" id="socFwFeed" style="margin-bottom:10px">📰 آخر منشورات المحلات التي أتابعها</button>';
+    if (!shops.length) { body.innerHTML = feedBtn + '<div class="soc-empty">لا حسابات تتابعها بعد — تابع المحلات والكراء وسيارات الأجرة والحرفيين لتظهر هنا! 🏪</div>'; }
+    else {
+      const KIND = { shop: '🏪 محل', taxi: '🚕 كراء/أجرة', artisan: '🛠️ حرفي', clinic: '🩺 عيادة', est: '🏠 عقارات' };
+      body.innerHTML = feedBtn + shops.map(sh => {
+        const lg = logoUrl(sh.code, sh.logo);
+        return `<div class="soc-u">
+          <div class="soc-u-av">${lg ? `<img src="${esc(lg)}" alt="" onerror="this.parentNode.textContent='🏪'">` : '🏪'}</div>
+          <div class="soc-u-main"><div class="soc-u-nm">${esc(sh.name || 'حساب')}</div>
+            <div class="soc-u-sub">${KIND[sh.kind] || '🏬 حساب'}${sh.area ? ' · ' + esc(sh.area) : ''}${sh.specialization ? ' · ' + esc(sh.specialization) : ''}</div></div>
+          <div class="soc-u-act"><button class="soc-mini ok" type="button" data-callf="${esc(sh.code)}" data-cname="${esc(sh.name || 'حساب')}" title="📞 مكالمة صوتية مجانية">📞</button><button class="soc-mini" type="button" data-goto="${esc(sh.code)}">👁️ فتح الحساب</button></div></div>`;
+      }).join('');
+      body.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => { s.close(); location.href = '/shops.html#s-' + encodeURIComponent(b.dataset.goto); });
+      // 📞 مكالمة صوتية مع الحساب المتابَع (محل · كراء · أجرة · حرفيّ) — دون كشف أي رقم هاتف
+      body.querySelectorAll('[data-callf]').forEach(b => b.onclick = () => { SOC.startCall(null, { to_alias: 'sel:' + b.dataset.callf, context: 'follow', name: b.dataset.cname || 'حساب' }); });
+    }
+    body.querySelector('#socFwFeed').onclick = () => { s.close(); SOC.openFeed(); };
   };
 
   // 💬 مركز الرسائل: الحساب الرسمي مثبّت + سجل المحادثات من أول يوم + شريط الأصدقاء الأونلاين + فضاء الزبائن + الطلبات
@@ -2477,12 +4006,13 @@
         else if (u.rel === 'pending_in') act = `<button class="soc-mini ok" type="button" data-acc="${esc(u.phone)}">✅ قبول</button>`;
         else if (u.rel === 'blocked') act = '<span style="font-size:11.5px;color:#fca5a5">🚫 محظور</span>';
         else act = `<button class="soc-mini" type="button" data-add="${esc(u.phone)}">➕ إضافة</button>`;
-        return userRow(u, act + `<button class="soc-mini" type="button" data-file="${esc(u.phone)}">👤</button>`);
+        return userRow(u, act + `<button class="soc-mini gift" type="button" data-gift="${esc(u.phone)}" data-gname="${esc(u.name || '')}" title="🎁 أرسل هدية">🎁</button><button class="soc-mini" type="button" data-file="${esc(u.phone)}">👤</button>`);
       }).join('');
       box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => sendReq(b.dataset.add, loadDiscover));
       box.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => respond(b.dataset.acc, 'accept'));
       box.querySelectorAll('[data-chat]').forEach(b => b.onclick = () => { s.close(); SOC.openChat(b.dataset.chat); });
       box.querySelectorAll('[data-call]').forEach(b => b.onclick = () => { s.close(); SOC.startCall(b.dataset.call, { name: b.dataset.cname }); });
+      box.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => SOC.giftToUser(b.dataset.gift, b.dataset.gname));
       box.querySelectorAll('[data-file]').forEach(b => b.onclick = () => SOC.openUserFile(b.dataset.file));
     }
     async function render() {
@@ -2669,6 +4199,201 @@
   const POLICY_LABEL = { all: '🌍 مفتوح للجميع', friends: '👥 للأصدقاء فقط', none: '🔒 ممنوع التعليق' };
   const postMedia = fid => fid ? ('/api/contact/media?fid=' + encodeURIComponent(fid)) : '';
 
+  // ===============================================================
+  //  🎁 صندوق الهدايا الـ7 (تكبير/إعادة + صوت) + 💝 التبرع برصيد Go
+  // ===============================================================
+  const GIFT_CATALOG_UI = {
+    rose: { icon: '🌹', name: 'وردة فاخرة', price: 50 },
+    heart: { icon: '❤️', name: 'قلب متوهج', price: 100 },
+    cedar: { icon: '🌲', name: 'أرز المداد الثلجي', price: 250 },
+    coffee: { icon: '☕', name: 'فنجان قهوة ثنية الحد', price: 500 },
+    car: { icon: '🏎️', name: 'سيارة رياضية ذهبية', price: 2000 },
+    lion: { icon: '🦁', name: 'الأسد الملكي', price: 5000 },
+    crown: { icon: '👑', name: 'تاج ثنية الحد الأسطوري', price: 10000 },
+    kiss: { icon: '💋', name: 'بوسة متوهجة', price: 300 },
+    cartoon: { icon: SPONGE_SVG, name: 'سبونج بوب بعيون قلوب', price: 750 },
+    ring: { icon: '💍', name: 'خاتم ألماس متلألئ', price: 1000 },
+    watch: { icon: '⌚', name: 'ساعة فاخرة ذهبية', price: 1500 },
+    eagle: { icon: '🦅', name: 'نسر جبال الونشريس', price: 3000 },
+    horse: { icon: HORSE_SVG, name: 'الحصان العربي الأصيل', price: 4000 },
+    tiger: { icon: TIGER_SVG, name: 'النمر الذهبي', price: 4500 },
+    dzflag: { icon: DZFLAG_SVG, name: 'علم الجزائر الخفّاق 🇩🇿', price: 500 },
+    cupid: { icon: CUPID_SVG, name: 'طفل كيوبيد يطلق سهم الورد', price: 1200 },
+    lovekiss: { icon: LOVEKISS_SVG, name: 'قبلة الحب المتفجّرة بالقلوب', price: 800 },
+    catdance: { icon: CATDANCE_SVG, name: 'رقصة القطط المرحة', price: 600 },
+    salam: { icon: SALAM_SVG, name: 'السلام عليكم', price: 50 },
+    marhaba: { icon: MARHABA_SVG, name: 'مرحباً', price: 50 },
+    royalcrown: { icon: ROYALCROWN_SVG, name: 'التاج الملكي النازل', price: 3500 },
+    treasure: { icon: TREASURE_SVG, name: 'صندوق الكنز الذهبي', price: 4500 }
+  };
+  const GIFT_KEYS = ['rose', 'heart', 'cedar', 'coffee', 'car', 'lion', 'crown', 'kiss', 'cartoon', 'ring', 'watch', 'eagle', 'horse', 'tiger', 'dzflag', 'cupid', 'lovekiss', 'catdance', 'salam', 'marhaba', 'royalcrown', 'treasure'];
+  const isOfficialPhone = () => ['0774748484', '0771727334', '__theniet_go__'].includes(String(SOC.phone() || ''));   // 👑 الحسابان الرسميان: مجوهرات غير محدودة ♾️💎
+  // 🔊 صوت الهدية (مُولَّد داخل التطبيق — بلا ملفات خارجية): زئير للأسد · توهج للقلب · رنّة للأخرى
+  function playGiftSound(key) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      const ctx = new AC(); const now = ctx.currentTime;
+      const roars = { lion: [110, 70], car: [220, 160], crown: [523, 784], heart: [330, 262], eagle: [1800, 1100], ring: [988, 1319], watch: [392, 523], kiss: [520, 660], cartoon: [660, 880], horse: [700, 460], tiger: [120, 58],
+        dzflag: [392, 523, 659, 784], cupid: [659, 880, 1047], lovekiss: [660, 494, 392], catdance: [523, 587, 659, 587, 698, 784], salam: [523, 659, 784], marhaba: [587, 740, 880], royalcrown: [523, 784, 1047], treasure: [784, 988, 1319] };
+      const freqs = roars[key] || [440, 660];
+      freqs.forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = (key === 'lion' || key === 'eagle' || key === 'tiger') ? 'sawtooth' : (key === 'heart' ? 'sine' : (key === 'catdance' ? 'square' : 'triangle'));
+        o.frequency.setValueAtTime(f, now + i * 0.18);
+        o.frequency.linearRampToValueAtTime(f * ((key === 'lion' || key === 'tiger') ? 0.6 : 1.15), now + i * 0.18 + 0.5);
+        g.gain.setValueAtTime(0.0001, now + i * 0.18);
+        g.gain.exponentialRampToValueAtTime(key === 'lion' ? 0.35 : (key === 'tiger' ? 0.4 : 0.22), now + i * 0.18 + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.18 + 0.7);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(now + i * 0.18); o.stop(now + i * 0.18 + 0.75);
+      });
+      setTimeout(() => { try { ctx.close(); } catch (e) { } }, 1800);
+    } catch (e) { }
+  }
+  // 🔍 تكبير الهدية في وسط الشاشة بحركتها الكاملة وصوتها (Zoom / Replay)
+  function showGiftZoom(g, who, autoClose) {
+    const ov = document.createElement('div'); ov.className = 'soc-gift-zoom';
+    const key = g.key || g.gift_key || 'rose'; const meta = GIFT_CATALOG_UI[key] || {};
+    const icon = GIFT_FX_ICON[key] || (g.icon || meta.icon || '🎁');
+    const nm = meta.name || g.name || 'هدية';
+    ov.innerHTML = `<div class="soc-gift-stage">
+      <div class="big ${key === 'heart' ? 'soc-heart-glow' : ''}">${icon}</div>
+      <div class="who">🎁 ${esc(nm)}</div>
+      ${who ? `<div class="nm">أرسلها ${esc(who)}</div>` : ''}
+      <div class="sig">matene hamza · Theniet Go 👑</div>
+      <button class="soc-mini ok" type="button" data-replay>🔁 إعادة</button></div>`;
+    document.body.appendChild(ov);
+    const play = () => { playGiftSound(key); const b = ov.querySelector('.big'); if (b) { b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; } };
+    play();
+    ov.querySelector('[data-replay]').onclick = (e) => { e.stopPropagation(); play(); };
+    ov.addEventListener('click', () => ov.remove());
+    if (autoClose) setTimeout(() => { try { ov.remove(); } catch (e) { } }, 4200);
+  }
+  // 🎁 نافذة اختيار الهدية وإرسالها على المنشور (يُضاف رصيدها لمحفظة صاحب المنشور)
+  function openGiftPicker(p, me, onSent) {
+    const off = isOfficialPhone();
+    const cards = GIFT_KEYS.map(k => { const g = GIFT_CATALOG_UI[k]; return `<button type="button" class="soc-gift-pick" data-gk="${k}"><span class="gi">${g.icon}</span><span class="gn">${g.name}</span><span class="gp">${off ? '♾️' : g.price + ' 💎'}</span></button>`; }).join('');
+    const s = sheet('🎁 إرسال هدية على المنشور', `
+      <div style="font-size:12.5px;color:#9aa8a0;margin-bottom:6px">اختر هدية لتُضاف قيمتها إلى محفظة صاحب المنشور 💎${off ? ' — <b style="color:#f5d76e">حسابك الرسمي يملك مجوهرات غير محدودة ♾️</b>' : ''}</div>
+      <div class="soc-gift-grid">${cards}</div>
+      <div class="msg" id="socGiftMsg" style="min-height:16px;font-size:12.5px;color:#f87171;margin-top:8px"></div>`);
+    s.body.querySelectorAll('[data-gk]').forEach(b => b.onclick = async () => {
+      const key = b.dataset.gk; const g = GIFT_CATALOG_UI[key];
+      if (!SOC.phone()) { s.close(); await SOC.askPhone({ title: '🎁 إرسال هدية', note: 'أدخل رقمك لإرسال هدية على هذا المنشور.' }); }
+      const phone = SOC.phone(); if (!phone) return;
+      s.body.querySelectorAll('[data-gk]').forEach(x => x.disabled = true);
+      try {
+        const d = await api('posts/gift', { json: { post_id: p.id, from_phone: phone, gift_key: key } });
+        s.close();
+        showGiftZoom({ key, icon: g.icon, name: g.name }, 'أنت', true);   // 🎬 عرض حركة الهدية للمُرسِل
+        const gtag = (key === 'cartoon') ? '' : (g.icon + ' ');
+        toast(d.unlimited ? '♾️ تمّ إرسال ' + gtag + g.name + ' (رصيدك غير محدود)' : '✅ تمّ إرسال ' + gtag + g.name + ' 💎');
+        if (onSent) onSent(d);
+      } catch (e) { const m = s.body.querySelector('#socGiftMsg'); if (m) m.textContent = '⚠️ ' + (e.message || 'تعذّر إرسال الهدية'); s.body.querySelectorAll('[data-gk]').forEach(x => x.disabled = false); }
+    });
+  }
+  // 💝 نافذة التبرع برصيد Go (مع رسالة التحقّق الإلزامية قبل الإرسال)
+  function openDonateModal(p, me, onDone) {
+    const s = sheet('💝 التبرع لمبادرة خيرية برصيد Go', `
+      <div class="soc-charity-verify" style="margin-bottom:10px;font-size:12.5px">⚠️ <b>تنبيه هام للتحقّق:</b> قبل إرسال الرصيد، تأكّد جيداً أن هذا هو <b>الحساب الشخصي الفعلي</b> لصاحب المبادرة قبل الإرسال!</div>
+      <div style="background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.4);border-radius:11px;padding:9px 11px;font-size:12.5px;color:#f5e7b0;margin-bottom:10px">
+        💝 المساهمة على حساب: <b>${esc(p.author_name || 'صاحب المبادرة')}</b> · الحساب: <b>${esc(p.phone_masked || '')}</b>
+        ${p.donation_shown ? `<br>📊 تم جمع حتى الآن: <b>${(p.donation_total || 0)} دج</b> من رصيد Go` : ''}
+      </div>
+      <input class="soc-field" id="donAmt" type="number" min="1" inputmode="numeric" placeholder="💵 المبلغ بالدج من رصيد Go">
+      <input class="soc-field" id="donNote" maxlength="120" placeholder="💬 رسالة تشجيعية (اختياري)" style="margin-top:8px">
+      <button class="soc-prime" type="button" id="donGo" style="width:100%;margin-top:10px">✅ تأكيد التبرع</button>
+      <div class="msg" id="donMsg" style="min-height:16px;font-size:12.5px;color:#f87171;margin-top:8px"></div>`);
+    s.body.querySelector('#donGo').onclick = async () => {
+      const amt = Math.floor(Number(s.body.querySelector('#donAmt').value || 0));
+      const note = (s.body.querySelector('#donNote').value || '').trim();
+      const msg = s.body.querySelector('#donMsg');
+      if (!(amt > 0)) { msg.textContent = '❌ أدخل مبلغاً صحيحاً بالدج'; return; }
+      if (!SOC.phone()) { s.close(); await SOC.askPhone({ title: '💝 تبرّع', note: 'أدخل رقمك للتبرع من رصيد Go.' }); }
+      const phone = SOC.phone(); if (!phone) return;
+      const btn = s.body.querySelector('#donGo'); btn.disabled = true; btn.textContent = '⏳…';
+      try {
+        const d = await api('posts/donate', { json: { post_id: p.id, from_phone: phone, amount: amt, note } });
+        s.close();
+        toast('✅ تمّ تبرّعك بـ ' + amt + ' دج — باقي رصيدك: ' + (d.balance || 0) + ' دج 💝');
+        if (onDone) onDone(d);
+      } catch (e) { msg.textContent = '⚠️ ' + (e.message || 'تعذّر التبرع'); btn.disabled = false; btn.textContent = '✅ تأكيد التبرع'; }
+    };
+  }
+  // 📄 نافذة عرض الوثائق والأدلة الرسمية بحجم كامل (عرض مباشر داخل التطبيق — بلا رابط خارجي)
+  function openDocsModal(p) {
+    const docs = Array.isArray(p.charity_docs) ? p.charity_docs.filter(Boolean) : [];
+    const imgs = docs.length
+      ? `<div class="soc-docs-grid">${docs.map(fid => `<img src="${esc(postMedia(fid))}" alt="وثيقة" loading="lazy" onerror="this.remove()">`).join('')}</div>`
+      : '<div class="soc-empty" style="padding:10px">لا توجد وثائق مرفقة بهذه المبادرة.</div>';
+    const s = sheet('📄 الدليل والوثائق الرسمية', `
+      <div class="soc-charity-verify" style="margin-bottom:10px;font-size:12.5px">🔎 عاين هذه الوثائق والأدلة الرسمية جيداً قبل التبرع — تأكّد من مطابقتها للحالة المذكورة.</div>
+      ${imgs}`);
+    s.body.querySelectorAll('.soc-docs-grid img').forEach(im => im.onclick = () => { const ov = document.createElement('div'); ov.className = 'soc-gift-ov'; ov.innerHTML = `<img src="${im.src}" style="max-width:94vw;max-height:88vh;border-radius:14px">`; ov.addEventListener('click', () => ov.remove()); document.body.appendChild(ov); });
+  }
+  // 🛡️ نافذة التبليغ عن منشور مخالف: يكتب المُبلّغ السبب بوضوح ويُرسل فوراً للإدارة والمرقّبين
+  function openReportModal(p) {
+    const s = sheet('🛡️ تبليغ عن منشور مخالف', `
+      <div style="font-size:12.5px;color:#9aa8a0;margin-bottom:8px">📮 يُرسل بلاغك فوراً إلى <b style="color:#f5d76e">المدير العام ومراقبي Theniet Go</b> مع رابط المنشور لاتخاذ الإجراء اللازم.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        ${['وثائق غير صحيحة', 'احتيال', 'انتحال', 'محتوى مخالف'].map(r => `<button type="button" class="soc-charity-btn-mini" data-rp="${esc(r)}">${esc(r)}</button>`).join('')}
+      </div>
+      <input class="soc-field" id="rpReason" maxlength="200" placeholder="✍️ اكتب سبب التبليغ بوضوح">
+      <textarea class="soc-field" id="rpDetails" maxlength="500" rows="2" placeholder="تفاصيل إضافية (اختياري)" style="margin-top:8px;resize:vertical"></textarea>
+      <button class="soc-prime" type="button" id="rpGo" style="width:100%;margin-top:10px">🛡️ إرسال البلاغ</button>
+      <div class="msg" id="rpMsg" style="min-height:16px;font-size:12.5px;color:#f87171;margin-top:8px"></div>`);
+    s.body.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { const r = s.body.querySelector('#rpReason'); if (r) r.value = b.dataset.rp; });
+    s.body.querySelector('#rpGo').onclick = async () => {
+      const reason = (s.body.querySelector('#rpReason').value || '').trim();
+      const details = (s.body.querySelector('#rpDetails').value || '').trim();
+      const msg = s.body.querySelector('#rpMsg');
+      if (!reason && !details) { msg.textContent = '❌ اكتب سبب التبليغ بوضوح'; return; }
+      if (!SOC.phone()) { s.close(); await SOC.askPhone({ title: '🛡️ تبليغ', note: 'أدخل رقمك لإرسال البلاغ للإدارة.' }); }
+      const phone = SOC.phone(); if (!phone) return;
+      const btn = s.body.querySelector('#rpGo'); btn.disabled = true; btn.textContent = '⏳…';
+      try {
+        await api('posts/report', { json: { post_id: p.id, from_phone: phone, reason, details } });
+        s.close(); toast('✅ تمّ إرسال بلاغك — ستراجعه الإدارة والمرقّبون 🛡️');
+      } catch (e) { msg.textContent = '⚠️ ' + (e.message || 'تعذّر إرسال البلاغ'); btn.disabled = false; btn.textContent = '🛡️ إرسال البلاغ'; }
+    };
+  }
+
+  // 🎬 استخراج أول رابط من نصّ المشاركة
+  function extractFirstUrl(s) {
+    const m = String(s == null ? '' : s).match(/https?:\/\/[^\s]+/i);
+    return m ? m[0] : '';
+  }
+  // 🎬 مشغّل فيديو نظيف بهوية Theniet Go (بلا عبارات «مُشارك من فيسبوك/يوتيوب» وبلا شعارات المنصّة)
+  //    فيسبوك/ريلز: show_text=false · يوتيوب: modestbranding=1&rel=0 — داخل إطار overflow:hidden;border-radius:14px
+  function videoEmbedHTML(url) {
+    const u = String(url == null ? '' : url).trim();
+    if (!/^https?:\/\//i.test(u)) return '';
+    const e = esc(u);
+    // ▶️ يوتيوب (watch · shorts · embed · youtu.be)
+    let m = u.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+    if (m) {
+      const src = 'https://www.youtube.com/embed/' + m[1] + '?modestbranding=1&rel=0&showinfo=0&playsinline=1&fs=1&iv_load_policy=3';
+      return `<div class="soc-vid"><iframe src="${esc(src)}" title="فيديو" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture;fullscreen" allowfullscreen></iframe></div>`;
+    }
+    // ▶️ فيميو
+    m = u.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+    if (m) {
+      const src = 'https://player.vimeo.com/video/' + m[1] + '?byline=0&title=0&portrait=0&dnt=1';
+      return `<div class="soc-vid"><iframe src="${esc(src)}" title="فيديو" loading="lazy" allow="autoplay;fullscreen;picture-in-picture" allowfullscreen></iframe></div>`;
+    }
+    // ▶️ فيسبوك / ريلز / watch / fb.watch — show_text=false لإخفاء العناوين الخارجية
+    if (/(?:facebook\.com|fb\.watch|fb\.me)/i.test(u)) {
+      const src = 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(u) + '&show_text=false&show_captions=false&autoplay=false&width=560';
+      return `<div class="soc-vid"><iframe src="${esc(src)}" title="فيديو" loading="lazy" scrolling="no" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay;clipboard-write;encrypted-media;picture-in-picture;fullscreen" allowfullscreen></iframe></div>`;
+    }
+    // ▶️ ملف فيديو مباشر (MP4 · WebM · HLS …)
+    if (/\.(mp4|webm|ogv|ogg|mov|m4v|m3u8)(\?|#|$)/i.test(u)) {
+      return `<div class="soc-vid"><video controls playsinline preload="metadata" src="${e}"></video></div>`;
+    }
+    // 🔗 أيّ مزوّد آخر: بطاقة رابط نظيفة (بلا ذكر أسماء المنصّات)
+    return `<a class="soc-vid-link" href="${e}" target="_blank" rel="noopener nofollow">🎬 مشاهدة الفيديو ↗</a>`;
+  }
+
   function reactBarHTML(p) {
     const bar = REACT_KINDS.map(r => {
       const on = p.my_reaction === r.k ? ' on' : '';
@@ -2677,18 +4402,48 @@
     }).join('');
     return bar
       + `<button type="button" data-cmtg>💬 تعليقات <span class="n">${p.comments || 0}</span></button>`
-      + `<button type="button" data-share>🔁 مشاركة في حسابي</button>`;
+      + `<button type="button" data-giftg title="🎁 إرسال هدية لصاحب المنشور">🎁 إرسال هدية</button>`
+      + `<button type="button" data-share>🔁 مشاركة في حسابي</button>`
+      + `<button type="button" data-reportg title="🛡️ إبلاغ عن مخالفة — يُرسل للإدارة ومراقبي Theniet Go">🛡️ تبليغ</button>`;
   }
   function postHTML(p) {
     const img = p.photo ? `<img class="soc-post-img" src="${esc(postMedia(p.photo))}" alt="" onerror="this.remove()">` : '';
+    const vid = p.video ? videoEmbedHTML(p.video) : '';   // 🎬 فيديو بمشغّل نظيف (اسم/صورة الناشر فقط)
     const shared = p.shared_from_name ? `<div class="soc-shared"><div class="lbl">🔁 منشور مُشارَك من ${esc(p.shared_from_name)}</div></div>` : '';
     const del = p.mine ? '<button class="soc-mini no" type="button" data-del>🗑️ حذف</button>' : '';
+    // 🎁 شريط الهدايا المستلمة أسفل المنشور (أيقونة + اسم المُرسِل — الضغط يكبّرها بحركتها وصوتها)
+    const gifts = Array.isArray(p.gifts) ? p.gifts : [];
+    const giftStrip = gifts.length ? `<div class="soc-gift-strip" data-giftstrip>
+      ${gifts.slice(0, 30).map((g, i) => `<button type="button" class="soc-gift-chip" data-giftidx="${i}" title="${esc(g.from_name || 'مستخدم')}">${giftIconOf(g.gift_key || g.key, g.icon)}<span class="gwho">${esc(g.from_name || 'مستخدم')}</span></button>`).join('')}
+    </div>` : '';
+    // 🤝 كتلة المبادرة الخيرية: زرّ التبرع + 📄 عرض الدليل والوثائق + عدّاد الحصيلة + ⏳ حالة المراجعة
+    let charity = '';
+    if (p.is_charity) {
+      const cdocs = Array.isArray(p.charity_docs) ? p.charity_docs.filter(Boolean) : [];
+      const status = String(p.charity_status || 'approved');
+      const total = p.donation_shown ? `<div class="soc-charity-total" data-chartotal>🤝 تم جمع: ${(p.donation_total || 0)} دج من رصيد Go${p.donation_count ? ` · ${p.donation_count} متبرّع` : ''}</div>` : `<div class="soc-charity-hidden">🔒 حصيلة التبرعات مخفية عن الزوار</div>`;
+      const badge = status === 'pending' ? '<div class="soc-charity-badge pending">⏳ قيد المراجعة والانتظار لدى الإدارة — لا يُنشر للعموم بعد</div>'
+        : status === 'rejected' ? `<div class="soc-charity-badge rejected">🚫 لم تُعتمد${p.charity_reject_reason ? ' — ' + esc(p.charity_reject_reason) : ''}</div>` : '';
+      const contactBtn = status === 'pending' ? '<button type="button" class="soc-charity-btn-mini" data-contactstaff style="width:100%;margin-bottom:8px">💬 تواصل مع إدارة ومراقبي Theniet Go</button>' : '';
+      const docsBtn = cdocs.length ? `<button type="button" class="soc-charity-btn-mini" data-docs title="📄 عرض صور الوثائق والأدلة الرسمية">📄 عرض الدليل (${cdocs.length})</button>` : '';
+      charity = `<div class="soc-charity" data-charity>
+        ${badge}
+        <div class="soc-charity-row">
+          <button type="button" class="soc-charity-btn" data-donate>💝 هل تريد التبرع؟<span>اضغط للمساهمة على حسابها برصيد Go</span></button>
+          ${docsBtn}
+        </div>
+        ${contactBtn}
+        ${total}
+        <div class="soc-charity-verify">⚠️ <b>تنبيه هام للتحقّق:</b> قبل إرسال الرصيد، تأكّد جيداً أن هذا هو <b>الحساب الشخصي الفعلي</b> لصاحب المبادرة قبل الإرسال!</div>
+      </div>`;
+    }
     return `<div class="soc-post" data-pid="${p.id}">
       <div class="soc-post-top"><div class="soc-u-av">${userAvatarHTML(p.author_avatar, '👤')}</div>
-        <div style="flex:1"><div class="soc-post-nm">${esc(p.author_name || 'مستخدم')}</div>
-          <div class="soc-post-t">${relTime(p.created_at)} · ${POLICY_LABEL[p.comment_policy] || '🌍 مفتوح للجميع'}</div></div>${del}</div>
+        <div style="flex:1"><div class="soc-post-nm">${esc(p.author_name || 'مستخدم')}${p.is_charity ? ' <span style="font-size:11px;color:#e0b84a">🤝 مبادرة خيرية</span>' : ''}</div>
+          <div class="soc-post-t">${relTime(p.created_at)} · ${POLICY_LABEL[p.comment_policy] || '🌍 مفتوح للجميع'} · ${p.audience === 'friends' ? '👥 للأصدقاء فقط' : '🌍 عام'}</div></div>${del}</div>
       ${p.body ? `<div class="soc-post-body">${esc(p.body)}</div>` : ''}
-      ${img}${shared}
+      ${vid}${img}${shared}
+      ${charity}${giftStrip}
       <div class="soc-react">${reactBarHTML(p)}</div>
       <div class="soc-cmt hide" data-cmtbox><div data-cmtlist><div class="soc-empty" style="padding:6px">⏳…</div></div>
         <div class="soc-cmt-in hide" data-cmtform><input maxlength="600" placeholder="اكتب تعليقاً…"><button type="button">➤</button></div></div>
@@ -2729,6 +4484,31 @@
         try { await api('posts/delete', { json: { post_id: p.id, phone } }); toast('🗑️ تم حذف المنشور'); if (refresh) refresh(); }
         catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الحذف')); dl.disabled = false; }
       };
+      // 🎁 إرسال هدية على المنشور (تُضاف قيمتها لمحفظة صاحب المنشور)
+      const gG = card.querySelector('[data-giftg]');
+      if (gG) gG.onclick = () => openGiftPicker(p, me, d => { p.gifts = (p.gifts || []); if (refresh) refresh(); });
+      // 🔍 تكبير أي هدية ظاهرة تحت المنشور (Zoom / Replay بحركتها الكاملة وصوتها)
+      card.querySelectorAll('[data-giftidx]').forEach(chip => chip.onclick = () => {
+        const i = Number(chip.dataset.giftidx) || 0; const g = (p.gifts || [])[i]; if (!g) return;
+        showGiftZoom(g, g.from_name, false);
+      });
+      // 💝 زرّ التبرع داخل منشور المبادرة الخيرية (برصيد Go)
+      const dn = card.querySelector('[data-donate]');
+      if (dn) dn.onclick = () => openDonateModal(p, me, d => { if (refresh) refresh(); });
+      // 📄 عرض الدليل والوثائق الرسمية بحجم كامل (بجانب زرّ التبرع)
+      const dc = card.querySelector('[data-docs]');
+      if (dc) dc.onclick = () => openDocsModal(p);
+      // 💬 تواصل مع إدارة ومراقبي Theniet Go (للمنشور قيد المراجعة)
+      const cs = card.querySelector('[data-contactstaff]');
+      if (cs) cs.onclick = async () => {
+        const phone = SOC.phone(); if (!phone) { await SOC.askPhone({ title: '💬 تواصل مع الإدارة', note: 'أدخل رقمك للتواصل بشأن المبادرة.' }); }
+        const ph = SOC.phone(); if (!ph) return;
+        try { await api('contact/send', { json: { to_phone: 'official', from_phone: ph, body: '📌 استفسار بخصوص مبادرة خيرية #' + p.id + ' — ' + (p.author_name || '') } }); toast('✅ أُرسل طلبك لإدارة ومراقبي Theniet Go 💬'); }
+        catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإرسال')); }
+      };
+      // 🛡️ تبليغ عن منشور مخالف (سبب التبليغ + إرسال فوري للإدارة والمرقّبين)
+      const rG = card.querySelector('[data-reportg]');
+      if (rG) rG.onclick = () => openReportModal(p);
       // 💬 التعليقات
       const cmtG = card.querySelector('[data-cmtg]'), cmtBox = card.querySelector('[data-cmtbox]');
       const cmtList = card.querySelector('[data-cmtlist]'), cmtForm = card.querySelector('[data-cmtform]');
@@ -2777,9 +4557,14 @@
     el.innerHTML = `<div class="soc-st-head">🧱 جدار المنشورات <span>انشر · تفاعل · شارك مع مجتمع ثنية الحد</span></div>
       <div class="soc-post" id="socComposer" style="border-style:dashed">
         <textarea class="soc-field" id="socCompBody" maxlength="2000" rows="2" placeholder="بمَ تفكّر؟ اكتب منشوراً يظهر في حسابك وفي فضاء الأصدقاء…" style="resize:vertical"></textarea>
+        <input class="soc-field" id="socCompVideo" type="url" inputmode="url" autocomplete="off" placeholder="🎬 رابط فيديو (فيسبوك · ريلز · يوتيوب · MP4) — أو شارك فيديو من تطبيق آخر مباشرةً" style="margin-top:8px">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">
           <label class="soc-mini">📷 صورة<input id="socCompImg" type="file" accept="image/*" style="display:none"></label>
           <span id="socCompImgName" style="font-size:11.5px;color:#9aa8a0"></span>
+          <select class="soc-field" id="socCompAud" style="width:auto;flex:1;min-width:150px;padding:9px 10px">
+            <option value="public">🌍 عام — يظهر للجميع</option>
+            <option value="friends">👥 للأصدقاء فقط</option>
+          </select>
           <select class="soc-field" id="socCompPolicy" style="width:auto;flex:1;min-width:160px;padding:9px 10px">
             <option value="all">🌍 التعليق مفتوح للجميع</option>
             <option value="friends">👥 التعليق للأصدقاء فقط</option>
@@ -2787,14 +4572,38 @@
           </select>
           <button class="soc-prime" type="button" id="socCompGo" style="width:auto;padding:10px 18px">📤 نشر</button>
         </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">
+          <label class="soc-mini" title="نشر المنشور كمبادرة خيرية أو حالة تبرع">🤝 <input id="socCompCharity" type="checkbox" style="transform:scale(1.15);margin-inline-start:4px"> نشر كمبادرة خيرية</label>
+          <input class="soc-field hide" id="socCompCharTotal" type="number" min="1" inputmode="numeric" placeholder="💰 المبلغ الإجمالي المطلوب بالدج" style="width:auto;flex:1;min-width:190px;padding:9px 10px">
+          <select class="soc-field hide" id="socCompCharShow" style="width:auto;flex:1;min-width:170px;padding:9px 10px">
+            <option value="1">👁️ إظهار مجموع التبرعات للجميع</option>
+            <option value="0">🔒 إخفاء مبلغ التبرعات عن الزوار</option>
+          </select>
+          <label class="soc-mini hide" id="socCompDocsWrap" title="أرفق صور الوثائق والأدلة الرسمية (شهادة احتراق، وصفات طبية، تقارير…) — بدونهما يبقى المنشور قيد المراجعة">📄 وثائق وأدلة<input id="socCompDocs" type="file" accept="image/*" multiple style="display:none"></label>
+          <span id="socCompDocsName" style="font-size:11.5px;color:#9aa8a0"></span>
+        </div>
         <div id="socCompMsg" style="font-size:12.5px;color:#f87171;min-height:16px;margin-top:6px"></div>
       </div>
       <div id="socWallList"><div class="soc-empty">⏳ جارٍ تحميل المنشورات…</div></div>`;
     let imgFile = null;
+    let docFiles = [];   // 📄 صور الوثائق والأدلة الرسمية للمبادرة الخيرية (حتى 12)
     const imgInput = el.querySelector('#socCompImg');
     imgInput.onchange = function () {
       const f = this.files && this.files[0]; imgFile = f || null;
       el.querySelector('#socCompImgName').textContent = f ? ('📎 ' + f.name.slice(0, 26)) : '';
+    };
+    const docsInput = el.querySelector('#socCompDocs');
+    if (docsInput) docsInput.onchange = function () {
+      docFiles = Array.from(this.files || []).slice(0, 12);
+      el.querySelector('#socCompDocsName').textContent = docFiles.length ? ('📎 ' + docFiles.length + ' وثيقة') : '';
+    };
+    // 🤝 إظهار خيارات المبادرة الخيرية (المبلغ + 👁️/🔒 الحصيلة + 📄 الوثائق) عند تفعيلها
+    const charityChk = el.querySelector('#socCompCharity'), charityShow = el.querySelector('#socCompCharShow'), charityTotal = el.querySelector('#socCompCharTotal'), docsWrap = el.querySelector('#socCompDocsWrap');
+    if (charityChk) charityChk.onchange = () => {
+      const on = charityChk.checked;
+      if (charityShow) charityShow.classList.toggle('hide', !on);
+      if (charityTotal) charityTotal.classList.toggle('hide', !on);
+      if (docsWrap) docsWrap.classList.toggle('hide', !on);
     };
     const listEl = el.querySelector('#socWallList');
     async function refresh() {
@@ -2808,8 +4617,10 @@
     }
     el.querySelector('#socCompGo').onclick = async () => {
       const bodyEl = el.querySelector('#socCompBody'), msg = el.querySelector('#socCompMsg');
+      const videoEl = el.querySelector('#socCompVideo');
       const text = (bodyEl.value || '').trim();
-      if (!text && !imgFile) { msg.textContent = '❌ اكتب نصّاً أو أضف صورة'; return; }
+      const videoUrl = (videoEl.value || '').trim();
+      if (!text && !imgFile && !videoUrl) { msg.textContent = '❌ اكتب نصّاً أو أضف صورة أو رابط فيديو'; return; }
       if (!SOC.phone()) { await SOC.askPhone({ title: '📤 نشر منشور', note: 'أدخل رقمك لإنشاء منشورك على جدار ثنية الحد.' }); }
       const phone = SOC.phone(); if (!phone) return;
       const btn = el.querySelector('#socCompGo'); btn.disabled = true; btn.textContent = '⏳…'; msg.textContent = '';
@@ -2817,9 +4628,20 @@
         const fd = new FormData();
         fd.append('phone', phone); fd.append('body', text);
         fd.append('comment_policy', el.querySelector('#socCompPolicy').value);
+        fd.append('audience', el.querySelector('#socCompAud').value);
+        if (charityChk && charityChk.checked) {   // 🤝 نشر كمبادرة خيرية + 💰 المبلغ الإجمالي + 👁️/🔒 الحصيلة + 📄 الوثائق
+          fd.append('is_charity', '1');
+          fd.append('charity_show_total', charityShow && charityShow.value === '0' ? '0' : '1');
+          const totalDzd = Math.floor(Number((charityTotal && charityTotal.value) || 0));
+          if (totalDzd > 0) fd.append('charity_total', String(totalDzd));
+          for (const df of docFiles) fd.append('docs', df);
+        }
+        if (videoUrl) fd.append('video_url', videoUrl);   // 🎬 رابط فيديو (فيسبوك · ريلز · يوتيوب · MP4)
         if (imgFile) fd.append('photo', imgFile);
         await api('posts/create', { body: fd });
-        bodyEl.value = ''; imgFile = null; imgInput.value = ''; el.querySelector('#socCompImgName').textContent = '';
+        bodyEl.value = ''; videoEl.value = ''; imgFile = null; imgInput.value = ''; el.querySelector('#socCompImgName').textContent = '';
+        docFiles = []; if (docsInput) docsInput.value = ''; if (el.querySelector('#socCompDocsName')) el.querySelector('#socCompDocsName').textContent = '';
+        if (charityChk) { charityChk.checked = false; if (charityShow) charityShow.classList.add('hide'); if (charityTotal) { charityTotal.classList.add('hide'); charityTotal.value = ''; } if (docsWrap) docsWrap.classList.add('hide'); }
         toast('✅ تم نشر منشورك'); refresh();
       } catch (e) { msg.textContent = '⚠️ ' + (e.message || 'تعذّر النشر'); }
       finally { btn.disabled = false; btn.textContent = '📤 نشر'; }
@@ -2831,6 +4653,37 @@
     const mount = s.body.querySelector('#socWallModal');
     if (who) mount.dataset.user = who;
     SOC.mountWall(mount);
+  };
+
+  // 📲 المشاركة المباشرة من التطبيقات (Web Share Target): يفتح نافذة المنشورات ويملأ رابط الفيديو تلقائياً
+  SOC.openShareComposer = function (share) {
+    const sh = share || SOC._shareTarget || {};
+    SOC.openPosts();
+    setTimeout(() => {
+      const v = $('socCompVideo'), b = $('socCompBody'), c = $('socComposer');
+      if (v && sh.url) v.value = sh.url;
+      if (b && !b.value && sh.text && (!sh.url || sh.text.indexOf(sh.url) < 0)) b.value = sh.text;
+      if (c && c.scrollIntoView) { try { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { } }
+      if (v) v.focus();
+    }, 260);
+  };
+  // 📲 التقاط رابط الفيديو المُشارَك (من index.html عبر window.__TG_SHARE__ أو مباشرةً من شريط العنوان)
+  SOC.consumeShareTarget = function () {
+    let sh = window.__TG_SHARE__;
+    if (!sh) {
+      try {
+        const q = new URLSearchParams(location.search);
+        if (q.get('share_target') || q.get('url') || q.get('text') || q.get('title')) {
+          const url = (q.get('url') || '').trim(), text = (q.get('text') || '').trim(), title = (q.get('title') || '').trim();
+          sh = { url: url || extractFirstUrl(text + ' ' + title), text: text || title };
+        }
+      } catch (e) { }
+    }
+    if (!sh || (!sh.url && !sh.text)) return false;
+    SOC._shareTarget = sh;
+    try { delete window.__TG_SHARE__; } catch (e) { window.__TG_SHARE__ = null; }
+    setTimeout(() => SOC.openShareComposer(sh), 350);
+    return true;
   };
 
   // ===============================================================
@@ -2971,10 +4824,12 @@
     const bell = $('socBellMount'); if (bell) SOC.mountBell(bell);
     const feed = $('socFeedMount'); if (feed) SOC.mountFeed(feed);
     const user = $('socUserMount'); if (user) SOC.mountUser(user);
-    // 💬 الرسائل والمحادثات (السطر الثاني وسط الشاشة) + ❤️ متابَعاتي (بجانب السلة)
+    // 💬 الرسائل والمحادثات (السطر الثاني وسط الشاشة) + 📰 المنشورات + 🏪 متابَعاتي (بجانب السلة)
     const msg = $('socMsgMount'); if (msg) SOC.mountMsg(msg);
+    const social = $('socSocialMount'); if (social) SOC.mountSocial(social);
+    const posts = $('socPostsMount'); if (posts) SOC.mountPosts(posts);
     const fw = $('socFollowMount'); if (fw) SOC.mountFollow(fw);
-    // 🧱 جدار المنشورات (فضاء الأصدقاء/الزبائن)
+    // 🧱 جدار المنشورات (يُعرض داخل نافذة مستقلة عند الحاجة فقط — لا يُركَّب داخل جسم الصفحة الرئيسية)
     const wall = $('socWallMount'); if (wall) SOC.mountWall(wall);
     SOC.wire(document);
     // 💬 زرّ المحادثة في بطاقات المنتجات/الإعلانات/الخدمات (مفوَّض على مستوى الصفحة)
@@ -2989,8 +4844,12 @@
     SOC.startPing();
     SOC.startCallWatch();
     SOC.refreshFollowCount();
+    SOC.refreshSocialBadge();
+    // 📲 المشاركة المباشرة من التطبيقات: إن وصل رابط فيديو مُشارَك، افتح نافذة نشر منشور جديد مباشرةً
+    SOC.consumeShareTarget();
     setInterval(() => { if (SOC.phone()) SOC.refreshFriends(); }, 60000);
     setInterval(() => { if (SOC.phone()) SOC.refreshFollowCount(); }, 120000);
+    setInterval(() => { if (SOC.phone()) SOC.refreshSocialBadge(); }, 90000);
     // 👋 بوابة الحساب والخصوصية: تظهر للزائر عند الدخول أو عند أول تفاعل (مرّة كل جلسة)
     const gate = () => {
       if (SOC.phone()) return false;

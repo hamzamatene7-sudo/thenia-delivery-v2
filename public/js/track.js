@@ -16,6 +16,8 @@ async function load(phone) {
     if (d.order.rated) $('rateCard').classList.add('hide');
     draw(d.order);
     drawLoc(d.order);
+    if (d.order.item_type === 'gift') { const g = await loadGift(d.order); drawGift(d.order, g); }
+    else { const gc = $('giftCard'); if (gc) gc.classList.add('hide'); }
   } catch (e) {
     if (!K || e.status === 403 || e.status === 404) { if (!$('view').classList.contains('hide') && K) return; K = ''; $('view').classList.add('hide'); $('verify').classList.remove('hide'); $('vid').value = ID; }
     $('err').textContent = e.message; $('err').classList.remove('hide');
@@ -180,9 +182,62 @@ function drawActions(o) {
   a.append(el('div', { className: 'msg', textContent: 'يمكنك التعديل أو الإلغاء ما دام الطلب قيد المراجعة.' }), btns, form);
 }
 
+// ===== 🎁 بطاقة الهدية الحقيقية (اشتراها لك صديق من محل في المنصة) + التتبّع والتواصل الذكي =====
+let GIFT = null, giftSig = '';
+async function loadGift(o) {
+  if (!o || o.item_type !== 'gift') return null;
+  if (GIFT && GIFT.order_code === o.code) return GIFT;
+  try {
+    const d = await api('gifts/product?order=' + encodeURIComponent(o.code));
+    if (d && d.gift) { GIFT = d.gift; giftSig = ''; }
+  } catch (e) { }
+  return GIFT;
+}
+function drawGift(o, g) {
+  const c = $('giftCard'); if (!c) return;
+  if (!o || o.item_type !== 'gift') { c.classList.add('hide'); return; }
+  const phase = (o.status === 'on_the_way' || (g && g.status === 'on_the_way')) ? 'on_the_way'
+    : (o.status === 'delivered' || (g && g.status === 'delivered')) ? 'delivered' : 'preparing';
+  const sig = o.code + '|' + o.status + '|' + phase + '|' + (g ? (g.status + '|' + (g.driver ? g.driver.name : '')) : '');
+  if (sig === giftSig) return;
+  giftSig = sig;
+  c.classList.remove('hide');
+  c.style.cssText = 'border:2px solid #d4af37;background:linear-gradient(160deg,rgba(212,175,55,.16),rgba(10,15,13,.5))';
+  c.textContent = '';
+  const from = g ? g.from_name : (String(o.note || '').replace(/^🎁\s*هدية من\s*/, '').split('—')[0] || '').trim();
+  c.append(el('h3', { style: 'color:#d4af37;margin:0 0 6px', textContent: '🎁 مفاجأة من ' + (from || 'صديقك') + '!' }));
+  c.append(el('div', { className: 'msg', textContent: 'اشترى لك هدية حقيقية' + (g ? ' (' + (g.product_name || 'هدية') + ')' : '') + (g && g.shop_name ? ' من محل ' + g.shop_name : '') + ' وهي الآن قيد التجهيز والتوصيل إليك!' }));
+  if (g && g.product_image) c.append(el('img', { src: '/api/storefront-photo?fid=' + encodeURIComponent(g.product_image), alt: '', style: 'max-width:100%;border-radius:10px;margin-top:6px;border:1px solid #253044' }));
+  if (g && g.gift_note) c.append(el('div', { className: 'kv', style: 'margin-top:6px', textContent: '💬 ' + g.gift_note }));
+  const stTxt = phase === 'on_the_way' ? '🛵 الهدية خرجت مع سائق التوصيل' : phase === 'delivered' ? '🏁 وصلت الهدية إليك' : '⏳ الهدية قيد التجهيز في المحل';
+  c.append(el('div', { className: 'row', style: 'margin-top:8px' }, el('b', { textContent: stTxt }), el('span', { className: 'badge s-' + o.status, textContent: STATUS_AR[o.status] || '' })));
+  const btns = el('div', { className: 'btns', style: 'margin-top:8px' });
+  btns.append(el('button', {
+    type: 'button', className: 'btn blue big', textContent: '📍 تتبع الهدية', onclick: () => {
+      const m = $('mapCard'); if (m && !m.classList.contains('hide')) window.scrollTo({ top: m.offsetTop - 60, behavior: 'smooth' });
+    }
+  }));
+  if (g && g.shop_code && phase !== 'delivered') btns.append(el('button', {
+    type: 'button', className: 'btn', style: 'background:#0f766e;color:#fff', textContent: '💬 تواصل مع صاحب المحل', onclick: () => {
+      if (window.SOC && SOC.openContact) SOC.openContact(g.shop_code, g.shop_name || 'صاحب المحل', {});
+      else alert('⚠️ خدمة المحادثة غير متاحة الآن — حدّث الصفحة.');
+    }
+  }));
+  if (phase === 'on_the_way') btns.append(el('button', {
+    type: 'button', className: 'btn big', style: 'background:linear-gradient(135deg,#10b981,#059669);color:#fff', textContent: '📞 مكالمة سائق التوصيل', onclick: async () => {
+      if (!window.SOC || !SOC.startCall) { alert('⚠️ خدمة المكالمات غير متاحة الآن — حدّث الصفحة.'); return; }
+      if (!SOC.phone()) { await SOC.ensurePhone({ title: '📞 مكالمة السائق', note: 'أكّد رقم هاتفك لربط مكالمة استلام الهدية بأمان.' }); }
+      if (!SOC.phone()) return;
+      SOC.startCall(null, { to_alias: 'ord:' + ID + ':driver', context: 'order', name: 'سائق الهدية' });
+    }
+  }));
+  c.append(btns);
+}
+
 // ===== 📞 مكالمة صوتية مجانية مع سائق الطلبية (WebRTC داخل التطبيق) — دون كشف أي رقم هاتف =====
 function drawCall(o) {
   const c = $('callCard'); if (!c) return;
+  if (o.item_type === 'gift') { c.classList.add('hide'); c.textContent = ''; return; } // 🎁 بطاقة الهدية تتولّى زرّ المكالمة
   const active = (o.status === 'accepted' || o.status === 'on_the_way');
   if (!active) { c.classList.add('hide'); c.textContent = ''; return; }
   c.classList.remove('hide'); c.textContent = '';
