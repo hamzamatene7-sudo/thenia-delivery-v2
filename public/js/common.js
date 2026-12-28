@@ -335,9 +335,9 @@ async function loadAvailability(box) {
   function buildBtn(ico, badgeId) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tg-ic'; b.innerHTML = ico + '<span class="bdg hide" id="' + badgeId + '">0</span>'; return b; }
   function init() {
     if (document.getElementById('tgCartBtn')) return;
-    const socialBell = document.getElementById('socBellMount');
+    const socialBell = document.getElementById('tbCartSlot') || document.getElementById('socBellMount');
     if (socialBell) {
-      const cartBtn = buildBtn(CART_SVG, 'tgCartBdg'); cartBtn.id = 'tgCartBtn'; cartBtn.style.width = '32px'; cartBtn.style.height = '32px';
+      const cartBtn = buildBtn(CART_SVG, 'tgCartBdg'); cartBtn.id = 'tgCartBtn';
       cartBtn.onclick = () => openSheet('cart');
       socialBell.appendChild(cartBtn);
       paintCart(); return;

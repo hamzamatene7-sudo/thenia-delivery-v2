@@ -3180,7 +3180,6 @@
   // ===============================================================
   //  💬 زرّ الرسائل (الصف الثاني) + ❤️ متابَعاتي (الصف الأول) + مركز الرسائل الموحّد
   // ===============================================================
-  const isOfficialPhone = p => String(p || '') === '__theniet_go__';
   function paintMsgBadge(n) { const b = $('socMsgBdg'); if (b) { b.textContent = n; b.classList.toggle('hide', !n); } }
   function paintFollowBadge(n) { const b = $('socFwBdg'); if (b) { b.textContent = n; b.classList.toggle('hide', !n); } }
 
@@ -4241,7 +4240,7 @@
     treasure: { icon: TREASURE_SVG, name: 'صندوق الكنز الذهبي', price: 4500 }
   };
   const GIFT_KEYS = ['rose', 'heart', 'cedar', 'coffee', 'car', 'lion', 'crown', 'kiss', 'cartoon', 'ring', 'watch', 'eagle', 'horse', 'tiger', 'dzflag', 'cupid', 'lovekiss', 'catdance', 'salam', 'marhaba', 'royalcrown', 'treasure'];
-  const isOfficialPhone = () => ['0774748484', '0771727334', '__theniet_go__'].includes(String(SOC.phone() || ''));   // 👑 الحسابان الرسميان: مجوهرات غير محدودة ♾️💎
+  const isOfficialPhone = p => ['0774748484', '0771727334', '__theniet_go__'].includes(String(p || SOC.phone() || ''));   // 👑 الحسابان الرسميان: مجوهرات غير محدودة ♾️💎
   // 🔊 صوت الهدية (مُولَّد داخل التطبيق — بلا ملفات خارجية): زئير للأسد · توهج للقلب · رنّة للأخرى
   function playGiftSound(key) {
     try {
