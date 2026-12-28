@@ -41,6 +41,17 @@
   .cat-chip { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); padding: 10px 6px; font-weight: 800; font-size: 12px; cursor: pointer; color: var(--txt); transition: .16s; }
   .cat-chip .ci { font-size: 22px; line-height: 1; }
   .cat-chip.on { border-color: var(--gold); background: linear-gradient(135deg, rgba(212,175,55,.22), rgba(212,175,55,.05)); }
+  /* 🎨 أيقونات SVG ذهبية موحّدة الأسلوب (#D4AF37) داخل إطار داكن أنيق — بديل إيموجي الكيبورد */
+  .gi-box { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(160deg, rgba(212,175,55,.18), rgba(0,0,0,.42)); border: 1.5px solid rgba(212,175,55,.55); box-shadow: 0 4px 14px rgba(0,0,0,.32); }
+  .gi-box svg { width: 23px; height: 23px; display: block; }
+  .cat-chip .ci { font-size: 22px; line-height: 1; display: inline-flex; }
+  .cat-chip .ci .gi-box { width: 40px; height: 40px; border-radius: 12px; }
+  .cat-chip .ci .gi-box svg { width: 22px; height: 22px; }
+  .art-av .gi-box { width: 42px; height: 42px; border-radius: 12px; }
+  .art-av .gi-box svg { width: 24px; height: 24px; }
+  .page-head .ico { display: flex; justify-content: center; }
+  .page-head .ico .gi-box { width: 64px; height: 64px; border-radius: 18px; }
+  .page-head .ico .gi-box svg { width: 34px; height: 34px; }
   .art-card { border: 1px solid rgba(255,255,255,.1); border-radius: 16px; padding: 13px; margin-top: 12px; background: rgba(0,0,0,.18); }
   .art-top { display: flex; gap: 11px; align-items: flex-start; }
   .art-av { flex: 0 0 auto; width: 54px; height: 54px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 27px; background: rgba(212,175,55,.12); border: 1px solid var(--line); overflow: hidden; }
@@ -87,7 +98,7 @@
 </header>
 <main>
   <div class="page-head">
-    <div class="ico">🛠️</div>
+    <div class="ico"><span class="gi-box"><svg viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span></div>
     <h1 class="brand">الحرفيون والمهنيون</h1>
     <div class="brand-sub">Theniet Go — شاهد صور أعمالهم السابقة، مؤشّر توجّدهم الحيّ، وأرسل طلبك مع موقع العمل على الخريطة.</div>
   </div>
@@ -166,15 +177,21 @@
 </div>
 
 <script src="/js/common.js"></script>
-<script src="/js/social.js" defer></script>
+<script src="/js/social.js?v=20261229d" defer></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 (function () {
+  // 🎨 مولّد أيقونات SVG ذهبية فخمة (#D4AF37) موحّدة الأسلوب داخل إطار داكن أنيق
+  var GI = function (p) { return '<span class="gi-box"><svg viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg></span>'; };
   var CATS = {
-    building: { ar: 'البناء', ico: '🧱' }, plumbing: { ar: 'السباكة والترصيص', ico: '🚰' },
-    electricity: { ar: 'الكهرباء المعمارية', ico: '⚡' }, painting: { ar: 'الدهان والديكور', ico: '🎨' },
-    carpentry: { ar: 'النجارة والألمنيوم', ico: '🪚' }, hvac: { ar: 'التبريد والتكييف', ico: '❄️' },
-    mechanic: { ar: 'الميكانيك وكهرباء السيارات', ico: '🔧' }, appliances: { ar: 'تصليح الأجهزة الكهرمنزلية', ico: '🔌' }
+    building: { ar: 'البناء', ico: GI('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9.3h18M3 14.7h18M9 4v5.3M15 4v5.3M6 9.3v5.4M12 9.3v5.4M18 9.3v5.4M9 14.7V20M15 14.7V20"/>') },
+    plumbing: { ar: 'السباكة والترصيص', ico: GI('<path d="M12 2.5l4.6 5a6.3 6.3 0 1 1-9.2 0z"/>') },
+    electricity: { ar: 'الكهرباء المعمارية', ico: GI('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>') },
+    painting: { ar: 'الدهان والديكور', ico: GI('<path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.5-.7 1.5-1.5 0-.4-.1-.7-.4-1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16c3.3 0 6-2.7 6-6 0-4.9-4.5-9-10-9z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16.5" cy="10.5" r="1"/>') },
+    carpentry: { ar: 'النجارة والألمنيوم', ico: GI('<path d="m14.5 6.5 3 3"/><path d="M17 3.5 20.5 7l-2 2-3.5-3.5z"/><path d="M15.5 7 6 16.5a2.1 2.1 0 0 0 3 3L18.5 10"/>') },
+    hvac: { ar: 'التبريد والتكييف', ico: GI('<line x1="12" y1="2" x2="12" y2="22"/><line x1="3" y1="7" x2="21" y2="17"/><line x1="21" y1="7" x2="3" y2="17"/><path d="M12 5l-2.2-2.2M12 5l2.2-2.2M12 19l-2.2 2.2M12 19l2.2 2.2"/>') },
+    mechanic: { ar: 'الميكانيك وكهرباء السيارات', ico: GI('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>') },
+    appliances: { ar: 'تصليح الأجهزة الكهرمنزلية', ico: GI('<path d="M9 2v6M15 2v6"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>') }
   };
   var API_BASE = (window.API_BASE || '').replace(/\/+$/, '');
   var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
@@ -187,7 +204,7 @@
   // 🧭 بناء مربّعات الحرف (فلترة سريعة)
   function buildCats() {
     var box = $id('cats');
-    var html = '<div class="cat-chip on" data-cat=""><span class="ci">🗂️</span>الكل</div>';
+    var html = '<div class="cat-chip on" data-cat=""><span class="ci">' + GI('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>') + '</span>الكل</div>';
     for (var k in CATS) html += '<div class="cat-chip" data-cat="' + k + '"><span class="ci">' + CATS[k].ico + '</span>' + esc(CATS[k].ar) + '</div>';
     box.innerHTML = html;
     box.addEventListener('click', function (e) {
@@ -216,7 +233,7 @@
   }
 
   function card(a) {
-    var c = CATS[a.category] || { ar: a.category_ar || a.category, ico: '🛠️' };
+    var c = CATS[a.category] || { ar: a.category_ar || a.category, ico: GI('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>') };
     var av = a.avatar ? '<img src="' + photoUrl(a.avatar) + '" alt="">' : c.ico;
     var hours = (a.work_start && a.work_end) ? ('🕐 من <b>' + esc(a.work_start) + '</b> إلى <b>' + esc(a.work_end) + '</b>') : '🕐 أوقات العمل غير محدّدة';
     var loc = [a.area, a.street].filter(Boolean).join(' — ') || 'ثنية الحد';

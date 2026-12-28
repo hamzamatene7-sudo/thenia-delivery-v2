@@ -20,6 +20,14 @@
   .prev-item button{position:absolute;top:2px;left:2px;width:20px;height:20px;border:0;border-radius:50%;background:rgba(225,29,72,.9);color:#fff;font-size:11px;cursor:pointer;line-height:1;padding:0}
   .lic-img{max-width:190px;border-radius:10px;border:1px solid #dbe3f2;margin-top:4px;display:block;cursor:zoom-in}
   .sec-note{font-weight:700;font-size:13px;color:var(--blue);margin:6px 0}
+  /* 🛡️💳 وضع وكيل الشحن فقط: تُخفى كل الأقسام والتبويبات عدا «رواق الشحن والرصيد» */
+  body.agent-only #tabs button:not([data-t="topup"]){display:none!important}
+  body.agent-only main section:not(#t-topup){display:none!important}
+  body.agent-only #tabs{justify-content:center}
+  .tu-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:800}
+  .tu-pending{background:#fff7e6;color:#9a6a00;border:1px solid #ffe0a3}
+  .tu-located{background:#eef3fd;color:#1e3a8a;border:1px solid #cfe0ff}
+  .tu-done{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
   .fin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}
   .fin-card{background:linear-gradient(135deg,#fff8ef,#fff);border:1px solid #ffe0bf;border-radius:14px;padding:12px;box-shadow:0 6px 18px rgba(255,122,0,.08)}
   .fin-card .fi{font-size:22px}
@@ -65,6 +73,12 @@
   <input id="pw" type="password" placeholder="كلمة سر الإدارة" autocomplete="current-password">
   <div class="msg err" id="lerr"></div>
   <button class="btn big" id="lgo" type="button">دخول</button>
+  <hr style="margin:14px 0">
+  <div class="sec-note">🛡️💳 دخول مسؤولي الشحن والرصيد / المراقبين (بالنيابة) — برقم الحساب وكلمة سرّه</div>
+  <input id="sphone" type="tel" inputmode="numeric" placeholder="رقم حساب مسؤول الشحن 05XXXXXXXX" style="direction:ltr" autocomplete="username">
+  <input id="spw" type="password" placeholder="كلمة سر الحساب" autocomplete="current-password">
+  <div class="msg err" id="serr"></div>
+  <button class="btn blue" id="sgo" type="button">🛡️💳 دخول مسؤولي الشحن / النيابة</button>
  </div>
  <div id="app" class="hide">
   <div class="card" id="analyticsBar">
@@ -557,6 +571,24 @@
    </div>
   </section>
   <section id="t-cgo" class="hide">
+   <!-- 💵 الجرد المالي: دراهم جايين / دراهم غايبين + قائمة الديون المستحقة -->
+   <div class="card">
+    <h3>📊 الجرد المالي — تصنيف شحن رصيد C.Go</h3>
+    <div class="sec-note">كل شحن رصيد موجب للمحل أو الشريك يجب تصنيفه: <b>💵 مدفوع نقداً (دراهم جايين)</b> أو <b>⏳ دين / كريدي (دراهم غايبين)</b>. وعندما يقبض المدير المبلغ من المحلّ يضغط «✅ تم القبض» فينتقل تلقائياً من «دراهم غايبين» إلى «دراهم جايين» مع تسجيل تاريخ التسديد.</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
+      <div style="flex:1 1 220px;padding:14px;border-radius:14px;border:1px solid rgba(16,185,129,.5);background:linear-gradient(160deg,rgba(16,185,129,.16),rgba(11,15,23,.35))">
+        <div style="font-size:13px;color:#8fe6c0;font-weight:700">🟢 دراهم جايين (المبالغ المدفوعة نقداً)</div>
+        <div id="cgoPaidTotal" style="font-size:26px;font-weight:900;color:#34d399;margin-top:6px">0 دج</div>
+      </div>
+      <div style="flex:1 1 220px;padding:14px;border-radius:14px;border:1px solid rgba(239,68,68,.5);background:linear-gradient(160deg,rgba(239,68,68,.16),rgba(11,15,23,.35))">
+        <div style="font-size:13px;color:#f7b4b4;font-weight:700">🔴 دراهم غايبين (الديون المستحقة عند المحلات)</div>
+        <div id="cgoDebtTotal" style="font-size:26px;font-weight:900;color:#f87171;margin-top:6px">0 دج</div>
+      </div>
+    </div>
+    <div class="msg" id="cgoPayNote"></div>
+    <h3 style="margin-top:14px">📋 قائمة الديون المستحقة (دراهم غايبين)</h3>
+    <div style="overflow-x:auto"><table id="cgoDebtTable"></table></div>
+   </div>
    <div class="card">
     <h3>💼 محفظة التجار المغلقة «رصيد C.Go» (CGO-XXXX)</h3>
     <div class="sec-note">رصيد تجاري مغلق مخصّص <b>للاشتراكات · ترقية الإعلانات VIP/Promo · رسوم النشر فقط</b> — منفصل تماماً عن «رصيد Go» ويُمنع استخدامه في التوصيل/الشراء أو سحبه نقداً. كل حركة تُشعر بوت المدير فوراً، وميزة 🎁 C.Go Bonus تمنح +100 دج تلقائياً كل 10 طلبيات ناجحة.</div>
@@ -568,11 +600,46 @@
     <input id="cgoAmount" type="number" step="1" placeholder="مثال: 1500 أو -500">
     <div class="row"><input id="cgoMonths" type="number" min="1" max="36" value="12" placeholder="عدد أشهر الاشتراك"><input id="cgoPlan" placeholder="اسم الباقة (اختياري)"></div>
     <input id="cgoReason" placeholder="ملاحظة / سبب العملية (اختياري)">
+    <label class="l">تصنيف الشحن (إلزامي عند شحن رصيد موجب)</label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 10px">
+      <label style="flex:1 1 200px;display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid rgba(16,185,129,.5);border-radius:12px;cursor:pointer"><input type="radio" name="cgoPay" value="paid"> 💵 مدفوع نقداً (دراهم جايين)</label>
+      <label style="flex:1 1 200px;display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid rgba(239,68,68,.5);border-radius:12px;cursor:pointer"><input type="radio" name="cgoPay" value="debt"> ⏳ دين / كريدي (دراهم غايبين)</label>
+    </div>
     <div class="msg err" id="cgoErr"></div>
     <button class="btn green" id="cgoSave" type="button">💾 تنفيذ وتحديث الرصيد التجاري</button>
    </div>
    <div class="card"><h3>💳 محافظ التجار</h3><table id="cgoTable"></table></div>
    <div class="card"><h3>📋 آخر حركات دفتر C.Go</h3><table id="cgoLedger"></table></div>
+  </section>
+  <section id="t-settle" class="hide">
+   <div class="card">
+    <h3>🔑 إدخال كود تسوية مستحقات التاجر/التوصيل (matene Code)</h3>
+    <div class="sec-note">عندما يأتيك صاحب محل (🏪) أو سائق توصيل (🛵) ليأخذ مستحقاته، يُعطيك الكود الظاهر في حسابه (مثال: <b>#MTN-1A2B</b>). اكتبه هنا واضغط «🔍 تحقق من الكود» ليظهر لك فوراً اسمه والسلعة/الطلبية والمبلغ، ثم «✅ تأكيد التسليم وتصفية المبلغ» — فيُخصم المبلغ من ديونه ويصبح الكود <b>مُستعملاً ومُصفّى ولا يُستعمل مرتين أبداً</b>، ويُرسل إشعار للتاجر/السائق بتأكيد استلام مستحقاته.</div>
+    <label class="l" for="stCode">كود التسوية (matene Code)</label>
+    <div class="row">
+      <input id="stCode" placeholder="#MTN-1A2B" autocomplete="off" style="direction:ltr;text-align:center;font-weight:900;letter-spacing:1px">
+      <button class="btn" id="stVerify" type="button">🔍 تحقق من الكود</button>
+    </div>
+    <div class="msg" id="stMsg"></div>
+    <div id="stResult"></div>
+   </div>
+   <div class="card">
+    <h3>📊 جرد أكواد التسوية</h3>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
+      <div style="flex:1 1 220px;padding:14px;border-radius:14px;border:1px solid rgba(239,68,68,.5);background:linear-gradient(160deg,rgba(239,68,68,.16),rgba(11,15,23,.35))">
+        <div style="font-size:13px;color:#f7b4b4;font-weight:700">⏳ مستحقات غير مُصفّاة</div>
+        <div id="stUnused" style="font-size:24px;font-weight:900;color:#f87171;margin-top:6px">0</div>
+        <div id="stUnusedDzd" style="font-size:13px;color:#e7b0b0">0 دج</div>
+      </div>
+      <div style="flex:1 1 220px;padding:14px;border-radius:14px;border:1px solid rgba(16,185,129,.5);background:linear-gradient(160deg,rgba(16,185,129,.16),rgba(11,15,23,.35))">
+        <div style="font-size:13px;color:#8fe6c0;font-weight:700">✅ أكواد مُصفّاة</div>
+        <div id="stUsed" style="font-size:24px;font-weight:900;color:#34d399;margin-top:6px">0</div>
+        <div id="stUsedDzd" style="font-size:13px;color:#9fe6c4">0 دج</div>
+      </div>
+    </div>
+    <h3 style="margin-top:14px">📋 سجل أكواد التسوية</h3>
+    <div style="overflow-x:auto"><table id="stTable"></table></div>
+   </div>
   </section>
   <section id="t-news" class="hide">
    <div class="card">
@@ -745,7 +812,38 @@
     <div style="overflow-x:auto"><table id="jwTop"></table></div>
    </div>
   </section>
-  <!-- 💬 رسائل الحساب الرسمي Theniet Go (ردّ المدير باسم المنصة) -->
+  <!-- 💵 التسليم النقدي / سحب رصيد Go بتصوير بطاقة التعريف -->
+  <section id="t-cashout" class="hide">
+   <div class="card">
+    <h3>💵 تسليم نقدي / سحب رصيد Go (بتصوير بطاقة التعريف)</h3>
+    <div class="sec-note">عندما يأتي زبون أو صاحب مبادرة أو مبدع ليستلم أمواله نقداً: أدخل رقم هاتفه ليجلب النظام <b>اسمه ورصيد Go الحالي</b> للتأكد أن رصيده يغطي المبلغ، ثم أدخل <b>المبلغ المُسلَّم نقداً بالدج</b> وصوّر <b>بطاقة تعريفه الوطنية 📸</b> كوثيقة إثبات. يُخصم المبلغ فوراً من رصيد Go للزبون ويُحفظ في سجل التوثيق ويصل للزبون إشعار بوصل السحب النقدي.</div>
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <input id="coPhone" type="tel" inputmode="numeric" placeholder="1️⃣ هاتف صاحب الحساب 05XXXXXXXX" style="direction:ltr;flex:1 1 220px">
+      <button class="btn grey" id="coLookup" type="button">🔎 جلب الاسم والرصيد</button>
+    </div>
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <input id="coAmount" type="number" inputmode="numeric" placeholder="2️⃣ المبلغ المُسلَّم نقداً (دج)" style="flex:1 1 220px">
+      <label class="btn grey" style="flex:0 0 auto">📸 3️⃣ تصوير بطاقة التعريف<input id="coIdCard" type="file" accept="image/*" capture="environment" style="display:none"></label>
+      <span id="coIdName" style="font-size:11.5px;color:#9aa8a0;align-self:center"></span>
+    </div>
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <input id="coNote" placeholder="ملاحظة (اختياري) — سبب السحب / رقم الوصل" style="flex:1 1 260px">
+      <button class="btn green" id="coGo" type="button">✅ تأكيد تسليم المبلغ وخصم الرصيد</button>
+    </div>
+    <div class="msg" id="coMsg"></div>
+    <div class="msg" id="coPreview" style="font-size:12.5px"></div>
+   </div>
+   <div class="card">
+    <h3>📜 سجل التوثيق — عمليات التسليم النقدي</h3>
+    <div class="sec-note">كل عملية تسليم نقدي موثّقة: صورة بطاقة التعريف + المبلغ + رقم الهاتف + التاريخ والساعة + اسم المُسلِّم. (عند التسليم من محل شريك يُعوَّض المحل تلقائياً بنفس المبلغ في رصيده.)</div>
+    <div class="row">
+      <input id="coSearch" type="search" placeholder="🔎 ابحث برقم الهاتف…" style="flex:1">
+      <button class="btn grey" id="coReload" type="button">🔄 تحديث</button>
+    </div>
+    <div class="msg" id="coRecCount"></div>
+    <div style="overflow-x:auto"><table id="coTable"></table></div>
+   </div>
+  </section>
   <section id="t-official" class="hide">
    <div class="card">
     <h3>💬 رسائل الحساب الرسمي Theniet Go 👑</h3>
@@ -798,6 +896,114 @@
     <table id="dbSettled"></table>
    </div>
   </section>
+  <!-- 🛡️ مراقبو Theniet Go + 🕐 النيابة المؤقتة + Auto-Revert on Login -->
+  <section id="t-moderators" class="hide">
+   <div class="card">
+    <h3>🛡️ مراقبو Theniet Go</h3>
+    <div class="sec-note">عيّن حسابات مسجّلة كمراقبين رسميين (تظهر لهم شارة <b>🛡️ مراقبو Theniet Go</b> في المنصة). أدخل رقم هاتف الحساب ثم اضغط تعيين/إلغاء. يرى المراقب طابور المبادرات الخيرية وبلاغات المنشورات ويمكنه اعتمادها.</div>
+    <div class="row">
+      <input id="modPhone" type="tel" inputmode="numeric" placeholder="هاتف الحساب 05XXXXXXXX" style="direction:ltr">
+      <button class="btn green" id="modAdd" type="button">🛡️ تعيين مراقباً</button>
+      <button class="btn grey" id="modReload" type="button">🔄 تحديث</button>
+    </div>
+    <div class="msg" id="modMsg"></div>
+    <div style="overflow-x:auto"><table id="modTable"></table></div>
+   </div>
+   <div class="card">
+    <h3>🕐 النيابة المؤقتة (Temporary Acting Manager)</h3>
+    <div class="sec-note">فوّض أحد مراقبي Theniet Go بالنيابة المؤقتة عنك في غيابك. <b>تُنهى النيابة تلقائياً بمجرد تسجيل دخولك مجدداً بحسابك (Auto-Revert on Login)</b> أو يدوياً بزرّ الإنهاء — نيابة واحدة نشطة في كل وقت. (0 ساعة = بلا أجل محدد.)</div>
+    <div class="row">
+      <input id="delPhone" type="tel" inputmode="numeric" placeholder="هاتف المراقب النائب 05XXXXXXXX" style="direction:ltr">
+      <input id="delHours" type="number" min="0" placeholder="المدة بالساعات (0 = مفتوحة)">
+      <input id="delNote" placeholder="ملاحظة (اختياري)">
+    </div>
+    <div class="row">
+      <button class="btn green" id="delGrant" type="button">🕐 منح النيابة المؤقتة</button>
+      <button class="btn red" id="delRevert" type="button">↩️ إنهاء النيابة واستعادة الصلاحيات</button>
+    </div>
+    <div class="msg" id="delMsg"></div>
+    <div style="overflow-x:auto"><table id="delTable"></table></div>
+   </div>
+  </section>
+  <!-- 🤝 المبادرات الخيرية قيد المراجعة + 🛡️ بلاغات المنشورات -->
+  <section id="t-charity" class="hide">
+   <div class="card">
+    <h3>🤝 المبادرات الخيرية قيد المراجعة</h3>
+    <div class="sec-note">كل طلب تبرع نُشر <b>بدون إرفاق وثائق</b> يبقى هنا ⏳ قيد المراجعة ولا يُنشر للعموم. عاين المبلغ والوثائق، ثم <b>✅ اعتماد ونشر للجميع</b> مع إشعار كل المستخدمين، أو <b>🚫 رفض</b> بكتابة السبب ليصل لصاحب المبادرة.</div>
+    <div class="row"><button class="btn grey" id="chReload" type="button">🔄 تحديث الطابور</button></div>
+    <div class="msg" id="chCount"></div>
+    <div id="chList"></div>
+   </div>
+   <div class="card">
+    <h3>🛡️ بلاغات المنشورات</h3>
+    <div class="sec-note">كل بلاغ يرفعه مستخدم على منشور مخالف يصل هنا فوراً مع <b>سبب التبليغ</b> و<b>المُبلِّغ</b> ورابط المنشور. اضغط <b>✅ تسوية</b> أو <b>🗑 رفض</b> البلاغ.</div>
+    <div class="row"><button class="btn grey" id="prReload" type="button">🔄 تحديث البلاغات</button></div>
+    <div class="msg" id="prCount"></div>
+    <div style="overflow-x:auto"><table id="prTable"></table></div>
+   </div>
+  </section>
+  <!-- 💳🛡️ رواق الشحن والرصيد — طلبات الشحن (مجوهرات/رصيد Go) + العدّاد الحيّ -->
+  <section id="t-topup" class="hide">
+   <div class="card">
+    <h3>💳🛡️ رواق الشحن والرصيد — طلبات الشحن الواردة</h3>
+    <div class="sec-note">كل طلب يرسله زبون من «رواق الشحن والرصيد» (💎 مجوهرات أو 💵 رصيد Go) يظهر هنا فوراً مع <b>اسم الزبون ورقم هاتفه والباقة/المبلغ</b>. اضغط <b>📍 إرسال مكان التوجّه</b> لتُرسل له رسالة تلقائية بمكان الدفع، ثم <b>✅ تفعيل وشحن</b> لإضافة الرصيد لحسابه فوراً (🟢 دراهم جايين نقداً / 🔴 دين: دراهم غايبين).</div>
+    <div class="msg" id="tuStats" style="font-weight:800;color:#f5d76e"></div>
+    <div class="row">
+      <select id="tuFilter">
+        <option value="">كل الطلبات</option>
+        <option value="pending">⏳ قيد الانتظار</option>
+        <option value="located">📍 أُرسل مكان التوجّه</option>
+        <option value="done">✅ مُفعَّل ومُشحون</option>
+      </select>
+      <button class="btn grey" id="tuReload" type="button">🔄 تحديث</button>
+    </div>
+    <div class="msg" id="tuMsg"></div>
+    <div style="overflow-x:auto"><table id="tuTable"></table></div>
+   </div>
+  </section>
+  <!-- 💎 اقتصاد المجوهرات وباقات الشحن ومنع التحايل -->
+  <section id="t-gems" class="hide">
+   <div class="card">
+    <h3>💎 اقتصاد المجوهرات وباقات الشحن ومنع التحايل</h3>
+    <div class="sec-note">تحكّم كامل من هنا: الرصيد الترحيبي لكل حساب جديد، ونسبة وصول الهدية للمُستلِم (لمنع التحايل بالتبادل بين حسابين)، وباقات الشحن الـ4 الرسمية (عدد المجوهرات + السعر بالدج).</div>
+    <div class="row">
+      <span style="align-self:center;min-width:240px;font-weight:800">🎁 رصيد المجوهرات الترحيبي للحساب الجديد (💎)</span>
+      <input id="gemWelcome" type="number" min="0" step="100" style="flex:1">
+    </div>
+    <div class="row">
+      <span style="align-self:center;min-width:240px;font-weight:800">🛡️ نسبة وصول الهدية للمُستلِم (%)</span>
+      <input id="gemRecvPct" type="number" min="0" max="100" step="1" style="flex:1">
+    </div>
+    <h4 style="margin:12px 0 4px">💳 باقات الشحن الـ4 الرسمية (500 · 1000 · 1500 · 2000 دج)</h4>
+    <div style="overflow-x:auto"><table id="gemPkgs"></table></div>
+    <div class="row"><button class="btn green" id="gemSave" type="button">💾 حفظ إعدادات الاقتصاد والباقات</button></div>
+    <div class="msg" id="gemMsg"></div>
+   </div>
+  </section>
+  <!-- 🛡️💳 وكلاء الشحن والرصيد + 🔄 مناوبة المنصة اليومية -->
+  <section id="t-ragents" class="hide">
+   <div class="card">
+    <h3>🛡️💳 وكلاء الشحن والرصيد (Recharge Agents)</h3>
+    <div class="sec-note">عيّن مشرفين بصلاحية «مسؤول شحن ورصيد». في الأيام العادية تظهر لهم واجهة الشحن فقط (تُخفى كل أقسام المنصة)، ويستطيعون تفعيل طلبات الشحن والمجوهرات ورصيد Go للزبائن والمحلات وتحصيل النقد (🟢 جايين / 🔴 غايبين) مع عدّاد حيّ.</div>
+    <div class="row">
+      <input id="agPhone" type="tel" inputmode="numeric" placeholder="هاتف الحساب 05XXXXXXXX" style="direction:ltr">
+      <button class="btn green" id="agAdd" type="button">🛡️💳 تعيين وكيل شحن</button>
+      <button class="btn grey" id="agReload" type="button">🔄 تحديث</button>
+    </div>
+    <div class="msg" id="agMsg"></div>
+    <div style="overflow-x:auto"><table id="agTable"></table></div>
+   </div>
+   <div class="card">
+    <h3>🔄 المناوبة اليومية على المنصة (Platform Shift Duty)</h3>
+    <div class="sec-note">اختر أحد وكلاء الشحن ليكون <b>مناوب اليوم</b>: تتحوّل واجهته تلقائياً من وضع الشحن فقط إلى <b>لوحة إدارة المنصة الكاملة</b> (توصيل · طاكسي · محلات · طلبيات) مع احتفاظه بصلاحية الشحن والرصيد. بمجرد انتهاء يومه أو نقله لمسؤول آخر يعود تلقائياً لوضع الشحن فقط.</div>
+    <div class="row">
+      <select id="dutySelect" style="flex:1"></select>
+      <button class="btn green" id="dutySet" type="button">🔄 تعيين مناوب اليوم</button>
+      <button class="btn red" id="dutyClear" type="button">↩️ إلغاء المناوبة</button>
+    </div>
+    <div class="msg" id="dutyMsg"></div>
+   </div>
+  </section>
  </div>
 </main>
 <script src="/js/common.js"></script>
@@ -830,8 +1036,13 @@ const ADMIN_TABS = [
   { t: 'complaints', icon: '🛡️', label: 'شكاوى الزبائن والرقابة' },
   { t: 'reports',   icon: '⛔', label: 'شكاوى وبلاغات المستخدمين' },
   { t: 'jewels',    icon: '💎', label: 'محفظة المجوهرات وكبار الداعمين' },
+  { t: 'gems',      icon: '💠', label: 'اقتصاد المجوهرات وباقات الشحن' },
+  { t: 'topup',     icon: '💳', label: 'رواق الشحن والرصيد' },
+  { t: 'ragents',   icon: '🛡️', label: 'وكلاء الشحن والمناوبة' },
+  { t: 'cashout',   icon: '💵', label: 'تسليم نقدي / سحب رصيد Go' },
   { t: 'official',  icon: '💬', label: 'رسائل الحساب الرسمي Theniet Go' },
   { t: 'cgo',       icon: '💼', label: 'رصيد C.Go' },
+  { t: 'settle',    icon: '🔑', label: 'تسوية مستحقات matene' },
   { t: 'partners',  icon: '🤝', label: 'الشركاء والحسابات المسجّلة' },
   { t: 'agents',    icon: '🧑‍💼', label: 'مندوب رصيد Go' },
   { t: 'finance',   icon: '📊', label: 'المداخيل وتقسيم الأرباح' },
@@ -847,12 +1058,14 @@ const ADMIN_TABS = [
   { t: 'adband',    icon: '📢', label: 'إدارة الإشهار العلوي' },
   { t: 'settings',  icon: '⚙️', label: 'الإعدادات' },
   { t: 'customers', icon: '👥', label: 'الزبائن' },
-  { t: 'users', icon: '👥', label: 'حسابات الزبائن والمستخدمين' }
+  { t: 'users', icon: '👥', label: 'حسابات الزبائن والمستخدمين' },
+  { t: 'moderators', icon: '🛡️', label: 'مراقبو Theniet Go والنيابة' },
+  { t: 'charity', icon: '🤝', label: 'المبادرات الخيرية والبلاغات' }
 ];
 window.SERVICE_LOADERS = {};
 document.getElementById('tabs').innerHTML = ADMIN_TABS.map((s, i) =>
   `<button data-t="${s.t}"${i === 0 ? ' class="on"' : ''}>${s.icon} ${s.label}</button>`).join('');
 </script>
-<script src="/js/admin.js?v=20261227c"></script>
+<script src="/js/admin.js?v=20261229b"></script>
 </body>
 </html>

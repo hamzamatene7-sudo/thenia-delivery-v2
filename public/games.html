@@ -35,6 +35,9 @@
   .g-acts { display: flex; gap: 8px; margin-top: 10px; }
   .g-acts button { flex: 1; font-family: inherit; font-size: 13px; font-weight: 800; border-radius: 12px; padding: 10px 6px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--txt); }
   .g-acts button.pub { border: 0; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .g-acts .g-share { flex: 0 0 auto; padding: 10px 12px; display: flex; align-items: center; justify-content: center; border-color: rgba(6,182,212,.5); }
+  .g-acts .g-share:hover { border-color: rgba(6,182,212,.85); background: rgba(6,182,212,.12); }
+  .g-acts .g-share svg { width: 18px; height: 18px; }
   .btn-g { width: 100%; margin-top: 14px; padding: 14px; border: 0; border-radius: 14px; font-weight: 900; font-size: 16px; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; font-family: inherit; }
   .btn-o { width: 100%; margin-top: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; font-weight: 800; cursor: pointer; background: transparent; color: var(--txt); font-family: inherit; }
   .feat { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
@@ -78,7 +81,7 @@
 </main>
 
 <script src="/js/common.js"></script>
-<script src="/js/social.js?v=20261227d" defer></script>
+<script src="/js/social.js?v=20261229d" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 <script>
   // 🎲 الألعاب الأربع — نفس معرّفات صالة social.js
@@ -95,10 +98,12 @@
         <div class="g-acts">
           <button type="button" class="pub" data-pub="${x.gid}">🌐 غرفة عامة</button>
           <button type="button" data-priv="${x.gid}">👥 مع صديق</button>
+          <button type="button" class="g-share" data-share="${x.gid}" title="شارك / ادعُ أصدقاءك" aria-label="شارك / ادعُ أصدقاءك"><svg viewBox="0 0 24 24" fill="none" stroke="#06B6D4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
         </div>
       </div>`).join('');
     g.querySelectorAll('[data-pub]').forEach(b => b.onclick = () => play(b.dataset.pub, 'pub'));
     g.querySelectorAll('[data-priv]').forEach(b => b.onclick = () => play(b.dataset.priv, 'priv'));
+    g.querySelectorAll('[data-share]').forEach(b => b.onclick = () => { if (window.SOC && SOC.voiceInviteMenu) SOC.voiceInviteMenu('game', b.dataset.share, ''); });
   }
   async function ensure() {
     if (!window.SOC) { alert('جارٍ تحميل صالة الألعاب… أعد المحاولة بعد لحظة.'); return false; }
@@ -112,6 +117,9 @@
   document.getElementById('gFriends').onclick = async () => { if (await ensure()) SOC.openFriends(); };
   document.getElementById('gProfile').onclick = async () => { if (!(await ensure())) return; SOC.openProfile ? SOC.openProfile() : SOC.openUserFile(SOC.phone()); };
   renderGrid();
+  // 🎟️ معالجة روابط الدعوة الذكية (?invite_game=…) — يدخل اللاعب تلقائياً للعبة المدعوّ إليها
+  function bootInvite(){ if (window.SOC && SOC.consumeVoiceInvite) { try { SOC.consumeVoiceInvite(); } catch (e) { } } }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootInvite); else bootInvite();
 </script>
 </body>
 </html>

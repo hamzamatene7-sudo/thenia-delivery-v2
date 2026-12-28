@@ -116,6 +116,19 @@
   .zopt{display:flex;align-items:center;gap:10px;margin:9px 0;padding:12px 13px;border:1.5px solid rgba(212,175,55,.3);border-radius:14px;background:rgba(255,255,255,.03);cursor:pointer;font-weight:800;color:#e8dcb8;font-size:14px}
   .zopt input{width:20px;height:20px;accent-color:#d4af37;flex:0 0 auto;margin:0}
   .zopt b{color:#f5df9c}
+  /* ===== ⭐ سائقيني المفضّلين (التوصيل والطاكسي) — 🟢 أونلاين + أزرار فورية ===== */
+  .fav-head{display:flex;align-items:center;gap:8px;font-weight:900;color:#f0d98a;font-size:15px}
+  .fav-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:11px;border:1px solid rgba(212,175,55,.34);border-radius:14px;background:rgba(212,175,55,.06)}
+  .fav-row .nm{flex:1;min-width:120px;font-weight:800;color:#f4f4f0}
+  .fav-row .st{font-size:11.5px;font-weight:800}
+  .fav-row .st.on{color:#34d399}
+  .fav-row .st.off{color:#9aa8a0}
+  .fav-acts{display:flex;gap:6px;flex-wrap:wrap}
+  body.lux .fav-acts button{margin-top:0;padding:8px 11px;font-size:12.5px;border-radius:10px;box-shadow:none;width:auto}
+  .fav-mini{background:#1b2231;color:#eef2f8;border:0;font-weight:800;cursor:pointer}
+  .fav-gps{background:linear-gradient(135deg,#38bdf8,#0284c7);color:#04202e}
+  .fav-call{background:linear-gradient(135deg,#34d399,#059669);color:#04231a}
+  body.lux .radar-fav{margin:0;margin-inline-start:8px;padding:4px 9px;width:auto;border:1px solid rgba(212,175,55,.5);border-radius:10px;background:rgba(212,175,55,.14);color:#f0d98a;font-size:14px;font-weight:900;cursor:pointer;box-shadow:none}
 </style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>window.API_BASE = '';  /* إذا كانت الواجهة على Pages ضع هنا رابط الـ Worker الكامل */</script>
@@ -131,6 +144,9 @@
  <div class="svc-other" id="svcOther"></div>
 
  <div class="card" id="avail"></div>
+
+ <!-- ⭐ سائقيني المفضّلين (التوصيل والطاكسي) — شريط بارز مع 🟢 أونلاين وأزرار فورية -->
+ <div class="card hide" id="favCard"></div>
 
  <!-- ===== 📡 الرادار الذكي / ✍️ الطلب اليدوي ===== -->
  <div class="card hide" id="modeBox">
@@ -215,7 +231,80 @@
 </div>
 </main>
 <script src="/js/common.js"></script>
-<script src="/js/order.js"></script>
+<script src="/js/social.js?v=20261229d" defer></script>
+<script src="/js/order.js?v=20261228a"></script>
+<script>
+// ===== ⭐ سائقيني المفضّلين (التوصيل والطاكسي) — مع 🟢 أونلاين + أزرار 📍💬📞 =====
+(function () {
+  const card = document.getElementById('favCard'); if (!card) return;
+  let lastPh = '', busy = false;
+  const custPhone = () => { try { return normPhone($('phone').value); } catch (e) { return null; } };
+  const custName = () => { try { return ($('name') && $('name').value.trim()) || ''; } catch (e) { return ''; } };
+  const mkBtn = (t, c) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.className = c; return b; };
+  async function loadFav() {
+    const ph = custPhone();
+    if (!ph) {
+      card.classList.remove('hide'); lastPh = '';
+      card.innerHTML = '<div class="fav-head">⭐ سائقيني المفضّلين (التوصيل والطاكسي)</div><div class="msg" style="margin-top:6px">📞 اكتب رقم هاتفك لعرض سائقيك المفضّلين المتاحين الآن للتواصل الفوري.</div>';
+      return;
+    }
+    if (ph === lastPh || busy) return; lastPh = ph; busy = true;
+    card.classList.remove('hide');
+    card.innerHTML = '<div class="fav-head">⭐ سائقيني المفضّلين (التوصيل والطاكسي)</div><div class="msg" style="margin-top:6px">⏳ جارٍ التحميل…</div>';
+    let d;
+    try { d = await api('favorites/list', { json: { role: 'customer', phone: ph, name: custName() } }); }
+    catch (e) { card.classList.add('hide'); busy = false; lastPh = ''; return; }
+    busy = false;
+    const items = (d && d.items) || [];
+    card.textContent = '';
+    card.append(el('div', { className: 'fav-head', textContent: '⭐ سائقيني المفضّلين (التوصيل والطاكسي)' }));
+    card.append(el('div', { className: 'msg', style: 'margin-top:4px', textContent: 'تواصل فوراً مع سائقيك المفضّلين — 🟢 أونلاين يعني متاح الآن للعمل.' }));
+    if (!items.length) {
+      card.append(el('div', { className: 'msg', style: 'margin-top:8px', textContent: 'لا سائقين مفضّلين بعد — أضِف سائقاً من نتائج الرادار بعد إتمام أول رحلة معه.' }));
+      return;
+    }
+    items.forEach(it => {
+      const row = el('div', { className: 'fav-row' });
+      row.append(el('div', { className: 'nm', textContent: (it.service_ar ? it.service_ar + ' · ' : '') + (it.name || 'سائق') }));
+      row.append(el('div', { className: 'st ' + (it.online ? 'on' : 'off'), textContent: it.online ? '🟢 أونلاين الآن' : '⚪ غير متصل' }));
+      const acts = el('div', { className: 'fav-acts' });
+      const gps = mkBtn('📍 إرسال موقعي', 'fav-mini fav-gps'), chat = mkBtn('💬 مراسلة', 'fav-mini'), call = mkBtn('📞 اتصال صوتي', 'fav-mini fav-call');
+      gps.onclick = () => sendLoc(it, gps); chat.onclick = () => sendMsg(it, chat); call.onclick = () => callDriver(it);
+      acts.append(gps, chat, call); row.append(acts); card.append(row);
+    });
+  }
+  async function sendLoc(it, btn) {
+    const ph = custPhone(); if (!ph) return;
+    if (!navigator.geolocation) return alert('⚠️ جهازك لا يدعم تحديد الموقع.');
+    const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ جارٍ تحديد موقعك…';
+    navigator.geolocation.getCurrentPosition(async p => {
+      try {
+        await api('driver/message', { json: { driver_id: it.ref, phone: ph, name: custName(), kind: 'location', lat: p.coords.latitude, lng: p.coords.longitude } });
+        btn.textContent = '✔️ تم الإرسال'; alert('✅ أرسلنا موقعك للسائق ' + (it.name || '') + '.');
+      } catch (e) { alert('❌ ' + e.message); }
+      setTimeout(() => { btn.disabled = false; btn.textContent = old; }, 2500);
+    }, () => { alert('⚠️ تعذّر تحديد موقعك — فعّل GPS واسمح بالوصول للموقع.'); btn.disabled = false; btn.textContent = old; },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+  async function sendMsg(it, btn) {
+    const ph = custPhone(); if (!ph) return;
+    const txt = prompt('اكتب رسالتك للسائق ' + (it.name || '') + ':'); if (!txt || !txt.trim()) return;
+    const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳…';
+    try { await api('driver/message', { json: { driver_id: it.ref, phone: ph, name: custName(), kind: 'text', body: txt.trim() } }); btn.textContent = '✔️ تم الإرسال'; }
+    catch (e) { alert('❌ ' + e.message); }
+    setTimeout(() => { btn.disabled = false; btn.textContent = old; }, 2000);
+  }
+  function callDriver(it) {
+    if (window.SOC && SOC.startCall) SOC.startCall(null, { to_alias: 'favd:' + it.ref, context: 'fav', name: it.name || 'سائق' });
+    else alert('⚠️ خدمة المكالمات غير متاحة الآن — حدّث الصفحة.');
+  }
+  const ph = $('phone'), nm = $('name');
+  if (ph) { ph.addEventListener('input', () => { if (normPhone(ph.value)) loadFav(); }); ph.addEventListener('blur', loadFav); }
+  if (nm) nm.addEventListener('blur', () => { lastPh = ''; loadFav(); });
+  window.__loadFavDrivers = () => { lastPh = ''; loadFav(); };
+  setTimeout(loadFav, 600);
+})();
+</script>
 <script src="/js/install-bubble.js" defer></script>
 </body>
 </html>

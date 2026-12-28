@@ -58,6 +58,12 @@
     .bermanos{border:1px solid var(--line);background:linear-gradient(180deg,rgba(212,175,55,.1),rgba(212,175,55,.02));border-radius:16px;padding:14px;margin-top:14px}
     .bermanos .t{font-weight:900;font-size:16px;color:var(--gold)}
     .gold-b{border:0;font-weight:800;cursor:pointer;padding:13px;border-radius:12px;font-size:16px;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#161206;width:100%}
+    .topchip{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;position:relative;border:1px solid var(--line);background:#111826;color:#e9e2cf;border-radius:12px;padding:11px;font-size:14px;font-weight:800;cursor:pointer}
+    .topchip.on{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#161206;border-color:transparent}
+    .badge{background:#e5484d;color:#fff;border-radius:999px;font-size:12px;font-weight:900;min-width:20px;padding:1px 6px;text-align:center}
+    .badge.hide{display:none}
+    .blurit{filter:blur(5px);user-select:none}
+    .lock-banner{margin-top:10px;border:1px solid rgba(229,72,77,.5);background:rgba(229,72,77,.12);color:#ffd7d9;border-radius:12px;padding:11px;font-size:13.5px;font-weight:700;line-height:1.7}
     h2{color:var(--gold)}
   </style>
 </head>
@@ -94,16 +100,28 @@
     <div id="msg">أدخل الكود واضغط «بدء الخدمة».</div>
 
     <div id="dash" class="hide" style="margin-top:16px">
-      <h2 style="margin:0 0 6px;font-size:17px">📊 حسابي اليوم</h2>
+      <div id="d-topbar" style="display:flex;gap:8px;margin:0 0 6px">
+        <button type="button" id="d-bell" class="topchip">🔔 الإشعارات <span class="badge hide" id="d-bell-n">0</span></button>
+        <button type="button" id="d-msgs" class="topchip">💬 الرسائل <span class="badge hide" id="d-msg-n">0</span></button>
+      </div>
+      <div id="d-center" class="hide"></div>
+      <div id="d-lock" class="hide"></div>
+      <h2 style="margin:14px 0 6px;font-size:17px">📊 حسابي اليوم</h2>
       <div class="row3" style="background:rgba(40,199,111,.08);border:1px solid rgba(40,199,111,.2);border-radius:14px;padding:10px 6px">
         <div><b id="d-done">0</b><span>طلبية منجزة</span></div>
         <div><b id="d-earn">0 دج</b><span>مداخيلي (80%)</span></div>
         <div><b id="d-dues">0 دج</b><span>مستحقات الإدارة 20%</span></div>
       </div>
+      <div id="d-plat" style="font-size:14px;margin-top:8px;color:#cfd8e6"></div>
       <div id="d-rate" style="font-size:14px;margin-top:8px;color:#cfd8e6"></div>
       <div id="d-wallet" class="hide" style="margin-top:12px"></div>
+      <div id="d-settle" class="hide" style="margin-top:12px"></div>
+      <h2 style="margin:16px 0 0;font-size:17px">⭐ زبائني المفضّلون</h2>
+      <div id="d-fav"></div>
       <h2 style="margin:16px 0 0;font-size:17px">🛵 طلبياتي الحالية</h2>
       <div id="d-orders"></div>
+      <h2 style="margin:16px 0 0;font-size:17px">✅ طلبياتي المنجزة</h2>
+      <div id="d-done-orders"></div>
     </div>
 
     <div id="bermanos" class="bermanos hide">
@@ -250,12 +268,13 @@
         $('d-dues').textContent = d.summary.dues_dzd + ' دج';
         $('d-rate').textContent = d.summary.rating ? `⭐ متوسط تقييمك: ${d.summary.rating} من 5` : '⭐ لا تقييمات بعد — أول تقييم يظهر هنا';
         drawWallet(d.wallet, pin);
+        drawSettle(d.settlement, pin);
         const box = $('d-orders'); box.textContent = '';
         if (!d.active_orders.length) box.append(elO('div', 'ocard', 'لا طلبيات مسندة إليك حالياً — ستظهر هنا فور تحويل الإدارة طلبية لك.'));
         d.active_orders.forEach((o) => {
           const c = elO('div', 'ocard');
           c.append(elO('b', '', `${o.code} — ${o.service === 'taxi' ? '🚖 تاكسي' : '🛵 توصيل'}`));
-          if (o.shop_name) c.append(elO('div', { style: 'color:#e9c86a;font-weight:700' }, `🏪 ${o.shop_name}${o.item_type ? ' — ' + o.item_type : ''}`));
+          if (o.shop_name) { const sl = elO('div', '', (o.item_type === 'gift' ? '🎁 طلبية هدية لصديق — ' : '') + `🏪 ${o.shop_name}` + (o.item_type && o.item_type !== 'gift' ? ' — ' + o.item_type : '')); sl.style.cssText = 'color:#e9c86a;font-weight:700'; c.append(sl); }
           if (o.drop) c.append(elO('div', '', `🏁 ${o.drop.label || 'وجهة على الخريطة'}`));
           if (o.pickup && o.service !== 'delivery') c.append(elO('div', '', `📍 الاستلام: ${o.pickup.label || 'على الخريطة'}`));
           if (o.customer_loc) c.append(elO('div', { style: 'color:#5fe08f;font-weight:700' }, `📍 الزبون شارك موقعه الدقيق (${o.customer_loc.lat.toFixed(5)}, ${o.customer_loc.lng.toFixed(5)})`));
@@ -268,7 +287,116 @@
           acts.append(elB('✅ تم التسليم واستلام المبلغ', () => deliver(pin, o.code), '#1c6b45'));
           c.append(acts); box.append(c);
         });
+        // 🔔/💬 الشريط العلوي + 💎 مستحقات المنصة + 🔒 قفل الاشتراك + 📋 مركز الإشعارات
+        paintTop(d);
+        // ⭐ قائمة زبائني المفضّلين
+        loadFav(pin);
+        // ✅ الطلبيات المنجزة اليوم + ⭐ إضافة الزبون للمفضّلين
+        const dob = $('d-done-orders'); dob.textContent = '';
+        if (!d.done_orders || !d.done_orders.length) dob.append(elO('div', 'ocard', 'لا طلبيات منجزة بعد اليوم — ستظهر هنا بعد كل تسليم.'));
+        (d.done_orders || []).forEach((o) => {
+          const c = elO('div', 'ocard');
+          c.append(elO('b', '', `${o.code} — ${o.service === 'taxi' ? '🚖 تاكسي' : '🛵 توصيل'} · نصيبك ${o.share} دج`));
+          if (o.customer_name) c.append(elO('div', '', '👤 الزبون: ' + o.customer_name));
+          if (o.drop_text) c.append(elO('div', '', '🏁 ' + o.drop_text));
+          const acts = elO('div', 'acts');
+          if (o.locked) acts.append(elB('🔒 جدّد اشتراكك لكشف الزبون', () => alert('🔒 لديك إشعار/رسالة جديدة من زبون! يُرجى تجديد اشتراكك في Theniet Go لكشف هوية الزبون والردّ على طلبيته فوراً.'), '#7a2a2a'));
+          else if (o.customer_phone) acts.append(elB('⭐ أضف لزبائني المفضّلين', () => addFav(o.customer_phone, o.customer_name, pin), '#b8912a'));
+          c.append(acts); dob.append(c);
+        });
       } catch { }
+    }
+
+    // ===== 🔔/💬 مركز الإشعارات والرسائل + 💎 مستحقات المنصة + 🔒 قفل الاشتراك =====
+    let DASH = null, CENTER = '';
+    function badge(id, n) { const e = $(id); if (!e) return; if (n > 0) { e.textContent = n > 99 ? '99+' : n; e.classList.remove('hide'); } else { e.textContent = '0'; e.classList.add('hide'); } }
+    function timeAgo(ts) { if (!ts) return ''; const s = Math.max(0, Math.floor(Date.now() / 1000) - ts); if (s < 60) return 'الآن'; if (s < 3600) return Math.floor(s / 60) + ' دقيقة'; if (s < 86400) return Math.floor(s / 3600) + ' ساعة'; return Math.floor(s / 86400) + ' يوم'; }
+    const SUB_LOCK_TEXT = '🔒 لديك إشعار/رسالة جديدة من زبون! يُرجى تجديد اشتراكك في Theniet Go لكشف هوية الزبون والردّ على طلبيته فوراً.';
+    function paintTop(d) {
+      DASH = d;
+      const nu = (d.notifications && d.notifications.unread) || 0;
+      const mu = (d.messages && d.messages.unread) || 0;
+      badge('d-bell-n', nu); badge('d-msg-n', mu);
+      $('d-bell').classList.toggle('on', CENTER === 'notif');
+      $('d-msgs').classList.toggle('on', CENTER === 'msgs');
+      const S = d.summary || {}, free = Number(d.free_mode) === 1;
+      $('d-plat').textContent = free
+        ? `💎 مستحقات المنصة: 0 دج — مجاني حالياً (الوضع المجاني)`
+        : `💎 مستحقات المنصة: ${S.platform_dues_dzd || 0} دج`;
+      const lk = $('d-lock');
+      if (d.sub && d.sub.required && d.sub.locked) { lk.className = 'lock-banner'; lk.classList.remove('hide'); lk.textContent = SUB_LOCK_TEXT; }
+      else { lk.classList.add('hide'); lk.textContent = ''; }
+      paintCenter();
+    }
+    function paintCenter() {
+      const box = $('d-center');
+      if (!CENTER || !DASH) { box.classList.add('hide'); box.textContent = ''; return; }
+      box.classList.remove('hide'); box.textContent = '';
+      const isNotif = CENTER === 'notif';
+      const list = (isNotif ? (DASH.notifications && DASH.notifications.items) : (DASH.messages && DASH.messages.items)) || [];
+      const head = elO('div', '', (isNotif ? '🔔 كل الإشعارات' : '💬 الرسائل'));
+      head.style.cssText = 'font-weight:900;color:#e9c86a;margin:6px 0';
+      box.append(head);
+      const locked = DASH.sub && DASH.sub.required && DASH.sub.locked;
+      if (!list.length) box.append(elO('div', 'ocard', 'لا عناصر بعد.'));
+      list.forEach((x) => {
+        const c = elO('div', 'ocard');
+        c.append(elO('b', '', locked ? '🔒 إشعار جديد من زبون' : (x.title || 'إشعار')));
+        const bodyEl = elO('div', locked ? 'blurit' : '', locked ? '•••••••••• ••••••' : (x.body || ''));
+        c.append(bodyEl);
+        if (locked) c.append(elO('div', '', SUB_LOCK_TEXT));
+        const when = elO('div', '', timeAgo(x.created_at)); when.style.cssText = 'color:#9fb0c7;font-size:12px;margin-top:4px';
+        c.append(when); box.append(c);
+      });
+    }
+    async function openCenter(tab, pin) {
+      CENTER = (CENTER === tab) ? '' : tab;
+      paintTop(DASH || { summary: {}, notifications: {}, messages: {} });
+      if (CENTER && pin) {
+        try { await fetch('/api/driver/notifications/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin, only: CENTER === 'notif' ? '' : 'message' }) }); } catch (e) { }
+        loadDash(pin);
+      }
+    }
+    // ===== ⭐ قائمة زبائني المفضّلين =====
+    async function loadFav(pin) {
+      try {
+        const r = await fetch('/api/favorites/list', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ role: 'driver', pin }) });
+        const d = await r.json().catch(() => ({}));
+        drawFav(d, pin);
+      } catch { }
+    }
+    function drawFav(d, pin) {
+      const box = $('d-fav'); box.textContent = '';
+      const items = (d && d.items) || [];
+      if (!items.length) { box.append(elO('div', 'ocard', 'لا زبائن مفضّلين بعد — بعد كل تسليم اضغط «⭐ أضف لزبائني المفضّلين» ليظهروا هنا مع حالتهم 🟢.')); return; }
+      items.forEach((f) => {
+        const c = elO('div', 'ocard');
+        const t = elO('div', '');
+        t.append(elO('b', '', (f.online ? '🟢 ' : '⚪ ') + (f.name || 'زبون')));
+        if (f.mutual) t.append(elO('span', '', ' · ⭐ متبادل'));
+        c.append(t);
+        if (f.note) c.append(elO('div', '', '📝 ' + f.note));
+        const acts = elO('div', 'acts');
+        if (f.phone) {
+          acts.append(elA('📞 اتصال', 'tel:' + f.phone));
+          acts.append(elA('💬 واتساب', 'https://wa.me/213' + String(f.phone).slice(1)));
+        }
+        acts.append(elB('🗑️ إزالة', () => favRemove(f.id, pin), '#7a2a2a'));
+        c.append(acts); box.append(c);
+      });
+    }
+    async function favRemove(id, pin) {
+      if (!confirm('إزالة هذا الزبون من قائمة المفضّلين؟')) return;
+      try { await fetch('/api/favorites/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ role: 'driver', pin, id }) }); loadFav(pin); } catch { }
+    }
+    async function addFav(phone, name, pin) {
+      if (!phone) { alert('🔒 هوية الزبون مقفلة — جدّد اشتراكك في Theniet Go.'); return; }
+      try {
+        const r = await fetch('/api/favorites/add', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ role: 'driver', pin, peer_kind: 'customer', peer_phone: phone, peer_name: name }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { alert('❌ ' + (d.error || 'تعذّرت الإضافة')); return; }
+        alert('⭐ تمت إضافة الزبون إلى قائمة المفضّلين.'); loadFav(pin);
+      } catch { alert('تعذّر الاتصال بالخادم'); }
     }
 
     async function deliver(pin, code) {
@@ -306,6 +434,28 @@
         hint.style.cssText = 'font-size:12px;color:#e0a24b;margin-top:6px';
         box.append(hint);
       }
+    }
+    // ===== 💰 مستحقاتي المالية لدى matene + أكواد التسوية الفريدة #MTN-XXXX =====
+    //   تُسجَّل تلقائياً عند كل توصيل؛ تُصفّى في لوحة المدير العام عند إدخال الكود.
+    function drawSettle(st, pin) {
+      const box = $('d-settle');
+      if (!st || !st.enabled) { box.classList.add('hide'); box.textContent = ''; return; }
+      box.classList.remove('hide'); box.textContent = '';
+      const head = elO('h2', '', '💰 مستحقاتي المالية لدى matene');
+      head.style.cssText = 'margin:0 0 6px;font-size:17px';
+      box.append(head);
+      const dues = st.dues || [];
+      const info = elO('div', 'wallet', '💰 مستحقات مالية لدى matene: ' + (Number(st.total_dzd) || 0) + ' دج — عن ' + dues.length + ' عملية.\nعندما تأخذ أموالك، أعطِ المدير العام كود التسوية الظاهر بجانب كل عملية (كود التسوية: #MTN-XXXX) ليقوم بتصفية المبلغ وإشعارك.');
+      box.append(info);
+      if (!dues.length) box.append(elO('div', 'ocard', '✅ لا مستحقات غير مصفّاة حالياً.'));
+      dues.forEach((x) => {
+        const r = elO('div', 'ocard');
+        r.append(elO('b', '', '💰 مستحقات مالية لدى matene: ' + (Number(x.amount_dzd) || 0) + ' دج'));
+        r.append(elO('div', '', '— عن طلبية: ' + (x.product_name || x.order_ref || 'عملية توصيل')));
+        if (x.order_ref) { const ref = elO('div', '', '🔖 ' + x.order_ref); ref.style.cssText = 'color:#9fb0c7;font-size:12.5px'; r.append(ref); }
+        const code = elO('div', '', '🔑 كود التسوية: ' + x.code); code.style.cssText = 'margin-top:5px;font-weight:900;color:#e9c86a'; r.append(code);
+        box.append(r);
+      });
     }
     async function doSalefni(pin) {
       if (!pin) { alert('أدخل كود السائق أولاً.'); return; }
@@ -398,6 +548,8 @@
     }
 
     document.querySelectorAll('button[data-act]').forEach((b) => { b.onclick = () => send(b.dataset.act); });
+    $('d-bell').onclick = () => openCenter('notif', $('pin').value.trim());
+    $('d-msgs').onclick = () => openCenter('msgs', $('pin').value.trim());
 
     // ===== 🛡️ عامل المناوبة الليلية =====
     const WK = { pin: '' };
@@ -428,7 +580,7 @@
         d.orders.forEach((o) => {
           const c = elO('div', 'ocard');
           c.append(elO('b', '', `${o.code} — ${o.service_ar || o.service}`));
-          if (o.shop_name) c.append(elO('div', { style: 'color:#e9c86a;font-weight:700' }, `🏪 ${o.shop_name}${o.item_type ? ' — ' + o.item_type : ''}`));
+          if (o.shop_name) { const sl = elO('div', '', (o.item_type === 'gift' ? '🎁 طلبية هدية لصديق — ' : '') + `🏪 ${o.shop_name}` + (o.item_type && o.item_type !== 'gift' ? ' — ' + o.item_type : '')); sl.style.cssText = 'color:#e9c86a;font-weight:700'; c.append(sl); }
           c.append(elO('div', '', `👤 ${o.customer_name || ''}`));
           const ph = elO('a', '', '📞 ' + (o.customer_phone || '')); ph.href = 'tel:' + (o.customer_phone || ''); ph.style.color = '#e9c86a';
           c.append(ph);
@@ -469,7 +621,7 @@
     $('wk-leave').onclick = () => wkCall('leave');
     setInterval(() => { if (WK.pin) wkLoad(); }, 15000);
   </script>
-  <script src="/js/social.js" defer></script>
+  <script src="/js/social.js?v=20261229d" defer></script>
   <script src="/js/install-bubble.js" defer></script>
   <script>/* ⬇️ زرّ الهبوط العائم الشفاف */
 (function(){function i(){if(document.getElementById('tgScrollDown'))return;if(!document.getElementById('tgScrollDownCss')){var s=document.createElement('style');s.id='tgScrollDownCss';s.textContent='.tg-scrolldown{position:fixed;bottom:85px;left:14px;z-index:999;width:46px;height:46px;border-radius:50%;background:rgba(212,175,55,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(212,175,55,.5);color:#f5d76e;font-size:20px;line-height:1;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.3);transition:transform .18s ease,opacity .25s ease}.tg-scrolldown:hover{transform:translateY(2px)}.tg-scrolldown:active{transform:scale(.94)}.tg-scrolldown.hide{opacity:0;pointer-events:none;transform:translateY(8px)}';(document.head||document.documentElement).appendChild(s);}var b=document.createElement('button');b.type='button';b.id='tgScrollDown';b.className='tg-scrolldown';b.setAttribute('aria-label','النزول للأسفل');b.title='انزل للأسفل';b.textContent='⬇️';(document.body||document.documentElement).appendChild(b);function H(){return Math.max(document.body.scrollHeight,document.documentElement.scrollHeight);}function A(){return (window.scrollY||document.documentElement.scrollTop||0)+window.innerHeight>=H()-40;}function y(){b.classList.toggle('hide',!((H()-window.innerHeight)>120)||A());}b.addEventListener('click',function(){try{window.scrollBy({top:450,behavior:'smooth'});}catch(e){window.scrollBy(0,450);}setTimeout(y,550);});window.addEventListener('scroll',y,{passive:true});window.addEventListener('resize',y);setTimeout(y,400);setTimeout(y,1600);}if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',i);else setTimeout(i,0);window.addEventListener('load',function(){setTimeout(i,0);});})();

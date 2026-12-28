@@ -42,6 +42,17 @@
   .hidden { display: none !important; }
   .opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
   .opts span { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; color: var(--gold2); }
+  /* ===== ⭐ سائقيني المفضّلين (التوصيل والطاكسي) — 🟢 أونلاين + أزرار فورية ===== */
+  .fav-head{display:flex;align-items:center;gap:8px;font-weight:900;color:var(--gold2);font-size:15px}
+  .fav-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:11px;border:1px solid var(--line);border-radius:14px;background:rgba(212,175,55,.06)}
+  .fav-row .nm{flex:1;min-width:120px;font-weight:800;color:var(--txt)}
+  .fav-row .st{font-size:11.5px;font-weight:800}
+  .fav-row .st.on{color:#34d399}
+  .fav-row .st.off{color:var(--mut)}
+  .fav-acts{display:flex;gap:6px;flex-wrap:wrap}
+  .fav-acts button{width:auto;margin:0;padding:8px 11px;border:0;border-radius:10px;font-size:12.5px;font-weight:800;cursor:pointer;background:#1b2231;color:var(--txt)}
+  .fav-acts .fav-gps{background:linear-gradient(135deg,#38bdf8,#0284c7);color:#04202e}
+  .fav-acts .fav-call{background:linear-gradient(135deg,#34d399,#059669);color:#04231a}
 </style>
 </head>
 <body>
@@ -74,10 +85,13 @@
     <div id="at-list"></div>
     <div id="at-book"></div>
   </section>
+
+  <!-- ⭐ سائقيني المفضّلين (التوصيل والطاكسي) — 🟢 أونلاين + أزرار 📍💬📞 -->
+  <div class="card2 hidden" id="favCard"></div>
 </main>
 
 <script src="/js/common.js"></script>
-<script src="/js/social.js" defer></script>
+<script src="/js/social.js?v=20261229d" defer></script>
 <script>
 const post = (p, j) => api(p, { json: j });
 
@@ -204,6 +218,76 @@ function atBook(o) {
 })();
 $('at-go').onclick = atLoad;
 $('at-d').addEventListener('keydown', e => { if (e.key === 'Enter') atLoad(); });
+</script>
+<script>
+// ===== ⭐ سائقيني المفضّلين (التوصيل والطاكسي) — مع 🟢 أونلاين + أزرار 📍💬📞 =====
+(function () {
+  const card = document.getElementById('favCard'); if (!card) return;
+  let lastPh = '', busy = false;
+  const custPhone = () => { try { return (window.SOC && SOC.phone && SOC.phone()) || (window.normPhone ? window.normPhone(localStorage.getItem('th_cust_phone')) : localStorage.getItem('th_cust_phone')) || null; } catch (e) { return null; } };
+  const custName = () => { try { return (window.SOC && SOC.name && SOC.name()) || localStorage.getItem('th_cust_name') || ''; } catch (e) { return ''; } };
+  const mkBtn = (t, c) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.className = c; return b; };
+  async function loadFav() {
+    const ph = custPhone();
+    if (!ph) {
+      card.classList.remove('hidden'); lastPh = '';
+      card.innerHTML = '<div class="fav-head">⭐ سائقيني المفضّلين (التوصيل والطاكسي)</div><div class="msg2" style="margin-top:6px">📞 احجز رحلة أو أدخل رقم هاتفك لعرض سائقيك المفضّلين المتاحين الآن للتواصل الفوري.</div>';
+      return;
+    }
+    if (ph === lastPh || busy) return; lastPh = ph; busy = true;
+    card.classList.remove('hidden');
+    card.innerHTML = '<div class="fav-head">⭐ سائقيني المفضّلين (التوصيل والطاكسي)</div><div class="msg2" style="margin-top:6px">⏳ جارٍ التحميل…</div>';
+    let d;
+    try { d = await api('favorites/list', { json: { role: 'customer', phone: ph, name: custName() } }); }
+    catch (e) { card.classList.add('hidden'); busy = false; lastPh = ''; return; }
+    busy = false;
+    const items = (d && d.items) || [];
+    card.textContent = '';
+    card.append(el('div', { className: 'fav-head', textContent: '⭐ سائقيني المفضّلين (التوصيل والطاكسي)' }));
+    card.append(el('div', { className: 'msg2', style: 'margin-top:4px', textContent: 'تواصل فوراً مع سائقيك المفضّلين — 🟢 أونلاين يعني متاح الآن للعمل.' }));
+    if (!items.length) {
+      card.append(el('div', { className: 'msg2', style: 'margin-top:8px', textContent: 'لا سائقين مفضّلين بعد — أضِف سائقاً بعد إتمام أول رحلة معه.' }));
+      return;
+    }
+    items.forEach(it => {
+      const row = el('div', { className: 'fav-row' });
+      row.append(el('div', { className: 'nm', textContent: (it.service_ar ? it.service_ar + ' · ' : '') + (it.name || 'سائق') }));
+      row.append(el('div', { className: 'st ' + (it.online ? 'on' : 'off'), textContent: it.online ? '🟢 أونلاين الآن' : '⚪ غير متصل' }));
+      const acts = el('div', { className: 'fav-acts' });
+      const gps = mkBtn('📍 إرسال موقعي', 'fav-gps'), chat = mkBtn('💬 مراسلة', ''), call = mkBtn('📞 اتصال صوتي', 'fav-call');
+      gps.onclick = () => sendLoc(it, gps); chat.onclick = () => sendMsg(it, chat); call.onclick = () => callDriver(it);
+      acts.append(gps, chat, call); row.append(acts); card.append(row);
+    });
+  }
+  async function sendLoc(it, btn) {
+    const ph = custPhone(); if (!ph) return;
+    if (!navigator.geolocation) return alert('⚠️ جهازك لا يدعم تحديد الموقع.');
+    const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ جارٍ تحديد موقعك…';
+    navigator.geolocation.getCurrentPosition(async p => {
+      try {
+        await api('driver/message', { json: { driver_id: it.ref, phone: ph, name: custName(), kind: 'location', lat: p.coords.latitude, lng: p.coords.longitude } });
+        btn.textContent = '✔️ تم الإرسال'; alert('✅ أرسلنا موقعك للسائق ' + (it.name || '') + '.');
+      } catch (e) { alert('❌ ' + e.message); }
+      setTimeout(() => { btn.disabled = false; btn.textContent = old; }, 2500);
+    }, () => { alert('⚠️ تعذّر تحديد موقعك — فعّل GPS واسمح بالوصول للموقع.'); btn.disabled = false; btn.textContent = old; },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+  async function sendMsg(it, btn) {
+    const ph = custPhone(); if (!ph) return;
+    const txt = prompt('اكتب رسالتك للسائق ' + (it.name || '') + ':'); if (!txt || !txt.trim()) return;
+    const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳…';
+    try { await api('driver/message', { json: { driver_id: it.ref, phone: ph, name: custName(), kind: 'text', body: txt.trim() } }); btn.textContent = '✔️ تم الإرسال'; }
+    catch (e) { alert('❌ ' + e.message); }
+    setTimeout(() => { btn.disabled = false; btn.textContent = old; }, 2000);
+  }
+  function callDriver(it) {
+    if (window.SOC && SOC.startCall) SOC.startCall(null, { to_alias: 'favd:' + it.ref, context: 'fav', name: it.name || 'سائق' });
+    else alert('⚠️ خدمة المكالمات غير متاحة الآن — حدّث الصفحة.');
+  }
+  window.__loadFavDrivers = () => { lastPh = ''; loadFav(); };
+  setTimeout(loadFav, 700);
+  setInterval(() => { const ph = custPhone(); if (ph && ph !== lastPh && !busy) loadFav(); }, 4000);
+})();
 </script>
 <script src="/js/install-bubble.js" defer></script>
 </body>

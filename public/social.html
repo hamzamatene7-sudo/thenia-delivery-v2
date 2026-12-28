@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🌐 التواصل الاجتماعي — ثنية الحد | Theniet Go</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0a0f0d;--bg2:#0f1714;--card:rgba(255,255,255,.045);--line:rgba(212,175,55,.22);--gold:#d4af37;--gold2:#f5d76e;--emerald:#10b981;--txt:#f4f4f0;--mut:#9aa8a0}
+  *{box-sizing:border-box}
+  html{overflow-x:hidden}
+  body{font-family:'Cairo',system-ui,sans-serif;margin:0;color:var(--txt);min-height:100vh;overflow-x:hidden;background:radial-gradient(1200px 600px at 50% -10%,#14231c 0%,var(--bg) 55%)}
+  /* 🧭 الشريط العلوي */
+  header.social-top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:rgba(10,15,13,.9);backdrop-filter:blur(14px);flex-wrap:wrap}
+  .st-brand{font-weight:900;font-size:16px;color:var(--gold2);white-space:nowrap}
+  .st-brand small{display:block;font-size:10.5px;font-weight:600;color:var(--mut)}
+  .st-icons{margin-inline-start:auto;display:flex;align-items:center;gap:10px}
+  .st-icons #socMsgMount,.st-icons #socBellMount,.st-icons #socUserMount{position:relative;display:flex;align-items:center;gap:8px}
+  /* 🧱 التخطيط ثلاثي الأعمدة */
+  .social-wrap{max-width:1180px;margin:0 auto;padding:14px;display:grid;grid-template-columns:220px minmax(0,1fr) 300px;gap:16px;align-items:start}
+  .social-side{position:sticky;top:76px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(160deg,rgba(212,175,55,.06),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:18px;padding:12px}
+  .side-btn{display:flex;align-items:center;gap:10px;width:100%;border:1px solid transparent;background:rgba(0,0,0,.22);color:var(--txt);font-family:inherit;font-weight:800;font-size:13.5px;padding:11px 12px;border-radius:13px;cursor:pointer;text-align:right;transition:.15s}
+  .side-btn:hover{border-color:rgba(212,175,55,.6);background:rgba(212,175,55,.12)}
+  .side-btn .si{font-size:18px}
+  /* 🎙️ تبويب الغرف الصوتية (تصميم عصري ملوّن) */
+  .side-btn .vrnav-ico{width:19px;height:19px;flex:0 0 auto}
+  .side-btn.side-voice{border-color:rgba(6,182,212,.5);background:linear-gradient(120deg,rgba(37,99,235,.18),rgba(124,58,237,.16))}
+  .side-btn.side-voice:hover{border-color:rgba(6,182,212,.85);background:linear-gradient(120deg,rgba(37,99,235,.28),rgba(124,58,237,.22))}
+  .vrnav-live{width:9px;height:9px;border-radius:50%;background:#10B981;flex:0 0 auto;margin-inline-start:auto;animation:vrnavPulse 1.6s infinite}
+  .vrnav-tag{font-size:9.5px;font-weight:900;color:#a7f3d0;background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.45);border-radius:999px;padding:1px 6px;flex:0 0 auto}
+  @keyframes vrnavPulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.6)}70%{box-shadow:0 0 0 8px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+  .social-main{min-width:0;display:flex;flex-direction:column;gap:12px}
+  .social-right{position:sticky;top:76px;display:flex;flex-direction:column;gap:12px}
+  .fr-panel{background:linear-gradient(160deg,rgba(212,175,55,.06),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:18px;padding:12px}
+  .fr-panel h3{margin:0 0 10px;font-size:14px;color:var(--gold2);display:flex;align-items:center;gap:6px}
+  .fr-panel h3 b{margin-inline-start:auto;background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.5);color:#34d399;font-size:12px;border-radius:999px;padding:1px 9px}
+  .sf-search{width:100%;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:var(--txt);font-family:inherit;font-size:14px;margin-bottom:10px}
+  .sf-list{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto}
+  .sf-card{display:flex;align-items:center;gap:10px;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.25);color:var(--txt);font-family:inherit;font-weight:700;font-size:13px;padding:8px 10px;border-radius:12px;cursor:pointer;text-align:right}
+  .sf-card:hover{border-color:rgba(212,175,55,.65);background:rgba(212,175,55,.12)}
+  .sf-av{position:relative;width:34px;height:34px;border-radius:50%;overflow:hidden;background:#0f1714;display:flex;align-items:center;justify-content:center;font-size:17px;flex:0 0 auto;border:1px solid rgba(212,175,55,.4)}
+  .sf-av img{width:100%;height:100%;object-fit:cover}
+  .sf-dot{position:absolute;bottom:0;left:0;width:10px;height:10px;border-radius:50%;background:#22c55e;border:2px solid #0f1714}
+  .sf-nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sf-add{border:1px solid rgba(212,175,55,.6);background:rgba(212,175,55,.15);color:var(--gold2);font-family:inherit;font-weight:800;font-size:11.5px;padding:5px 10px;border-radius:999px;cursor:pointer;flex:0 0 auto}
+  .sf-empty{color:var(--mut);font-size:12.5px;padding:8px 2px;line-height:1.7}
+  .sf-hint{color:var(--mut);font-size:11px;margin-top:8px;line-height:1.6}
+  @media(max-width:960px){ .social-wrap{grid-template-columns:1fr} .social-side,.social-right{position:static} .social-side{flex-direction:row;flex-wrap:wrap} .side-btn{width:auto} }
+</style>
+</head>
+<body>
+<header class="social-top">
+  <div class="st-brand">🌐 التواصل الاجتماعي — ثنية الحد <small>شبكة مجتمع ثنية الحد · منشورات · أصدقاء · رسائل ومكالمات</small></div>
+  <div class="st-icons"><div id="socMsgMount"></div><div id="socBellMount"></div><div id="socUserMount"></div></div>
+</header>
+
+<main class="social-wrap">
+  <!-- 🧭 لوحة التنقّل -->
+  <aside class="social-side">
+    <button class="side-btn side-voice" type="button" id="navVoice"><svg class="vrnav-ico" viewBox="0 0 24 24" fill="none" stroke="#06B6D4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/><path d="M8 22h8"/></svg> الغرف الصوتية <span class="vrnav-tag">مباشر</span><i class="vrnav-live"></i></button>
+    <button class="side-btn" type="button" id="navWall"><span class="si">🧱</span> حائط المنشورات</button>
+    <button class="side-btn" type="button" id="navFriends"><span class="si">👥</span> الأصدقاء والبحث</button>
+    <button class="side-btn" type="button" id="navMsgs"><span class="si">💬</span> الرسائل والمجموعات</button>
+    <button class="side-btn" type="button" id="navCall"><span class="si">📞</span> المكالمات الصوتية</button>
+    <button class="side-btn" type="button" id="navGifts"><span class="si">🎁</span> صندوق الهدايا</button>
+    <button class="side-btn" type="button" id="navWallet"><span class="si">💎</span> محفظة المجوهرات</button>
+    <button class="side-btn" type="button" id="navServices" style="border-color:rgba(212,175,55,.55);background:rgba(212,175,55,.12)"><span class="si">🛍️</span> العودة إلى خدمات ثنية الحد</button>
+  </aside>
+
+  <!-- 🧱 الحائط والستوريات -->
+  <section class="social-main">
+    <div id="socVoiceStrip"></div>
+    <div id="socStories"></div>
+    <div id="socWallMount"></div>
+  </section>
+
+  <!-- 🟢 الأصدقاء المتصلون الآن + محرّك البحث -->
+  <aside class="social-right">
+    <div class="fr-panel">
+      <h3>🟢 الأصدقاء المتصلون الآن <b id="socOnlCount">0</b></h3>
+      <div class="sf-list" id="socFrPanel"><div class="sf-empty">⏳ جارٍ التحميل…</div></div>
+    </div>
+    <div class="fr-panel">
+      <h3>🔍 ابحث عن أصدقاء جدد في ثنية الحد</h3>
+      <input class="sf-search" id="sfSearch" maxlength="60" placeholder="اكتب الاسم الظاهر للبحث…">
+      <div class="sf-list" id="sfResults"><div class="sf-empty">اكتب اسماً للبحث عن مستخدمين جدد وإرسال ➕ إضافة.</div></div>
+      <div class="sf-hint">منصّة اجتماعية كاملة لمجتمع ثنية الحد: انشر صورك وفيديوهاتك، تفاعل، راسل، وأنشئ مجموعات — وكلّ ذلك بجانب خدماتك اليومية في Theniet Go 🛍️.</div>
+    </div>
+  </aside>
+</main>
+
+<script src="/js/common.js"></script>
+<script src="/js/social.js?v=20261229d" defer></script>
+<script>
+(function(){
+  function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function boot(){
+    if(!window.SOC) return;
+    // 🛍️ زرّ التبديل العائم الدائم (العودة لخدمات المنصة)
+    SOC.mountSwitchButton();
+    // 🎙️ الغرف الصوتية: تبويب علوي + شريط أعلى حائط التواصل + معالجة روابط الدعوة
+    if (document.getElementById('navVoice')) document.getElementById('navVoice').onclick = () => SOC.openVoiceTab();
+    SOC.mountVoiceStrip(document.getElementById('socVoiceStrip'));
+    SOC.consumeVoiceInvite();
+    document.getElementById('navWall').onclick = () => { const w=document.getElementById('socWallMount'); if(w) w.scrollIntoView({behavior:'smooth',block:'start'}); };
+    document.getElementById('navFriends').onclick = () => SOC.openFriends();
+    document.getElementById('navMsgs').onclick = () => SOC.openMessages();
+    document.getElementById('navCall').onclick = () => SOC.openMessages();
+    document.getElementById('navGifts').onclick = () => SOC.openGiftBox({});
+    document.getElementById('navWallet').onclick = () => SOC.openWallet();
+    document.getElementById('navServices').onclick = () => { location.href='/'; };
+
+    // 🟢 بطاقات الأصدقاء المتصلين الآن
+    async function loadOnline(){
+      const box = document.getElementById('socFrPanel');
+      const cnt = document.getElementById('socOnlCount');
+      const ph = SOC.phone();
+      if(!ph){ box.innerHTML='<div class="sf-empty">👋 سجّل الدخول (أيقونة الحساب بالأعلى) لعرض أصدقائك المتصلين الآن 🟢.</div>'; if(cnt) cnt.textContent='0'; return; }
+      try{
+        const d = await window.api('friends?phone=' + encodeURIComponent(ph));
+        const fr = (d.friends||[]).filter(f=>f.online);
+        if(cnt) cnt.textContent = String(d.online!=null?d.online:fr.length);
+        if(!fr.length){ box.innerHTML='<div class="sf-empty">🟢 لا أصدقاء متصلون الآن — استعمل البحث لإضافة أصدقاء جدد.</div>'; return; }
+        box.innerHTML = fr.map(f=>'<button class="sf-card" type="button" data-f="'+esc(f.phone)+'"><span class="sf-av">'+(f.avatar_fid?('<img src="/api/contact/media?fid='+encodeURIComponent(f.avatar_fid)+'" alt="">'):'👤')+'<i class="sf-dot"></i></span><span class="sf-nm">'+esc(f.name||'صديق')+'</span><span style="font-size:11px;color:#34d399">🟢</span></button>').join('');
+        box.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>SOC.openChat(b.dataset.f));
+      }catch(e){ box.innerHTML='<div class="sf-empty">⚠️ '+esc(e.message||'تعذّر التحميل')+'</div>'; }
+    }
+    // 🔍 محرّك البحث عن أصدقاء جدد
+    let tmr=null;
+    async function doSearch(){
+      const box=document.getElementById('sfResults');
+      const q=(document.getElementById('sfSearch').value||'').trim();
+      const ph=SOC.phone();
+      if(!ph){ box.innerHTML='<div class="sf-empty">سجّل الدخول أولاً للبحث عن أصدقاء وإرسال الإضافات.</div>'; return; }
+      if(!q){ box.innerHTML='<div class="sf-empty">اكتب اسماً للبحث عن مستخدمين جدد وإرسال ➕ إضافة.</div>'; return; }
+      box.innerHTML='<div class="sf-empty">⏳…</div>';
+      try{
+        const d=await window.api('users/search?me='+encodeURIComponent(ph)+'&q='+encodeURIComponent(q));
+        const users=(d.users||[]).filter(u=>u.rel==='none'||u.rel==='incoming'||u.rel==='outgoing');
+        if(!users.length){ box.innerHTML='<div class="sf-empty">لا نتائج — جرّب اسماً آخر.</div>'; return; }
+        box.innerHTML=users.map(u=>{
+          const act = u.rel==='none' ? '<button class="sf-add" type="button" data-add="'+esc(u.phone)+'">➕ إضافة</button>'
+                    : u.rel==='incoming' ? '<button class="sf-add" type="button" data-acc="'+esc(u.phone)+'">✅ قبول</button>'
+                    : '<span style="font-size:11px;color:#9aa8a0">⏳ في الانتظار</span>';
+          return '<div class="sf-card"><span class="sf-av">'+(u.avatar_fid?('<img src="/api/contact/media?fid='+encodeURIComponent(u.avatar_fid)+'" alt="">'):'👤')+'</span><span class="sf-nm">'+esc(u.name||'مستخدم')+'</span>'+act+'</div>';
+        }).join('');
+        box.querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{ b.disabled=true; try{ await window.api('friends/request',{json:{from_phone:ph,to_phone:b.dataset.add}}); b.textContent='⏳ أُرسل'; }catch(e){ b.disabled=false; alert('⚠️ '+(e.message||'تعذّر الإرسال')); } });
+        box.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{ b.disabled=true; try{ await window.api('friends/respond',{json:{phone:ph,from_phone:b.dataset.acc,action:'accept'}}); b.textContent='✅ صديق'; loadOnline(); }catch(e){ b.disabled=false; alert('⚠️ '+(e.message||'تعذّر')); } });
+      }catch(e){ box.innerHTML='<div class="sf-empty">⚠️ '+esc(e.message||'تعذّر البحث')+'</div>'; }
+    }
+    document.getElementById('sfSearch').oninput=()=>{ clearTimeout(tmr); tmr=setTimeout(doSearch,350); };
+    loadOnline();
+    setInterval(loadOnline, 60000);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+</body>
+</html>
