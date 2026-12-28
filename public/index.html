@@ -43,18 +43,29 @@
   header.top .brand-mini .bm-logo { font-size: 19px; }
   /* 👈 يسار الصف الأول: 👤 حسابي */
   header.top .head-right { grid-column: 3; justify-self: end; position: relative; z-index: 5; display: flex; align-items: center; gap: 6px; }
-  /* 💬 + 🔔: صفّ ثانٍ متمركز تماماً في منتصف الشاشة تحت الشعار وفوق خانة البحث */
-  header.top .head-mid { grid-column: 1 / -1; justify-self: center; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  /* 💬 + 🔔 + 💳: صفّ ثانٍ متمركز تماماً في منتصف الشاشة تحت الشعار وفوق خانة البحث */
+  header.top .head-mid { grid-column: 1 / -1; justify-self: center; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: nowrap; }
   header.top #socMsgMount { position: relative; display: flex; align-items: center; gap: 8px; }
   header.top #socSocialMount { position: relative; display: flex; align-items: center; gap: 8px; }
   header.top #socSocialMount .soc-ubtn.soc-social-gold { border:1px solid rgba(212,175,55,.75); background:linear-gradient(160deg,rgba(212,175,55,.28),rgba(212,175,55,.08)); box-shadow:0 0 10px rgba(212,175,55,.45) }
   header.top #socSocialMount .soc-social-gold svg { filter:drop-shadow(0 0 4px rgba(245,215,110,.85)) }
   header.top #socPostsMount { position: relative; display: flex; align-items: center; gap: 8px; }
-  header.top #socBellMount { position: relative; display: flex; align-items: center; gap: 8px; }
+  header.top #socBellMount, header.top #socTopupMount { position: relative; display: flex; align-items: center; gap: 8px; }
   header.top #socUserMount { display: flex; align-items: center; gap: 6px; }
   header.top .soc-ubtn { position: relative; background: rgba(212,175,55,.1); border: 1px solid var(--line); color: #f5d76e; font-size: 19px; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   header.top .soc-ubtn img { width: 100%; height: 100%; object-fit: cover; }
   header.top .soc-ubtn .bdg { position: absolute; top: -3px; right: -3px; background: #ef4444; color: #fff; border-radius: 999px; font-size: 10px; font-weight: 800; min-width: 17px; height: 17px; line-height: 17px; padding: 0 4px; text-align: center; }
+  /* 💬🔔💳 أزرار الصفّ الثاني: SVG ذهبي + كلمة عربية + شارة عدّ ذهبية (بدون أيّ إيموجي كيبورد) */
+  header.top .soc-txtbtn { position: relative; display: inline-flex; align-items: center; gap: 6px; background: rgba(212,175,55,.1); border: 1px solid var(--line); color: #f5d76e; font: inherit; font-size: 12.5px; font-weight: 800; border-radius: 999px; padding: 7px 13px; cursor: pointer; white-space: nowrap; }
+  header.top .soc-txtbtn .tgi { display: block; width: 20px; height: 20px; pointer-events: none; }
+  header.top .soc-txtbtn .lbl { font-size: 12.5px; line-height: 1; }
+  header.top .soc-txtbtn .bdg { position: absolute; top: -6px; right: -6px; background: #D4AF37; color: #0B0D12; border-radius: 999px; min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; font-weight: 800; padding: 0 4px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+  /* 🛒 شارة السلة الذهبية على أيقونتها المتناظرة يميناً */
+  header.top #tbCartSlot .tg-ic { position: relative; }
+  header.top #tbCartSlot .tg-ic .bdg { position: absolute; top: -6px; right: -6px; background: #D4AF37; color: #0B0D12; border-radius: 999px; min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; font-weight: 800; padding: 0 4px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+  header.top .brand-mini .bm-logo svg { display: block; width: 21px; height: 21px; }
+  /* 📱 ضمان بقاء أزرار الصفّ الثاني ظاهرة ومتناسقة على أصغر شاشات الهاتف (بلا overflow) */
+  @media (max-width: 380px) { header.top .soc-txtbtn { padding: 6px 9px; gap: 5px; font-size: 11.5px; } header.top .soc-txtbtn .tgi { width: 18px; height: 18px; } }
   /* 🔍 شريط البحث الذكي — كما هو تماماً، يمتدّ بعرض كامل تحت الصفوف */
   header.top #gsearch { grid-column: 1 / -1; min-width: 0; width: 100%; margin: 0 auto; text-align: center; }
   header.top .duty-bar { grid-column: 1 / -1; margin: 4px 0 0; text-align: center; }
@@ -582,12 +593,16 @@
 </style>
 </head>
 <body>
-<!-- 👑 الهيدر الرسمي (3 صفوف): [🛒 السلة + ❤️ متابَعاتي | الشعار | 👤 حسابي] ثم [💬 الرسائل + 🔔 الإشعارات وسطاً] ثم شريط البحث الذكي -->
+<!-- 👑 الهيدر الرسمي (3 صفوف، أيقونات SVG ذهبية فقط بلا إيموجي كيبورد): [🛒 السلة + 🏪 متابَعاتي | الشعار | 👤 حسابي + 🌐 التواصل] ثم [💬 الرسائل + 🔔 الإشعارات + 💳 الشحن وسطاً] ثم شريط البحث الذكي -->
 <header class="top">
+  <!-- 🛒 السلة + 🏪 متابَعاتي (يميناً) -->
   <div class="head-start"><div id="tbCartSlot"></div><div id="socFollowMount"></div></div>
-  <a class="brand-mini" href="/" title="Theniet Go — الرئيسية"><span class="bm-logo">👑</span><span>Theniet Go</span></a>
-  <div class="head-right"><div id="socUserMount"></div></div>
-  <div class="head-mid"><div id="socMsgMount"></div><div id="socSocialMount"></div><div id="socBellMount"></div></div>
+  <!-- 👑 شعار Theniet Go الفخم (وسطاً) -->
+  <a class="brand-mini" href="/" title="Theniet Go — الرئيسية"><span class="bm-logo"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#D4AF37" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l4 5 5-7 5 7 4-5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg></span><span>Theniet Go</span></a>
+  <!-- 👤 حسابي + 🌐 التواصل الاجتماعي (يساراً) -->
+  <div class="head-right"><div id="socUserMount"></div><div id="socSocialMount"></div></div>
+  <!-- 💬 الرسائل + 🔔 الإشعارات + 💳 الشحن (وسط الشاشة) -->
+  <div class="head-mid"><div id="socMsgMount"></div><div id="socBellMount"></div><div id="socTopupMount"></div></div>
   <div id="gsearch" data-scope="all" data-compact="1"></div>
   <div class="duty-bar" id="dutyBar"></div>
 </header>
