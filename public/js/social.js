@@ -98,6 +98,49 @@
     try { const b = document.getElementById('ytPrewarmBox'); if (b && b.parentNode) b.parentNode.removeChild(b); } catch (e) { }
   }
 
+  // 🔊 فتح قفل الوسائط نهائياً (Unlock Media) عند أول لمسة/ضغطة من الزائر —
+  //    يستأنف AudioContext + يشغّل مقطعاً صامتاً داخل نفس الحدث فيمنح المتصفّح تصريحاً دائماً
+  //    بتشغيل يوتيوب بالصوت والصورة تلقائياً لاحقاً دون أن يلمس الزائر شاشة الفيديو إطلاقاً.
+  let _vrAc = null, _vrPrimeEl = null, _vrUnlockBound = false;
+  function vrSilentWav() {
+    const n = 400, sr = 8000, buf = new ArrayBuffer(44 + n), dv = new DataView(buf);
+    const put = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+    put(0, 'RIFF'); dv.setUint32(4, 36 + n, true); put(8, 'WAVE'); put(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, sr, true); dv.setUint32(28, sr, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true);
+    put(36, 'data'); dv.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) dv.setUint8(44 + i, 128);   // صمت (PCM 8-bit)
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  function vrUnlockMedia() {
+    try {   // 1) استئناف سياق الصوت داخل حدث المستخدم
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { if (!_vrAc) _vrAc = new AC(); if (_vrAc.state === 'suspended') _vrAc.resume().catch(() => { }); }
+    } catch (e) { }
+    try {   // 2) تشغيل مقطع صامت (Blessing) داخل نفس الضغطة → يفتح قفل تشغيل الفيديو بالصوت
+      if (!_vrPrimeEl) { _vrPrimeEl = new Audio(vrSilentWav()); try { _vrPrimeEl.setAttribute('playsinline', ''); } catch (e) { } _vrPrimeEl.volume = 0.001; }
+      const pr = _vrPrimeEl.play(); if (pr && pr.catch) pr.catch(() => { });
+    } catch (e) { }
+    vrPrewarmYt();   // نُجهّز مشغّل يوتيوب المخفي مبكّراً حتى يكون جاهزاً لحظة الدخول
+    try {   // 3) شغّل مشغّل اليوتيوب المخفي وفكّ كتمه فوراً إن كان جاهزاً (يُمنح التصريح داخل نفس الضغطة)
+      if (ytPrewarm && ytPrewarm.playVideo) { try { ytPrewarm.unMute(); } catch (e) { } try { ytPrewarm.setVolume(85); } catch (e) { } ytPrewarm.playVideo(); }
+    } catch (e) { }
+    window.__vrUnlocked = true;
+  }
+  SOC.unlockMedia = vrUnlockMedia;
+  // 📌 ربط أول لمسة/ضغطة في أي مكان بالصفحة (مرحلة الالتقاط) لفتح القفل تلقائياً ثم إزالة المستمع
+  function vrBindUnlock() {
+    if (_vrUnlockBound) return; _vrUnlockBound = true;
+    const h = () => {
+      try { vrUnlockMedia(); } catch (e) { }
+      try { ['pointerdown', 'touchstart', 'mousedown', 'click', 'keydown'].forEach(ev => document.removeEventListener(ev, h, true)); } catch (e) { }
+    };
+    try { document.addEventListener('pointerdown', h, { capture: true, passive: true }); } catch (e) { document.addEventListener('pointerdown', h, true); }
+    try { document.addEventListener('touchstart', h, { capture: true, passive: true }); } catch (e) { document.addEventListener('touchstart', h, true); }
+    document.addEventListener('click', h, true);
+  }
+  vrBindUnlock();
+
   function logoUrl(code, logo) { return logo ? '/api/storefront-photo?fid=' + encodeURIComponent(logo) : ''; }
 
   // 🎨 أيقونات خطية ذهبية فخمة (#D4AF37) بديل إيموجي الكيبورد في الهيدر — أسلوب موحّد (Feather/Lucide)
@@ -3528,7 +3571,7 @@
     const create = `<button type="button" class="vr-crt" id="vrCreateCard"><span class="ic">${VRI.plus}</span><b>إنشاء غرفة صوتية</b><small>افتح غرفتك وادعُ أصدقاءك</small></button>`;
     box.innerHTML = create + (rooms.length ? rooms.map(vrCardHTML).join('') : '<div class="vr-sk">لا غرف مفتوحة الآن — كن أول من يفتح غرفة 🎙️</div>');
     box.querySelector('#vrCreateCard').onclick = () => SOC.voiceCreateFlow();
-    box.querySelectorAll('[data-vr]').forEach(b => b.onclick = () => SOC.voiceEnter(Number(b.dataset.vr)));
+    box.querySelectorAll('[data-vr]').forEach(b => b.onclick = () => { SOC.unlockMedia(); SOC.voiceEnter(Number(b.dataset.vr)); });
   };
 
   // 🏛️ صالة الغرف: قائمة كاملة + إنشاء
@@ -3548,7 +3591,7 @@
       const rooms = d.rooms || [];
       if (!rooms.length) { list.innerHTML = '<div class="soc-empty">لا غرف مفتوحة الآن — افتح غرفتك الأولى وادعُ أصدقاءك 🎙️.</div>'; return; }
       list.innerHTML = rooms.map(vrCardHTML).join('');
-      list.querySelectorAll('[data-vr]').forEach(b => b.onclick = () => { s.close(); SOC.voiceEnter(Number(b.dataset.vr)); });
+      list.querySelectorAll('[data-vr]').forEach(b => b.onclick = () => { s.close(); SOC.unlockMedia(); SOC.voiceEnter(Number(b.dataset.vr)); });
     }
     load();
   };
@@ -3610,7 +3653,7 @@
         const d = await api('voice/create', { body: fd });
         s.close();
         SOC.refreshVoiceStrip();
-        SOC.voiceEnter(d.room_id, { pin: pv, created: true });
+        SOC.unlockMedia(); SOC.voiceEnter(d.room_id, { pin: pv, created: true });
       } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إنشاء الغرفة')); btn.disabled = false; btn.textContent = '🎙️ فتح الغرفة الآن'; }
     };
   };
@@ -3730,7 +3773,7 @@
     const inv = q.get('inv') || '';
     if (!rid && !gid) return false;
     const has = !!SOC.phone();
-    if (has) { setTimeout(() => { if (rid) SOC.voiceEnter(rid, { pin: pin }); else SOC.enterPublicRoom(gid); }, 600); }
+    if (has) { setTimeout(() => { SOC.unlockMedia(); if (rid) SOC.voiceEnter(rid, { pin: pin }); else SOC.enterPublicRoom(gid); }, 600); }
     else setTimeout(() => SOC.voiceInviteWelcome({ kind: rid ? 'room' : 'game', id: rid || gid, inv: inv, pin: pin }), 700);
     // تنظيف الرابط من شريط العنوان بعد المعالجة
     try { const u = new URL(location.href); u.searchParams.delete('invite_room'); u.searchParams.delete('invite_game'); u.searchParams.delete('pin'); u.searchParams.delete('inv'); history.replaceState(null, '', u.pathname + (u.search || '')); } catch (e) { }
@@ -3761,7 +3804,7 @@
     ov.querySelector('#vwAcc').onclick = async () => {
       close();
       await SOC.ensurePhone({ title: '👤 إنشاء حسابي', note: 'أدخل رقمك واسمك لفتح حسابك — وسيدخلك النظام تلقائياً إلى الدعوة.' });
-      if (SOC.phone()) { if (o.kind === 'game') SOC.enterPublicRoom(o.id); else SOC.voiceEnter(o.id, { pin: o.pin || '' }); }
+      if (SOC.phone()) { SOC.unlockMedia(); if (o.kind === 'game') SOC.enterPublicRoom(o.id); else SOC.voiceEnter(o.id, { pin: o.pin || '' }); }
     };
   };
 
@@ -3769,6 +3812,7 @@
   SOC.voiceEnter = async function (roomId, opts) {
     opts = opts || {}; vrInjectCSS();
     if (document.querySelector('.vr-ov')) return;
+    vrUnlockMedia();   // 🔓 فتح قفل الصوت/الفيديو فوراً داخل حدث الضغطة (AudioContext + Blessing + مشغّل يوتيوب)
     vrPrewarmYt();   // 🔓 فتْح قفل التشغيل التلقائي (يُجهّز مشغّل يوتيوب مخفيّاً في الخلفية لحظة الضغط)
     if (!SOC.phone()) { await SOC.ensurePhone({ title: '🎙️ الغرف الصوتية', note: 'أدخل رقمك للدخول إلى الغرفة الصوتية والتحدث مع الحاضرين.' }); }
     const me = SOC.phone(); if (!me) return;
@@ -4085,7 +4129,7 @@
         st.ytAutoT = null;
         const q2 = st.ytPlayer; if (!q2) return;
         try { q2.unMute(); } catch (e) { }
-        const v = Math.max(0, Math.min(100, Math.round(Number(st.ytVolume) || 80)));
+        const v = Math.max(0, Math.min(100, Math.round(Number(st.ytVolume) || 85)));
         try { q2.setVolume(v); } catch (e) { }
         st.ytVolApplied = -1; ytApplyVolume(true);
       }, 400);
