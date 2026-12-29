@@ -2,7 +2,7 @@
 <html dir="rtl" lang="ar">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>بطاقات الدعوة الذكية — Theniet Go</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Theniet Go">
@@ -27,7 +27,7 @@
     --royal:#1b1408;
   }
   *{box-sizing:border-box}
-  html,body{overflow-x:hidden}
+  html,body{width:100%;max-width:100vw;overflow-x:hidden;margin:0;padding:0}
   body{margin:0;font-family:'Cairo',system-ui,sans-serif;color:var(--txt);min-height:100vh;
     background:radial-gradient(1200px 620px at 50% -8%,#182a21 0%,var(--bg) 58%)}
   a{color:inherit}
@@ -358,19 +358,30 @@
   function pickOnMap(initial){
     return new Promise(function(resolve){
       ensureLeaflet().then(function(){
-        var ov=document.createElement('div');ov.className='map-ov';
-        ov.innerHTML='<div class="map-card"><h3>'+ICON.map('ic')+' حدّد موقع الحفل على الخريطة</h3>'
-          +'<div id="pickMap"></div>'
-          +'<div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" style="flex:1" id="pickOk">تأكيد الموقع</button>'
-          +'<button class="btn ghost mini" id="pickMe">موقعي الحالي</button>'
-          +'<button class="btn ghost mini" id="pickCancel">إلغاء</button></div></div>';
-        document.body.appendChild(ov);
+        var ov=document.getElementById('pickMapOv');
         var center=initial&&initial.lat?[initial.lat,initial.lng]:[35.8667,2.0167];
-        var map=L.map('pickMap').setView(center,13);
-        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri'}).addTo(map);
-        var marker=L.marker(center,{draggable:true}).addTo(map);
-        map.on('click',function(e){marker.setLatLng(e.latlng);});
-        function close(){if(ov.parentNode)ov.parentNode.removeChild(ov);map.remove();}
+        /* 🧭 نهيّئ حاوية الخريطة مرّة واحدة فقط (تفادي خطأ "Map container is already initialized") */
+        if(!window.inviteMapInstance){
+          ov=document.createElement('div');ov.className='map-ov';ov.id='pickMapOv';
+          ov.innerHTML='<div class="map-card"><h3>'+ICON.map('ic')+' حدّد موقع الحفل على الخريطة</h3>'
+            +'<div id="pickMap"></div>'
+            +'<div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" style="flex:1" id="pickOk">تأكيد الموقع</button>'
+            +'<button class="btn ghost mini" id="pickMe">موقعي الحالي</button>'
+            +'<button class="btn ghost mini" id="pickCancel">إلغاء</button></div></div>';
+          document.body.appendChild(ov);
+          var map0=L.map('pickMap').setView(center,13);
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri'}).addTo(map0);
+          var marker0=L.marker(center,{draggable:true}).addTo(map0);
+          map0.on('click',function(e){marker0.setLatLng(e.latlng);});
+          window.inviteMapInstance=map0;window.inviteMapMarker=marker0;
+        } else {
+          /* ♻️ استخدام الخريطة المهيّأة مسبقاً بدل إنشاء L.map جديدة */
+          window.inviteMapInstance.setView(center,13);
+          try{window.inviteMapMarker.setLatLng(center);}catch(e){}
+        }
+        ov.style.display='flex';
+        var map=window.inviteMapInstance, marker=window.inviteMapMarker;
+        function close(){ov.style.display='none';}
         q('#pickCancel',ov).onclick=close;
         q('#pickMe',ov).onclick=function(){
           if(!navigator.geolocation){return;}
