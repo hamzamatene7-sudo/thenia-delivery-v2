@@ -104,6 +104,25 @@
   let _vrAc = null, _vrPrimeEl = null, _vrUnlockBound = false;
   // 🔊 سجلّ كل عناصر <audio> للتيارات الواردة (WebRTC) — يُستأنف تشغيلها فور فتح قفل الاستماع أو لمس أي زرّ
   const _vrRemoteAudio = [];
+  // =====================================================================
+  // 🎙️ محرك الصوت المستقل تماماً (Global Audio Engine)
+  //    يعيش على window مباشرةً ولا تلمسه أي دالة تحديث دوري (setInterval) إطلاقاً.
+  //    المايك يبثّ باستمرار طالما window.myMicEnabled === true، ولا يتوقف إلا بضغطة
+  //    زرّ الكتم أو بالخروج من الغرفة — مهما تمّ تحديث واجهة الغرفة.
+  // =====================================================================
+  if (typeof window.myMicEnabled !== 'boolean') window.myMicEnabled = false;   // ✅ المصدر الوحيد للحقيقة لحالة المايك
+  if (window.myMicStream === undefined) window.myMicStream = null;             // 🎙️ MediaStream الميكروفون (يبقى حياً ما دام مفعّلاً)
+  if (window.myAudioLoop === undefined) window.myAudioLoop = null;             // 🎧 حلقة بثّ الصوت الاحتياطية (MediaRecorder Relay)
+  if (!window.rtcPeers || typeof window.rtcPeers !== 'object') window.rtcPeers = {};   // 🔗 أقران WebRTC (PeerConnection لكل متحدث)
+  if (window.myUserId === undefined) window.myUserId = null;                   // 🆔 معرّف المستخدم الحالي (لتجاهل صوته: sender_id !== myUserId)
+  // 🧹 تصفير محرك الصوت بالكامل (يُستدعى عند الدخول والخروج فقط — لا من الاقتراع)
+  function vrEngineReset() {
+    try { if (window.myMicStream) window.myMicStream.getTracks().forEach(t => { try { t.stop(); } catch (e) { } }); } catch (e) { }
+    try { if (window.myAudioLoop && window.myAudioLoop.state && window.myAudioLoop.state !== 'inactive') window.myAudioLoop.stop(); } catch (e) { }
+    try { Object.keys(window.rtcPeers).forEach(k => { try { window.rtcPeers[k].pc.close(); } catch (e) { } }); } catch (e) { }
+    try { window.rtcPeers = {}; } catch (e) { }
+    window.myMicEnabled = false; window.myMicStream = null; window.myAudioLoop = null; window.myUserId = null;
+  }
   function vrSilentWav() {
     const n = 400, sr = 8000, buf = new ArrayBuffer(44 + n), dv = new DataView(buf);
     const put = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
@@ -1232,7 +1251,8 @@
   SOC.loadProfile = async function () {
     const ph = SOC.phone(); if (!ph) { PROFILE = null; paintUserBtn(); return null; }
     try { const d = await api('users/profile?phone=' + encodeURIComponent(ph)); PROFILE = d.profile || null; } catch (e) { }
-    try { const fid = (PROFILE && PROFILE.avatar_fid) || ''; if (fid) localStorage.setItem(LS_AV, fid); else localStorage.removeItem(LS_AV); } catch (e) { }
+    // 🖼️ لا نمسح الصورة المخزّنة محلياً أبداً بسبب ردٍّ فارغ عابر — نحدّثها فقط إن وصلت صورة صالحة (الحذف يتم فقط بطلب صريح من المستخدم)
+    try { const fid = (PROFILE && PROFILE.avatar_fid) || ''; if (fid) localStorage.setItem(LS_AV, fid); } catch (e) { }
     paintUserBtn(); return PROFILE;
   };
   function userAvatarHTML(fid, fallback) { const u = userAvatarUrl(fid); return u ? `<img src="${esc(u)}" alt="" onerror="this.parentNode.textContent='${fallback || '👤'}'">` : (fallback || '👤'); }
@@ -1241,8 +1261,8 @@
   function paintUserBtn() {
     const b = $('socUserBtn'); if (!b) return;
     let fid = (PROFILE && PROFILE.avatar_fid) || '';
-    // 📌 قبل تحميل الملف من الشبكة: استعمل الصورة المخزّنة محلياً حتى تظهر ثابتة فوراً (لا تختفي عند تحديث الصفحة)
-    if (!fid && PROFILE === null) { try { fid = localStorage.getItem(LS_AV) || ''; } catch (e) { } }
+    // 📌 نستعمل الصورة المخزّنة محلياً دائماً كاحتياطٍ ثابت حتى لو لم يُرجع السيرفر الصورة (لا تختفي أبداً عند التحديث)
+    if (!fid) { try { fid = localStorage.getItem(LS_AV) || ''; } catch (e) { } }
     const off = !!(PROFILE && (PROFILE.official || PROFILE.verified));   // 👑 حساب المنصة الرسمي
     b.innerHTML = fid ? userAvatarHTML(fid, '👤') : HDR_ICO[off ? 'crown' : 'user'];
     b.title = (PROFILE && PROFILE.name) ? ('👤 ' + PROFILE.name) : '👤 حسابي';
@@ -1361,8 +1381,8 @@
       removeAvatar = false;
       const av = s.ov.querySelector('#pfAv');
       const old = av.innerHTML; av.innerHTML = '<span style="font-size:11px;color:#9aa8a0">⏳ جارٍ الضغط…</span>';
-      // 🗜️ ضغط تلقائي (Canvas · 320×320 · جودة 0.7 · <45KB) قبل الرفع — يضمن قبول الصورة وحفظها دائماً في قاعدة البيانات
-      vrCompressImg(f, 320, 0.7).then(function (blob) {
+      // 🗜️ ضغط تلقائي (Canvas · 300×300 · جودة 0.72 · <40KB) قبل الرفع — يضمن قبول الصورة وحفظها دائماً في قاعدة البيانات
+      vrCompressImg(f, 300, 0.72).then(function (blob) {
         avatarFile = new File([blob], 'avatar.jpg', { type: 'image/jpeg' });
         try { const fr = new FileReader(); fr.onload = function () { avatarData = String(fr.result || ''); }; fr.readAsDataURL(blob); } catch (e) { avatarData = null; }
         av.innerHTML = ''; const img = document.createElement('img'); img.src = URL.createObjectURL(blob); av.appendChild(img);
@@ -1387,7 +1407,8 @@
         if (removeAvatar) fd.append('remove_avatar', '1');
         const d = await api('users/profile', { body: fd });
         PROFILE = d.profile || PROFILE; SOC.set(phone, name);
-        try { const fid = (PROFILE && PROFILE.avatar_fid) || ''; if (fid) localStorage.setItem(LS_AV, fid); else localStorage.removeItem(LS_AV); } catch (e) { }
+        // 🖼️ نُثبّت الصورة محلياً عند نجاح الحفظ، ونمسحها فقط عند الحذف الصريح (طلب المستخدم) — لا نمسحها أبداً بسبب ردٍّ فارغ عابر
+        try { const fid = (PROFILE && PROFILE.avatar_fid) || ''; if (fid) localStorage.setItem(LS_AV, fid); else if (removeAvatar) localStorage.removeItem(LS_AV); } catch (e) { }
         paintUserBtn();
         toast('✅ تم حفظ حسابك بنجاح'); s.close();
       } catch (e) { msg.textContent = '⚠️ ' + (e.message || 'تعذّر الحفظ'); }
@@ -3630,8 +3651,8 @@
     cf.onchange = function () {
       const f = this.files && this.files[0]; if (!f) { cover = null; coverData = null; covName.textContent = ''; return; }
       covName.textContent = '⏳ جارٍ ضغط الصورة…';
-      // 🗜️ ضغط تلقائي (Canvas · 320×320 · جودة 0.7 · <45KB) لصورة غلاف الغرفة قبل الرفع — يضمن قبولها وحفظها دائماً في قاعدة البيانات
-      vrCompressImg(f, 320, 0.7).then(function (blob) {
+      // 🗜️ ضغط تلقائي (Canvas · 300×300 · جودة 0.72 · <40KB) لصورة غلاف الغرفة قبل الرفع — يضمن قبولها وحفظها دائماً في قاعدة البيانات
+      vrCompressImg(f, 300, 0.72).then(function (blob) {
         cover = new File([blob], 'voice-cover.jpg', { type: 'image/jpeg' });
         try { const fr = new FileReader(); fr.onload = function () { coverData = String(fr.result || ''); }; fr.readAsDataURL(blob); } catch (e) { coverData = null; }
         covName.textContent = '📎 صورة الغلاف جاهزة (' + Math.round(blob.size / 1024) + 'KB)';
@@ -3841,7 +3862,10 @@
     }
     if (!joined) { toast('⚠️ تعذّر الدخول للغرفة'); return; }
 
-    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, canPlayer: 0, isStaff: 0, micOn: false, handOn: false, stream: null, pcs: {}, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null, ytPlayer: null, ytPoll: null, ytVideoId: null, ytCanPlay: 0, ytReady: false, ytApplying: false, ytSyncAt: 0, ytLocalAt: 0, ytVolume: 100, ytDuck: false, ytVolApplied: -1, shownGiftIds: new Set(), lastSeenGiftId: -1, giftMarked: false, gsT: null, lvDone: false, friendPoll: null, relCur: 0, relRec: null, relTimer: null, relPoll: null, p2pHeard: {}, p2pBytes: {} };
+    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, canPlayer: 0, isStaff: 0, handOn: false, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null, ytPlayer: null, ytPoll: null, ytVideoId: null, ytCanPlay: 0, ytReady: false, ytApplying: false, ytSyncAt: 0, ytLocalAt: 0, ytVolume: 100, ytDuck: false, ytVolApplied: -1, shownGiftIds: new Set(), lastSeenGiftId: -1, giftMarked: false, gsT: null, lvDone: false, friendPoll: null, relCur: 0, relRec: null, relTimer: null, relPoll: null, p2pHeard: {}, p2pBytes: {} };
+    // 🎙️ تصفير محرك الصوت العالمي عند دخول غرفة جديدة (ضمانة بداية نظيفة — لا يمسّه الاقتراع أبداً)
+    try { vrEngineReset(); } catch (e) { }
+    window.myUserId = st.meId = null;
     // 🙈 إخفاء زرّ «العودة إلى خدمات ثنية الحد» داخل الغرفة الصوتية (يُعاد عند الخروج)
     try { document.body.classList.add('vr-active'); } catch (e) { }
 
@@ -3977,15 +4001,15 @@
           } else if (s === 'connected' || s === 'completed') rec.iceTries = 0;
         } catch (e) { }
       };
-      st.pcs[peer] = rec;
+      window.rtcPeers[peer] = rec;
       return rec;
     }
-    function vrClosePeer(peer) { const r = st.pcs[peer]; if (!r) return; try { r.pc.close(); } catch (e) { } try { if (r.audio) { r.audio.srcObject = null; const i = _vrRemoteAudio.indexOf(r.audio); if (i >= 0) _vrRemoteAudio.splice(i, 1); } } catch (e) { } vrAnaUnbind(peer); delete st.pcs[peer]; }
+    function vrClosePeer(peer) { const r = window.rtcPeers[peer]; if (!r) return; try { r.pc.close(); } catch (e) { } try { if (r.audio) { r.audio.srcObject = null; const i = _vrRemoteAudio.indexOf(r.audio); if (i >= 0) _vrRemoteAudio.splice(i, 1); } } catch (e) { } vrAnaUnbind(peer); delete window.rtcPeers[peer]; }
     function vrApplyMic() {
-      Object.keys(st.pcs).forEach(k => {
-        const pc = st.pcs[k].pc;
+      Object.keys(window.rtcPeers).forEach(k => {
+        const pc = window.rtcPeers[k].pc;
         const senders = pc.getSenders().filter(s => s.track && s.track.kind === 'audio');
-        if (st.stream) { const t = st.stream.getAudioTracks()[0]; if (t && !senders.length) { try { pc.addTrack(t, st.stream); } catch (e) { } } }
+        if (window.myMicStream) { const t = window.myMicStream.getAudioTracks()[0]; if (t && !senders.length) { try { pc.addTrack(t, window.myMicStream); } catch (e) { } } }
         else senders.forEach(s => { try { pc.removeTrack(s); } catch (e) { } });
       });
     }
@@ -3993,16 +4017,16 @@
       const occ = {};
       (st.seats || []).forEach(s => { if (s.phone && !isMe(s.phone)) occ[s.phone] = !!num0(s.mic_on); });
       Object.keys(occ).forEach(p => {
-        if (st.micOn || occ[p]) { if (!st.pcs[p]) vrNewPc(p); }
-        else if (st.pcs[p]) vrClosePeer(p);
+        if (window.myMicEnabled || occ[p]) { if (!window.rtcPeers[p]) vrNewPc(p); }
+        else if (window.rtcPeers[p]) vrClosePeer(p);
       });
-      Object.keys(st.pcs).forEach(p => { if (!(p in occ)) vrClosePeer(p); });
+      Object.keys(window.rtcPeers).forEach(p => { if (!(p in occ)) vrClosePeer(p); });
       vrApplyMic();
     }
     async function vrHandleRtc(payload, fromPhone) {
       let m; try { m = JSON.parse(payload); } catch (e) { return; }
       if (!m || !m.t || !fromPhone || isMe(fromPhone)) return;
-      let rec = st.pcs[fromPhone];
+      let rec = window.rtcPeers[fromPhone];
       if (!rec) rec = vrNewPc(fromPhone);
       const pc = rec.pc;
       if (m.t === 'sdp' && m.sdp) {
@@ -4031,13 +4055,13 @@
     function vrRelayStop() {
       try { if (st.relTimer) { clearTimeout(st.relTimer); st.relTimer = null; } } catch (e) { }
       try { if (st.relRec && st.relRec.state !== 'inactive') st.relRec.stop(); } catch (e) { }
-      st.relRec = null;
+      st.relRec = null; window.myAudioLoop = null;
     }
     function vrRelayCycle() {
-      if (!st.micOn || !st.stream || st.ended || !window.MediaRecorder) return;
+      if (!window.myMicEnabled || !window.myMicStream || st.ended || !window.MediaRecorder) return;
       const mime = vrRelayMime(); let rec;
-      try { rec = new MediaRecorder(st.stream, mime ? { mimeType: mime } : undefined); } catch (e) { return; }
-      st.relRec = rec; const parts = [];
+      try { rec = new MediaRecorder(window.myMicStream, mime ? { mimeType: mime } : undefined); } catch (e) { return; }
+      st.relRec = rec; window.myAudioLoop = rec; const parts = [];
       rec.ondataavailable = ev => { if (ev.data && ev.data.size) parts.push(ev.data); };
       rec.onstop = () => {
         try {
@@ -4048,7 +4072,7 @@
             fr.readAsDataURL(blob);
           }
         } catch (e) { }
-        if (st.micOn && st.stream && !st.ended) { try { vrRelayCycle(); } catch (e) { } }
+        if (window.myMicEnabled && window.myMicStream && !st.ended) { try { vrRelayCycle(); } catch (e) { } }
       };
       try { rec.start(); } catch (e) { return; }
       st.relTimer = setTimeout(() => { try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { } }, 600);
@@ -4058,9 +4082,9 @@
     function vrP2pHot(userId) { return !!(st.p2pHeard[userId] && (Date.now() - st.p2pHeard[userId] < 2000)); }
     async function vrP2pScan() {
       try {
-        const peers = Object.keys(st.pcs);
+        const peers = Object.keys(window.rtcPeers);
         for (const k of peers) {
-          const pc = st.pcs[k] && st.pcs[k].pc; if (!pc || !pc.getStats) continue;
+          const pc = window.rtcPeers[k] && window.rtcPeers[k].pc; if (!pc || !pc.getStats) continue;
           try {
             const stats = await pc.getStats();
             stats.forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'audio' && r.bytesReceived) { const prev = st.p2pBytes[k] || 0; if (r.bytesReceived > prev) { st.p2pBytes[k] = r.bytesReceived; st.p2pHeard[k] = Date.now(); } } });
@@ -4105,25 +4129,25 @@
       if (mine.length) { mine.forEach(c => vrAudioQ.push(c)); vrPlayNext(); }
     }
     async function vrMicEnable() {
-      if (st.micOn) return;
+      if (window.myMicEnabled) return;
       // 🎙️ صلاحية الكلام لكل من يصعد للمقعد: نُبلّغ السيرفر أولاً (يرفض إن كان المايك مقفولاً من صاحب الغرفة)
       try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mic', mic_on: 1 } }); }
       catch (e) { toast('⚠️ ' + (e.message || 'تعذّر فتح المايك')); return; }
-      try { st.stream = await micGetUserMedia(); }
+      try { window.myMicStream = await micGetUserMedia(); }
       catch (e) { toast('⚠️ تعذّر الوصول للميكروفون — اسمح بالإذن'); try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mic', mic_on: 0 } }); } catch (e2) { } return; }
-      st.micOn = true; paintMic(); vrSync(); vrPollOnce();
-      vrAnaBind('me', st.stream);
+      window.myMicEnabled = true; paintMic(); vrSync(); vrPollOnce();
+      vrAnaBind('me', window.myMicStream);
       if (!st.anaRAF) st.anaRAF = requestAnimationFrame(vrAnaTick);
       try { vrRelayStart(); } catch (e) { }   // 🎧 بدء بثّ الصوت المتدفق المضمون نحو المستمعين
       SOC.voiceMsgSend(st.roomId, 'sys', { payload: (SOC.name() || 'مستخدم') + ' فتح المايك 🎙️' }).catch(() => { });
     }
     function vrMicDisable() {
-      if (!st.micOn) return;
-      st.micOn = false; paintMic(); vrSync();
+      if (!window.myMicEnabled) return;
+      window.myMicEnabled = false; paintMic(); vrSync();
       try { api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mic', mic_on: 0 } }).catch(() => { }); } catch (e) { }
       try { vrRelayStop(); } catch (e) { }
-      try { if (st.stream) st.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
-      st.stream = null; vrApplyMic(); vrAnaUnbind('me');
+      try { if (window.myMicStream) window.myMicStream.getTracks().forEach(t => t.stop()); } catch (e) { }
+      window.myMicStream = null; vrApplyMic(); vrAnaUnbind('me');
       const mySeat = q('vrSeats') && q('vrSeats').querySelector('.vr-seat.me'); if (mySeat) mySeat.classList.remove('vrspeak');
     }
     function vrCleanup() {
@@ -4141,8 +4165,10 @@
       try { vrDestroyPrewarm(); } catch (e) { }
       if (st.anaRAF) { try { cancelAnimationFrame(st.anaRAF); } catch (e) { } st.anaRAF = null; }
       try { if (st.anaCtx) st.anaCtx.close(); } catch (e) { }
-      try { if (st.stream) st.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
-      Object.keys(st.pcs).forEach(p => vrClosePeer(p));
+      window.myMicEnabled = false;
+      Object.keys(window.rtcPeers).forEach(p => vrClosePeer(p));
+      // 🧹 تصفير محرك الصوت العالمي بالكامل عند الخروج (الطريق الوحيد لإيقاف المايك غير زرّ الكتم)
+      try { vrEngineReset(); } catch (e) { }
       try { api('voice/leave', { json: { room_id: st.roomId, phone: st.me } }); } catch (e) { }
       try { document.body.classList.remove('vr-active'); } catch (e) { }
       ov.remove();
@@ -4151,7 +4177,7 @@
 
     function paintMic() {
       const b = q('vrMic'), seated = st.mySeat >= 1 && st.mySeat <= VR_SEATS;
-      if (seated) { b.style.display = ''; b.classList.toggle('on', st.micOn); b.innerHTML = st.myMicLocked ? '🔒' : (st.micOn ? VRI.micOff : VRI.mic); b.title = st.myMicLocked ? '🎙️ مايكك مقفول من صاحب الغرفة أو المشرفين' : (st.micOn ? 'كتم الصوت (المايك)' : 'فتح المايك (الصوت العام)'); }
+      if (seated) { b.style.display = ''; b.classList.toggle('on', window.myMicEnabled); b.innerHTML = st.myMicLocked ? '🔒' : (window.myMicEnabled ? VRI.micOff : VRI.mic); b.title = st.myMicLocked ? '🎙️ مايكك مقفول من صاحب الغرفة أو المشرفين' : (window.myMicEnabled ? 'كتم الصوت (المايك)' : 'فتح المايك (الصوت العام)'); }
       else b.style.display = 'none';
       const h = q('vrHand');
       if (!seated) { h.style.display = ''; h.classList.toggle('on', !!st.handOn); h.innerHTML = VRI.hand; h.title = st.handOn ? 'أُنزل اليد' : 'طلب مايك (رفع اليد)'; }
@@ -4254,7 +4280,7 @@
         catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الجلوس')); }
       } else if (isMe(phone)) {   // مقعدي → اكتم/افتح أو اخرج للمستمعين
         if (num0((st.room || {}).is_locked)) return;
-        if (seat === st.mySeat) { st.micOn ? vrMicDisable() : vrMicEnable(); }
+        if (seat === st.mySeat) { window.myMicEnabled ? vrMicDisable() : vrMicEnable(); }
       }
     }
     // ===== 🎬 مشغّل يوتيوب الرسمي (IFrame Player API) + المزامنة الإجبارية في نفس الثانية =====
@@ -4526,16 +4552,28 @@
       st.room = d.room || {}; st.seats = (d.room && d.room.seats) || []; st.rev = num0(d.rev);
       // 🚫 عند أول جلبٍ لحالة الغرفة (لحظة الدخول) نثبّت آخر هدية موجودة حتى لا تُعاد الهدايا القديمة أبداً
       if (!st.giftMarked) { st.lastSeenGiftId = num0(d.rev); st.giftMarked = true; }
-      st.meId = d.me || st.meId; st.canCtl = num0(d.can_control); st.isStaff = num0(d.is_staff);
+      st.meId = d.me || st.meId; window.myUserId = st.meId;   // 🆔 معرّف المستخدم الحالي (لمقارنة sender_id)
+      st.canCtl = num0(d.can_control); st.isStaff = num0(d.is_staff);
       st.canPlayer = num0(d.can_player);
       const mine = (st.seats || []).find(s => isMe(s.phone));
-      st.mySeat = mine ? num0(mine.seat) : 0;
-      st.isCoh = mine ? num0(mine.is_coh) : 0;             // 🛡️ هل أنا مشرف مساعد مُعيَّن في الغرفة؟
-      st.myMicLocked = mine ? num0(mine.mic_locked) : 0;   // 🎙️ مايكي مقفول من صاحب الغرفة/المشرفين؟
-      // 🔇 إن أُنزلت من مقعد المتحدثين أو كُتم مايكي من صاحب الغرفة → نُغلق المايك محلياً
-      if (st.micOn && !(st.mySeat >= 1 && st.mySeat <= VR_SEATS)) { try { vrMicDisable(); } catch (e) { } }
-      else if (st.micOn && st.myMicLocked) { try { vrMicDisable(); } catch (e) { } }
-      if (mine) st.handOn = !!num0(mine.hand);
+      if (mine) {
+        st.missCount = 0;                           // ✅ مقعدي موجود → لا شيء يوقف المايك
+        st.mySeat = num0(mine.seat);
+        st.isCoh = num0(mine.is_coh);               // 🛡️ هل أنا مشرف مساعد مُعيَّن في الغرفة؟
+        st.myMicLocked = num0(mine.mic_locked);     // 🎙️ مايكي مقفول من صاحب الغرفة/المشرفين؟
+        st.handOn = !!num0(mine.hand);
+      } else {
+        // 🛡️ لم نجد مقعدي في هذه الجولة: اقتراع لحظي عابر لا يُسقط المايك أبداً.
+        //    لا نعتبره مغادرةً فعليّة (طرد) إلا بعد تأكيدين متتاليين — فلا يتوقف المايك بسبب تحديث الواجهة.
+        st.missCount = num0(st.missCount) + 1;
+        if (window.myMicEnabled && st.missCount >= 2) { st.mySeat = 0; try { vrMicDisable(); } catch (e) { } }
+      }
+      // 🔇 لا نُغلق المايك إلا عند حالة مؤكّدة صراحةً من السيرفر بعد وجود مقعدي فعلاً:
+      //    (أ) أُنزلتُ فعلاً إلى المستمعين (مقعد > 8) · (ب) كُتم مايكي من صاحب الغرفة/المشرفين.
+      //    أما الاقتراع الدوري فلا يوقف المايك مطلقاً: يبقى يعمل باستمرار طالما window.myMicEnabled === true
+      //    ولا يتوقف إلا بضغطة زرّ الكتم أو بالخروج من الغرفة (أو طرد فعلي مثبّت).
+      if (window.myMicEnabled && mine && num0(mine.seat) > VR_SEATS) { try { vrMicDisable(); } catch (e) { } }
+      else if (window.myMicEnabled && mine && num0(mine.mic_locked)) { try { vrMicDisable(); } catch (e) { } }
       q('vrName').textContent = st.room.name || 'غرفة صوتية';
       q('vrTopic').textContent = 'ID ' + num0(st.room.id) + ' · ' + (st.room.topic ? st.room.topic : (st.room.is_private ? '🔒 غرفة خاصة' : '🌍 غرفة عامة'));
       // 🖼️ صورة خلفية الغرفة + صورة الغرفة في الشريط العلوي
@@ -4576,7 +4614,7 @@
         if (d) { st.sigCur = num0(d.cursor) || st.sigCur; (d.signals || []).forEach(s => { try { vrHandleRtc(s.payload, s.phone); } catch (e) { } }); }
       } catch (e) { }
       try { vrP2pScan(); } catch (e) { }
-      try { vrSigPollSet(Object.keys(st.pcs).length > 0); } catch (e) { }
+      try { vrSigPollSet(Object.keys(window.rtcPeers).length > 0); } catch (e) { }
     }
 
     // أزرار
@@ -4612,7 +4650,7 @@
       sx.body.querySelector('#csGames').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'games' } }); } catch (e) { toast('⚠️ ' + e.message); } sx.close(); };
       sx.body.querySelector('#csNone').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'none' } }); } catch (e) { } sx.close(); };
     }
-    q('vrMic').onclick = () => { st.micOn ? vrMicDisable() : vrMicEnable(); };
+    q('vrMic').onclick = () => { window.myMicEnabled ? vrMicDisable() : vrMicEnable(); };
     q('vrHand').onclick = async () => {
       st.handOn = !st.handOn;
       try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'hand', hand: st.handOn ? 1 : 0 } }); vrPollOnce(); } catch (e) { }
