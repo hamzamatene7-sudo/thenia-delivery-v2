@@ -37,6 +37,10 @@
   SOC.name = () => { try { return (localStorage.getItem(LS_N) || '').trim(); } catch (e) { return ''; } };
   SOC.set = (ph, nm) => { try { if (ph) localStorage.setItem(LS_P, ph); if (nm != null) localStorage.setItem(LS_N, nm); } catch (e) { } };
 
+  // 🎙️ قيود التقاط الصوت الحقيقي (كتم الصدى + إزالة الضجيج + تحكّم تلقائي بالكسب) — تُستعمل في الغرف الصوتية والمكالمات
+  const MIC_AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+  const micGetUserMedia = () => navigator.mediaDevices.getUserMedia({ audio: MIC_AUDIO, video: false });
+
   function logoUrl(code, logo) { return logo ? '/api/storefront-photo?fid=' + encodeURIComponent(logo) : ''; }
 
   // 🎨 أيقونات خطية ذهبية فخمة (#D4AF37) بديل إيموجي الكيبورد في الهيدر — أسلوب موحّد (Feather/Lucide)
@@ -2236,7 +2240,7 @@
       });
     }
     async function micEnable() {
-      try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      try { micStream = await micGetUserMedia(); }
       catch (e) { toast('⚠️ تعذّر الوصول للميكروفون — اسمح بالإذن من المتصفح'); return; }
       micOn = true; micBtn.classList.add('on'); micBtn.classList.add('live'); micBtn.textContent = '🔇 كتم المايك';
       postEv('mic', 'on'); logAdd('<div class="sys">🎙️ فتحت المايك — تحدّث الآن مع اللاعبين</div>');
@@ -3348,6 +3352,12 @@
   .vr-welcome h4{margin:0 0 6px;font-size:17px;color:#dbeafe}
   .vr-welcome p{margin:0 0 12px;font-size:13px;color:#b9c6dd;line-height:1.9}
   .vr-welcome .who{color:#6ee7b7;font-weight:900}
+  /* 🙈 داخل الغرفة الصوتية: إخفاء أزرار «العودة إلى خدمات ثنية الحد» (لا مساحة أعلى الغرفة ولا خروج خاطئ) */
+  body.vr-active .soc-back-services,body.vr-active #navServices{display:none!important}
+  /* 🔎 نتائج البحث في يوتيوب داخل الغرفة */
+  .oy-res:hover{border-color:rgba(6,182,212,.7);background:rgba(6,182,212,.12)}
+  /* 🔈 حلقة المتحدث الحقيقي (تتحرك حسب مستوى الصوت المسموع) */
+  .vr-seat.vrspeak .vr-av{border-color:#10B981;box-shadow:0 0 0 0 rgba(16,185,129,.6);animation:vrpulse 1s infinite}
   `;
   function vrInjectCSS() { if ($('soc-voice-css')) return; const s = document.createElement('style'); s.id = 'soc-voice-css'; s.textContent = VR_CSS; document.head.appendChild(s); }
   SOC.downloadApk = function () { try { location.href = VR_APK; } catch (e) { } };
@@ -3636,7 +3646,9 @@
     }
     if (!joined) { toast('⚠️ تعذّر الدخول للغرفة'); return; }
 
-    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, isStaff: 0, micOn: false, handOn: false, stream: null, pcs: {}, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null };
+    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, isStaff: 0, micOn: false, handOn: false, stream: null, pcs: {}, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null };
+    // 🙈 إخفاء زرّ «العودة إلى خدمات ثنية الحد» داخل الغرفة الصوتية (يُعاد عند الخروج)
+    try { document.body.classList.add('vr-active'); } catch (e) { }
 
     const ov = document.createElement('div'); ov.className = 'vr-ov';
     ov.innerHTML = `
@@ -3688,8 +3700,37 @@
       } catch (e) { }
     }
 
-    // 🎙️ WebRTC (Perfect Negotiation mesh) — كل متحدث يبثّ لمن في الغرفة
-    function vrSignal(to, obj) { try { obj.from = st.meId; obj.to = to; } catch (e) { } return api('voice/msg', { json: { room_id: st.roomId, phone: st.me, kind: 'rtc', payload: JSON.stringify(obj) } }).catch(() => { }); }
+    // 🎙️ WebRTC (Perfect Negotiation mesh) — كل متحدث يبثّ لمن في الغرفة عبر خادم إشارات الصوت المخصّص
+    function vrSignal(to, obj) { try { obj.from = st.meId; obj.to = to; } catch (e) { } return api('voice/signal', { json: { scope: 'room', ref_id: String(st.roomId), from_phone: st.me, to_phone: to, kind: 'rtc', payload: JSON.stringify(obj) } }).catch(() => { }); }
+    // 🎚️ محلّل مستوى الصوت الحقيقي (AudioContext Analyser) — يحرّك حلقات المتحدثين حسب صوتهم الفعلي
+    function vrAnaCtx() {
+      try { st.anaCtx = st.anaCtx || new (window.AudioContext || window.webkitAudioContext)(); if (st.anaCtx.state === 'suspended') st.anaCtx.resume().catch(() => { }); } catch (e) { }
+      return st.anaCtx;
+    }
+    function vrAnaBind(key, stream) {
+      try {
+        const ctx = vrAnaCtx(); if (!ctx || !stream) return;
+        const src = ctx.createMediaStreamSource(stream);
+        const an = ctx.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.72;
+        src.connect(an);
+        st.anaMap[key] = { an: an, buf: new Uint8Array(an.frequencyBinCount) };
+      } catch (e) { }
+    }
+    function vrAnaUnbind(key) { try { delete st.anaMap[key]; } catch (e) { } }
+    function vrAnaTick() {
+      if (st.ended) { st.anaRAF = null; return; }
+      const grid = q('vrSeats');
+      if (grid) {
+        Object.keys(st.anaMap).forEach(key => {
+          const rec = st.anaMap[key]; if (!rec) return;
+          let loud = false;
+          try { rec.an.getByteFrequencyData(rec.buf); let sum = 0; for (let i = 0; i < rec.buf.length; i++) sum += rec.buf[i]; loud = (sum / rec.buf.length) > 16; } catch (e) { }
+          const cell = key === 'me' ? grid.querySelector('.vr-seat.me') : grid.querySelector('[data-ph="' + key + '"]');
+          if (cell) cell.classList.toggle('vrspeak', loud);
+        });
+      }
+      st.anaRAF = requestAnimationFrame(vrAnaTick);
+    }
     function vrNewPc(peer) {
       const polite = String(st.meId) < String(peer);
       const rec = { pc: null, polite: polite, makingOffer: false, ignoreOffer: false, audio: null };
@@ -3700,11 +3741,11 @@
         catch (e) { } finally { rec.makingOffer = false; }
       };
       pc.onicecandidate = ev => { if (ev.candidate) vrSignal(peer, { t: 'ice', c: ev.candidate }); };
-      pc.ontrack = ev => { try { if (!rec.audio) { rec.audio = new Audio(); rec.audio.autoplay = true; } rec.audio.srcObject = ev.streams[0]; rec.audio.play().catch(() => { }); } catch (e) { } };
+      pc.ontrack = ev => { try { if (!rec.audio) { rec.audio = new Audio(); rec.audio.autoplay = true; } rec.audio.srcObject = ev.streams[0]; rec.audio.play().catch(() => { }); vrAnaBind(peer, ev.streams[0]); } catch (e) { } };
       st.pcs[peer] = rec;
       return rec;
     }
-    function vrClosePeer(peer) { const r = st.pcs[peer]; if (!r) return; try { r.pc.close(); } catch (e) { } try { if (r.audio) { r.audio.srcObject = null; } } catch (e) { } delete st.pcs[peer]; }
+    function vrClosePeer(peer) { const r = st.pcs[peer]; if (!r) return; try { r.pc.close(); } catch (e) { } try { if (r.audio) { r.audio.srcObject = null; } } catch (e) { } vrAnaUnbind(peer); delete st.pcs[peer]; }
     function vrApplyMic() {
       Object.keys(st.pcs).forEach(k => {
         const pc = st.pcs[k].pc;
@@ -3745,24 +3786,31 @@
     }
     async function vrMicEnable() {
       if (st.micOn) return;
-      try { st.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      try { st.stream = await micGetUserMedia(); }
       catch (e) { toast('⚠️ تعذّر الوصول للميكروفون — اسمح بالإذن'); return; }
       st.micOn = true; paintMic(); vrSync();
+      vrAnaBind('me', st.stream);
+      if (!st.anaRAF) st.anaRAF = requestAnimationFrame(vrAnaTick);
       SOC.voiceMsgSend(st.roomId, 'sys', { payload: (SOC.name() || 'مستخدم') + ' فتح المايك 🎙️' }).catch(() => { });
     }
     function vrMicDisable() {
       if (!st.micOn) return;
       st.micOn = false; paintMic(); vrSync();
       try { if (st.stream) st.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
-      st.stream = null; vrApplyMic();
+      st.stream = null; vrApplyMic(); vrAnaUnbind('me');
+      const mySeat = q('vrSeats') && q('vrSeats').querySelector('.vr-seat.me'); if (mySeat) mySeat.classList.remove('vrspeak');
     }
     function vrCleanup() {
       st.ended = true;
       if (st.poll) { clearInterval(st.poll); st.poll = null; }
       if (st.msgPoll) { clearInterval(st.msgPoll); st.msgPoll = null; }
+      if (st.sigPoll) { clearInterval(st.sigPoll); st.sigPoll = null; }
+      if (st.anaRAF) { try { cancelAnimationFrame(st.anaRAF); } catch (e) { } st.anaRAF = null; }
+      try { if (st.anaCtx) st.anaCtx.close(); } catch (e) { }
       try { if (st.stream) st.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
       Object.keys(st.pcs).forEach(p => vrClosePeer(p));
       try { api('voice/leave', { json: { room_id: st.roomId, phone: st.me } }); } catch (e) { }
+      try { document.body.classList.remove('vr-active'); } catch (e) { }
       ov.remove();
       SOC.refreshVoiceStrip();
     }
@@ -3825,38 +3873,76 @@
       const room = st.room || {}, owner = st.canCtl;
       const box = q('vrStage'), btn = q('vrStageBtn');
       if (owner) btn.style.display = ''; else btn.style.display = 'none';
-      const stage = room.stage || 'none';
-      if (stage === 'youtube' && room.youtube_id && !st.hideYt) {
+      const showYt = (room.stage === 'youtube' && room.youtube_id && !st.hideYt);
+      const stage = showYt ? 'youtube' : (room.stage === 'games' ? 'games' : 'none');
+      const sig = stage === 'youtube' ? ('yt:' + String(room.youtube_id)) : stage;
+      // ✅ نفس المسرح/الفيديو → لا نُعيد بناء الـiframe إطلاقاً حتى لا يُعاد تحميل الفيديو أثناء تحديث الغرفة
+      if (stage !== 'none' && st.stageSig === sig && box.querySelector('.yta, .ygrid')) {
+        box.classList.remove('hide');
+        const bar = box.querySelector('#vrYtBar'); if (bar) bar.style.display = owner ? 'flex' : 'none';
+        const sw = box.querySelector('#vrYtSwitchWrap'); if (sw) sw.style.display = owner ? 'flex' : 'none';
+        return;
+      }
+      st.stageSig = (stage === 'none') ? null : sig;
+      if (stage === 'youtube') {
         box.classList.remove('hide');
         box.innerHTML = `<div class="yta"><iframe src="https://www.youtube.com/embed/${encodeURIComponent(room.youtube_id)}?rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>` +
-          (owner ? `<div style="display:flex;gap:8px;padding:9px"><button class="vr-btn" id="vrYtHide">🙈 إخفاء الشاشة</button><button class="vr-btn" id="vrYtChange">${VRI.yt} تغيير الفيديو</button></div>` : '');
+          (owner ? `<div id="vrYtBar" style="display:flex;gap:8px;padding:9px"><button class="vr-btn" id="vrYtHide">🙈 إخفاء الشاشة</button><button class="vr-btn" id="vrYtChange">${VRI.yt} تغيير الفيديو</button></div>` : '');
       } else if (stage === 'games') {
         box.classList.remove('hide');
         box.innerHTML = `<div class="ygrid">${Object.keys(GAMES).map(k => `<button type="button" data-lg="${k}">${VRI.game} <b>${esc(GAMES[k].name)}</b></button>`).join('')}</div>` +
           `<div class="vr-board" id="vrBoard"><div class="vr-cap" style="margin:0">🏆 لوحة نقاط الفائزين</div></div>` +
-          (owner ? `<div style="display:flex;gap:8px;padding:0 11px 11px"><button class="vr-btn" id="vrYtSwitch">${VRI.yt} عرض شاشة يوتيوب</button></div>` : '');
+          (owner ? `<div id="vrYtSwitchWrap" style="display:flex;gap:8px;padding:0 11px 11px"><button class="vr-btn" id="vrYtSwitch">${VRI.yt} عرض شاشة يوتيوب</button></div>` : '');
         box.querySelectorAll('[data-lg]').forEach(b => b.onclick = () => { SOC.enterPublicRoom(b.dataset.lg); });
         box.querySelector('#vrBoard') && loadBoard();
       } else {
         box.classList.add('hide'); box.innerHTML = '';
       }
-      if (box.querySelector('#vrYtHide')) box.querySelector('#vrYtHide').onclick = () => { st.hideYt = true; paintStage(); };
+      if (box.querySelector('#vrYtHide')) box.querySelector('#vrYtHide').onclick = () => { st.hideYt = true; st.stageSig = null; paintStage(); };
       if (box.querySelector('#vrYtChange') || box.querySelector('#vrYtSwitch')) {
         const c = box.querySelector('#vrYtChange') || box.querySelector('#vrYtSwitch');
         c.onclick = () => { if (st.hideYt) st.hideYt = false; ownerYtDialog(owner ? true : false); };
       }
     }
     function ownerYtDialog() {
-      const sx = sheet('🎬 شاشة اليوتيوب المشتركة', `<div style="font-size:12.5px;color:#b9c6dd;line-height:1.8">الصق رابط فيديو يوتيوب أو معرّفه لمشاهدته جماعياً داخل الغرفة.</div>
-        <input class="soc-field" id="oyUrl" placeholder="https://youtu.be/xxxx أو معرّف الفيديو" style="margin-top:8px">
-        <button class="soc-prime" id="oyGo" style="margin-top:10px">${VRI.yt} عرض الفيديو</button>
+      const sx = sheet('🎬 شاشة اليوتيوب المشتركة', `
+        <div style="font-size:12.5px;color:#b9c6dd;line-height:1.8">🔎 ابحث عن فيديو أو أغنية أو فيلم وشغّله للحاضرين بضغطة واحدة — أو الصق رابطاً مباشراً كخيار ثانوي.</div>
+        <div style="display:flex;gap:8px;margin-top:9px">
+          <input class="soc-field" id="oyQ" maxlength="120" placeholder="ابحث عن فيديو أو أغنية أو فيلم في يوتيوب مباشرة..." style="flex:1;margin:0">
+          <button class="soc-prime" id="oySearch" style="margin:0;width:auto;padding:0 16px;white-space:nowrap">🔎 بحث</button>
+        </div>
+        <div id="oyResults" style="margin-top:10px;max-height:320px;overflow:auto"></div>
+        <button class="soc-mini" id="oyToggle" style="margin-top:10px;width:100%">🔗 أو الصق رابط الفيديو يدوياً (خيار ثانوي)</button>
+        <div id="oyManual" style="display:none;margin-top:8px">
+          <input class="soc-field" id="oyUrl" placeholder="https://youtu.be/xxxx أو معرّف الفيديو">
+          <button class="soc-prime" id="oyGo" style="margin-top:8px">${VRI.yt} عرض الفيديو</button>
+        </div>
         <button class="soc-mini" id="oyGames" style="margin-top:8px;width:100%">${VRI.game} التبديل إلى ألعاب التحدّي</button>`);
-      sx.body.querySelector('#oyGo').onclick = async () => {
-        const v = (sx.body.querySelector('#oyUrl').value || '').trim();
-        if (!v) return;
-        try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'youtube', youtube_id: v } }); st.hideYt = false; sx.close(); } catch (e) { toast('⚠️ ' + e.message); }
+      const qq = id => sx.body.querySelector('#' + id);
+      const play = async id => {
+        if (!id) return;
+        try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'youtube', youtube_id: id } }); st.hideYt = false; st.stageSig = null; sx.close(); }
+        catch (e) { toast('⚠️ ' + e.message); }
       };
-      sx.body.querySelector('#oyGames').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'games' } }); sx.close(); } catch (e) { toast('⚠️ ' + e.message); } };
+      const runSearch = async () => {
+        const term = (qq('oyQ').value || '').trim(); if (!term) return;
+        const box = qq('oyResults'); box.innerHTML = '<div style="font-size:12px;color:#93a3b8;padding:6px 2px">⏳ جارٍ البحث في يوتيوب…</div>';
+        let d;
+        try { d = await api('youtube/search?q=' + encodeURIComponent(term)); }
+        catch (e) { box.innerHTML = '<div style="font-size:12px;color:#fecaca;padding:6px 2px">⚠️ ' + esc(e.message || 'تعذّر البحث') + '</div>'; return; }
+        const rows = (d && d.results) || [];
+        if (!rows.length) { box.innerHTML = '<div style="font-size:12px;color:#93a3b8;padding:6px 2px">لا نتائج — جرّب كلمات أخرى.</div>'; return; }
+        box.innerHTML = rows.map(r => `<button type="button" class="oy-res" data-id="${esc(r.videoId)}" style="display:flex;gap:9px;align-items:center;width:100%;text-align:right;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);border-radius:12px;padding:7px;margin-bottom:7px;cursor:pointer;font-family:inherit;color:#e7eefc">
+          <img src="${esc(r.thumbnail)}" alt="" loading="lazy" style="width:78px;height:47px;object-fit:cover;border-radius:8px;flex:0 0 auto" onerror="this.style.visibility='hidden'">
+          <span style="flex:1;font-size:12.5px;font-weight:700;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(r.title || 'فيديو يوتيوب')}</span>
+          <span style="flex:0 0 auto;color:#a5f3fc;font-size:16px">▶</span></button>`).join('');
+        box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => play(b.dataset.id));
+      };
+      qq('oySearch').onclick = runSearch;
+      qq('oyQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runSearch(); } });
+      qq('oyToggle').onclick = () => { const m = qq('oyManual'); m.style.display = (m.style.display === 'none' || !m.style.display) ? 'block' : 'none'; };
+      qq('oyGo').onclick = () => play((qq('oyUrl').value || '').trim());
+      qq('oyGames').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'games' } }); sx.close(); } catch (e) { toast('⚠️ ' + e.message); } };
     }
     async function loadBoard() {
       const b = document.getElementById('vrBoard'); if (!b) return;
@@ -3903,6 +3989,15 @@
       // إشارات rtc مُصفّاة سابقاً قد تُسلَّم هنا عبر kind rtc
       (d.messages || []).filter(m => m.kind === 'rtc').forEach(() => { });
     }
+    // 🔊 اقتراع إشارات الصوت المخصّصة (WebRTC Signaling) الغرفة — يجلب SDP/ICE الموجّهة إليّ فقط
+    async function vrSigPollOnce() {
+      if (st.ended) return;
+      let d;
+      try { d = await api('voice/signal?scope=room&ref_id=' + encodeURIComponent(String(st.roomId)) + '&since=' + st.sigCur + '&phone=' + encodeURIComponent(st.me)); } catch (e) { return; }
+      if (!d) return;
+      st.sigCur = num0(d.cursor) || st.sigCur;
+      (d.signals || []).forEach(s => { try { vrHandleRtc(s.payload, s.phone); } catch (e) { } });
+    }
 
     // أزرار
     q('vrExit').onclick = () => vrCleanup();
@@ -3947,8 +4042,10 @@
     logAdd('<div class="sys">' + CHARTER_TEXT + '</div>');
     await vrPollOnce();
     await msgPollOnce();
+    await vrSigPollOnce();
     st.poll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.poll); return; } vrPollOnce(); }, 2400);
     st.msgPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.msgPoll); return; } msgPollOnce(); }, 1400);
+    st.sigPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.sigPoll); return; } vrSigPollOnce(); }, 1000);
     paintMic();
   };
   SOC.openVoice = SOC.voiceEnter;
@@ -4554,7 +4651,7 @@
       const me = SOC.phone();
       acts.innerHTML = '<div class="soc-call-st">⏳ جارٍ الاتصال…</div>';
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await micGetUserMedia();
         const pc = buildPC(me, inc.id);
         stream.getTracks().forEach(t => pc.addTrack(t, stream));
         CURCALL = { id: inc.id, me, other: inc.caller_phone, ov, pc, stream, audio: null };
@@ -4585,7 +4682,7 @@
     const ov = callOverlay(opts.name || 'مستخدم', opts.avatar_fid, '📞 جارٍ الرنين…');
     ov.querySelector('#socCallActs').innerHTML = '<button class="soc-call-btn end" id="ccEnd" title="إنهاء">❌</button>';
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await micGetUserMedia();
       const pc = buildPC(me, callId);
       stream.getTracks().forEach(t => pc.addTrack(t, stream));
       CURCALL = { id: callId, me, other: r.to || toPhone || alias, ov, pc, stream, audio: null };
