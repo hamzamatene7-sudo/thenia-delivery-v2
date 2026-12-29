@@ -3247,7 +3247,9 @@
     lock: vIco('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'),
     users: vIco('<path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.9"/>'),
     sound: vIco('<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'),
-    spark: vIco('<path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/>')
+    spark: vIco('<path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/>'),
+    eye: vIco('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3.1"/>'),
+    swords: vIco('<path d="M14.6 14.6 20.6 8.6 21.6 3.6 16.6 4.6 10.6 10.6"/><path d="M9.4 9.4 3.4 15.4 2.4 20.4 7.4 19.4 13.4 13.4"/><path d="m14.6 14.6-4.2-4.2"/>')
   };
   const VR_CSS = `
   .vr-i{display:inline-flex;align-items:center;gap:7px}
@@ -3269,6 +3271,8 @@
   .vr-card .ov small{display:block;font-size:10.5px;color:#c7d2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
   .vr-card .ov .n{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;color:#6ee7b7;font-style:normal;margin-top:3px}
   .vr-card .ov .n .vr-ic{width:12px;height:12px}
+  .vr-card .ov .n.vw{color:#7dd3fc;margin-inline-start:8px}
+  .vr-card .ov .n.vw svg{width:13px;height:13px}
   .vr-crt{flex:0 0 auto;width:150px;height:104px;border-radius:14px;border:1px dashed rgba(37,99,235,.6);background:rgba(37,99,235,.09);color:#cfe0ff;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:800;font-size:12.5px}
   .vr-crt .ic{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:linear-gradient(140deg,#2563EB,#7C3AED);color:#fff}
   .vr-crt small{font-size:10px;color:#93c5fd;font-weight:600}
@@ -3358,7 +3362,7 @@
       (cov ? `<span class="cov" style="background-image:url('${esc(cov)}')"></span>` : '') +
       `<span class="live">${VRI.mic}</span>` +
       (num0(r.is_private) ? `<span class="pin">${VRI.lock}</span>` : '') +
-      `<span class="ov"><b>${esc(r.name || 'غرفة صوتية')}</b><small>${esc(r.topic || r.owner_name || 'غرفة مباشرة')}</small><i class="n">${VRI.users} ${num0(r.online)}</i></span></button>`;
+      `<span class="ov"><b>${esc(r.name || 'غرفة صوتية')}</b><small>${esc(r.topic || r.owner_name || 'غرفة مباشرة')}</small><i class="n">${VRI.users} ${num0(r.online)}</i><i class="n vw" title="المشاهدون الحيّون الآن">${VRI.eye}${num0(r.viewers != null ? r.viewers : r.online)}</i></span></button>`;
   }
 
   // 🔗 منظر شريط الغرف أعلى حائط التواصل الاجتماعي
@@ -3366,8 +3370,9 @@
     if (!el) return;
     vrInjectCSS();
     el.classList.add('vr-stripwrap');
-    el.innerHTML = `<div class="vr-strip-head"><span class="vr-i">${VRI.mic} الغرف الصوتية المباشرة</span><button type="button" class="vr-more" id="vrMore">الكل ›</button></div><div class="vr-strip" id="vrStripList"><div class="vr-sk">⏳…</div></div>`;
+    el.innerHTML = `<div class="vr-strip-head"><span class="vr-i">${VRI.mic} الغرف الصوتية المباشرة</span><button type="button" class="pk-stripbtn" id="vrPk">${VRI.swords} برمجة تحدي (PK Battle)</button><button type="button" class="vr-more" id="vrMore">الكل ›</button></div><div class="vr-strip" id="vrStripList"><div class="vr-sk">⏳…</div></div>`;
     el.querySelector('#vrMore').onclick = () => SOC.openVoiceHall();
+    el.querySelector('#vrPk').onclick = () => SOC.pkScheduleFlow();
     SOC.refreshVoiceStrip();
     if (!el._vrT) el._vrT = setInterval(() => { if (!document.body.contains(el)) { clearInterval(el._vrT); return; } SOC.refreshVoiceStrip(); }, 45000);
   };
@@ -3388,9 +3393,11 @@
     vrInjectCSS();
     const s = sheet(`<span class="vr-i" style="color:#06B6D4">${VRI.mic} الغرف الصوتية المباشرة</span>`,
       `<div class="vr-hall"><button type="button" class="vr-new" id="vhNew">${VRI.plus} إنشاء غرفة صوتية جديدة</button>
+       <button type="button" class="pk-stripbtn" id="vhPk" style="width:100%;justify-content:center;margin:0 0 10px">${VRI.swords} برمجة تحدي ضد غرفة / منافس (PK Battle)</button>
        <div id="vhList" class="vr-hall-list"><div class="soc-empty">⏳ جارٍ التحميل…</div></div></div>`);
     const list = s.body.querySelector('#vhList');
     s.body.querySelector('#vhNew').onclick = () => { s.close(); SOC.voiceCreateFlow(); };
+    const vhPk = s.body.querySelector('#vhPk'); if (vhPk) vhPk.onclick = () => { s.close(); SOC.pkScheduleFlow(); };
     async function load() {
       let d = { rooms: [] };
       try { d = await api('voice/rooms?phone=' + encodeURIComponent(SOC.phone() || '')); } catch (e) { list.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; return; }
@@ -3945,6 +3952,382 @@
     paintMic();
   };
   SOC.openVoice = SOC.voiceEnter;
+
+  // =====================================================================
+  //  ⚔️ منظومة تحدّي الغرف المباشر (Room vs Room PK Battle)
+  //   · 👁️ عدّاد المشاهدين الحيّ (بطاقات الغرف + أعلى الغرفة)
+  //   · 🗓️ برمجة تحدٍّ مسبقاً (موعد + فريق أزرق + دعوة قائد أحمر) → موافقة وملء المقاعد
+  //   · 📣 بطاقة إعلان الجمهور أعلى فضاء التواصل + 📲 مشاركة «روم تحدي وتشجيع»
+  //   · 🔥 ساحة التحدي المباشرة: «أنا معكم» + شريط قوة مزدوج + مؤقّت + هدايا تُقسَّم تلقائياً
+  // =====================================================================
+  const PK_ICO = {
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3.1"/></svg>',
+    swords: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.6 14.6 20.6 8.6 21.6 3.6 16.6 4.6 10.6 10.6"/><path d="M9.4 9.4 3.4 15.4 2.4 20.4 7.4 19.4 13.4 13.4"/><path d="m14.6 14.6-4.2-4.2M17 7l-2.4 2.4M7 17l2.4-2.4"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>',
+    flame: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5s4.6 4 4.6 8.3c0 1.7-.9 2.8-2.1 2.8-1 0-1.7-.8-1.7-1.9 0-1.9-1.4-3.4-1.4-3.4S7.8 10.6 7.8 14.3c0 3.1 2.5 5.4 5.5 5.4 3.1 0 5.2-2.2 5.2-5.5C18.5 9 12 6.5 12 2.5z"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.6 6.6-4.2M8.7 13.4l6.6 4.2"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    crown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4 3 5-7 5 7 4-3-2 11H5L3 8z"/></svg>'
+  };
+  const PK_CSS = `
+  .pk-stripbtn{margin-inline-start:auto;display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(240,89,73,.6);background:linear-gradient(120deg,rgba(240,89,73,.22),rgba(124,58,237,.18));color:#ffe3de;font-family:inherit;font-weight:900;font-size:12px;padding:7px 12px;border-radius:999px;cursor:pointer}
+  .pk-stripbtn svg{width:16px;height:16px;color:#ff7a5c}
+  .pk-card{position:relative;border:1px solid rgba(240,89,73,.4);background:linear-gradient(150deg,rgba(37,99,235,.16),rgba(124,58,237,.12) 45%,rgba(240,89,73,.16));border-radius:18px;padding:13px;margin-bottom:6px;overflow:hidden}
+  .pk-card:before{content:"";position:absolute;inset:0;background:radial-gradient(600px 200px at 50% -30%,rgba(245,215,110,.18),transparent 70%);pointer-events:none}
+  .pk-card-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .pk-badge{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:900;color:#ffe3de;background:rgba(0,0,0,.32);border:1px solid rgba(240,89,73,.5);border-radius:999px;padding:3px 10px}
+  .pk-badge svg{width:15px;height:15px;color:#ff7a5c}
+  .pk-live{margin-inline-start:auto;font-size:11px;font-weight:900;color:#fca5a5;background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.5);border-radius:999px;padding:3px 10px}
+  .pk-live.on{color:#fff;background:linear-gradient(120deg,#ef4444,#f97316);animation:pkPulse 1.4s infinite}
+  @keyframes pkPulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}70%{box-shadow:0 0 0 9px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+  .pk-vs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
+  .pk-side{border-radius:14px;padding:9px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);text-align:center}
+  .pk-side.blue{border-color:rgba(59,130,246,.5);background:linear-gradient(160deg,rgba(37,99,235,.22),rgba(0,0,0,.3))}
+  .pk-side.red{border-color:rgba(239,68,68,.5);background:linear-gradient(160deg,rgba(239,68,68,.22),rgba(0,0,0,.3))}
+  .pk-cap{font-size:11.5px;font-weight:900;color:#e5eefa;display:flex;align-items:center;justify-content:center;gap:5px}
+  .pk-cap svg{width:14px;height:14px;color:#f5d76e}
+  .pk-avs{display:flex;justify-content:center;gap:-6px;margin:7px 0}
+  .pk-av{width:32px;height:32px;border-radius:50%;overflow:hidden;background:#0f1714;border:2px solid rgba(255,255,255,.5);display:inline-flex;align-items:center;justify-content:center;font-size:15px;margin-inline-start:-8px}
+  .pk-av:first-child{margin-inline-start:0}
+  .pk-av img{width:100%;height:100%;object-fit:cover}
+  .pk-nm{font-size:12.5px;font-weight:900;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pk-sup{font-size:11px;color:#cfe6dc;margin-top:3px;display:inline-flex;align-items:center;gap:4px}
+  .pk-sup svg{width:13px;height:13px;color:#6ee7b7}
+  .pk-mid{font-size:15px;font-weight:900;color:#f5d76e;text-shadow:0 0 12px rgba(245,215,110,.7)}
+  .pk-when{margin-top:10px;font-size:12px;color:#ffe9b0;background:rgba(0,0,0,.3);border:1px dashed rgba(245,215,110,.5);border-radius:12px;padding:8px 10px;display:flex;align-items:center;gap:7px;justify-content:center;text-align:center}
+  .pk-when svg{width:15px;height:15px;color:#f5d76e;flex:0 0 auto}
+  .pk-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .pk-enter{flex:1;min-width:150px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:none;border-radius:13px;background:linear-gradient(120deg,#ef4444,#f97316);color:#fff;font-family:inherit;font-weight:900;font-size:13px;padding:11px;cursor:pointer}
+  .pk-enter svg{width:17px;height:17px}
+  .pk-share{flex:1;min-width:150px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid rgba(37,211,102,.6);border-radius:13px;background:rgba(37,211,102,.14);color:#bff5cf;font-family:inherit;font-weight:900;font-size:13px;padding:11px;cursor:pointer}
+  .pk-share svg{width:16px;height:16px}
+  .pk-ov{position:fixed;inset:0;z-index:9998;background:radial-gradient(900px 500px at 50% -10%,rgba(124,58,237,.35),transparent 60%),rgba(4,7,10,.96);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto}
+  .pk-stage{width:100%;max-width:680px;border:1px solid rgba(240,89,73,.45);border-radius:20px;background:linear-gradient(160deg,rgba(15,23,20,.96),rgba(10,15,13,.98));padding:14px;margin:auto}
+  .pk-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .pk-title{font-weight:900;font-size:15px;color:#ffd9cf}
+  .pk-x{margin-inline-start:auto;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.4);color:#fff;font-size:16px;cursor:pointer}
+  .pk-timer{text-align:center;font-weight:900;font-size:20px;color:#fff;letter-spacing:1px;margin:4px 0}
+  .pk-timer small{display:block;font-size:11px;color:#9aa8a0;font-weight:700;letter-spacing:0}
+  .pk-bar{height:16px;border-radius:999px;overflow:hidden;display:flex;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.4);margin:6px 0}
+  .pk-bar-blue{background:linear-gradient(90deg,#2563EB,#06B6D4);transition:width .5s}
+  .pk-bar-red{background:linear-gradient(90deg,#f97316,#ef4444);transition:width .5s}
+  .pk-powerlbl{display:flex;justify-content:space-between;font-size:11.5px;color:#cfe6dc;margin-bottom:10px;font-weight:800}
+  .pk-fields{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start;margin-top:6px}
+  .pk-col{border-radius:14px;padding:9px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28)}
+  .pk-col.blue{border-color:rgba(59,130,246,.5)}
+  .pk-col.red{border-color:rgba(239,68,68,.5)}
+  .pk-colhead{font-size:12px;font-weight:900;color:#e5eefa;display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:7px}
+  .pk-colhead svg{width:14px;height:14px;color:#f5d76e}
+  .pk-seats{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}
+  .pk-seat{display:flex;align-items:center;gap:6px;font-size:12px;color:#e7eefb;background:rgba(255,255,255,.05);border-radius:9px;padding:4px 7px}
+  .pk-seat img{width:22px;height:22px;border-radius:50%;object-fit:cover}
+  .pk-seat i{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pk-seat.empty{color:#9aa8a0;justify-content:center}
+  .pk-join{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:none;border-radius:11px;font-family:inherit;font-weight:900;font-size:12.5px;padding:9px;cursor:pointer;color:#fff;margin-bottom:6px}
+  .pk-col.blue .pk-join{background:linear-gradient(120deg,#2563EB,#06B6D4)}
+  .pk-col.red .pk-join{background:linear-gradient(120deg,#f97316,#ef4444)}
+  .pk-join svg{width:15px;height:15px}
+  .pk-join b{background:rgba(0,0,0,.32);border-radius:999px;padding:0 8px;margin-inline-start:2px}
+  .pk-giftbtn{width:100%;border:1px solid rgba(212,175,55,.55);border-radius:11px;background:rgba(212,175,55,.14);color:#f5d76e;font-family:inherit;font-weight:900;font-size:12px;padding:8px;cursor:pointer}
+  .pk-vs2{font-weight:900;color:#f5d76e;align-self:center;padding-top:26px}
+  .pk-top{margin-top:12px;border-top:1px dashed rgba(255,255,255,.16);padding-top:10px}
+  .pk-top h4{margin:0 0 7px;font-size:12.5px;color:#f5d76e}
+  .pk-topit{display:flex;align-items:center;gap:7px;font-size:12px;color:#e7eefb;padding:4px 2px}
+  .pk-topit b{margin-inline-start:auto;color:#6ee7b7}
+  .pk-cd{font-weight:900;color:#ffe9b0}
+  `;
+  function pkInjectCSS() { if ($('soc-pk-css')) return; const st = document.createElement('style'); st.id = 'soc-pk-css'; st.textContent = PK_CSS; document.head.appendChild(st); }
+  function pkMMSS(s) { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+  function pkDurText(s) { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); if (h > 0) return h + ' س ' + m + ' د'; if (m > 0) return m + ' د ' + (s % 60) + ' ث'; return s + ' ث'; }
+  function pkAvsHTML(list) {
+    const arr = (list || []).slice(0, 5);
+    if (!arr.length) return '<span class="pk-av">👤</span>';
+    return arr.map(s => `<span class="pk-av">${userAvatarHTML(s.avatar_fid, '👤')}</span>`).join('');
+  }
+  let PK_ACTIVE = [];
+  function pkCountdownText(ch) {
+    const t = Math.floor(Date.now() / 1000);
+    if (ch.status === 'live') { const left = Math.max(0, (num0(ch.started_at) || t) + (num0(ch.duration) || 600) - t); return '⏱ مباشر — المتبقي ' + pkMMSS(left); }
+    if (ch.status === 'ended') return '🏁 انتهى التحدي';
+    const left = Math.max(0, (num0(ch.scheduled_at) || t) - t);
+    if (left <= 0) return '⏳ سيبدأ خلال لحظات…';
+    return 'ينطلق بعد ' + pkDurText(left);
+  }
+  SOC.pkArenaCardHTML = function (ch) {
+    const live = ch.status === 'live';
+    return `<div class="pk-card" data-pk="${esc(ch.code)}">
+      <div class="pk-card-top">
+        <span class="pk-badge">${PK_ICO.swords} روم تحدي وتشجيع</span>
+        <span class="pk-live ${live ? 'on' : ''}">${live ? '● مباشر الآن' : '⏳ قريباً'}</span>
+      </div>
+      <div class="pk-vs">
+        <div class="pk-side blue">
+          <div class="pk-cap">${PK_ICO.crown} الفريق الأزرق</div>
+          <div class="pk-avs">${pkAvsHTML(ch.blue_seats)}</div>
+          <div class="pk-nm">${esc(ch.host_name || '—')}</div>
+          <div class="pk-sup">${PK_ICO.eye} ${num0(ch.blue_supporters)} داعم</div>
+        </div>
+        <div class="pk-mid">VS</div>
+        <div class="pk-side red">
+          <div class="pk-cap">${PK_ICO.crown} الفريق الأحمر</div>
+          <div class="pk-avs">${pkAvsHTML(ch.red_seats)}</div>
+          <div class="pk-nm">${esc(ch.opp_name || '—')}</div>
+          <div class="pk-sup">${PK_ICO.eye} ${num0(ch.red_supporters)} داعم</div>
+        </div>
+      </div>
+      <div class="pk-when">${PK_ICO.clock} <span class="pk-cd" data-pk-cd="${esc(ch.code)}">${pkCountdownText(ch)}</span> — كونو في الموعد، ادعموا فريقكم المفضّل!</div>
+      <div class="pk-actions">
+        <button type="button" class="pk-enter" data-pk-open="${esc(ch.code)}">${PK_ICO.flame} ادخل ساحة التحدي</button>
+        <button type="button" class="pk-share" data-pk-share="${esc(ch.code)}">${PK_ICO.share} مشاركة التحدي لدعوة الجمهور</button>
+      </div>
+    </div>`;
+  };
+  // 📣 حاوية بطاقة الإعلان أعلى فضاء التواصل الاجتماعي
+  SOC.pkMountArena = function (el) {
+    if (!el) return;
+    pkInjectCSS();
+    SOC.pkRefreshActive();
+    if (!el._pkT) el._pkT = setInterval(() => { if (!document.body.contains(el)) { clearInterval(el._pkT); return; } SOC.pkRefreshActive(); }, 25000);
+    if (!el._pkTick) el._pkTick = setInterval(() => {
+      if (!document.body.contains(el)) { clearInterval(el._pkTick); return; }
+      el.querySelectorAll('[data-pk-cd]').forEach(sp => { const ch = PK_ACTIVE.find(x => x.code === sp.dataset.pkCd); if (ch) sp.textContent = pkCountdownText(ch); });
+    }, 1000);
+  };
+  SOC.pkRefreshActive = async function () {
+    const box = $('socPkArena');
+    if (!box) return;
+    let d = { challenges: [] };
+    try { d = await api('pk/active'); } catch (e) { }
+    const list = (d && d.challenges) || [];
+    PK_ACTIVE = list;
+    if (!list.length) { box.innerHTML = ''; return; }
+    box.innerHTML = list.map(SOC.pkArenaCardHTML).join('');
+    box.querySelectorAll('[data-pk-open]').forEach(b => b.onclick = () => SOC.pkOpenArena(b.dataset.pkOpen));
+    box.querySelectorAll('[data-pk-share]').forEach(b => b.onclick = () => SOC.pkShareMenu(list.find(x => x.code === b.dataset.pkShare)));
+  };
+  // 🔥 ساحة التحدي المباشرة
+  SOC.pkOpenArena = async function (code) {
+    code = String(code || '').trim().toUpperCase();
+    if (!code) return;
+    pkInjectCSS();
+    let me = SOC.phone();
+    if (!me) { try { await SOC.ensurePhone({ title: '⚔️ ساحة التحدي', note: 'أدخل رقمك للانضمام لتشجيع فريقك وإرسال الهدايا.' }); } catch (e) { } me = SOC.phone(); }
+    const ov = document.createElement('div'); ov.className = 'pk-ov';
+    ov.innerHTML = `<div class="pk-stage">
+      <div class="pk-head"><span class="pk-title">${PK_ICO.swords} روم تحدي وتشجيع مباشر</span><button type="button" class="pk-x">✕</button></div>
+      <div class="pk-timer" id="pkTimer">⏳ جارٍ التحميل…</div>
+      <div class="pk-bar"><div class="pk-bar-blue" id="pkBarB" style="width:50%"></div><div class="pk-bar-red" id="pkBarR" style="width:50%"></div></div>
+      <div class="pk-powerlbl"><span id="pkPB">0</span> 🔵 قوة الأزرق <b>VS</b> 🔴 قوة الأحمر <span id="pkPR">0</span></div>
+      <div class="pk-fields" id="pkFields"></div>
+      <div class="pk-top" id="pkTop"></div>
+    </div>`;
+    document.body.appendChild(ov);
+    const close = () => { try { clearInterval(tm); } catch (e) { } ov.remove(); };
+    ov.querySelector('.pk-x').onclick = close;
+    ov.addEventListener('click', e => { if (e.target === ov) close(); });
+    let cur = null;
+    function paint(ch) {
+      cur = ch;
+      const b = num0(ch.blue_power), r = num0(ch.red_power), tot = b + r;
+      const bp = tot > 0 ? Math.round((b / tot) * 100) : 50;
+      const barB = ov.querySelector('#pkBarB'), barR = ov.querySelector('#pkBarR');
+      if (barB) barB.style.width = bp + '%';
+      if (barR) barR.style.width = (100 - bp) + '%';
+      const elB = ov.querySelector('#pkPB'), elR = ov.querySelector('#pkPR');
+      if (elB) elB.textContent = b; if (elR) elR.textContent = r;
+      const tm2 = ov.querySelector('#pkTimer');
+      if (tm2) {
+        if (ch.status === 'live') { const left = Math.max(0, (num0(ch.started_at) || 0) + (num0(ch.duration) || 600) - Math.floor(Date.now() / 1000)); tm2.innerHTML = pkMMSS(left) + '<small>⏱ المؤقّت التنازلي للتحدّي</small>'; }
+        else if (ch.status === 'ended') tm2.innerHTML = '🏁<small>انتهى التحدي</small>';
+        else if (ch.status === 'accepted') tm2.innerHTML = '⏳<small>ينطلق ' + pkCountdownText(ch).replace('ينطلق بعد ', 'بعد ') + '</small>';
+        else tm2.innerHTML = '⏳<small>بانتظار موافقة قائد الفريق الأحمر</small>';
+      }
+      const col = (team, list, label, cls) => `<div class="pk-col ${cls}">
+        <div class="pk-colhead">${PK_ICO.crown} ${label}</div>
+        <div class="pk-seats">${(list || []).map(s => `<span class="pk-seat">${userAvatarHTML(s.avatar_fid, '👤')}<i>${esc(s.name || '')}</i></span>`).join('') || '<span class="pk-seat empty">مقعد فارغ</span>'}</div>
+        <button type="button" class="pk-join" data-pk-team="${team}">${PK_ICO.plus} أنا معكم <b data-pk-cnt="${team}">${team === 'blue' ? num0(ch.blue_supporters) : num0(ch.red_supporters)}</b></button>
+        <button type="button" class="pk-giftbtn" data-pk-gift="${team}">🎁 أرسل هدية للفريق ${team === 'blue' ? 'الأزرق' : 'الأحمر'}</button>
+      </div>`;
+      const f = ov.querySelector('#pkFields');
+      if (f) {
+        f.innerHTML = col('blue', ch.blue_seats, 'الفريق الأزرق', 'blue') + '<div class="pk-vs2">VS</div>' + col('red', ch.red_seats, 'الفريق الأحمر', 'red');
+        f.querySelectorAll('[data-pk-team]').forEach(btn => btn.onclick = async () => {
+          const team = btn.dataset.pkTeam;
+          if (!SOC.phone()) { try { await SOC.ensurePhone({ title: '⚔️ أنا معكم', note: 'أدخل رقمك للانضمام لصفّ المشجعين.' }); } catch (e) { } }
+          if (!SOC.phone()) return;
+          try {
+            const d = await api('pk/support', { json: { code: code, phone: SOC.phone(), team: team } });
+            const cB = f.querySelector('[data-pk-cnt="blue"]'), cR = f.querySelector('[data-pk-cnt="red"]');
+            if (cB) cB.textContent = num0(d.blue_supporters);
+            if (cR) cR.textContent = num0(d.red_supporters);
+            toast('👏 انضممت لمشجعي الفريق ' + (team === 'blue' ? 'الأزرق' : 'الأحمر') + ' — أنت داعم الآن!');
+          } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الانضمام')); }
+        });
+        f.querySelectorAll('[data-pk-gift]').forEach(btn => btn.onclick = () => SOC.pkGiftSheet(code, btn.dataset.pkGift));
+      }
+      const topBox = ov.querySelector('#pkTop');
+      if (topBox) {
+        const top = (ch.top || []);
+        topBox.innerHTML = '<h4>👑 كبار الداعمين</h4>' + (top.length ? top.map(x => `<div class="pk-topit">${x.team === 'blue' ? '🔵' : '🔴'} ${esc(x.name || 'داعم')} <b>${num0(x.gems)} 💎</b></div>`).join('') : '<div class="pk-topit" style="color:#9aa8a0">لا داعمون بعد — كن أول من يدعم فريقك 💎</div>');
+      }
+    }
+    async function poll() {
+      try {
+        const d = await api('pk/state?code=' + encodeURIComponent(code) + '&phone=' + encodeURIComponent(SOC.phone() || ''));
+        if (!d || d.enabled === false) { ov.querySelector('#pkTimer').innerHTML = '⚠️<small>منظومة التحدّي غير مفعّلة بعد</small>'; return; }
+        if (d.gone) { ov.querySelector('#pkTimer').innerHTML = '⚠️<small>التحدّي غير موجود</small>'; return; }
+        const ch = Object.assign({}, d.challenge, { top: d.top || [] });
+        paint(ch);
+      } catch (e) { }
+    }
+    await poll();
+    const tm = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(tm); return; } poll(); }, 2200);
+  };
+  // 🎁 هدية داخل الساحة (تُقسَّم تلقائياً على مقاعد الفريق)
+  SOC.pkGiftSheet = async function (code, team) {
+    const me = SOC.phone(); if (!me) { toast('⚠️ أدخل رقمك أولاً'); return; }
+    await SOC.gemsBalance();
+    const teamName = team === 'blue' ? 'الفريق الأزرق' : 'الفريق الأحمر';
+    const s = sheet('🎁 دعم ' + teamName, `<div class="soc-gift-bal">💎 رصيدك: <b id="pkGBal">${GEMS.jewels}</b> مجوهرة — ستُقسَّم هديتك بالتساوي على جميع لاعبي ${esc(teamName)}</div>
+      <div class="soc-gift-grid">${Object.keys(GIFT_META).map(k => { const g = GIFT_META[k]; return `<button type="button" class="soc-gift-item" data-k="${k}"><b>${g.icon}</b><span>${g.name}</span><small>${g.price} 💎</small></button>`; }).join('')}</div>`);
+    s.body.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.k, g = GIFT_META[k];
+      if (GEMS.jewels < g.price) { toast('💎 رصيدك لا يكفي — تحتاج ' + g.price + ' مجوهرة'); return; }
+      b.disabled = true;
+      try {
+        const d = await api('pk/gift', { json: { code: code, phone: me, team: team, gift_key: k } });
+        GEMS.jewels = Math.max(0, GEMS.jewels - g.price);
+        const bb = s.ov.querySelector('#pkGBal'); if (bb) bb.textContent = GEMS.jewels;
+        toast('🎁 ' + g.name + ' — نصيب كل لاعب ' + num0(d.share) + ' 💎');
+        SOC.playGiftFx(k, SOC.name());
+        s.close();
+      } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإرسال')); b.disabled = false; }
+    });
+  };
+  // 📲 مشاركة «روم تحدي وتشجيع» لدعوة الجمهور (ماسنجر/واتساب/سناب شات)
+  SOC.pkShareMenu = function (ch) {
+    if (!ch) return;
+    const link = vrBase() + '/social.html?pk_challenge=' + encodeURIComponent(ch.code);
+    const title = 'روم تحدّي ناري: فريق ' + (ch.host_name || 'الفريق الأزرق') + ' 🆚 فريق ' + (ch.opp_name || 'الفريق الأحمر') + ' — ادخل وشجّع فريقك!';
+    const text = '⚔️ ' + title + '\nكونو في الموعد! اضغط هنا للدخول إلى روم التحدّي، اختر فريقك (أنا معكم) وأرسل الهدايا لدعم أبطال ثنية الحد!\n' + link;
+    const s = sheet('📲 مشاركة التحدي لدعوة الجمهور', `
+      <div class="vr-inv">
+        <div style="font-size:12.5px;color:#b9c6dd;line-height:1.8;margin-bottom:4px">تظهر مشاركتك كـ <b style="color:#ffd9cf">روم تحدي وتشجيع مباشر</b> لا كرابط موقع تقني.</div>
+        <a href="#" id="pkWhats"><span class="b" style="background:linear-gradient(140deg,#25D366,#128C7E)">wa</span> واتساب</a>
+        <a href="#" id="pkMsg"><span class="b" style="background:linear-gradient(140deg,#0084FF,#005bd4)">m</span> ماسنجر</a>
+        <a href="#" id="pkSnap"><span class="b" style="background:linear-gradient(140deg,#FFFC00,#e6c700);color:#111">sc</span> سناب شات</a>
+        <a href="#" id="pkShare"><span class="b" style="background:linear-gradient(140deg,#2563EB,#7C3AED)">${PK_ICO.share}</span> مشاركة عبر التطبيقات (navigator.share)</a>
+        <a href="#" id="pkCopy"><span class="b" style="background:linear-gradient(140deg,#06B6D4,#2563EB)">🔗</span> نسخ الرابط الذكي</a>
+        <div style="font-size:11px;color:#93a3b8;margin-top:10px;word-break:break-all">${esc(link)}</div>
+      </div>`);
+    const open = u => window.open(u, '_blank');
+    s.body.querySelector('#pkWhats').onclick = e => { e.preventDefault(); open('https://wa.me/?text=' + encodeURIComponent(text)); };
+    s.body.querySelector('#pkMsg').onclick = e => { e.preventDefault(); open('fb-messenger://share?link=' + encodeURIComponent(link)); open('https://www.facebook.com/dialog/send?link=' + encodeURIComponent(link) + '&app_id=87741124305&redirect_uri=' + encodeURIComponent(link)); };
+    s.body.querySelector('#pkSnap').onclick = e => { e.preventDefault(); open('https://www.snapchat.com/scan?attachmentUrl=' + encodeURIComponent(link)); };
+    s.body.querySelector('#pkShare').onclick = async e => { e.preventDefault(); if (navigator.share) { try { await navigator.share({ title: title, text: text, url: link }); } catch (er) { } } else { try { await navigator.clipboard.writeText(text); toast('🔗 نُسخ الرابط — شاركه'); } catch (er) { toast('⚠️ تعذّر النسخ'); } } };
+    s.body.querySelector('#pkCopy').onclick = async e => { e.preventDefault(); try { await navigator.clipboard.writeText(link); toast('🔗 نُسخ رابط التحدّي'); } catch (er) { toast('⚠️ تعذّر النسخ'); } };
+  };
+  // 🗓️ برمجة تحدٍّ مسبقاً (موعد + فريق أزرق + دعوة قائد أحمر)
+  SOC.pkScheduleFlow = async function (roomId, roomName) {
+    pkInjectCSS();
+    if (!SOC.phone()) { try { await SOC.ensurePhone({ title: '⚔️ برمجة تحدي', note: 'أدخل رقمك لبرمجة تحدٍّ ضد غرفة/منافس.' }); } catch (e) { } }
+    const me = SOC.phone(); if (!me) return;
+    if (!(await SOC.showCharter())) return;
+    let friends = [];
+    try { const d = await api('friends?phone=' + encodeURIComponent(me)); friends = d.friends || []; } catch (e) { }
+    const dt = new Date(Date.now() + 3600 * 1000);
+    const pad = n => String(n).padStart(2, '0');
+    const defDate = dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate());
+    const defTime = pad(dt.getHours()) + ':' + pad(dt.getMinutes());
+    const frRows = friends.map(f => `<label class="sf-card" style="width:100%;cursor:pointer;margin-bottom:6px"><input type="checkbox" class="pk-blue" value="${esc(f.phone)}" style="transform:scale(1.15)"><span class="sf-av">${userAvatarHTML(f.avatar_fid, '👤')}</span><span class="sf-nm">${esc(f.name || 'صديق')}</span></label>`).join('');
+    const oppRows = friends.map(f => `<label class="sf-card" style="width:100%;cursor:pointer;margin-bottom:6px"><input type="radio" name="pkOpp" class="pk-opp" value="${esc(f.phone)}" style="transform:scale(1.15)"><span class="sf-av">${userAvatarHTML(f.avatar_fid, '👤')}</span><span class="sf-nm">${esc(f.name || 'صديق')}</span></label>`).join('');
+    const s = sheet('⚔️ برمجة تحدي ضد غرفة / منافس (PK Battle)', `
+      ${roomName ? `<div style="font-size:12.5px;color:#b9c6dd;margin-bottom:8px">🎙️ غرفتك: <b style="color:#f5d76e">${esc(roomName)}</b></div>` : ''}
+      <label style="font-size:12px;color:#9aa8a0">🗓️ تاريخ بدء التحدّي</label>
+      <input type="date" class="soc-field" id="pkDate" value="${esc(defDate)}">
+      <label style="font-size:12px;color:#9aa8a0">⏰ ساعة البدء</label>
+      <input type="time" class="soc-field" id="pkTime" value="${esc(defTime)}">
+      <label style="font-size:12px;color:#9aa8a0">🏷️ عنوان التحدّي (اختياري)</label>
+      <input class="soc-field" id="pkTitle" maxlength="120" placeholder="مثال: تحدي أساطير ثنية الحد">
+      <div style="font-size:12.5px;color:#dbeafe;font-weight:900;margin:10px 0 6px">🔵 فريقي الأزرق — اختر أصدقاءك (المقاعد تُملأ تلقائياً)</div>
+      ${friends.length ? frRows : '<div class="soc-empty">لا أصدقاء بعد — أضِف أصدقاء من «👥 زبائن ثنية الحد» ثم عُد لبرمجة التحدّي.</div>'}
+      <div style="font-size:12.5px;color:#fecaca;font-weight:900;margin:12px 0 6px">🔴 قائد الفريق الأحمر — اختر منافسك وأرسل له الدعوة</div>
+      ${friends.length ? oppRows : '<div class="soc-empty">تحتاج صديقاً واحداً على الأقل كقائد أحمر.</div>'}
+      <button class="soc-prime" id="pkGo" style="margin-top:10px;background:linear-gradient(120deg,#ef4444,#f97316);border:none">⚔️ أرسل دعوة التحدّي لقائد الفريق الأحمر</button>`);
+    s.body.querySelector('#pkGo').onclick = async () => {
+      const btn = s.body.querySelector('#pkGo');
+      const date = (s.body.querySelector('#pkDate').value || '').trim();
+      const time = (s.body.querySelector('#pkTime').value || '').trim();
+      const title = (s.body.querySelector('#pkTitle').value || '').trim();
+      const blue = Array.from(s.body.querySelectorAll('.pk-blue:checked')).map(x => x.value);
+      const oppEl = s.body.querySelector('.pk-opp:checked');
+      const opp = oppEl ? oppEl.value : '';
+      if (!date || !time) { toast('🗓️ حدّد تاريخ وساعة البدء'); return; }
+      if (!blue.length) { toast('🔵 اختر أصدقاءك للفريق الأزرق'); return; }
+      if (!opp) { toast('🔴 اختر قائد الفريق الأحمر'); return; }
+      if (blue.includes(opp)) { toast('⚠️ لا يمكن أن يكون قائد الخصم في فريقك'); return; }
+      btn.disabled = true; btn.textContent = '⏳ جارٍ إرسال الدعوة…';
+      try {
+        const d = await api('pk/create', { json: { phone: me, opp_phone: opp, scheduled_date: date, scheduled_time: time, title: title, blue_seats: blue, room_id: roomId || 0 } });
+        s.close();
+        toast('⚔️ أُرسلت دعوة التحدّي لقائد الفريق الأحمر ✅');
+        SOC.pkRefreshActive();
+        SOC.pkOpenArena(d.code);
+      } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إرسال الدعوة')); btn.disabled = false; btn.textContent = '⚔️ أرسل دعوة التحدّي لقائد الفريق الأحمر'; }
+    };
+  };
+  // ✅ موافقة قائد الفريق الأحمر: ملء المقاعد + «موافق على التحدّي»
+  SOC.pkAcceptFlow = async function (code, ch) {
+    pkInjectCSS();
+    let me = SOC.phone();
+    if (!me) { try { await SOC.ensurePhone({ title: '⚔️ موافقة التحدّي', note: 'أدخل رقمك لقبول التحدّي وتجهيز فريقك الأحمر.' }); } catch (e) { } me = SOC.phone(); }
+    if (!me) return;
+    let friends = [];
+    try { const d = await api('friends?phone=' + encodeURIComponent(me)); friends = d.friends || []; } catch (e) { }
+    const frRows = friends.map(f => `<label class="sf-card" style="width:100%;cursor:pointer;margin-bottom:6px"><input type="checkbox" class="pk-red" value="${esc(f.phone)}" style="transform:scale(1.15)"><span class="sf-av">${userAvatarHTML(f.avatar_fid, '👤')}</span><span class="sf-nm">${esc(f.name || 'صديق')}</span></label>`).join('');
+    const s = sheet('⚔️ دعوة تحدٍّ من ' + esc((ch && ch.host_name) || 'الفريق الأزرق'), `
+      <div style="font-size:13px;color:#dbeafe;line-height:1.9;margin-bottom:8px">🔵 <b>${esc((ch && ch.host_name) || 'الفريق الأزرق')}</b> يتحدّاك في روم تحدٍّ مباشر${ch && ch.scheduled_at ? ' — الموعد: <b style="color:#f5d76e">' + esc(pkCountdownText(ch)) + '</b>' : ''}.</div>
+      <div style="font-size:12.5px;color:#fecaca;font-weight:900;margin:8px 0 6px">🔴 جهّز فريقك الأحمر — اختر أصدقاءك في المقاعد</div>
+      ${friends.length ? frRows : '<div class="soc-empty">لا أصدقاء بعد — يمكنك الموافقة وحدك وسينضم أصدقاؤك لاحقاً.</div>'}
+      <button class="soc-prime" id="pkAccept" style="margin-top:10px;background:linear-gradient(120deg,#10B981,#06B6D4);border:none">✅ موافق على التحدي</button>
+      <button class="soc-mini no" id="pkDecline" style="width:100%;margin-top:8px">🚫 اعتذار</button>`);
+    s.body.querySelector('#pkAccept').onclick = async () => {
+      const btn = s.body.querySelector('#pkAccept');
+      const red = Array.from(s.body.querySelectorAll('.pk-red:checked')).map(x => x.value);
+      btn.disabled = true; btn.textContent = '⏳…';
+      try {
+        await api('pk/accept', { json: { phone: me, code: code, red_seats: red } });
+        s.close(); toast('✅ وافقت على التحدّي — سيظهر إعلان التحدّي للجمهور');
+        SOC.pkRefreshActive();
+        SOC.pkOpenArena(code);
+      } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر القبول')); btn.disabled = false; btn.textContent = '✅ موافق على التحدي'; }
+    };
+    s.body.querySelector('#pkDecline').onclick = async () => {
+      try { await api('pk/decline', { json: { phone: me, code: code } }); } catch (e) { }
+      s.close(); toast('🚫 اعتذرت عن التحدّي');
+    };
+  };
+  // 🔗 معالجة رابط التحدّي (?pk_challenge=CODE) — قبول للخصم أو فتح الساحة للجمهور
+  SOC.pkHandleCode = async function (code) {
+    code = String(code || '').trim().toUpperCase();
+    if (!code) return;
+    let d;
+    try { d = await api('pk/view?code=' + encodeURIComponent(code) + '&phone=' + encodeURIComponent(SOC.phone() || '')); } catch (e) { toast('⚠️ ' + (e.message || 'التحدّي غير موجود')); return; }
+    const ch = d && d.challenge;
+    if (!ch) { toast('⚠️ التحدّي غير موجود'); return; }
+    if (ch.role === 'opp' && ch.status === 'pending') return SOC.pkAcceptFlow(code, ch);
+    return SOC.pkOpenArena(code);
+  };
+  SOC.pkConsumeLink = function () {
+    try {
+      const u = new URL(location.href);
+      const code = u.searchParams.get('pk_challenge');
+      if (!code) return;
+      try { const u2 = new URL(location.href); u2.searchParams.delete('pk_challenge'); history.replaceState({}, '', u2.pathname + (u2.search || '') + (u2.hash || '')); } catch (e) { }
+      setTimeout(() => { SOC.pkHandleCode(code); }, 700);
+    } catch (e) { }
+  };
+
   // 🛍️ زرّ التبديل العائم الدائم: العودة إلى خدمات ثنية الحد (يُعرض في صفحة التواصل الاجتماعي)
   SOC.mountSwitchButton = function () {
     const b = document.createElement('button');
