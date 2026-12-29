@@ -1918,6 +1918,7 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   phone        TEXT    NOT NULL UNIQUE,            -- معرّف الحساب (رقم الهاتف — محميّ لا يُعرض للغرباء)
   display_name TEXT,                               -- الاسم الظاهر
   avatar_fid   TEXT,                               -- 🖼️ الصورة الشخصية (Telegram file_id)
+  avatar       TEXT,                               -- 🖼️ نسخة الحفظ المضمون للصورة (Data URL · 320×320 JPEG) — تمنع اختفاء الصورة عند تعذّر تيليغرام
   bio          TEXT,                               -- نبذة مختصرة (اختياري)
   password_hash TEXT,                              -- 🔑 كلمة السر مُجزَّأة SHA-256 (تسجيل الدخول)
   plain_password TEXT,                             -- 🔐 نسخة نصية لكلمة السر لاسترجاع الحساب — تُعرض للمدير العام فقط في لوحة الإدارة المحميّة
@@ -2021,6 +2022,24 @@ CREATE TABLE IF NOT EXISTS friend_requests (
 );
 CREATE INDEX IF NOT EXISTS idx_friend_requests_to   ON friend_requests(to_phone, status, id DESC);
 CREATE INDEX IF NOT EXISTS idx_friend_requests_from ON friend_requests(from_phone, status, id DESC);
+
+-- 🤝 جدول الصداقة الموحّد (Dual ID & Phone): يضمن وصول طلب الصداقة للمستلم بالمعرّف أو بالرقم دون أن يضيع.
+--   يُكتب بالتوازي مع friend_requests ويُقرأ في GET /api/friends/list حيث receiver_id = user.id OR receiver_phone = user.phone
+CREATE TABLE IF NOT EXISTS friendships (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  sender_id     TEXT,                              -- معرّف المُرسِل (user_profiles.id) — اختياري
+  sender_phone  TEXT,                              -- رقم المُرسِل (موحّد التنظيف)
+  sender_name   TEXT,                              -- اسم المُرسِل الظاهر
+  sender_avatar TEXT,                              -- صورة المُرسِل (file_id أو Data URL)
+  receiver_id   TEXT,                              -- معرّف المستقبِل (user_profiles.id) — اختياري
+  receiver_phone TEXT,                             -- رقم المستقبِل (موحّد التنظيف)
+  receiver_name TEXT,                              -- اسم المستقبِل الظاهر
+  status        TEXT DEFAULT 'pending',            -- pending | accepted | rejected | blocked
+  created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_friendships_pair ON friendships(sender_phone, receiver_phone);
+CREATE INDEX IF NOT EXISTS idx_friendships_recv ON friendships(receiver_phone, receiver_id, status);
+CREATE INDEX IF NOT EXISTS idx_friendships_send ON friendships(sender_phone, status);
 
 -- 💬 المحادثة الخاصة بين الأصدقاء المقبولين (thread = F:min~max متماثل بين الطرفين)
 CREATE TABLE IF NOT EXISTS friend_messages (
@@ -2548,6 +2567,7 @@ CREATE TABLE IF NOT EXISTS voice_rooms (
   name        TEXT    NOT NULL,                 -- اسم الغرفة
   topic       TEXT,                             -- 📌 الموضوع المثبّت في الأعلى
   cover_fid   TEXT,                             -- 🖼️ صورة غلاف الغرفة (Telegram file_id)
+  cover_image TEXT,                             -- 🖼️ نسخة الحفظ المضمون لغلاف الغرفة (Data URL · 320×320 JPEG) — تمنع اختفاء الغلاف
   is_private  INTEGER NOT NULL DEFAULT 0,       -- 0 عامة | 1 خاصة بكود PIN
   pin         TEXT,                             -- 🔑 الكود السري للغرفة الخاصة
   owner_phone TEXT    NOT NULL,                 -- صاحب الغرفة (المالك)

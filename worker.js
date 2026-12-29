@@ -11093,6 +11093,21 @@ function ownProfile(p) {
     owner: (isOwner(p.phone) || p.is_official) ? 1 : 0, moderator: num(p.is_moderator) ? 1 : 0
   };
 }
+// 🧭 توحيد البحث عن مستخدم بالمعرّف (user_profiles.id) أو برقم الهاتف (بعد تنظيفه) — لإيصال طلب الصداقة دائماً
+async function resolveUserRef(env, raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return null;
+  const p = officialId(normPhone(s));
+  if (p) {
+    const r = await safeFirst(env, 'SELECT id,phone,display_name,avatar_fid FROM user_profiles WHERE phone=?', p);
+    return { phone: p, id: r ? String(r.id) : null, name: (r && r.display_name) || null, avatar: (r && r.avatar_fid) || null };
+  }
+  if (/^\d{1,12}$/.test(s)) {   // رقم صافي كبير الحجم ⇒ معرّف حساب (user_profiles.id)
+    const r = await safeFirst(env, 'SELECT id,phone,display_name,avatar_fid FROM user_profiles WHERE id=?', Number(s));
+    if (r) return { phone: r.phone, id: String(r.id), name: r.display_name || null, avatar: r.avatar_fid || null };
+  }
+  return null;
+}
 // 🔗 العلاقة بين طرفين: none | pending_out | pending_in | friends | blocked
 async function friendRel(env, me, other) {
   if (isOfficial(other) || isOfficial(me)) return 'friends';   // 👑 الحساب الرسمي متاح دائماً بلا طلب إضافة
@@ -11148,21 +11163,25 @@ async function userProfileSave(req, env) {
   const name = String(b.name || b.display_name || '').trim().slice(0, 60) || null;
   const bio = String(b.bio || '').trim().slice(0, 200) || null;
   const avatar = file ? await uploadToTg(env, file, 'avatar.jpg') : null;
+  // 🖼️ الحفظ المضمون: نسخة مضغوطة (Data URL · 320×320 JPEG) تُخزَّن فعلياً في قاعدة البيانات كاحتياط دائم
+  const avatarData = (/^data:image\//i.test(String(b.avatar_data || '')) ? String(b.avatar_data).slice(0, 300000) : null);
   const t = now();
   const cur = await safeFirst(env, 'SELECT avatar_fid FROM user_profiles WHERE phone=?', phone);
-  const keepAvatar = b.remove_avatar === '1' ? null : (avatar || (cur && cur.avatar_fid) || null);
+  let keepAvatar = b.remove_avatar === '1' ? null : (avatar || (cur && cur.avatar_fid) || null);
+  if (!keepAvatar && avatarData) keepAvatar = avatarData;   // احتياط: احفظ الصورة فعلياً حتى لو تعذّر رفع تيليغرام
+  if (b.remove_avatar === '1') { try { await env.DB.prepare('UPDATE user_profiles SET avatar=NULL WHERE phone=?').bind(phone).run(); } catch (e) { } }
   const f = await flags(env);
   const meta = metaFromBody(b);
   if (f.userMeta && hasMetaKeys(b)) {
     await env.DB.prepare(
-      `INSERT INTO user_profiles(phone,display_name,avatar_fid,bio,gender,birthdate,show_phone,show_birthdate,last_seen,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)
-       ON CONFLICT(phone) DO UPDATE SET display_name=COALESCE(excluded.display_name,display_name), avatar_fid=?, bio=COALESCE(excluded.bio,bio), gender=COALESCE(excluded.gender,gender), birthdate=COALESCE(excluded.birthdate,birthdate), show_phone=excluded.show_phone, show_birthdate=excluded.show_birthdate, last_seen=?, updated_at=?`)
-      .bind(phone, name, keepAvatar, bio, meta.gender, meta.birthdate, meta.show_phone, meta.show_birthdate, t, t, t, keepAvatar, t, t).run();
+      `INSERT INTO user_profiles(phone,display_name,avatar_fid,avatar,bio,gender,birthdate,show_phone,show_birthdate,last_seen,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(phone) DO UPDATE SET display_name=COALESCE(excluded.display_name,display_name), avatar_fid=?, avatar=COALESCE(?,avatar), bio=COALESCE(excluded.bio,bio), gender=COALESCE(excluded.gender,gender), birthdate=COALESCE(excluded.birthdate,birthdate), show_phone=excluded.show_phone, show_birthdate=excluded.show_birthdate, last_seen=?, updated_at=?`)
+      .bind(phone, name, keepAvatar, avatarData || null, bio, meta.gender, meta.birthdate, meta.show_phone, meta.show_birthdate, t, t, t, keepAvatar, avatarData || null, t, t).run();
   } else {
     await env.DB.prepare(
-      `INSERT INTO user_profiles(phone,display_name,avatar_fid,bio,last_seen,created_at,updated_at) VALUES(?,?,?,?,?,?,?)
-       ON CONFLICT(phone) DO UPDATE SET display_name=COALESCE(excluded.display_name,display_name), avatar_fid=?, bio=COALESCE(excluded.bio,bio), last_seen=?, updated_at=?`)
-      .bind(phone, name, keepAvatar, bio, t, t, t, keepAvatar, t, t).run();
+      `INSERT INTO user_profiles(phone,display_name,avatar_fid,avatar,bio,last_seen,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)
+       ON CONFLICT(phone) DO UPDATE SET display_name=COALESCE(excluded.display_name,display_name), avatar_fid=?, avatar=COALESCE(?,avatar), bio=COALESCE(excluded.bio,bio), last_seen=?, updated_at=?`)
+      .bind(phone, name, keepAvatar, avatarData || null, bio, t, t, t, keepAvatar, avatarData || null, t, t).run();
   }
   if (!cur) { try { await sendOfficialWelcome(env, phone, name); } catch { } }   // 👑 ترحيب تلقائي للمستخدم الجديد
   const p = await userProfileRow(env, phone);
@@ -11318,6 +11337,30 @@ async function friendsList(req, env, url) {
       else { const p = await userProfileRow(env, r.to_phone); outgoing.push({ id: r.id, ...publicUser(p, t), phone: r.to_phone, created_at: r.created_at }); }
     }
   }
+  // 🤝 قراءة موحّدة من جدول الصداقة (Dual ID & Phone): كل الطلبات حيث receiver_id = me.id OR receiver_phone = me.phone
+  //    يضمن وصول طلب الصداقة فوراً لحساب المستلم (بالرقم أو بالمعرّف) ولا يختفي أبداً
+  try {
+    const meRow = await safeFirst(env, 'SELECT id FROM user_profiles WHERE phone=?', phone);
+    const myId = meRow ? String(meRow.id) : null;
+    const frows = await safeAll(env,
+      'SELECT sender_id,sender_phone,sender_name,sender_avatar,status,created_at FROM friendships WHERE receiver_id=? OR receiver_phone=? ORDER BY id DESC LIMIT 400',
+      myId, phone);
+    const inSet = new Set(incoming.map(x => String(x.phone)));
+    for (const r of frows) {
+      const sp = r.sender_phone; if (!sp || sp === phone) continue;
+      if (r.status === 'pending') {
+        if (inSet.has(String(sp))) continue;
+        const p = await userProfileRow(env, sp);
+        incoming.push({ id: 0, ...publicUser(p, t), phone: sp, name: (p && p.display_name) || r.sender_name || null, avatar_fid: (p && p.avatar_fid) || r.sender_avatar || null, created_at: num(r.created_at) || t });
+        inSet.add(String(sp));
+      } else if (r.status === 'accepted') {
+        if (seen.has(sp)) continue; seen.add(sp);
+        const p = await userProfileRow(env, sp);
+        const un = await safeFirst(env, 'SELECT COUNT(*) AS n FROM friend_messages WHERE thread=? AND from_phone=? AND is_read=0', friendThread(phone, sp), sp);
+        friends.push({ ...publicUser(p, t), phone: sp, unread: un ? (un.n || 0) : 0 });
+      }
+    }
+  } catch (e) { }
   // المحظورون بلا ملف شخصي
   for (const bk of blocked) { const p = await userProfileRow(env, bk.phone); Object.assign(bk, publicUser(p, t)); }
   // 🎮 حالة اللعب الحيّة: مَن مِن أصدقائي يلعب الآن داخل Theniet Games (لإظهار شارة 🎮 يلعب الآن + 👁️ شاهد اللعب)
@@ -11353,17 +11396,33 @@ async function friendRequestSend(req, env) {
   if (await isBlockedPair(env, from, to)) throw bad('تعذّر إرسال الطلب', 403);
   const t = now();
   const rel = await friendRel(env, from, to);
-  if (rel === 'friends') return json({ ok: true, status: 'friends' });
+  // 🧭 حل الطرفين بالمعرّف أو الرقم (Dual ID & Phone) لتسجيل الطلب في جدول friendships الموحّد
+  const rcpt = await resolveUserRef(env, toRaw) || { phone: to, id: null, name: null, avatar: null };
+  const sender = await resolveUserRef(env, fromRaw) || { phone: from, id: null, name: null, avatar: null };
+  const recvPhone = rcpt.phone || to, recvId = rcpt.id || null, recvName = rcpt.name || null;
+  const senderPhone = sender.phone || from, senderId = sender.id || null;
+  const senderName = sender.name || (await userDisplayName(env, from, maskPhone(from)));
+  const senderAvatar = sender.avatar || null;
+  // 🤝 كتابة موازية في جدول الصداقة الموحّد (لا تكسر friend_requests) — تصل الطلب للمستلم بالمعرّف أو بالرقم
+  const fsUpsert = status => env.DB.prepare(
+    `INSERT INTO friendships(sender_id,sender_phone,sender_name,sender_avatar,receiver_id,receiver_phone,receiver_name,status,created_at)
+     VALUES(?,?,?,?,?,?,?,?,?)
+     ON CONFLICT(sender_phone,receiver_phone) DO UPDATE SET sender_id=excluded.sender_id, sender_name=excluded.sender_name, sender_avatar=excluded.sender_avatar, receiver_id=excluded.receiver_id, receiver_name=excluded.receiver_name, status=excluded.status`)
+    .bind(senderId, senderPhone, senderName, senderAvatar, recvId, recvPhone, recvName, status, t);
+  if (rel === 'friends') { try { await fsUpsert('accepted').run(); } catch (e) { } return json({ ok: true, status: 'friends' }); }
   // طلب متماثل (الطرف الآخر أرسل قبلاً) ⇒ قبول تلقائي
   if (rel === 'pending_in') {
     await env.DB.prepare("UPDATE friend_requests SET status='accepted', updated_at=? WHERE from_phone=? AND to_phone=?").bind(t, to, from).run();
+    try { await fsUpsert('accepted').run(); } catch (e) { }
+    try { await env.DB.prepare("UPDATE friendships SET status='accepted' WHERE sender_phone=? AND receiver_phone=?").bind(to, from).run(); } catch (e) { }
     try { await pushCustomer(env, to, 'friend_accept', '✅ قبول الإضافة', `${(await userDisplayName(env, from, maskPhone(from)))} قَبِل طلب الإضافة — ابدأ المحادثة 🟢`, '#friends', from); } catch { }
     return json({ ok: true, status: 'friends' });
   }
   await env.DB.prepare(
     `INSERT INTO friend_requests(from_phone,to_phone,status,created_at,updated_at) VALUES(?,?,'pending',?,?)
      ON CONFLICT(from_phone,to_phone) DO UPDATE SET status='pending', updated_at=excluded.updated_at`).bind(from, to, t, t).run();
-  const nm = await userDisplayName(env, from, maskPhone(from));
+  try { await fsUpsert('pending').run(); } catch (e) { }
+  const nm = senderName;
   try { await pushCustomer(env, to, 'friend_req', '➕ طلب إضافة صديق', `${nm || 'مستخدم'} يريد إضافتك — اقبل أو ارفض من قسم تواصل الأصدقاء`, '#friends', from); } catch { }
   return json({ ok: true, status: 'pending' });
 }
@@ -11380,6 +11439,7 @@ async function friendRequestRespond(req, env) {
   if (action === 'cancel') {
     // ↩️ إلغاء طلب إضافة صادر منّي (طلباتي المرسلة) — يُحذف الطلب المعلّق
     await env.DB.prepare("DELETE FROM friend_requests WHERE from_phone=? AND to_phone=? AND status='pending'").bind(me, from).run();
+    try { await env.DB.prepare("DELETE FROM friendships WHERE sender_phone=? AND receiver_phone=? AND status='pending'").bind(me, from).run(); } catch (e) { }
     return json({ ok: true, status: 'cancelled' });
   }
   if (action === 'block') {
@@ -11389,10 +11449,14 @@ async function friendRequestRespond(req, env) {
       `INSERT INTO friend_requests(from_phone,to_phone,status,created_at,updated_at) VALUES(?,?,'blocked',?,?)
        ON CONFLICT(from_phone,to_phone) DO UPDATE SET status='blocked', updated_at=excluded.updated_at`).bind(me, from, t, t).run();
     await env.DB.prepare("UPDATE friend_requests SET status='rejected', updated_at=? WHERE from_phone=? AND to_phone=? AND status='pending'").bind(t, from, me).run();
+    try { await env.DB.prepare("UPDATE friendships SET status='blocked' WHERE sender_phone=? AND receiver_phone=?").bind(me, from).run(); } catch (e) { }
+    try { await env.DB.prepare("UPDATE friendships SET status='rejected' WHERE sender_phone=? AND receiver_phone=? AND status='pending'").bind(from, me).run(); } catch (e) { }
     return json({ ok: true, status: 'blocked' });
   }
   const status = action === 'accept' ? 'accepted' : 'rejected';
   await env.DB.prepare('UPDATE friend_requests SET status=?, updated_at=? WHERE from_phone=? AND to_phone=?').bind(status, t, from, me).run();
+  // 🤝 مزامنة جدول الصداقة الموحّد مع القرار (قبول/رفض) — الطلب يبقى محفوظاً ويظهر دائماً
+  try { await env.DB.prepare('UPDATE friendships SET status=? WHERE sender_phone=? AND receiver_phone=?').bind(status, from, me).run(); } catch (e) { }
   if (action === 'accept') {
     const nm = await userDisplayName(env, me, maskPhone(me));
     try { await pushCustomer(env, from, 'friend_accept', '✅ قبول الإضافة', `${nm || 'مستخدم'} قَبِل طلب الإضافة — ابدأ المحادثة 🟢`, '#friends', me); } catch { }
@@ -13720,10 +13784,13 @@ async function voiceRoomCreate(req, env) {
   if (is_private) { pin = String(b.pin || '').replace(/\D/g, '').slice(0, 6); if (pin.length < 4) throw bad('🔑 الكود السري يجب أن يكون 4 أرقام على الأقل'); }
   const ownerName = isOfficial(owner) ? OFFICIAL_NAME : ((await userDisplayName(env, owner, null)) || String(b.owner_name || '').slice(0, 40) || maskPhone(owner));
   const coverFid = cover ? await uploadToTg(env, cover, 'voice-cover.jpg') : null;
+  // 🖼️ الحفظ المضمون: نسخة مضغوطة (Data URL · 320×320 JPEG) تُخزَّن فعلياً في قاعدة البيانات كاحتياط دائم لغلاف الغرفة
+  const coverData = (/^data:image\//i.test(String(b.cover_data || '')) ? String(b.cover_data).slice(0, 300000) : null);
+  const storedCover = coverFid || coverData || null;
   const t = now();
   await env.DB.prepare('UPDATE voice_rooms SET is_closed=1, updated_at=? WHERE owner_phone=? AND is_closed=0').bind(t, owner).run();  // غرفة واحدة لكل مستخدم
-  const r = await env.DB.prepare('INSERT INTO voice_rooms(name,topic,cover_fid,is_private,pin,owner_phone,owner_name,stage,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-    .bind(name, topic, coverFid, is_private, pin, owner, ownerName, 'none', t, t).run();
+  const r = await env.DB.prepare('INSERT INTO voice_rooms(name,topic,cover_fid,cover_image,is_private,pin,owner_phone,owner_name,stage,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(name, topic, storedCover, coverData, is_private, pin, owner, ownerName, 'none', t, t).run();
   const roomId = r.meta.last_row_id;
   const prof = await userProfileRow(env, owner);
   await env.DB.prepare('INSERT INTO voice_room_seats(room_id,seat,phone,name,avatar_fid,is_host,last_seen) VALUES(?,1,?,?,?,1,?)')
@@ -14058,6 +14125,9 @@ async function ensureVoiceSignals(env) {
   catch (e) { for (const s of sqls) { try { await env.DB.prepare(s).run(); } catch (e2) { } } }
   // 🎙️ ترقية آمنة: عمود قفل مايك المقعد (كتم مايك العضو من صاحب الغرفة/المشرفين)
   try { await env.DB.prepare('ALTER TABLE voice_room_seats ADD COLUMN mic_locked INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { }
+  // 🖼️ ترقية آمنة: أعمدة الحفظ الدائم للصور (بروفيل المستخدم + غلاف الغرفة) — تمنع اختفاء الصور بعد إعادة التحميل
+  try { await env.DB.prepare('ALTER TABLE user_profiles ADD COLUMN avatar TEXT').run(); } catch (e) { }
+  try { await env.DB.prepare('ALTER TABLE voice_rooms ADD COLUMN cover_image TEXT').run(); } catch (e) { }
   voiceSignalsReady = true;
   return true;
 }
@@ -15663,6 +15733,8 @@ const ALL_DB_SQL = [
 "CREATE TABLE IF NOT EXISTS moderator_logs ( id INTEGER PRIMARY KEY AUTOINCREMENT, actor_phone TEXT NOT NULL, actor_name TEXT, action TEXT NOT NULL, target TEXT, detail TEXT, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS topup_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL, name TEXT, kind TEXT NOT NULL, pkg_no INTEGER, amount_dzd INTEGER NOT NULL DEFAULT 0, gems INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', note TEXT, agent_phone TEXT, agent_name TEXT, location_text TEXT, paid_kind TEXT, done_at INTEGER, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS friend_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(from_phone, to_phone) )",
+// 🤝 جدول الصداقة الموحّد (Dual ID & Phone) — يضمن وصول الطلب للمستلم بالمعرّف أو بالرقم دون أن يضيع
+"CREATE TABLE IF NOT EXISTS friendships ( id INTEGER PRIMARY KEY AUTOINCREMENT, sender_id TEXT, sender_phone TEXT, sender_name TEXT, sender_avatar TEXT, receiver_id TEXT, receiver_phone TEXT, receiver_name TEXT, status TEXT DEFAULT 'pending', created_at DATETIME DEFAULT CURRENT_TIMESTAMP )",
 "CREATE TABLE IF NOT EXISTS friend_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, thread TEXT NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, to_phone TEXT NOT NULL, body TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS friend_groups ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, owner_phone TEXT NOT NULL, members TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS group_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, body TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
@@ -15804,6 +15876,10 @@ const ALL_DB_SQL = [
 "CREATE INDEX IF NOT EXISTS idx_topup_requests_phone ON topup_requests(phone, id DESC)",
 "CREATE INDEX IF NOT EXISTS idx_friend_requests_to ON friend_requests(to_phone, status, id DESC)",
 "CREATE INDEX IF NOT EXISTS idx_friend_requests_from ON friend_requests(from_phone, status, id DESC)",
+// 🤝 فهارس الصداقة الموحّدة (زوج فريد + بحث سريع بالمستلم)
+"CREATE UNIQUE INDEX IF NOT EXISTS idx_friendships_pair ON friendships(sender_phone, receiver_phone)",
+"CREATE INDEX IF NOT EXISTS idx_friendships_recv ON friendships(receiver_phone, receiver_id, status)",
+"CREATE INDEX IF NOT EXISTS idx_friendships_send ON friendships(sender_phone, status)",
 "CREATE INDEX IF NOT EXISTS idx_friend_messages_thread ON friend_messages(thread, id DESC)",
 "CREATE INDEX IF NOT EXISTS idx_friend_messages_to ON friend_messages(to_phone, is_read, id DESC)",
 "CREATE INDEX IF NOT EXISTS idx_friend_messages_from ON friend_messages(from_phone, id DESC)",
@@ -15908,6 +15984,9 @@ const ALL_DB_SQL = [
 "ALTER TABLE voice_rooms ADD COLUMN yt_volume REAL NOT NULL DEFAULT 100",
 // 🎙️ ترقية مقاعد الغرفة الصوتية: عمود قفل المايك (كتم صاحب الغرفة/المشرفين) — آمن التكرار
 "ALTER TABLE voice_room_seats ADD COLUMN mic_locked INTEGER NOT NULL DEFAULT 0",
+// 🖼️ حفظ دائم لصور البروفيل وأغلفة الغرف في قاعدة البيانات (نسخة مضمونة حتى لو تعذّر رفع تيليغرام) — آمن التكرار
+"ALTER TABLE user_profiles ADD COLUMN avatar TEXT",
+"ALTER TABLE voice_rooms ADD COLUMN cover_image TEXT",
 ];
 let allDbReady = false;
 async function ensureAllDatabaseTables(target) {
@@ -16119,6 +16198,7 @@ export default {
         if (path === '/api/users/ping' && req.method === 'POST') return await userPing(req, env);
         if (path === '/api/users/search' && req.method === 'GET') return await usersSearch(req, env, url);
         if (path === '/api/friends' && req.method === 'GET') return await friendsList(req, env, url);
+        if (path === '/api/friends/list' && req.method === 'GET') return await friendsList(req, env, url);   // 🤝 مرادف موحّد (Dual ID & Phone)
         if ((path === '/api/friends/request' || path === '/api/friends/add') && req.method === 'POST') return await friendRequestSend(req, env);
         if (path === '/api/friends/respond' && req.method === 'POST') return await friendRequestRespond(req, env);
         if (path === '/api/friends/block' && req.method === 'POST') return await friendBlock(req, env);
