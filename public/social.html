@@ -41,6 +41,10 @@
   .side-btn.side-invite{border-color:rgba(212,175,55,.55);background:linear-gradient(120deg,rgba(212,175,55,.16),rgba(124,58,237,.1))}
   .side-btn.side-invite:hover{border-color:rgba(212,175,55,.9);background:linear-gradient(120deg,rgba(212,175,55,.28),rgba(124,58,237,.16))}
   .vrnav-tag.gold{color:#f5d76e;background:rgba(212,175,55,.18);border-color:rgba(212,175,55,.5)}
+  /* ⚔️ تبويب تحدي الغرف المباشر (PK Battle) */
+  .side-btn.side-pk{border-color:rgba(240,89,73,.55);background:linear-gradient(120deg,rgba(240,89,73,.18),rgba(124,58,237,.14))}
+  .side-btn.side-pk:hover{border-color:rgba(240,89,73,.9);background:linear-gradient(120deg,rgba(240,89,73,.3),rgba(124,58,237,.22))}
+  .vrnav-tag.pk{color:#ffd9cf;background:rgba(240,89,73,.2);border-color:rgba(240,89,73,.55)}
   @keyframes vrnavPulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.6)}70%{box-shadow:0 0 0 8px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
   .social-main{min-width:0;display:flex;flex-direction:column;gap:12px}
   .social-right{position:sticky;top:76px;display:flex;flex-direction:column;gap:12px}
@@ -71,6 +75,7 @@
   <!-- 🧭 لوحة التنقّل -->
   <aside class="social-side">
     <button class="side-btn side-voice" type="button" id="navVoice"><svg class="vrnav-ico" viewBox="0 0 24 24" fill="none" stroke="#06B6D4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/><path d="M8 22h8"/></svg> الغرف الصوتية <span class="vrnav-tag">مباشر</span><i class="vrnav-live"></i></button>
+    <button class="side-btn side-pk" type="button" id="navPk"><svg class="vrnav-ico" viewBox="0 0 24 24" fill="none" stroke="#ff7a5c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.6 14.6 20.6 8.6 21.6 3.6 16.6 4.6 10.6 10.6"/><path d="M9.4 9.4 3.4 15.4 2.4 20.4 7.4 19.4 13.4 13.4"/><path d="m14.6 14.6-4.2-4.2"/></svg> برمجة تحدي (PK Battle) <span class="vrnav-tag pk">جديد</span></button>
     <button class="side-btn" type="button" id="navWall"><span class="si">🧱</span> حائط المنشورات</button>
     <button class="side-btn" type="button" id="navFriends"><span class="si">👥</span> الأصدقاء والبحث</button>
     <button class="side-btn" type="button" id="navMsgs"><span class="si">💬</span> الرسائل والمجموعات</button>
@@ -83,6 +88,7 @@
 
   <!-- 🧱 الحائط والستوريات -->
   <section class="social-main">
+    <div id="socPkArena"></div>
     <div id="socVoiceStrip"></div>
     <div id="socStories"></div>
     <div id="socWallMount"></div>
@@ -104,7 +110,7 @@
 </main>
 
 <script src="/js/common.js?v=20261229f"></script>
-<script src="/js/social.js?v=20261231a" defer></script>
+<script src="/js/social.js?v=20270102a" defer></script>
 <script>
 (function(){
   function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -115,7 +121,11 @@
     // 🎙️ الغرف الصوتية: تبويب علوي + شريط أعلى حائط التواصل + معالجة روابط الدعوة
     if (document.getElementById('navVoice')) document.getElementById('navVoice').onclick = () => SOC.openVoiceTab();
     SOC.mountVoiceStrip(document.getElementById('socVoiceStrip'));
+    // ⚔️ تحدي الغرف المباشر: بطاقة إعلان الجمهور أعلى الفضاء + تبويب البرمجة + معالجة رابط التحدّي
+    if (document.getElementById('navPk')) document.getElementById('navPk').onclick = () => SOC.pkScheduleFlow();
+    SOC.pkMountArena(document.getElementById('socPkArena'));
     SOC.consumeVoiceInvite();
+    SOC.pkConsumeLink();
     document.getElementById('navWall').onclick = () => { const w=document.getElementById('socWallMount'); if(w) w.scrollIntoView({behavior:'smooth',block:'start'}); };
     document.getElementById('navFriends').onclick = () => SOC.openFriends();
     document.getElementById('navMsgs').onclick = () => SOC.openMessages();

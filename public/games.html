@@ -30,6 +30,9 @@
   @media (max-width: 460px) { .g-grid { grid-template-columns: 1fr; } }
   .g-card { border: 1px solid var(--line); border-radius: 18px; background: var(--card); backdrop-filter: blur(10px); padding: 14px; text-align: center; }
   .g-card .gi { font-size: 40px; }
+  .g-card .g-live { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 11.5px; font-weight: 800; color: #7dd3fc; background: rgba(6,182,212,.12); border: 1px solid rgba(6,182,212,.45); border-radius: 999px; padding: 3px 10px; }
+  .g-card .g-live svg { width: 14px; height: 14px; }
+  .g-card .g-live b { color: #6ee7b7; }
   .g-card b { display: block; margin-top: 6px; color: var(--gold2); font-size: 16px; }
   .g-card small { display: block; color: var(--mut); font-size: 11.5px; margin-top: 3px; line-height: 1.6; min-height: 30px; }
   .g-acts { display: flex; gap: 8px; margin-top: 10px; }
@@ -81,7 +84,7 @@
 </main>
 
 <script src="/js/common.js?v=20261229f"></script>
-<script src="/js/social.js?v=20261231a" defer></script>
+<script src="/js/social.js?v=20270102a" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 <script>
   // 🎲 الألعاب الأربع — نفس معرّفات صالة social.js
@@ -95,6 +98,7 @@
     const g = document.getElementById('gGrid');
     g.innerHTML = IG.map(x => `<div class="g-card">
         <div class="gi">${x.icon}</div><b>${x.name}</b><small>${x.note}</small>
+        <span class="g-live" data-live="${x.gid}" title="المتواجدون الحيّون الآن داخل غرف هذه اللعبة"><svg viewBox="0 0 24 24" fill="none" stroke="#06B6D4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3.1"/></svg> <b data-live-n="${x.gid}">0</b> يلعبون الآن</span>
         <div class="g-acts">
           <button type="button" class="pub" data-pub="${x.gid}">🌐 غرفة عامة</button>
           <button type="button" data-priv="${x.gid}">👥 مع صديق</button>
@@ -104,6 +108,21 @@
     g.querySelectorAll('[data-pub]').forEach(b => b.onclick = () => play(b.dataset.pub, 'pub'));
     g.querySelectorAll('[data-priv]').forEach(b => b.onclick = () => play(b.dataset.priv, 'priv'));
     g.querySelectorAll('[data-share]').forEach(b => b.onclick = () => { if (window.SOC && SOC.voiceInviteMenu) SOC.voiceInviteMenu('game', b.dataset.share, ''); });
+  }
+  // 👁️ عدّاد المتواجدين الحيّ لكل لعبة (غرف + لاعبون) — تحديث فوري
+  async function refreshLive() {
+    if (!window.api) return;
+    try {
+      const d = await window.api('games/live');
+      const games = (d && d.games) || {};
+      IG.forEach(x => {
+        const el = document.querySelector('[data-live-n="' + x.gid + '"]');
+        const wrap = document.querySelector('[data-live="' + x.gid + '"]');
+        const info = games[x.gid] || { rooms: 0, players: 0 };
+        if (el) el.textContent = String(info.players || 0);
+        if (wrap) wrap.title = 'المتواجدون الحيّون الآن: ' + (info.players || 0) + ' لاعب · ' + (info.rooms || 0) + ' غرفة عامة';
+      });
+    } catch (e) { }
   }
   async function ensure() {
     if (!window.SOC) { alert('جارٍ تحميل صالة الألعاب… أعد المحاولة بعد لحظة.'); return false; }
@@ -117,6 +136,10 @@
   document.getElementById('gFriends').onclick = async () => { if (await ensure()) SOC.openFriends(); };
   document.getElementById('gProfile').onclick = async () => { if (!(await ensure())) return; SOC.openProfile ? SOC.openProfile() : SOC.openUserFile(SOC.phone()); };
   renderGrid();
+  // 👁️ تحديث حيّ لعدّاد المتواجدين كل 15 ثانية (ويسري فوراً عند العودة للتبويب)
+  refreshLive();
+  setInterval(refreshLive, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLive(); });
   // 🎟️ معالجة روابط الدعوة الذكية (?invite_game=…) — يدخل اللاعب تلقائياً للعبة المدعوّ إليها
   function bootInvite(){ if (window.SOC && SOC.consumeVoiceInvite) { try { SOC.consumeVoiceInvite(); } catch (e) { } } }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootInvite); else bootInvite();
