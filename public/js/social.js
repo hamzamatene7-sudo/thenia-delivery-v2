@@ -3404,6 +3404,9 @@
   };
   SOC.openVoiceTab = SOC.openVoiceHall;   // 🔁 مرادف للتبويب في شريط التنقّل
 
+  // 💌 بطاقات الدعوة الذكية: فتح صفحة الدعوات مباشرةً (أعراس · نجاح BAC/BEM · حجة · عيد ميلاد …)
+  SOC.openInvites = function () { location.href = '/invite.html'; };
+
   // ➕ إنشاء غرفة صوتية: غلاف + اسم + موضوع مثبّت + عامة/خاصة بكود PIN
   SOC.voiceCreateFlow = async function () {
     vrInjectCSS();
