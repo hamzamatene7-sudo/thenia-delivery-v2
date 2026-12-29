@@ -14019,7 +14019,9 @@ async function ensureVoiceSignals(env) {
   if (voiceSignalsReady) return true;
   const sqls = [
     "CREATE TABLE IF NOT EXISTS voice_signals ( id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL DEFAULT 'room', ref_id TEXT NOT NULL, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'rtc', payload TEXT, created_at INTEGER NOT NULL )",
-    "CREATE INDEX IF NOT EXISTS idx_voice_signals_ref ON voice_signals(scope, ref_id, to_phone, id)"
+    "CREATE INDEX IF NOT EXISTS idx_voice_signals_ref ON voice_signals(scope, ref_id, to_phone, id)",
+    "CREATE TABLE IF NOT EXISTS voice_audio_chunks ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id TEXT, user_id TEXT, user_name TEXT, audio_data TEXT, created_at INTEGER )",
+    "CREATE INDEX IF NOT EXISTS idx_voice_chunks_room ON voice_audio_chunks(room_id, id)"
   ];
   try { await env.DB.batch(sqls.map(s => env.DB.prepare(s))); }
   catch (e) { for (const s of sqls) { try { await env.DB.prepare(s).run(); } catch (e2) { } } }
@@ -14057,6 +14059,40 @@ async function voiceSignalGet(req, env, url) {
   let cursor = since; const out = [];
   for (const m of rows) { cursor = Math.max(cursor, num(m.id)); out.push({ id: num(m.id), phone: m.from_phone, kind: m.kind, payload: m.payload, created_at: num(m.created_at) }); }
   return json({ ok: true, signals: out, cursor });
+}
+// 🎧 البثّ الصوتي المتدفق المضمون (Live Audio Chunk Relay) — بديل يعمل فوق HTTP/D1 ولا يتأثّر بحجب WebRTC على شبكات 4G
+//     · يستقبل شرائح صوتية خفيفة (base64) كل ~1.5 ثانية من المتحدث ويخزّنها في D1 مؤقتاً
+async function voiceChunkPost(req, env) {
+  await ensureVoiceSignals(env);
+  if (!(await limit(env, 'vch:' + ipOf(req), 600, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const roomId = String(b.room_id == null ? '' : b.room_id).trim().slice(0, 40);
+  const userId = officialId(normPhone(b.user_id || b.phone)) || String(b.user_id || b.phone || '').slice(0, 40);
+  const userName = String(b.user_name || b.name || '').slice(0, 40);
+  const audio = String(b.audio_data == null ? '' : b.audio_data).slice(0, 500000);   // ~500KB كحدٍّ أقصى للشريحة الواحدة
+  if (!roomId || !userId || !audio) throw bad('معطيات ناقصة');
+  const t = now();
+  const r = await env.DB.prepare('INSERT INTO voice_audio_chunks(room_id,user_id,user_name,audio_data,created_at) VALUES(?,?,?,?,?)')
+    .bind(roomId, userId, userName, audio, t).run();
+  // 🧹 تقليم المقاطع الأقدم من 15 ثانية تلقائياً ليبقى الجدول خفيفاً وسريعاً (بلا أي تأثير على الصوت الجاري)
+  try { await env.DB.prepare('DELETE FROM voice_audio_chunks WHERE room_id=? AND created_at<?').bind(roomId, t - 15).run(); } catch (e) { }
+  return json({ ok: true, id: r.meta.last_row_id });
+}
+// 📥 قراءة شرائح الصوت الجديدة في الغرفة/المكالمة منذ آخر معرّف (يُشغّلها المستمع فوراً بالترتيب Audio Queue)
+async function voiceChunkGet(req, env, url) {
+  await ensureVoiceSignals(env);
+  const roomId = String(url.searchParams.get('room_id') || '').trim().slice(0, 40);
+  const afterId = Math.floor(num(url.searchParams.get('after_id'), 0));
+  const me = officialId(normPhone(url.searchParams.get('user_id') || url.searchParams.get('phone'))) || String(url.searchParams.get('user_id') || url.searchParams.get('phone') || '').slice(0, 40);
+  if (!roomId) throw bad('معرّف الغرفة مطلوب');
+  const rows = await safeAll(env, 'SELECT id,user_id,user_name,audio_data,created_at FROM voice_audio_chunks WHERE room_id=? AND id>? ORDER BY id ASC LIMIT 60', roomId, afterId);
+  let cursor = afterId; const out = [];
+  for (const m of rows) {
+    cursor = Math.max(cursor, num(m.id));
+    if (me && m.user_id === me) continue;   // لا نُعيد للمتحدّث صوته هو
+    out.push({ id: num(m.id), user_id: m.user_id, user_name: m.user_name, audio_data: m.audio_data, created_at: num(m.created_at) });
+  }
+  return json({ ok: true, chunks: out, cursor });
 }
 // 🔎 البحث المباشر في يوتيوب داخل الغرفة الصوتية (يُرجع videoId + title + thumbnail كـ JSON نظيف للتشغيل بضغطة واحدة)
 async function ytSearch(req, env, url) {
@@ -15608,6 +15644,8 @@ const ALL_DB_SQL = [
 "CREATE TABLE IF NOT EXISTS call_signals ( id INTEGER PRIMARY KEY AUTOINCREMENT, call_id TEXT NOT NULL, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, type TEXT NOT NULL, payload TEXT, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS voice_signals ( id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL DEFAULT 'room', ref_id TEXT NOT NULL, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'rtc', payload TEXT, created_at INTEGER NOT NULL )",
 "CREATE INDEX IF NOT EXISTS idx_voice_signals_ref ON voice_signals(scope, ref_id, to_phone, id)",
+"CREATE TABLE IF NOT EXISTS voice_audio_chunks ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id TEXT, user_id TEXT, user_name TEXT, audio_data TEXT, created_at INTEGER )",
+"CREATE INDEX IF NOT EXISTS idx_voice_chunks_room ON voice_audio_chunks(room_id, id)",
 "CREATE TABLE IF NOT EXISTS game_rooms ( id INTEGER PRIMARY KEY AUTOINCREMENT, game TEXT NOT NULL, room_no INTEGER NOT NULL, state TEXT, turn INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS game_room_players ( room_id INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT, avatar_fid TEXT, seat INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL, PRIMARY KEY (room_id, phone) )",
 "CREATE TABLE IF NOT EXISTS jewel_wallets ( phone TEXT PRIMARY KEY, jewels INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL )",
@@ -16086,6 +16124,9 @@ export default {
         // 🔊 تبادل إشارات الصوت الفعلي بين الأعضاء (WebRTC Signaling) — غرف صوتية + مكالمات خاصة
         if (path === '/api/voice/signal' && req.method === 'POST') return await voiceSignalPost(req, env);
         if (path === '/api/voice/signal' && req.method === 'GET') return await voiceSignalGet(req, env, url);
+        // 🎧 البثّ الصوتي المتدفق المضمون (Live Audio Chunk Relay) — يعمل على 4G رغم حجب WebRTC
+        if (path === '/api/voice/chunk' && req.method === 'POST') return await voiceChunkPost(req, env);
+        if (path === '/api/voice/chunks' && req.method === 'GET') return await voiceChunkGet(req, env, url);
         // 🔎 البحث المباشر في يوتيوب داخل الغرفة الصوتية (تشغيل الفيديو بضغطة واحدة)
         if (path === '/api/youtube/search' && req.method === 'GET') return await ytSearch(req, env, url);
         if (path === '/api/voice/report' && req.method === 'POST') return await voiceRoomReport(req, env);
