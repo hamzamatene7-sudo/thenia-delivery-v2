@@ -37,6 +37,10 @@
   .side-btn.side-voice:hover{border-color:rgba(6,182,212,.85);background:linear-gradient(120deg,rgba(37,99,235,.28),rgba(124,58,237,.22))}
   .vrnav-live{width:9px;height:9px;border-radius:50%;background:#10B981;flex:0 0 auto;margin-inline-start:auto;animation:vrnavPulse 1.6s infinite}
   .vrnav-tag{font-size:9.5px;font-weight:900;color:#a7f3d0;background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.45);border-radius:999px;padding:1px 6px;flex:0 0 auto}
+  /* 💌 بطاقات الدعوة الذكية (تصميم ملكي ذهبي) */
+  .side-btn.side-invite{border-color:rgba(212,175,55,.55);background:linear-gradient(120deg,rgba(212,175,55,.16),rgba(124,58,237,.1))}
+  .side-btn.side-invite:hover{border-color:rgba(212,175,55,.9);background:linear-gradient(120deg,rgba(212,175,55,.28),rgba(124,58,237,.16))}
+  .vrnav-tag.gold{color:#f5d76e;background:rgba(212,175,55,.18);border-color:rgba(212,175,55,.5)}
   @keyframes vrnavPulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.6)}70%{box-shadow:0 0 0 8px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
   .social-main{min-width:0;display:flex;flex-direction:column;gap:12px}
   .social-right{position:sticky;top:76px;display:flex;flex-direction:column;gap:12px}
@@ -71,6 +75,7 @@
     <button class="side-btn" type="button" id="navFriends"><span class="si">👥</span> الأصدقاء والبحث</button>
     <button class="side-btn" type="button" id="navMsgs"><span class="si">💬</span> الرسائل والمجموعات</button>
     <button class="side-btn" type="button" id="navCall"><span class="si">📞</span> المكالمات الصوتية</button>
+    <button class="side-btn side-invite" type="button" id="navInvites"><svg class="vrnav-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2.6" stroke="#d4af37" stroke-width="1.6"/><path d="M7.2 9h9.6M7.2 12.2h6.6" stroke="#e8c86a" stroke-width="1.4" stroke-linecap="round"/><path d="M12 16.6c-.9-1-2.7-.4-2.7 1.05 0 1.05 1.25 1.95 2.7 2.95 1.45-1 2.7-1.9 2.7-2.95 0-1.45-1.8-2.05-2.7-1.05z" fill="#d4af37"/></svg> بطاقات الدعوة الذكية <span class="vrnav-tag gold">جديد</span></button>
     <button class="side-btn" type="button" id="navGifts"><span class="si">🎁</span> صندوق الهدايا</button>
     <button class="side-btn" type="button" id="navWallet"><span class="si">💎</span> محفظة المجوهرات</button>
     <button class="side-btn" type="button" id="navServices" style="border-color:rgba(212,175,55,.55);background:rgba(212,175,55,.12)"><span class="si">🛍️</span> العودة إلى خدمات ثنية الحد</button>
@@ -99,7 +104,7 @@
 </main>
 
 <script src="/js/common.js?v=20261229f"></script>
-<script src="/js/social.js?v=20261230a" defer></script>
+<script src="/js/social.js?v=20261231a" defer></script>
 <script>
 (function(){
   function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -115,6 +120,7 @@
     document.getElementById('navFriends').onclick = () => SOC.openFriends();
     document.getElementById('navMsgs').onclick = () => SOC.openMessages();
     document.getElementById('navCall').onclick = () => SOC.openMessages();
+    const _navInv = document.getElementById('navInvites'); if (_navInv) _navInv.onclick = () => SOC.openInvites();
     document.getElementById('navGifts').onclick = () => SOC.openGiftBox({});
     document.getElementById('navWallet').onclick = () => SOC.openWallet();
     document.getElementById('navServices').onclick = () => { location.href='/'; };
