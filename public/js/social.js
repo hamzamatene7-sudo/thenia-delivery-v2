@@ -102,6 +102,8 @@
   //    يستأنف AudioContext + يشغّل مقطعاً صامتاً داخل نفس الحدث فيمنح المتصفّح تصريحاً دائماً
   //    بتشغيل يوتيوب بالصوت والصورة تلقائياً لاحقاً دون أن يلمس الزائر شاشة الفيديو إطلاقاً.
   let _vrAc = null, _vrPrimeEl = null, _vrUnlockBound = false;
+  // 🔊 سجلّ كل عناصر <audio> للتيارات الواردة (WebRTC) — يُستأنف تشغيلها فور فتح قفل الاستماع أو لمس أي زرّ
+  const _vrRemoteAudio = [];
   function vrSilentWav() {
     const n = 400, sr = 8000, buf = new ArrayBuffer(44 + n), dv = new DataView(buf);
     const put = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
@@ -125,6 +127,8 @@
     try {   // 3) شغّل مشغّل اليوتيوب المخفي وفكّ كتمه فوراً إن كان جاهزاً (يُمنح التصريح داخل نفس الضغطة)
       if (ytPrewarm && ytPrewarm.playVideo) { try { ytPrewarm.unMute(); } catch (e) { } try { ytPrewarm.setVolume(85); } catch (e) { } ytPrewarm.playVideo(); }
     } catch (e) { }
+    // 🔊 تشغيل فوري لكل تيارات المتحدثين الواردة (WebRTC) — ليسمع الزائر والمستمعون الجميع تلقائياً دون أي ضغطة
+    try { _vrRemoteAudio.forEach(a => { try { const p = a.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }); } catch (e) { }
     window.__vrUnlocked = true;
   }
   SOC.unlockMedia = vrUnlockMedia;
@@ -1210,7 +1214,7 @@
   // ===============================================================
   //  👥 منظومة تواصل الزبائن: 👤 حسابي · الأصدقاء · المحادثة الخاصة · الحظر والبلاغ
   // ===============================================================
-  const userAvatarUrl = fid => fid ? ('/api/user-avatar?fid=' + encodeURIComponent(fid)) : '';
+  const userAvatarUrl = fid => { const s = String(fid || ''); if (!s) return ''; return /^data:/i.test(s) ? s : ('/api/user-avatar?fid=' + encodeURIComponent(s)); };
   SOC.userAvatarUrl = userAvatarUrl;
   let PROFILE = null;
   SOC.PROFILE = () => PROFILE;
@@ -1335,7 +1339,7 @@
       <div id="pfMsg" style="font-size:12.5px;color:#f87171;min-height:16px;margin:4px 0"></div>
       <button class="soc-prime" type="button" id="pfSave">💾 حفظ الحساب</button>
       <button class="soc-mini no" type="button" id="pfLogout" style="width:100%;margin-top:8px;padding:10px">🚪 تسجيل الخروج / تبديل الحساب</button>`);
-    let removeAvatar = false, avatarFile = null;
+    let removeAvatar = false, avatarFile = null, avatarData = null;
     bindGameProfile(s.ov, phone);
     let pfGender = p.gender || null, pfShowPhone = p.show_phone ? 1 : 0, pfShowBirth = p.show_birthdate ? 1 : 0;
     s.ov.querySelectorAll('#pfGender button').forEach(b => b.onclick = () => {
@@ -1357,14 +1361,15 @@
       removeAvatar = false;
       const av = s.ov.querySelector('#pfAv');
       const old = av.innerHTML; av.innerHTML = '<span style="font-size:11px;color:#9aa8a0">⏳ جارٍ الضغط…</span>';
-      // 🗜️ ضغط تلقائي (Canvas · 500px · جودة 0.75) قبل الرفع حتى لا تُرفض الصورة من قاعدة البيانات
-      vrCompressImg(f, 500, 0.75).then(function (blob) {
+      // 🗜️ ضغط تلقائي (Canvas · 320×320 · جودة 0.7 · <45KB) قبل الرفع — يضمن قبول الصورة وحفظها دائماً في قاعدة البيانات
+      vrCompressImg(f, 320, 0.7).then(function (blob) {
         avatarFile = new File([blob], 'avatar.jpg', { type: 'image/jpeg' });
+        try { const fr = new FileReader(); fr.onload = function () { avatarData = String(fr.result || ''); }; fr.readAsDataURL(blob); } catch (e) { avatarData = null; }
         av.innerHTML = ''; const img = document.createElement('img'); img.src = URL.createObjectURL(blob); av.appendChild(img);
-      }).catch(function () { avatarFile = null; av.innerHTML = old; toast('⚠️ تعذّر معالجة الصورة'); });
+      }).catch(function () { avatarFile = null; avatarData = null; av.innerHTML = old; toast('⚠️ تعذّر معالجة الصورة'); });
     };
     const del = s.ov.querySelector('#pfDel');
-    if (del) del.onclick = () => { removeAvatar = true; avatarFile = null; s.ov.querySelector('#pfAv').innerHTML = '👤'; del.remove(); };
+    if (del) del.onclick = () => { removeAvatar = true; avatarFile = null; avatarData = null; s.ov.querySelector('#pfAv').innerHTML = '👤'; del.remove(); };
     s.ov.querySelector('#pfSave').onclick = async () => {
       const name = (s.ov.querySelector('#pfName').value || '').trim();
       const bio = (s.ov.querySelector('#pfBio').value || '').trim();
@@ -1378,6 +1383,7 @@
         if (pfGender) fd.append('gender', pfGender);
         fd.append('birthdate', birth); fd.append('show_phone', String(pfShowPhone)); fd.append('show_birthdate', String(pfShowBirth));
         if (avatarFile) fd.append('avatar', avatarFile);
+        if (avatarData) fd.append('avatar_data', avatarData);
         if (removeAvatar) fd.append('remove_avatar', '1');
         const d = await api('users/profile', { body: fd });
         PROFILE = d.profile || PROFILE; SOC.set(phone, name);
@@ -3541,7 +3547,7 @@
   function vrBase() { try { return (location.origin || '').replace(/\/+$/, ''); } catch (e) { return ''; } }
   function vrRoomLink(id, inv, pin) { return vrBase() + '/social.html?invite_room=' + encodeURIComponent(id) + (pin ? '&pin=' + encodeURIComponent(pin) : '') + (inv ? '&inv=' + encodeURIComponent(inv) : ''); }
   function vrGameLink(gid, inv) { return vrBase() + '/games.html?invite_game=' + encodeURIComponent(gid) + (inv ? '&inv=' + encodeURIComponent(inv) : ''); }
-  const vrCover = fid => fid ? ('/api/contact/media?fid=' + encodeURIComponent(fid)) : '';
+  const vrCover = fid => { const s = String(fid || ''); if (!s) return ''; return /^data:/i.test(s) ? s : ('/api/contact/media?fid=' + encodeURIComponent(s)); };
   function vrCardHTML(r) {
     const cov = vrCover(r.cover_fid);
     return `<button type="button" class="vr-card" data-vr="${esc(String(num0(r.id)))}">` +
@@ -3618,17 +3624,18 @@
       <input class="soc-field hide" id="vcPin" maxlength="6" inputmode="numeric" placeholder="🔑 كود سري (4 إلى 6 أرقام)" style="margin-top:8px">
       <button class="soc-prime" id="vcGo" style="margin-top:12px">🎙️ فتح الغرفة الآن</button>
       <div style="font-size:11.5px;color:#9aa8a0;margin-top:8px">ستُنشأ لك غرفة واحدة في كل مرّة، وتُغلق غرفتك السابقة تلقائياً. 🎙️</div>`);
-    let cover = null;
+    let cover = null, coverData = null;
     const cf = s.body.querySelector('#vcCover');
     const covName = s.body.querySelector('#vcCoverName');
     cf.onchange = function () {
-      const f = this.files && this.files[0]; if (!f) { cover = null; covName.textContent = ''; return; }
+      const f = this.files && this.files[0]; if (!f) { cover = null; coverData = null; covName.textContent = ''; return; }
       covName.textContent = '⏳ جارٍ ضغط الصورة…';
-      // 🗜️ ضغط تلقائي (Canvas · 500px · جودة 0.75) لصورة غلاف الغرفة قبل الرفع حتى لا تُرفض من قاعدة البيانات
-      vrCompressImg(f, 500, 0.75).then(function (blob) {
+      // 🗜️ ضغط تلقائي (Canvas · 320×320 · جودة 0.7 · <45KB) لصورة غلاف الغرفة قبل الرفع — يضمن قبولها وحفظها دائماً في قاعدة البيانات
+      vrCompressImg(f, 320, 0.7).then(function (blob) {
         cover = new File([blob], 'voice-cover.jpg', { type: 'image/jpeg' });
+        try { const fr = new FileReader(); fr.onload = function () { coverData = String(fr.result || ''); }; fr.readAsDataURL(blob); } catch (e) { coverData = null; }
         covName.textContent = '📎 صورة الغلاف جاهزة (' + Math.round(blob.size / 1024) + 'KB)';
-      }).catch(function () { cover = null; covName.textContent = '⚠️ تعذّر معالجة الصورة'; });
+      }).catch(function () { cover = null; coverData = null; covName.textContent = '⚠️ تعذّر معالجة الصورة'; });
     };
     let priv = 0;
     const vis = s.body.querySelector('#vcVis'), pin = s.body.querySelector('#vcPin');
@@ -3650,6 +3657,7 @@
         fd.append('phone', me); fd.append('name', name); fd.append('topic', topic);
         fd.append('is_private', priv ? '1' : '0'); if (priv) fd.append('pin', pv);
         if (cover) fd.append('cover', cover);
+        if (coverData) fd.append('cover_data', coverData);
         const d = await api('voice/create', { body: fd });
         s.close();
         SOC.refreshVoiceStrip();
@@ -3937,7 +3945,7 @@
     }
     function vrNewPc(peer) {
       const polite = String(st.meId) < String(peer);
-      const rec = { pc: null, polite: polite, makingOffer: false, ignoreOffer: false, audio: null };
+      const rec = { pc: null, polite: polite, makingOffer: false, ignoreOffer: false, audio: null, iceTries: 0 };
       const pc = new RTCPeerConnection(CALL_ICE);
       rec.pc = pc;
       pc.onnegotiationneeded = async () => {
@@ -3945,11 +3953,34 @@
         catch (e) { } finally { rec.makingOffer = false; }
       };
       pc.onicecandidate = ev => { if (ev.candidate) vrSignal(peer, { t: 'ice', c: ev.candidate }); };
-      pc.ontrack = ev => { try { if (!rec.audio) { rec.audio = new Audio(); rec.audio.autoplay = true; } rec.audio.srcObject = ev.streams[0]; rec.audio.play().catch(() => { }); vrAnaBind(peer, ev.streams[0]); } catch (e) { } };
+      // 🔊 عنصر <audio autoplay playsinline> مستقل لكل متحدث في الغرفة — يتحدث الجميع معاً في نفس اللحظة كمكالمة حقيقية
+      pc.ontrack = ev => {
+        try {
+          if (!rec.audio) { rec.audio = new Audio(); rec.audio.autoplay = true; try { rec.audio.playsInline = true; rec.audio.setAttribute('playsinline', ''); } catch (e) { } _vrRemoteAudio.push(rec.audio); }
+          rec.audio.srcObject = ev.streams[0]; rec.audio.play().catch(() => { }); vrAnaBind(peer, ev.streams[0]);
+        } catch (e) { }
+      };
+      // 🔄 إعادة ربط تلقائية (ICE Restart) عند ضعف شبكة 4G — يُعيد الاتصال بلا قطع الصوت (حتى 6 محاولات)
+      pc.oniceconnectionstatechange = () => {
+        try {
+          const s = pc.iceConnectionState;
+          if (s === 'failed' || s === 'disconnected') {
+            if (rec.iceTries >= 6) return;
+            rec.iceTries++;
+            if (typeof pc.restartIce === 'function') pc.restartIce();   // 🔁 يُطلق onnegotiationneeded فيُرسل عرضاً جديداً تلقائياً
+            else {
+              rec.makingOffer = true;
+              pc.createOffer({ iceRestart: true }).then(o => pc.setLocalDescription(o))
+                .then(() => vrSignal(peer, { t: 'sdp', sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } }))
+                .catch(() => { }).then(() => { rec.makingOffer = false; });
+            }
+          } else if (s === 'connected' || s === 'completed') rec.iceTries = 0;
+        } catch (e) { }
+      };
       st.pcs[peer] = rec;
       return rec;
     }
-    function vrClosePeer(peer) { const r = st.pcs[peer]; if (!r) return; try { r.pc.close(); } catch (e) { } try { if (r.audio) { r.audio.srcObject = null; } } catch (e) { } vrAnaUnbind(peer); delete st.pcs[peer]; }
+    function vrClosePeer(peer) { const r = st.pcs[peer]; if (!r) return; try { r.pc.close(); } catch (e) { } try { if (r.audio) { r.audio.srcObject = null; const i = _vrRemoteAudio.indexOf(r.audio); if (i >= 0) _vrRemoteAudio.splice(i, 1); } } catch (e) { } vrAnaUnbind(peer); delete st.pcs[peer]; }
     function vrApplyMic() {
       Object.keys(st.pcs).forEach(k => {
         const pc = st.pcs[k].pc;
@@ -5219,6 +5250,7 @@
     const c = CURCALL; CURCALL = null;
     try { if (signal) { const me = SOC.phone(); api('calls/signal', { json: { call_id: c.id, from_phone: me || c.me, type: 'end' } }).catch(() => { }); } } catch (e) { }
     try { if (c.audio) c.audio.pause(); } catch (e) { }
+    try { if (c.audioEl) { const i = _vrRemoteAudio.indexOf(c.audioEl); if (i >= 0) _vrRemoteAudio.splice(i, 1); } } catch (e) { }
     try { if (c.stream) c.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
     try { if (c.pc) c.pc.close(); } catch (e) { }
     try { if (c.ov && c.ov.parentNode) c.ov.remove(); } catch (e) { }
@@ -5228,14 +5260,36 @@
   function buildPC(me, callId) {
     const pc = new RTCPeerConnection(CALL_ICE);
     pc.onicecandidate = e => { if (e.candidate) api('calls/signal', { json: { call_id: callId, from_phone: me, type: 'ice', payload: JSON.stringify(e.candidate) } }).catch(() => { }); };
-    pc.ontrack = e => { try { const a = new Audio(); a.srcObject = e.streams[0]; a.play().catch(() => { }); if (CURCALL) CURCALL.audio = a; } catch (err) { } };
+    // 🔊 عنصر <audio autoplay playsinline> مستقل لتيار الطرف الآخر + تسجيله لاستئنافه فور فتح قفل الاستماع
+    pc.ontrack = e => {
+      try {
+        const a = new Audio(); a.autoplay = true; try { a.playsInline = true; a.setAttribute('playsinline', ''); } catch (er) { }
+        a.srcObject = e.streams[0]; a.play().catch(() => { }); _vrRemoteAudio.push(a);
+        if (CURCALL) { CURCALL.audio = a; CURCALL.audioEl = a; }
+      } catch (err) { }
+    };
+    // 🔄 إعادة ربط تلقائية (ICE Restart) عند ضعف الشبكة — يبدأها الطرف المُصدِر فقط (منع التعارض)
+    pc.oniceconnectionstatechange = () => {
+      try {
+        const s = pc.iceConnectionState;
+        if (s === 'failed' || s === 'disconnected') {
+          if (!CURCALL || CURCALL.pc !== pc) return;
+          CURCALL.iceTries = (CURCALL.iceTries || 0) + 1;
+          if (CURCALL.iceTries > 6) return;
+          if (CURCALL.iceInit === false) return;
+          pc.createOffer({ iceRestart: true }).then(o => pc.setLocalDescription(o))
+            .then(() => api('calls/signal', { json: { call_id: callId, from_phone: me, type: 'offer', payload: JSON.stringify(pc.localDescription) } }))
+            .catch(() => { });
+        } else if (s === 'connected' || s === 'completed') { if (CURCALL && CURCALL.pc === pc) CURCALL.iceTries = 0; }
+      } catch (e) { }
+    };
     return pc;
   }
   function onSignal(sig, me) {
     const cid = sig.call_id, type = sig.type;
     if (!CURCALL || CURCALL.id !== cid) { if (type === 'offer') PEND_OFFER[cid] = sig.payload; return; }
     if (type === 'answer') {
-      try { if (CURCALL.pc && !CURCALL.pc.currentRemoteDescription) { CURCALL.pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(sig.payload))); callStatus('🟢 متصل — تكلم الآن', true); } } catch (e) { }
+      try { if (CURCALL.pc && CURCALL.pc.signalingState === 'have-local-offer') { CURCALL.pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(sig.payload))); callStatus('🟢 متصل — تكلم الآن', true); } } catch (e) { }
     } else if (type === 'ice') {
       try { if (CURCALL.pc) CURCALL.pc.addIceCandidate(new RTCIceCandidate(JSON.parse(sig.payload))).catch(() => { }); } catch (e) { }
     } else if (type === 'offer') {
@@ -5257,7 +5311,7 @@
         const stream = await micGetUserMedia();
         const pc = buildPC(me, inc.id);
         stream.getTracks().forEach(t => pc.addTrack(t, stream));
-        CURCALL = { id: inc.id, me, other: inc.caller_phone, ov, pc, stream, audio: null };
+        CURCALL = { id: inc.id, me, other: inc.caller_phone, ov, pc, stream, audio: null, iceInit: false };
         const off = PEND_OFFER[inc.id];
         if (off) {
           await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(off)));
@@ -5289,7 +5343,7 @@
       const stream = await micGetUserMedia();
       const pc = buildPC(me, callId);
       stream.getTracks().forEach(t => pc.addTrack(t, stream));
-      CURCALL = { id: callId, me, other: r.to || toPhone || alias, ov, pc, stream, audio: null };
+      CURCALL = { id: callId, me, other: r.to || toPhone || alias, ov, pc, stream, audio: null, iceInit: true };
       ov.querySelector('#ccEnd').onclick = () => endCall(true);
       const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
       await api('calls/signal', { json: { call_id: callId, from_phone: me, type: 'offer', payload: JSON.stringify(offer) } });
