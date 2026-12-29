@@ -2561,6 +2561,7 @@ CREATE TABLE IF NOT EXISTS voice_rooms (
   yt_is_playing INTEGER NOT NULL DEFAULT 0,     -- ⏯️ 1 = يعمل للجميع في نفس اللحظة
   yt_time     REAL    NOT NULL DEFAULT 0,       -- ⏱️ الثانية الحالية للفيديو
   yt_updated_at INTEGER,                        -- 🕒 زمن آخر تعديل بالميلي (Date.now) للمزامنة الصارمة
+  yt_volume   REAL    NOT NULL DEFAULT 100,     -- 🔊 مستوى صوت الفيديو الموحّد للجميع (0-100، يتحكم به صاحب الغرفة والمشرفون)
   game        TEXT,                             -- 🎮 لعبة التحدي الحالية: ludo | pool | uno | jackaroo
   is_locked   INTEGER NOT NULL DEFAULT 0,       -- 🔒 1 = أغلقها المدير العام/المراقبون (دخول الإدارة فقط)
   is_closed   INTEGER NOT NULL DEFAULT 0,       -- 🔚 1 = أُغلقت من صاحبها

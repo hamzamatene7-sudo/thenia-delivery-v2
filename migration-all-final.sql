@@ -2639,6 +2639,7 @@ CREATE TABLE IF NOT EXISTS voice_rooms (
   yt_is_playing INTEGER NOT NULL DEFAULT 0,
   yt_time     REAL    NOT NULL DEFAULT 0,
   yt_updated_at INTEGER,
+  yt_volume   REAL    NOT NULL DEFAULT 100,
   game        TEXT,
   is_locked   INTEGER NOT NULL DEFAULT 0,
   is_closed   INTEGER NOT NULL DEFAULT 0,

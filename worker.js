@@ -13657,7 +13657,7 @@ function voiceRoomCard(r, seats, viewers) {
     youtube_is_playing: num(r.youtube_is_playing) ? 1 : 0, youtube_current_time: Number(r.youtube_current_time) || 0,
     youtube_updated_at: num(r.youtube_updated_at),
     yt_video_id: r.yt_video_id || r.youtube_id || null, yt_is_playing: num(r.yt_is_playing) ? 1 : 0,
-    yt_time: Number(r.yt_time) || 0, yt_updated_at: num(r.yt_updated_at),
+    yt_time: Number(r.yt_time) || 0, yt_updated_at: num(r.yt_updated_at), yt_volume: num(r.yt_volume, 100),
     game: r.game || null, is_locked: num(r.is_locked) ? 1 : 0, is_closed: num(r.is_closed) ? 1 : 0,
     online: list.length, viewers: (viewers != null ? num(viewers) : list.length), updated_at: num(r.updated_at),
     seats: list.map(s => ({
@@ -13808,7 +13808,7 @@ async function voiceRoomState(req, env, url) {
     me: phone || null,
     is_staff: staff ? 1 : 0, can_control: (phone && (phone === officialId(room.owner_phone) || staff)) ? 1 : 0,
     can_player: (phone && (phone === officialId(room.owner_phone) || staff || isCoh)) ? 1 : 0,
-    server_ms: srvMs, yt_video_id: room.yt_video_id || room.youtube_id || null, yt_is_playing: ytPlaying, yt_target: Math.round(ytTarget * 10) / 10
+    server_ms: srvMs, yt_video_id: room.yt_video_id || room.youtube_id || null, yt_is_playing: ytPlaying, yt_target: Math.round(ytTarget * 10) / 10, yt_volume: num(room.yt_volume, 100)
   });
 }
 // 🪑 إجراءات المقعد: 🎙️ مايك (النفس) · ✋ رفع اليد · ↔️ نقل مقعد · 🛡️ مشرف مساعد · 🚫 طرد (المضيف/الإدارة)
@@ -13923,7 +13923,7 @@ async function voicePlayerGet(req, env, url) {
   if (!(await voiceReady(env))) return json({ ok: true, enabled: false });
   const roomId = Math.floor(num(url.searchParams.get('room_id'), 0));
   if (!roomId) throw bad('معرّف الغرفة مطلوب');
-  const room = await safeFirst(env, 'SELECT youtube_id, yt_video_id, yt_is_playing, yt_time, yt_updated_at FROM voice_rooms WHERE id=?', roomId);
+  const room = await safeFirst(env, 'SELECT youtube_id, yt_video_id, yt_is_playing, yt_time, yt_updated_at, yt_volume FROM voice_rooms WHERE id=?', roomId);
   if (!room) return json({ ok: true, gone: true });
   const t = Date.now();
   let cur = Number(room.yt_time) || 0;
@@ -13932,7 +13932,7 @@ async function voicePlayerGet(req, env, url) {
     ok: true, enabled: true, youtube_id: room.yt_video_id || room.youtube_id || null,
     is_playing: num(room.yt_is_playing) ? 1 : 0,
     current_time: Math.round(cur * 10) / 10,
-    updated_at: num(room.yt_updated_at), server_ms: t
+    updated_at: num(room.yt_updated_at), server_ms: t, yt_volume: num(room.yt_volume, 100)
   });
 }
 // ⏯️ مزامنة مشغّل اليوتيوب الإجبارية (المشاهدة الجماعية في نفس الثانية): صاحب الغرفة + المشرفون فقط (POST /api/voice/youtube-sync)
@@ -13952,10 +13952,12 @@ async function voiceYtSync(req, env) {
   const playing = num(b.is_playing) ? 1 : 0;
   let cur = Number(b.current_time); if (!Number.isFinite(cur) || cur < 0) cur = 0; cur = Math.round(cur * 10) / 10;
   const vid = ('video_id' in b) ? voiceYtId(b.video_id) : (room.yt_video_id || room.youtube_id || null);
+  // 🔊 مستوى صوت الفيديو الموحّد (0-100): يُحدَّث فقط عند إرساله، وإلا يُحفظ الحالي
+  const vol = ('volume' in b) ? Math.max(0, Math.min(100, Math.round(num(b.volume, 100)))) : num(room.yt_volume, 100);
   const ms = Date.now(), sec = Math.floor(ms / 1000);
-  await env.DB.prepare('UPDATE voice_rooms SET yt_video_id=?, yt_is_playing=?, yt_time=?, yt_updated_at=?, youtube_id=?, youtube_is_playing=?, youtube_current_time=?, youtube_updated_at=?, updated_at=? WHERE id=?')
-    .bind(vid, playing, cur, ms, vid, playing, cur, sec, sec, roomId).run();
-  return json({ ok: true, video_id: vid, is_playing: playing, current_time: cur, updated_at: ms, server_ms: ms });
+  await env.DB.prepare('UPDATE voice_rooms SET yt_video_id=?, yt_is_playing=?, yt_time=?, yt_updated_at=?, yt_volume=?, youtube_id=?, youtube_is_playing=?, youtube_current_time=?, youtube_updated_at=?, updated_at=? WHERE id=?')
+    .bind(vid, playing, cur, ms, vol, vid, playing, cur, sec, sec, roomId).run();
+  return json({ ok: true, video_id: vid, is_playing: playing, current_time: cur, updated_at: ms, server_ms: ms, yt_volume: vol });
 }
 // 💬 إرسال رسالة غرفة (دردشة/تفاعل/صوت تفاعلي/هدية 💎/إشارة WebRTC موجّهة)
 async function voiceMsgPost(req, env) {
@@ -13980,7 +13982,9 @@ async function voiceMsgPost(req, env) {
       if (bal < g.price) throw bad('رصيدك من المجوهرات لا يكفي لهذه الهدية 💎 (تحتاج ' + g.price + ')', 402);
       await jewelAdd(env, phone, -g.price, 'gift_sent', '🎁 ' + g.name + ' (غرفة صوتية)', String(b.gift_key));
     }
-    payload = JSON.stringify({ key: String(b.gift_key), name: g.name, icon: g.icon, price: g.price });
+    // 👤 المستلِم (اختياري): توزيع على كل الجالسين إن لم يُحدَّد رقم معيّن
+    const toPhone = officialId(normPhone(b.to_phone));
+    payload = JSON.stringify({ key: String(b.gift_key), name: g.name, icon: g.icon, price: g.price, to: toPhone || null, to_name: toPhone ? String(b.to_name || '').slice(0, 40) : '' });
   } else if (kind === 'react' || kind === 'sound') {
     payload = payload.slice(0, 24);
   }
@@ -15620,7 +15624,7 @@ const ALL_DB_SQL = [
 "CREATE TABLE IF NOT EXISTS settlement_codes ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, account_kind TEXT NOT NULL, account_id TEXT, account_name TEXT, account_phone TEXT, order_ref TEXT, product_name TEXT, amount_dzd INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'unused' CHECK (status IN ('unused','used')), used_at INTEGER, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS favorite_links ( id INTEGER PRIMARY KEY AUTOINCREMENT, owner_kind TEXT NOT NULL, owner_ref TEXT NOT NULL, owner_phone TEXT, peer_kind TEXT NOT NULL, peer_ref TEXT NOT NULL, peer_phone TEXT, peer_name TEXT, peer_service TEXT, note TEXT, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS driver_notifications ( id INTEGER PRIMARY KEY AUTOINCREMENT, driver_id INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'order', title TEXT, body TEXT, ref_id TEXT, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
-"CREATE TABLE IF NOT EXISTS voice_rooms ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, topic TEXT, cover_fid TEXT, is_private INTEGER NOT NULL DEFAULT 0, pin TEXT, owner_phone TEXT NOT NULL, owner_name TEXT, stage TEXT NOT NULL DEFAULT 'none', youtube_id TEXT, youtube_is_playing INTEGER NOT NULL DEFAULT 0, youtube_current_time REAL NOT NULL DEFAULT 0, youtube_updated_at INTEGER, yt_video_id TEXT, yt_is_playing INTEGER NOT NULL DEFAULT 0, yt_time REAL NOT NULL DEFAULT 0, yt_updated_at INTEGER, game TEXT, is_locked INTEGER NOT NULL DEFAULT 0, is_closed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS voice_rooms ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, topic TEXT, cover_fid TEXT, is_private INTEGER NOT NULL DEFAULT 0, pin TEXT, owner_phone TEXT NOT NULL, owner_name TEXT, stage TEXT NOT NULL DEFAULT 'none', youtube_id TEXT, youtube_is_playing INTEGER NOT NULL DEFAULT 0, youtube_current_time REAL NOT NULL DEFAULT 0, youtube_updated_at INTEGER, yt_video_id TEXT, yt_is_playing INTEGER NOT NULL DEFAULT 0, yt_time REAL NOT NULL DEFAULT 0, yt_updated_at INTEGER, yt_volume REAL NOT NULL DEFAULT 100, game TEXT, is_locked INTEGER NOT NULL DEFAULT 0, is_closed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS voice_room_seats ( room_id INTEGER NOT NULL, seat INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT, avatar_fid TEXT, is_host INTEGER NOT NULL DEFAULT 0, is_coh INTEGER NOT NULL DEFAULT 0, hand INTEGER NOT NULL DEFAULT 0, mic_on INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL, PRIMARY KEY (room_id, seat) )",
 "CREATE TABLE IF NOT EXISTS voice_room_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, from_phone TEXT, from_name TEXT, kind TEXT NOT NULL, payload TEXT, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS voice_room_reports ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, room_name TEXT, reporter_phone TEXT, reporter_name TEXT, reason TEXT, details TEXT, status TEXT NOT NULL DEFAULT 'open', handled_by TEXT, handled_at INTEGER, created_at INTEGER NOT NULL )",
@@ -15830,6 +15834,7 @@ const ALL_DB_SQL = [
 "ALTER TABLE voice_rooms ADD COLUMN yt_is_playing INTEGER NOT NULL DEFAULT 0",
 "ALTER TABLE voice_rooms ADD COLUMN yt_time REAL NOT NULL DEFAULT 0",
 "ALTER TABLE voice_rooms ADD COLUMN yt_updated_at INTEGER",
+"ALTER TABLE voice_rooms ADD COLUMN yt_volume REAL NOT NULL DEFAULT 100",
 ];
 let allDbReady = false;
 async function ensureAllDatabaseTables(target) {
