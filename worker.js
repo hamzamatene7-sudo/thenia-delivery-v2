@@ -13913,6 +13913,81 @@ async function voiceMsgGet(req, env, url) {
   }
   return json({ ok: true, enabled: true, messages: out, cursor });
 }
+// 📡 جدول تبادل إشارات الصوت (WebRTC Signaling) — إنشاء تلقائي بلا حاجة لأي ترحيل يدوي
+let voiceSignalsReady = false;
+async function ensureVoiceSignals(env) {
+  if (voiceSignalsReady) return true;
+  const sqls = [
+    "CREATE TABLE IF NOT EXISTS voice_signals ( id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL DEFAULT 'room', ref_id TEXT NOT NULL, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'rtc', payload TEXT, created_at INTEGER NOT NULL )",
+    "CREATE INDEX IF NOT EXISTS idx_voice_signals_ref ON voice_signals(scope, ref_id, to_phone, id)"
+  ];
+  try { await env.DB.batch(sqls.map(s => env.DB.prepare(s))); }
+  catch (e) { for (const s of sqls) { try { await env.DB.prepare(s).run(); } catch (e2) { } } }
+  voiceSignalsReady = true;
+  return true;
+}
+// 📤 إرسال إشارة صوت موجّهة (غرفة صوتية scope=room أو مكالمة خاصة scope=call) — بثّ فوري بين الأعضاء
+async function voiceSignalPost(req, env) {
+  await ensureVoiceSignals(env);
+  if (!(await limit(env, 'vsig:' + ipOf(req), 400, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const scope = String(b.scope || 'room') === 'call' ? 'call' : 'room';
+  const refId = String(b.ref_id == null ? '' : b.ref_id).trim().slice(0, 40);
+  const from = officialId(normPhone(b.from_phone || b.phone));
+  const to = officialId(normPhone(b.to_phone || b.to));
+  const kind = String(b.kind || 'rtc').slice(0, 12);
+  const payload = String(b.payload == null ? '' : b.payload).slice(0, 6000);
+  if (!refId || !from || !to) throw bad('معطيات ناقصة');
+  const t = now();
+  await env.DB.prepare('INSERT INTO voice_signals(scope,ref_id,from_phone,to_phone,kind,payload,created_at) VALUES(?,?,?,?,?,?,?)')
+    .bind(scope, refId, from, to, kind, payload, t).run();
+  // 🧹 تقليم الإشارات القديمة جداً للحفاظ على حجم الجدول (بلا أي تأثير على الاتصال الجاري)
+  try { await env.DB.prepare('DELETE FROM voice_signals WHERE scope=? AND ref_id=? AND created_at<?').bind(scope, refId, t - 120).run(); } catch (e) { }
+  return json({ ok: true });
+}
+// 📥 قراءة الإشارات الموجّهة إليّ منذ آخر معرّف (تُصفّى تلقائياً حسب scope + الغرفة/المكالمة + الرقم)
+async function voiceSignalGet(req, env, url) {
+  await ensureVoiceSignals(env);
+  const scope = String(url.searchParams.get('scope') || 'room') === 'call' ? 'call' : 'room';
+  const refId = String(url.searchParams.get('ref_id') || '').trim().slice(0, 40);
+  const me = officialId(normPhone(url.searchParams.get('phone')));
+  const since = Math.floor(num(url.searchParams.get('since'), 0));
+  if (!refId || !me) throw bad('معطيات ناقصة');
+  const rows = await safeAll(env, 'SELECT id,from_phone,kind,payload,created_at FROM voice_signals WHERE scope=? AND ref_id=? AND to_phone=? AND id>? ORDER BY id ASC LIMIT 150', scope, refId, me, since);
+  let cursor = since; const out = [];
+  for (const m of rows) { cursor = Math.max(cursor, num(m.id)); out.push({ id: num(m.id), phone: m.from_phone, kind: m.kind, payload: m.payload, created_at: num(m.created_at) }); }
+  return json({ ok: true, signals: out, cursor });
+}
+// 🔎 البحث المباشر في يوتيوب داخل الغرفة الصوتية (يُرجع videoId + title + thumbnail كـ JSON نظيف للتشغيل بضغطة واحدة)
+async function ytSearch(req, env, url) {
+  const q = String(url.searchParams.get('q') || '').trim().slice(0, 120);
+  if (!q) return json({ ok: true, results: [] });
+  if (!(await limit(env, 'yts:' + ipOf(req), 40, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  let html = '';
+  try {
+    const r = await fetch('https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '&hl=ar&gl=DZ', {
+      headers: {
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36',
+        'accept-language': 'ar,fr;q=0.8,en;q=0.6'
+      }
+    });
+    html = await r.text();
+  } catch (e) { return json({ ok: true, results: [] }); }
+  const out = [], seen = {};
+  const parts = html.split('"videoRenderer":');
+  for (let i = 1; i < parts.length && out.length < 20; i++) {
+    const chunk = parts[i].slice(0, 4000);
+    const idm = chunk.match(/"videoId":"([A-Za-z0-9_-]{11})"/);
+    if (!idm) continue;
+    const vid = idm[1];
+    if (seen[vid]) continue; seen[vid] = 1;
+    let title = '';
+    const tm = chunk.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/) || chunk.match(/"title":\{"simpleText":"((?:[^"\\]|\\.)*)"/);
+    if (tm) { try { title = JSON.parse('"' + tm[1] + '"'); } catch (e) { title = tm[1]; } }
+    out.push({ videoId: vid, title: title || 'فيديو يوتيوب', thumbnail: 'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg' });
+  }
+  return json({ ok: true, results: out });
+}
 // 🛡️ تبليغ عاجل عن غرفة صوتية (يصل فوراً للمدير العام ومراقبي Theniet Go)
 async function voiceRoomReport(req, env) {
   if (!(await limit(env, 'vrep:' + ipOf(req), 30, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
@@ -15431,6 +15506,8 @@ const ALL_DB_SQL = [
 "CREATE TABLE IF NOT EXISTS go_transfers ( id INTEGER PRIMARY KEY AUTOINCREMENT, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, amount_dzd INTEGER NOT NULL, note TEXT, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS calls ( id TEXT PRIMARY KEY, caller_phone TEXT NOT NULL, caller_name TEXT, callee_phone TEXT NOT NULL, callee_name TEXT, kind TEXT NOT NULL DEFAULT 'voice', context TEXT, ref_id TEXT, status TEXT NOT NULL DEFAULT 'ringing', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS call_signals ( id INTEGER PRIMARY KEY AUTOINCREMENT, call_id TEXT NOT NULL, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, type TEXT NOT NULL, payload TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS voice_signals ( id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL DEFAULT 'room', ref_id TEXT NOT NULL, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'rtc', payload TEXT, created_at INTEGER NOT NULL )",
+"CREATE INDEX IF NOT EXISTS idx_voice_signals_ref ON voice_signals(scope, ref_id, to_phone, id)",
 "CREATE TABLE IF NOT EXISTS game_rooms ( id INTEGER PRIMARY KEY AUTOINCREMENT, game TEXT NOT NULL, room_no INTEGER NOT NULL, state TEXT, turn INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS game_room_players ( room_id INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT, avatar_fid TEXT, seat INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL, PRIMARY KEY (room_id, phone) )",
 "CREATE TABLE IF NOT EXISTS jewel_wallets ( phone TEXT PRIMARY KEY, jewels INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL )",
@@ -15892,6 +15969,11 @@ export default {
         if (path === '/api/voice/stage' && req.method === 'POST') return await voiceStageSet(req, env);
         if (path === '/api/voice/msg' && req.method === 'POST') return await voiceMsgPost(req, env);
         if (path === '/api/voice/msgs' && req.method === 'GET') return await voiceMsgGet(req, env, url);
+        // 🔊 تبادل إشارات الصوت الفعلي بين الأعضاء (WebRTC Signaling) — غرف صوتية + مكالمات خاصة
+        if (path === '/api/voice/signal' && req.method === 'POST') return await voiceSignalPost(req, env);
+        if (path === '/api/voice/signal' && req.method === 'GET') return await voiceSignalGet(req, env, url);
+        // 🔎 البحث المباشر في يوتيوب داخل الغرفة الصوتية (تشغيل الفيديو بضغطة واحدة)
+        if (path === '/api/youtube/search' && req.method === 'GET') return await ytSearch(req, env, url);
         if (path === '/api/voice/report' && req.method === 'POST') return await voiceRoomReport(req, env);
         // 👁️ عدّاد المشاهدين الحيّ لغرف الألعاب/الصوتية
         if (path === '/api/games/live' && req.method === 'GET') return await gamesLiveCounts(req, env);

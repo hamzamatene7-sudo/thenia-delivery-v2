@@ -2668,6 +2668,19 @@ CREATE TABLE IF NOT EXISTS voice_room_messages (
 );
 CREATE INDEX IF NOT EXISTS idx_voice_msgs_room ON voice_room_messages(room_id, id);
 
+-- 🔊 جدول تبادل إشارات الصوت الفعلي بين الأعضاء (WebRTC Signaling) — الغرف الصوتية + المكالمات الخاصة
+CREATE TABLE IF NOT EXISTS voice_signals (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  scope      TEXT    NOT NULL DEFAULT 'room',
+  ref_id     TEXT    NOT NULL,
+  from_phone TEXT    NOT NULL,
+  to_phone   TEXT    NOT NULL,
+  kind       TEXT    NOT NULL DEFAULT 'rtc',
+  payload    TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_voice_signals_ref ON voice_signals(scope, ref_id, to_phone, id);
+
 CREATE TABLE IF NOT EXISTS voice_room_reports (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   room_id        INTEGER NOT NULL,
