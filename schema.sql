@@ -2605,3 +2605,57 @@ CREATE TABLE IF NOT EXISTS voice_room_reports (
 );
 CREATE INDEX IF NOT EXISTS idx_voice_reports_status ON voice_room_reports(status, id DESC);
 CREATE INDEX IF NOT EXISTS idx_voice_reports_room   ON voice_room_reports(room_id, id DESC);
+
+-- =====================================================================
+--  💌 54) بطاقات الدعوة الذكية التفاعلية (Interactive Smart Invitations)
+--   خطوبة/عرس · نجاح BAC/BEM · عيد ميلاد · حجة/عمرة · ختان/مناسبة عائلية
+--   + اختيار القاعة (ثنية الحد) / المنزل (GPS) / موقع مخصّص على الخريطة
+--   + 📵 خيار «ممنوع التصوير» + بطاقة حكّ تفاعلية + توقيع matene hamza — Theniet Go
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS invitations (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  code          TEXT    NOT NULL UNIQUE,       -- كود الدعوة في الرابط (INV-XXXXXXXX)
+  host_phone    TEXT,                          -- 📞 رقم صاحب الدعوة (محميّ — للإشعارات فقط)
+  host_name     TEXT    NOT NULL,              -- اسم صاحب الدعوة (يظهر في البطاقة وفي Open Graph)
+  guest_name    TEXT,                          -- اسم المدعو (NULL = دعوة عامة)
+  is_public     INTEGER NOT NULL DEFAULT 0,    -- 0 = دعوة شخصية · 1 = دعوة عامة
+  event_kind    TEXT    NOT NULL DEFAULT 'wedding', -- wedding | bac | bem | birthday | hajj | family
+  event_title   TEXT,                          -- عنوان مخصّص للدعوة (اختياري)
+  message       TEXT,                          -- كلمة/رسالة الدعوة (قابلة للتعديل)
+  event_date    TEXT,                          -- تاريخ الحدث YYYY-MM-DD
+  event_day     TEXT,                          -- اسم اليوم + رقمه (مثال: الجمعة 15 أوت 2026)
+  event_time    TEXT,                          -- ساعة البدء HH:MM
+  event_at      INTEGER,                       -- ⏱️ طابع زمني للحدث (اختياري — للعدّاد)
+  venue_kind    TEXT    NOT NULL DEFAULT 'hall', -- hall قاعة | home المنزل (GPS) | custom موقع مخصّص على الخريطة
+  venue_key     TEXT,                          -- aziz | chami | misyabis | fasih | home | custom
+  venue_name    TEXT,                          -- اسم مكان الحفل
+  venue_addr    TEXT,                          -- عنوان نصّي للمكان
+  venue_lat     REAL,                          -- 📍 إحداثيات المكان
+  venue_lng     REAL,                          -- 📍 إحداثيات المكان
+  venue_map_url TEXT,                          -- 🗺️ رابط الخريطة المباشر (Google Maps)
+  no_photo      INTEGER NOT NULL DEFAULT 0,    -- 📵 1 = ممنوع التصوير (تظهر عبارة الخصوصية في البطاقة)
+  guest_count   INTEGER NOT NULL DEFAULT 0,    -- 🎟️ عدّاد الضيوف المؤكدين (يُحدَّث عند كل تأكيد)
+  is_deleted    INTEGER NOT NULL DEFAULT 0,    -- 🗑️ حذف ناعم
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_invitations_code ON invitations(code);
+CREATE INDEX IF NOT EXISTS idx_invitations_host ON invitations(host_phone, id DESC);
+
+-- =====================================================================
+--  🎟️ 55) تأكيدات حضور الضيوف (Invitation RSVP) — «سأحضر بإذن الله»
+--   تُحفظ مرة واحدة لكل مدعو (بالرقم إن سجّل الدخول، أو بالاسم للزوار)،
+--   ويصل إشعار فوري لصاحب الدعوة بتأكيد الحضور مع تحديث قائمة الضيوف المؤكدين.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS invitation_rsvps (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  invitation_id INTEGER NOT NULL,              -- معرّف الدعوة
+  inv_code      TEXT,                          -- كود الدعوة (للدعم السريع)
+  guest_phone   TEXT,                          -- 📞 رقم المؤكِّد (محميّ — قد يكون فارغاً للزائر)
+  guest_name    TEXT    NOT NULL,              -- ✍️ اسم المؤكِّد (يظهر لصاحب الدعوة لتنظيم الضيافة)
+  status        TEXT    NOT NULL DEFAULT 'in', -- in = سأحضر بإذن الله
+  note          TEXT,                          -- ملاحظة اختيارية من المدعو
+  created_at    INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_inv_rsvps_uniq ON invitation_rsvps(invitation_id, guest_phone);
+CREATE INDEX IF NOT EXISTS idx_inv_rsvps_inv ON invitation_rsvps(invitation_id, id DESC);

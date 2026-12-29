@@ -4716,6 +4716,8 @@ async function flags(env) {
   SCHEMA_FLAGS.voiceReports     = await tableOk(env, 'voice_room_reports');      // 🛡️ بلاغات الغرف الصوتية
   SCHEMA_FLAGS.userRechargeAgent = await colOk(env, 'user_profiles', 'is_recharge_agent'); // 🛡️💳 وكلاء الشحن والرصيد
   SCHEMA_FLAGS.topupRequests     = await tableOk(env, 'topup_requests');         // 💳 طلبات الشحن (مجوهرات/رصيد Go)
+  SCHEMA_FLAGS.invitations      = await tableOk(env, 'invitations');           // 💌 بطاقات الدعوة الذكية التفاعلية
+  SCHEMA_FLAGS.inviteRsvps      = await tableOk(env, 'invitation_rsvps');      // 🎟️ تأكيدات حضور الضيوف (RSVP)
   SCHEMA_FLAGS.loaded = true;
   return SCHEMA_FLAGS;
 }
@@ -12875,7 +12877,8 @@ const PAGES = {
   '/clinics': '/clinics.html',
   '/market': '/market.html', '/shops': '/shops.html', '/news': '/news.html',
   '/games': '/games.html',
-  '/social': '/social.html'
+  '/social': '/social.html',
+  '/invite': '/invite.html'
 };
 
 // =====================================================================
@@ -13887,6 +13890,218 @@ async function voiceRoomReport(req, env) {
   try { await notifyStaff(env, 'voice_report', '🛡️ بلاغ عاجل على غرفة صوتية', `${repName} أبلغ عن غرفة «${room.name || roomId}» — السبب: ${reason || details}`, '#voice', String(roomId)); } catch { }
   return json({ ok: true, reported: true, room_id: roomId }, 201);
 }
+
+// =====================================================================
+//  💌 بطاقات الدعوة الذكية التفاعلية (Interactive Smart Invitations) — Theniet Go
+//   خطوبة/عرس · نجاح BAC/BEM · عيد ميلاد · حجة/عمرة · ختان/مناسبة عائلية
+//   + اختيار القاعة (ثنية الحد) / المنزل (GPS) / موقع مخصّص على الخريطة
+//   + 📵 خيار «ممنوع التصوير» + 🎟️ «سأحضر بإذن الله» (RSVP) + Open Graph + توقيع matene hamza
+// =====================================================================
+const INVITE_KINDS = {
+  wedding:  'خطوبة / عرس',
+  bac:      'النجاح في البكالوريا (BAC)',
+  bem:      'النجاح في البيام (BEM)',
+  birthday: 'عيد ميلاد',
+  hajj:     'حجة / عمرة',
+  family:   'ختان / مناسبة عائلية'
+};
+// 🏛️ قاعات حفلات ثنية الحد المثبّتة (روابط Google Maps الرسمية بنقرة واحدة)
+const INVITE_HALLS = {
+  aziz:     { name: 'قاعة حفلات عزيز',    url: 'https://maps.app.goo.gl/99ezbykPZFoBQJqQ7' },
+  chami:    { name: 'قاعة حفلات شامي',    url: 'https://maps.app.goo.gl/hKTeB9vFVAw2Cc2G6?g_st=ac' },
+  misyabis: { name: 'قاعة حفلات مسيابيس', url: 'https://maps.app.goo.gl/uBo7B7rqoZrgMStH9?g_st=ac' },
+  fasih:    { name: 'قاعة حفلات فصيح',    url: 'https://maps.app.goo.gl/aKRoUPHPFNnP8hve6' }
+};
+const INVITE_CODE_RE = /^INV-[0-9A-F]{8}$/;
+const inviteCode = () => 'INV-' + randHex(4).toUpperCase();
+const inviteKindLabel = k => INVITE_KINDS[String(k)] || INVITE_KINDS.wedding;
+// 🎟️ عدّاد الضيوف المؤكدين الفعلي (مصدر الحقيقة لصاحب الدعوة)
+async function inviteRsvpCount(env, id) {
+  const r = await safeFirst(env, 'SELECT COUNT(*) AS c FROM invitation_rsvps WHERE invitation_id=?', id);
+  return r ? num(r.c) : 0;
+}
+// 💌 العرض العام للبطاقة (بلا كشف أي رقم هاتف) — يُستعمل في الواجهة وشاشة صاحب الدعوة
+function invitationPublicView(inv, count) {
+  return {
+    code: inv.code,
+    host_name: inv.host_name || null,
+    guest_name: inv.guest_name || null,
+    is_public: num(inv.is_public),
+    event_kind: inv.event_kind,
+    event_label: inviteKindLabel(inv.event_kind),
+    event_title: inv.event_title || null,
+    message: inv.message || null,
+    event_date: inv.event_date || null,
+    event_day: inv.event_day || null,
+    event_time: inv.event_time || null,
+    event_at: inv.event_at != null ? num(inv.event_at) : null,
+    venue_kind: inv.venue_kind || 'hall',
+    venue_key: inv.venue_key || null,
+    venue_name: inv.venue_name || null,
+    venue_addr: inv.venue_addr || null,
+    venue_lat: inv.venue_lat != null ? num(inv.venue_lat) : null,
+    venue_lng: inv.venue_lng != null ? num(inv.venue_lng) : null,
+    venue_map_url: inv.venue_map_url || null,
+    no_photo: num(inv.no_photo),
+    guest_count: count != null ? num(count) : num(inv.guest_count),
+    created_at: num(inv.created_at)
+  };
+}
+// ➕ إنشاء بطاقة دعوة ذكية جديدة (تُخزَّن في D1 وتُشارَك برابط /invite.html?id=INV-XXXXXXXX)
+async function invitationCreate(req, env) {
+  if (!(await limit(env, 'invcr:' + ipOf(req), 30, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.invitations) throw bad('منظومة بطاقات الدعوة غير مفعّلة بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = officialId(normPhone(b.phone || b.host_phone));
+  if (phone) await blockGuard(env, phone);
+  const hostName = String(b.host_name || '').trim().slice(0, 120);
+  if (!hostName) throw bad('اكتب اسم صاحب الدعوة');
+  const guestName = String(b.guest_name || '').trim().slice(0, 120) || null;
+  const isPublic = (!guestName || num(b.is_public) || b.is_public === '1' || b.is_public === 'true') ? 1 : 0;
+  const kind = INVITE_KINDS[String(b.event_kind)] ? String(b.event_kind) : 'wedding';
+  const eventTitle = String(b.event_title || '').trim().slice(0, 160) || null;
+  const message = String(b.message || '').trim().slice(0, 1200) || null;
+  const eventDate = /^\d{4}-\d{2}-\d{2}$/.test(String(b.event_date || '')) ? String(b.event_date) : null;
+  const eventDay = String(b.event_day || '').trim().slice(0, 80) || null;
+  const eventTime = /^\d{2}:\d{2}$/.test(String(b.event_time || '')) ? String(b.event_time) : null;
+  let eventAt = null;
+  if (eventDate && eventTime) { const ts = Date.parse(eventDate + 'T' + eventTime + ':00'); if (!Number.isNaN(ts)) eventAt = Math.floor(ts / 1000); }
+  // 🗺️ اختيار مكان الحفل: قاعة جاهزة | المنزل (GPS) | موقع مخصّص على الخريطة
+  let venueKind = ['hall', 'home', 'custom'].includes(String(b.venue_kind)) ? String(b.venue_kind) : 'hall';
+  let venueKey = String(b.venue_key || '').trim().slice(0, 40) || null;
+  let venueName = String(b.venue_name || '').trim().slice(0, 160) || null;
+  let venueAddr = String(b.venue_addr || '').trim().slice(0, 220) || null;
+  let venueLat = (b.venue_lat != null && b.venue_lat !== '' && !Number.isNaN(Number(b.venue_lat))) ? Number(b.venue_lat) : null;
+  let venueLng = (b.venue_lng != null && b.venue_lng !== '' && !Number.isNaN(Number(b.venue_lng))) ? Number(b.venue_lng) : null;
+  let venueMapUrl = null;
+  if (venueKind === 'hall') {
+    if (!INVITE_HALLS[venueKey]) venueKey = 'aziz';
+    const hall = INVITE_HALLS[venueKey];
+    venueName = hall.name;
+    venueMapUrl = hall.url;
+  } else {
+    if (!venueName) venueName = (venueKind === 'home' ? 'حفل في المنزل' : 'موقع الحفل');
+    if (venueLat != null && venueLng != null) venueMapUrl = gmaps(venueLat, venueLng);
+    else if (b.venue_map_url) venueMapUrl = String(b.venue_map_url).trim().slice(0, 600) || null;
+  }
+  const noPhoto = (num(b.no_photo) || b.no_photo === '1' || b.no_photo === 'true') ? 1 : 0;
+  const t = now();
+  // 🎟️ رمز فريد للدعوة (إعادة المحاولة عند التصادم النادر)
+  let code = inviteCode(), ok = false;
+  for (let i = 0; i < 6 && !ok; i++) {
+    const clash = await safeFirst(env, 'SELECT id FROM invitations WHERE code=?', code);
+    if (!clash) ok = true; else code = inviteCode();
+  }
+  const r = await env.DB.prepare(
+    `INSERT INTO invitations(code,host_phone,host_name,guest_name,is_public,event_kind,event_title,message,event_date,event_day,event_time,event_at,venue_kind,venue_key,venue_name,venue_addr,venue_lat,venue_lng,venue_map_url,no_photo,guest_count,is_deleted,created_at,updated_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+  ).bind(code, phone || null, hostName, guestName, isPublic, kind, eventTitle, message, eventDate, eventDay, eventTime, eventAt,
+    venueKind, venueKey, venueName, venueAddr, venueLat, venueLng, venueMapUrl, noPhoto, 0, 0, t, t).run();
+  return json({ ok: true, id: r.meta.last_row_id, code, link: '/invite.html?id=' + code }, 201);
+}
+// 👁️ عرض بطاقة دعوة للزائر/المدعو (عام — بلا مصادقة)
+async function invitationView(req, env, url) {
+  if (!(await limit(env, 'invg:' + ipOf(req), 120, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.invitations) return json({ ok: false, enabled: false, error: 'منظومة بطاقات الدعوة غير مفعّلة بعد — يلزم تطبيق الترحيل' });
+  const code = String(url.searchParams.get('id') || url.searchParams.get('code') || '').trim().toUpperCase();
+  if (!code) throw bad('كود الدعوة مطلوب');
+  const inv = await safeFirst(env, 'SELECT * FROM invitations WHERE code=? AND is_deleted=0', code);
+  if (!inv) throw bad('الدعوة غير موجودة أو منتهية', 404);
+  return json({ ok: true, invitation: invitationPublicView(inv, await inviteRsvpCount(env, inv.id)) });
+}
+// 📋 دعواتي (صاحب الدعوة) — قائمة بطاقاته مع عدّاد الضيوف المؤكدين
+async function invitationMine(req, env, url) {
+  const f = await flags(env);
+  if (!f.invitations) return json({ ok: true, enabled: false, invitations: [] });
+  const phone = officialId(normPhone(url.searchParams.get('phone')));
+  if (!phone) throw bad('رقم غير صالح');
+  const rows = await safeAll(env, 'SELECT * FROM invitations WHERE host_phone=? AND is_deleted=0 ORDER BY id DESC LIMIT 60', phone);
+  const invitations = [];
+  for (const r of rows) invitations.push(invitationPublicView(r, await inviteRsvpCount(env, r.id)));
+  return json({ ok: true, enabled: true, invitations });
+}
+// 👥 قائمة الضيوف المؤكدين (لصاحب الدعوة — أرقام مقنّعة احتراماً للخصوصية)
+async function invitationGuests(req, env, url) {
+  const f = await flags(env);
+  if (!f.invitations || !f.inviteRsvps) return json({ ok: true, enabled: false, count: 0, guests: [] });
+  const code = String(url.searchParams.get('id') || url.searchParams.get('code') || '').trim().toUpperCase();
+  if (!code) throw bad('كود الدعوة مطلوب');
+  const inv = await safeFirst(env, 'SELECT id,host_name FROM invitations WHERE code=? AND is_deleted=0', code);
+  if (!inv) throw bad('الدعوة غير موجودة', 404);
+  const rows = await safeAll(env, 'SELECT guest_name,guest_phone,status,note,created_at FROM invitation_rsvps WHERE invitation_id=? ORDER BY id DESC LIMIT 500', inv.id);
+  const guests = rows.map(r => ({ name: r.guest_name || null, phone: r.guest_phone ? maskPhone(r.guest_phone) : null, status: r.status || 'in', note: r.note || null, at: num(r.created_at) }));
+  return json({ ok: true, enabled: true, host_name: inv.host_name || null, count: guests.length, guests });
+}
+// 🎟️ تأكيد الحضور «سأحضر بإذن الله» — يُحفظ في D1 + إشعار فوري لصاحب الدعوة
+async function invitationRsvp(req, env) {
+  if (!(await limit(env, 'invs:' + ipOf(req), 40, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.invitations || !f.inviteRsvps) throw bad('منظومة بطاقات الدعوة غير مفعّلة بعد — يلزم تطبيق الترحيل', 503);
+  const b = await req.json().catch(() => ({}));
+  const code = String(b.code || b.id || '').trim().toUpperCase();
+  if (!code) throw bad('كود الدعوة مطلوب');
+  const inv = await safeFirst(env, 'SELECT * FROM invitations WHERE code=? AND is_deleted=0', code);
+  if (!inv) throw bad('الدعوة غير موجودة أو منتهية', 404);
+  const phone = officialId(normPhone(b.phone || b.guest_phone));
+  if (phone) await blockGuard(env, phone);
+  let name = String(b.name || b.guest_name || '').trim().slice(0, 120);
+  if (!name && phone) name = await userDisplayName(env, phone, maskPhone(phone)) || '';
+  if (!name) throw bad('اكتب اسمك لتأكيد الحضور');
+  // 🎟️ تأكيد واحد لكل مدعو (حسب الرقم عند تسجيل الدخول)
+  if (phone) {
+    const exist = await safeFirst(env, 'SELECT id FROM invitation_rsvps WHERE invitation_id=? AND guest_phone=?', inv.id, phone);
+    if (exist) return json({ ok: true, already: 1, confirmed: 1, name, guest_count: await inviteRsvpCount(env, inv.id) });
+  }
+  const t = now();
+  await env.DB.prepare('INSERT INTO invitation_rsvps(invitation_id,inv_code,guest_phone,guest_name,status,note,created_at) VALUES(?,?,?,?,?,?,?)')
+    .bind(inv.id, inv.code, phone || null, name, 'in', String(b.note || '').trim().slice(0, 300) || null, t).run();
+  const count = await inviteRsvpCount(env, inv.id);
+  await env.DB.prepare('UPDATE invitations SET guest_count=?, updated_at=? WHERE id=?').bind(count, t, inv.id).run();
+  // 🔔 إشعار فوري لصاحب الدعوة بتأكيد الحضور (مع رابط قائمة الضيوف)
+  try {
+    if (inv.host_phone) await pushCustomer(env, inv.host_phone, 'invite_rsvp', '🎟️ تأكيد حضور جديد في دعوتك',
+      `${name} أكّد حضوره بإذن الله${inv.event_title ? ' — ' + inv.event_title : ''}. عدد الضيوف المؤكدين: ${count}.`,
+      '/invite.html?id=' + inv.code, inv.code);
+  } catch { }
+  return json({ ok: true, confirmed: 1, name, guest_count: count });
+}
+// 💌 حقن وسوم Open Graph الديناميكية عند فتح رابط الدعوة (ماسنجر/واتساب/فيسبوك/سناب شات)
+async function inviteOgResponse(req, env, url) {
+  try {
+    const code = String(url.searchParams.get('id') || url.searchParams.get('code') || '').trim().toUpperCase();
+    if (!code || !INVITE_CODE_RE.test(code)) return null;
+    const f = await flags(env);
+    if (!f.invitations) return null;
+    const inv = await safeFirst(env, 'SELECT host_name,event_kind FROM invitations WHERE code=? AND is_deleted=0', code);
+    if (!inv) return null;
+    const res = await env.ASSETS.fetch(new Request(new URL('/invite.html', url), { method: 'GET', headers: { accept: 'text/html' } }));
+    if (!res || !res.ok) return null;
+    let html = await res.text();
+    const maybeQuote = s => esc(s).replace(/"/g, '&quot;');
+    const host = String(inv.host_name || 'صاحب الدعوة');
+    const label = inviteKindLabel(inv.event_kind);
+    const title = 'دعوة حفل خاصة من ' + host;
+    const desc = 'يسرّنا دعوتكم لمشاركتنا فرحتنا — اضغط لفتح بطاقة الدعوة وقراءة الكلمات الجميلة ومعرفة المكان والموعد';
+    const img = new URL('/logo.png', url).href;
+    const meta = `<meta property="og:type" content="website">
+<meta property="og:site_name" content="Theniet Go">
+<meta property="og:title" content="${maybeQuote(title)}">
+<meta property="og:description" content="${maybeQuote(desc)}">
+<meta property="og:image" content="${maybeQuote(img)}">
+<meta property="og:image:alt" content="${maybeQuote(label + ' — ' + host)}">
+<meta property="og:url" content="${maybeQuote(url.href)}">
+<meta property="og:locale" content="ar_DZ">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${maybeQuote(title)}">
+<meta name="twitter:description" content="${maybeQuote(desc)}">
+<meta name="twitter:image" content="${maybeQuote(img)}">`;
+    if (html.includes('</head>')) html = html.replace('</head>', meta + '\n</head>');
+    return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  } catch { return null; }
+}
+
 // 🛡️ لوحة الإدارة: كل الغرف المفتوحة (حتى المقفلة) للمراقبة
 async function adminVoiceRooms(env) {
   const f = await flags(env);
@@ -14713,6 +14928,12 @@ export default {
         if (path === '/api/voice/msg' && req.method === 'POST') return await voiceMsgPost(req, env);
         if (path === '/api/voice/msgs' && req.method === 'GET') return await voiceMsgGet(req, env, url);
         if (path === '/api/voice/report' && req.method === 'POST') return await voiceRoomReport(req, env);
+        // 💌 بطاقات الدعوة الذكية التفاعلية: إنشاء · عرض عام · دعواتي · قائمة الضيوف · 🎟️ تأكيد الحضور
+        if (path === '/api/invite/create' && req.method === 'POST') return await invitationCreate(req, env);
+        if (path === '/api/invite/view' && req.method === 'GET') return await invitationView(req, env, url);
+        if (path === '/api/invite/mine' && req.method === 'GET') return await invitationMine(req, env, url);
+        if (path === '/api/invite/guests' && req.method === 'GET') return await invitationGuests(req, env, url);
+        if (path === '/api/invite/rsvp' && req.method === 'POST') return await invitationRsvp(req, env);
         if (path === '/api/users/report' && req.method === 'POST') return await userReportCreate(req, env);
         if (path === '/api/user-avatar' && req.method === 'GET') return await userAvatar(req, env, url);
         if (path === '/api/messages/threads' && req.method === 'GET') return await messagesThreads(req, env, url);   // 💬 سجل المحادثات
@@ -14914,6 +15135,11 @@ export default {
       const isIndexPath = (path === '/' || path === '/index.html');
       if (!isIndexPath && req.method === 'GET' && !path.startsWith('/api/') && (req.headers.get('accept') || '').includes('text/html')) {
         ctx.waitUntil(recordPageView(env, path));
+      }
+      // 💌 بطاقة الدعوة: حقن وسوم Open Graph الديناميكية ليظهر الرابط كبطاقة رسالة أنيقة في ماسنجر/واتساب/فيسبوك/سناب شات
+      if (req.method === 'GET' && (path === '/invite.html' || path === '/invite')) {
+        const og = await inviteOgResponse(req, env, url);
+        if (og) return og;
       }
       const target = PAGES[path] ? new URL(PAGES[path], url) : url;
       return await env.ASSETS.fetch(new Request(target, req));
