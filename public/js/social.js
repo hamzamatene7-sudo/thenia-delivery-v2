@@ -41,6 +41,23 @@
   const MIC_AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
   const micGetUserMedia = () => navigator.mediaDevices.getUserMedia({ audio: MIC_AUDIO, video: false });
 
+  // 🎬 تحميل واجهة يوتيوب الرسمية (YouTube IFrame Player API) مرة واحدة فقط — تُستعمل في مشغّل الغرفة الصوتية
+  let ytApiPromise = null;
+  function loadYTApi() {
+    if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+    if (ytApiPromise) return ytApiPromise;
+    ytApiPromise = new Promise(resolve => {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function () { try { if (typeof prev === 'function') prev(); } catch (e) { } resolve(window.YT); };
+      if (!document.getElementById('yt_iframe_api')) {
+        const s = document.createElement('script');
+        s.id = 'yt_iframe_api'; s.src = 'https://www.youtube.com/iframe_api'; s.async = true;
+        (document.head || document.documentElement).appendChild(s);
+      }
+    });
+    return ytApiPromise;
+  }
+
   function logoUrl(code, logo) { return logo ? '/api/storefront-photo?fid=' + encodeURIComponent(logo) : ''; }
 
   // 🎨 أيقونات خطية ذهبية فخمة (#D4AF37) بديل إيموجي الكيبورد في الهيدر — أسلوب موحّد (Feather/Lucide)
@@ -3646,7 +3663,7 @@
     }
     if (!joined) { toast('⚠️ تعذّر الدخول للغرفة'); return; }
 
-    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, isStaff: 0, micOn: false, handOn: false, stream: null, pcs: {}, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null };
+    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, canPlayer: 0, isStaff: 0, micOn: false, handOn: false, stream: null, pcs: {}, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null, ytPlayer: null, ytPoll: null, ytVideoId: null, ytCanPlay: 0, ytReady: false, ytApplying: false, ytSyncAt: 0, ytLocalAt: 0 };
     // 🙈 إخفاء زرّ «العودة إلى خدمات ثنية الحد» داخل الغرفة الصوتية (يُعاد عند الخروج)
     try { document.body.classList.add('vr-active'); } catch (e) { }
 
@@ -3805,6 +3822,7 @@
       if (st.poll) { clearInterval(st.poll); st.poll = null; }
       if (st.msgPoll) { clearInterval(st.msgPoll); st.msgPoll = null; }
       if (st.sigPoll) { clearInterval(st.sigPoll); st.sigPoll = null; }
+      try { vrDestroyYt(); } catch (e) { }
       if (st.anaRAF) { try { cancelAnimationFrame(st.anaRAF); } catch (e) { } st.anaRAF = null; }
       try { if (st.anaCtx) st.anaCtx.close(); } catch (e) { }
       try { if (st.stream) st.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
@@ -3869,36 +3887,126 @@
         if (seat === st.mySeat) { st.micOn ? vrMicDisable() : vrMicEnable(); }
       }
     }
+    // ===== 🎬 مشغّل يوتيوب الرسمي + المشاهدة الجماعية المتزامنة في نفس الثانية =====
+    function vrDestroyYt() {
+      try { if (st.ytPlayer && st.ytPlayer.destroy) st.ytPlayer.destroy(); } catch (e) { }
+      st.ytPlayer = null; st.ytVideoId = null; st.ytReady = false;
+      if (st.ytPoll) { clearInterval(st.ytPoll); st.ytPoll = null; }
+    }
+    async function vrMountYt(vid, canPlay) {
+      if (!vid) return;
+      st.ytCanPlay = canPlay ? 1 : 0;
+      if (st.ytPlayer && st.ytVideoId === vid) return;   // نفس الفيديو → لا نُعيد التحميل
+      vrDestroyYt();
+      st.ytVideoId = vid;
+      let YT; try { YT = await loadYTApi(); } catch (e) { return; }
+      if (st.ended) return;
+      const el = document.getElementById('vrYtPlayer');
+      if (!el || !document.body.contains(el)) return;
+      st.ytCanPlay = canPlay ? 1 : 0;
+      try {
+        st.ytPlayer = new YT.Player('vrYtPlayer', {
+          videoId: vid,
+          playerVars: { rel: 0, playsinline: 1, modestbranding: 1, controls: canPlay ? 1 : 0, disablekb: canPlay ? 1 : 0, fs: canPlay ? 1 : 0 },
+          events: {
+            onReady: () => { st.ytReady = true; ytFastPollOnce(); },
+            onStateChange: () => { if (st.ytReady && !st.ytApplying && st.ytCanPlay) ytPushState(); }
+          }
+        });
+      } catch (e) { }
+      if (!st.ytPoll) st.ytPoll = setInterval(() => { if (st.ended || !document.body.contains(ov) || !st.ytPlayer) { if (st.ytPoll) { clearInterval(st.ytPoll); st.ytPoll = null; } return; } ytFastPollOnce(); }, 1000);
+    }
+    function ytPushState() {
+      if (!st.ytCanPlay || !st.ytPlayer || !st.ytReady) return;
+      let playing = 0, cur = 0;
+      try { playing = st.ytPlayer.getPlayerState() === 1 ? 1 : 0; cur = st.ytPlayer.getCurrentTime() || 0; } catch (e) { return; }
+      st.ytLocalAt = Date.now();
+      api('voice/player', { json: { room_id: st.roomId, phone: st.me, is_playing: playing, current_time: cur } }).catch(() => { });
+    }
+    function ytApplyState(d) {
+      const p = st.ytPlayer; if (!p || !st.ytReady || typeof p.getPlayerState !== 'function') return;
+      // المضيف/المشرف: لا نُعارضه أثناء تحكّمه المباشر (نمنع ارتداد الحالة عليه)
+      if (st.ytCanPlay && st.ytLocalAt && (Date.now() - st.ytLocalAt) < 3000) return;
+      let state; try { state = p.getPlayerState(); } catch (e) { return; }
+      if (state === 3) return;   // قيد التحميل فقط — ننتظر
+      const elapsed = st.ytSyncAt ? Math.max(0, Date.now() - st.ytSyncAt) / 1000 : 0;
+      const want = (Number(d.current_time) || 0) + (num0(d.is_playing) ? elapsed : 0);
+      const playing = !!num0(d.is_playing);
+      const nowPlaying = state === 1;
+      let cur = 0; try { cur = p.getCurrentTime() || 0; } catch (e) { }
+      if (Math.abs(cur - want) > 1.3) { st.ytApplying = true; try { p.seekTo(want, true); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 700); }
+      if (playing && !nowPlaying) { st.ytApplying = true; try { p.playVideo(); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 700); }
+      else if (!playing && nowPlaying) { st.ytApplying = true; try { p.pauseVideo(); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 700); }
+    }
+    async function ytFastPollOnce() {
+      if (st.ended) return;
+      let d;
+      try { d = await api('voice/player?room_id=' + st.roomId); } catch (e) { return; }
+      if (!d || d.ok === false) return;
+      if (d.youtube_id && d.youtube_id !== st.ytVideoId) { st.stageSig = null; paintStage(); return; }   // تغيّر الفيديو من المضيف
+      st.ytSyncAt = Date.now();
+      if (st.ytReady) ytApplyState(d);
+    }
+    function ytToggle() {
+      if (!st.ytCanPlay || !st.ytPlayer || !st.ytReady) return;
+      let s = -1; try { s = st.ytPlayer.getPlayerState(); } catch (e) { }
+      st.ytLocalAt = Date.now();
+      try { if (s === 1) st.ytPlayer.pauseVideo(); else st.ytPlayer.playVideo(); } catch (e) { }
+      setTimeout(ytPushState, 300);
+    }
+    function ytSeekBy(delta) {
+      if (!st.ytCanPlay || !st.ytPlayer || !st.ytReady) return;
+      let t = 0; try { t = (st.ytPlayer.getCurrentTime() || 0) + delta; } catch (e) { return; }
+      t = Math.max(0, t); st.ytApplying = true; st.ytLocalAt = Date.now();
+      try { st.ytPlayer.seekTo(t, true); } catch (e) { }
+      setTimeout(() => { st.ytApplying = false; ytPushState(); }, 500);
+    }
     function paintStage() {
-      const room = st.room || {}, owner = st.canCtl;
+      const room = st.room || {}, owner = st.canCtl, canPlay = num0(st.canPlayer);
       const box = q('vrStage'), btn = q('vrStageBtn');
       if (owner) btn.style.display = ''; else btn.style.display = 'none';
       const showYt = (room.stage === 'youtube' && room.youtube_id && !st.hideYt);
       const stage = showYt ? 'youtube' : (room.stage === 'games' ? 'games' : 'none');
       const sig = stage === 'youtube' ? ('yt:' + String(room.youtube_id)) : stage;
+      st.ytCanPlay = canPlay ? 1 : 0;
       // ✅ نفس المسرح/الفيديو → لا نُعيد بناء الـiframe إطلاقاً حتى لا يُعاد تحميل الفيديو أثناء تحديث الغرفة
-      if (stage !== 'none' && st.stageSig === sig && box.querySelector('.yta, .ygrid')) {
+      if (stage !== 'none' && st.stageSig === sig && (box.querySelector('.ygrid') || (stage === 'youtube' && st.ytPlayer && box.querySelector('.yta')))) {
         box.classList.remove('hide');
-        const bar = box.querySelector('#vrYtBar'); if (bar) bar.style.display = owner ? 'flex' : 'none';
+        const bar = box.querySelector('#vrYtBar'); if (bar) bar.style.display = canPlay ? 'flex' : 'none';
         const sw = box.querySelector('#vrYtSwitchWrap'); if (sw) sw.style.display = owner ? 'flex' : 'none';
+        if (stage === 'youtube' && st.ytPlayer && st.ytVideoId !== room.youtube_id) { st.stageSig = null; paintStage(); }
         return;
       }
       st.stageSig = (stage === 'none') ? null : sig;
       if (stage === 'youtube') {
         box.classList.remove('hide');
-        box.innerHTML = `<div class="yta"><iframe src="https://www.youtube.com/embed/${encodeURIComponent(room.youtube_id)}?rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>` +
-          (owner ? `<div id="vrYtBar" style="display:flex;gap:8px;padding:9px"><button class="vr-btn" id="vrYtHide">🙈 إخفاء الشاشة</button><button class="vr-btn" id="vrYtChange">${VRI.yt} تغيير الفيديو</button></div>` : '');
+        vrDestroyYt();
+        box.innerHTML = `<div class="yta"><div id="vrYtPlayer"></div></div>` +
+          `<div id="vrYtBar" style="display:${canPlay ? 'flex' : 'none'};gap:6px;padding:9px;flex-wrap:wrap;align-items:center">` +
+            `<button class="vr-btn" id="vrYtToggle">⏯️ تشغيل/إيقاف</button>` +
+            `<button class="vr-btn" id="vrYtBack">⏪ 10ث</button>` +
+            `<button class="vr-btn" id="vrYtFwd">⏩ 10ث</button>` +
+            `<button class="vr-btn" id="vrYtHide">🙈 إخفاء</button>` +
+            `<button class="vr-btn" id="vrYtChange">${VRI.yt} تغيير الفيديو</button>` +
+            `<span style="margin-inline-start:auto;font-size:11px;color:#a5f3fc">🔴 مشاهدة متزامنة</span>` +
+          `</div>` +
+          (canPlay ? '' : `<div style="font-size:11.5px;color:#93a3b8;padding:0 11px 11px">👀 تشاهد مع الجميع — التشغيل والتحكّم لصاحب الغرفة ومشرفيه فقط.</div>`);
+        if (box.querySelector('#vrYtToggle')) box.querySelector('#vrYtToggle').onclick = () => ytToggle();
+        if (box.querySelector('#vrYtBack')) box.querySelector('#vrYtBack').onclick = () => ytSeekBy(-10);
+        if (box.querySelector('#vrYtFwd')) box.querySelector('#vrYtFwd').onclick = () => ytSeekBy(10);
+        vrMountYt(room.youtube_id, canPlay);
       } else if (stage === 'games') {
         box.classList.remove('hide');
+        vrDestroyYt();
         box.innerHTML = `<div class="ygrid">${Object.keys(GAMES).map(k => `<button type="button" data-lg="${k}">${VRI.game} <b>${esc(GAMES[k].name)}</b></button>`).join('')}</div>` +
           `<div class="vr-board" id="vrBoard"><div class="vr-cap" style="margin:0">🏆 لوحة نقاط الفائزين</div></div>` +
           (owner ? `<div id="vrYtSwitchWrap" style="display:flex;gap:8px;padding:0 11px 11px"><button class="vr-btn" id="vrYtSwitch">${VRI.yt} عرض شاشة يوتيوب</button></div>` : '');
         box.querySelectorAll('[data-lg]').forEach(b => b.onclick = () => { SOC.enterPublicRoom(b.dataset.lg); });
         box.querySelector('#vrBoard') && loadBoard();
       } else {
-        box.classList.add('hide'); box.innerHTML = '';
+        box.classList.add('hide'); box.innerHTML = ''; vrDestroyYt();
       }
-      if (box.querySelector('#vrYtHide')) box.querySelector('#vrYtHide').onclick = () => { st.hideYt = true; st.stageSig = null; paintStage(); };
+      if (box.querySelector('#vrYtHide')) box.querySelector('#vrYtHide').onclick = () => { st.hideYt = true; st.stageSig = null; vrDestroyYt(); paintStage(); };
       if (box.querySelector('#vrYtChange') || box.querySelector('#vrYtSwitch')) {
         const c = box.querySelector('#vrYtChange') || box.querySelector('#vrYtSwitch');
         c.onclick = () => { if (st.hideYt) st.hideYt = false; ownerYtDialog(owner ? true : false); };
@@ -3971,6 +4079,7 @@
       if (!d || d.gone || d.enabled === false) { if (d && d.gone) { toast('🔚 أُغلقت الغرفة'); vrCleanup(); } return; }
       st.room = d.room || {}; st.seats = (d.room && d.room.seats) || []; st.rev = num0(d.rev);
       st.meId = d.me || st.meId; st.canCtl = num0(d.can_control); st.isStaff = num0(d.is_staff);
+      st.canPlayer = num0(d.can_player);
       const mine = (st.seats || []).find(s => isMe(s.phone));
       st.mySeat = mine ? num0(mine.seat) : 0;
       if (mine) st.handOn = !!num0(mine.hand);
