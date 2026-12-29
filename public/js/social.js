@@ -4097,12 +4097,20 @@
     function vrWave(userId, on) {
       try { const grid = q('vrSeats'); if (!grid || !userId) return; const cell = grid.querySelector('[data-ph="' + userId + '"]'); if (cell) cell.classList.toggle('vrspeak', !!on); } catch (e) { }
     }
+    // 🔇 حارس صارم (Mute Self Playback): هل هذا المرسل هو أنا؟ يمنع المتحدث من سماع صوته هو إطلاقاً
+    //    يقارن بالرقم (st.me) وبالمعرّف (st.meId) وبمعرّف الجلسة العالمي (window.myUserId) لضمان المطابقة الكاملة
+    //    حتى لو اختلف الرقم عن المعرّف (Dual ID & Phone).
+    function vrIsSelf(id) {
+      if (id == null || id === '') return false;
+      const s = String(id);
+      return s === String(st.me) || (!!st.meId && s === String(st.meId)) || (!!window.myUserId && s === String(window.myUserId));
+    }
     function vrPlayNext() {
       if (vrPlaying || !vrAudioQ.length) return;
       let item = vrAudioQ.shift();
       // ⚡ تفضيل WebRTC الفوري: نتجاهل مقاطع العبور للطرف الذي يصل صوته مباشرة عبر P2P (منع التأخير والصوت المزدوج)
       // 🔇 ونتجاهل دائماً أي مقطع مصدره أنا (Ignore Own Audio) حتى لا يسمع المتحدث صدى صوته أبداً
-      while (item && (vrP2pHot(item.user_id) || String(item.user_id) === String(st.me) || (st.meId && String(item.user_id) === String(st.meId)))) item = vrAudioQ.shift();
+      while (item && (vrP2pHot(item.user_id) || vrIsSelf(item.user_id))) item = vrAudioQ.shift();
       if (!item) return;
       vrPlaying = true;
       try {
@@ -4124,8 +4132,8 @@
       if (!d) return;
       st.relCur = num0(d.cursor) || st.relCur;
       const list = d.chunks || [];
-      // 🔇 منع تكرار صوت المتحدث لنفسه: نتجاهل أي مقطع معرّف مرسله يطابق حسابي
-      const mine = list.filter(c => c && String(c.user_id) !== String(st.me) && !(st.meId && String(c.user_id) === String(st.meId)));
+      // 🔇 منع تكرار صوت المتحدث لنفسه: نتجاهل أي مقطع معرّف مرسله يطابق حسابي (برقمي أو بمعرّفي)
+      const mine = list.filter(c => c && !vrIsSelf(c.user_id));
       if (mine.length) { mine.forEach(c => vrAudioQ.push(c)); vrPlayNext(); }
     }
     async function vrMicEnable() {
@@ -4651,6 +4659,16 @@
       sx.body.querySelector('#csNone').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'none' } }); } catch (e) { } sx.close(); };
     }
     q('vrMic').onclick = () => { window.myMicEnabled ? vrMicDisable() : vrMicEnable(); };
+    // 🎧 تشغيل الاستماع تلقائياً (Start Listening on Entry): أي لمسة/ضغطة داخل الغرفة تُستأنف سياق الصوت
+    //    وتُعيد تشغيل كل تيارات المتحدثين الواردة فوراً (WebRTC + مقاطع العبور) — فيسمع كل زائرٍ وجالسٍ
+    //    أصوات المتحدثين تلقائياً دون لمس زرّ المايك إطلاقاً. (يبدأ الاستماع أصلاً عند الدخول عبر الاقتراعات أدناه)
+    const vrAutoListen = () => {
+      try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { if (!_vrAc) _vrAc = new AC(); if (_vrAc.state === 'suspended') _vrAc.resume().catch(() => { }); } } catch (e) { }
+      try { _vrRemoteAudio.forEach(a => { try { const p = a.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }); } catch (e) { }
+    };
+    try { ov.addEventListener('pointerdown', vrAutoListen, { capture: true, passive: true }); } catch (e) { ov.addEventListener('pointerdown', vrAutoListen, true); }
+    try { ov.addEventListener('touchstart', vrAutoListen, { capture: true, passive: true }); } catch (e) { ov.addEventListener('touchstart', vrAutoListen, true); }
+    ov.addEventListener('click', vrAutoListen, true);
     q('vrHand').onclick = async () => {
       st.handOn = !st.handOn;
       try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'hand', hand: st.handOn ? 1 : 0 } }); vrPollOnce(); } catch (e) { }
