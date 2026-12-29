@@ -13915,6 +13915,44 @@ const INVITE_HALLS = {
 const INVITE_CODE_RE = /^INV-[0-9A-F]{8}$/;
 const inviteCode = () => 'INV-' + randHex(4).toUpperCase();
 const inviteKindLabel = k => INVITE_KINDS[String(k)] || INVITE_KINDS.wedding;
+// 🛠️ إنشاء جداول الدعوات تلقائياً عند أول استعمال (بنفس الأسماء/الأعمدة — بلا حاجة لأي ترحيل يدوي)
+let inviteTablesReady = false;
+async function ensureInviteTables(env) {
+  if (inviteTablesReady) return;
+  try {
+    await env.DB.batch([
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS invitations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT NOT NULL UNIQUE,
+        host_phone TEXT, host_name TEXT NOT NULL, guest_name TEXT,
+        is_public INTEGER NOT NULL DEFAULT 0,
+        event_kind TEXT NOT NULL DEFAULT 'wedding',
+        event_title TEXT, message TEXT,
+        event_date TEXT, event_day TEXT, event_time TEXT, event_at INTEGER,
+        venue_kind TEXT NOT NULL DEFAULT 'hall',
+        venue_key TEXT, venue_name TEXT, venue_addr TEXT,
+        venue_lat REAL, venue_lng REAL, venue_map_url TEXT,
+        no_photo INTEGER NOT NULL DEFAULT 0,
+        guest_count INTEGER NOT NULL DEFAULT 0,
+        is_deleted INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+      )`),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_invitations_code ON invitations(code)'),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_invitations_host ON invitations(host_phone, id DESC)'),
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS invitation_rsvps (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        invitation_id INTEGER NOT NULL, inv_code TEXT,
+        guest_phone TEXT, guest_name TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'in', note TEXT, created_at INTEGER NOT NULL
+      )`),
+      env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_inv_rsvps_uniq ON invitation_rsvps(invitation_id, guest_phone)'),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_inv_rsvps_inv ON invitation_rsvps(invitation_id, id DESC)')
+    ]);
+    SCHEMA_FLAGS.invitations = true;
+    SCHEMA_FLAGS.inviteRsvps = true;
+    inviteTablesReady = true;
+  } catch { /* تجاهل بهدوء — تُعالَج الحالة عبر فحص الأعلام */ }
+}
 // 🎟️ عدّاد الضيوف المؤكدين الفعلي (مصدر الحقيقة لصاحب الدعوة)
 async function inviteRsvpCount(env, id) {
   const r = await safeFirst(env, 'SELECT COUNT(*) AS c FROM invitation_rsvps WHERE invitation_id=?', id);
@@ -13949,6 +13987,7 @@ function invitationPublicView(inv, count) {
 }
 // ➕ إنشاء بطاقة دعوة ذكية جديدة (تُخزَّن في D1 وتُشارَك برابط /invite.html?id=INV-XXXXXXXX)
 async function invitationCreate(req, env) {
+  await ensureInviteTables(env);
   if (!(await limit(env, 'invcr:' + ipOf(req), 30, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   const f = await flags(env);
   if (!f.invitations) throw bad('منظومة بطاقات الدعوة غير مفعّلة بعد — يلزم تطبيق الترحيل', 503);
@@ -14002,6 +14041,7 @@ async function invitationCreate(req, env) {
 }
 // 👁️ عرض بطاقة دعوة للزائر/المدعو (عام — بلا مصادقة)
 async function invitationView(req, env, url) {
+  await ensureInviteTables(env);
   if (!(await limit(env, 'invg:' + ipOf(req), 120, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   const f = await flags(env);
   if (!f.invitations) return json({ ok: false, enabled: false, error: 'منظومة بطاقات الدعوة غير مفعّلة بعد — يلزم تطبيق الترحيل' });
@@ -14013,6 +14053,7 @@ async function invitationView(req, env, url) {
 }
 // 📋 دعواتي (صاحب الدعوة) — قائمة بطاقاته مع عدّاد الضيوف المؤكدين
 async function invitationMine(req, env, url) {
+  await ensureInviteTables(env);
   const f = await flags(env);
   if (!f.invitations) return json({ ok: true, enabled: false, invitations: [] });
   const phone = officialId(normPhone(url.searchParams.get('phone')));
@@ -14024,6 +14065,7 @@ async function invitationMine(req, env, url) {
 }
 // 👥 قائمة الضيوف المؤكدين (لصاحب الدعوة — أرقام مقنّعة احتراماً للخصوصية)
 async function invitationGuests(req, env, url) {
+  await ensureInviteTables(env);
   const f = await flags(env);
   if (!f.invitations || !f.inviteRsvps) return json({ ok: true, enabled: false, count: 0, guests: [] });
   const code = String(url.searchParams.get('id') || url.searchParams.get('code') || '').trim().toUpperCase();
@@ -14036,6 +14078,7 @@ async function invitationGuests(req, env, url) {
 }
 // 🎟️ تأكيد الحضور «سأحضر بإذن الله» — يُحفظ في D1 + إشعار فوري لصاحب الدعوة
 async function invitationRsvp(req, env) {
+  await ensureInviteTables(env);
   if (!(await limit(env, 'invs:' + ipOf(req), 40, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   const f = await flags(env);
   if (!f.invitations || !f.inviteRsvps) throw bad('منظومة بطاقات الدعوة غير مفعّلة بعد — يلزم تطبيق الترحيل', 503);
