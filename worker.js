@@ -13877,12 +13877,12 @@ async function voiceStageSet(req, env) {
     const newId = voiceYtId(b.youtube_id);
     sets.push('youtube_id=?'); vals.push(newId);
     sets.push('yt_video_id=?'); vals.push(newId);
-    if (String(newId || '') !== String(room.youtube_id || '')) {   // فيديو جديد → صفّر حالة التشغيل ليتزامن الجميع من البداية
+    if (String(newId || '') !== String(room.youtube_id || '')) {   // 🎬 فيديو جديد → 🟢 تشغيل فوري تلقائي لجميع الحاضرين من الثانية صفر (بلا انتظار)
       const t0 = Date.now();
-      sets.push('youtube_is_playing=?'); vals.push(0);
+      sets.push('youtube_is_playing=?'); vals.push(1);
       sets.push('youtube_current_time=?'); vals.push(0);
       sets.push('youtube_updated_at=?'); vals.push(Math.floor(t0 / 1000));
-      sets.push('yt_is_playing=?'); vals.push(0);
+      sets.push('yt_is_playing=?'); vals.push(1);
       sets.push('yt_time=?'); vals.push(0);
       sets.push('yt_updated_at=?'); vals.push(t0);
     }
