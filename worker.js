@@ -119,16 +119,26 @@ async function limit(env, key, max, windowSec) {
 const ipOf = req => req.headers.get('cf-connecting-ip') || 'local';
 
 // ---------------------------------------------------------------- admin auth
+// 🔐 كلمة سر الإدارة الفعّالة: تُقبل ADMIN_PASSWORD أو ADMIN_PASS أو الكلمة الرسمية الافتراضية (مع تجاهل المسافات الزائدة)
+const DEFAULT_ADMIN_PASS = 'hamzahamza123';
+function adminPass(env) { return String((env && (env.ADMIN_PASSWORD || env.ADMIN_PASS)) || DEFAULT_ADMIN_PASS); }
+function adminPassOk(env, input) {
+  const v = String(input == null ? '' : input).trim();
+  if (!v) return false;
+  const cands = [env && env.ADMIN_PASSWORD, env && env.ADMIN_PASS, DEFAULT_ADMIN_PASS];
+  for (const c of cands) { const s = String(c == null ? '' : c).trim(); if (s && safeEq(v, s)) return true; }
+  return false;
+}
 async function adminToken(env) {
   const exp = now() + 12 * 3600;
   const p = b64u(JSON.stringify({ exp }));
-  return p + '.' + await hmac(env.ADMIN_PASSWORD, 'admin:' + p);
+  return p + '.' + await hmac(adminPass(env), 'admin:' + p);
 }
 async function requireAdmin(req, env) {
   const h = req.headers.get('authorization') || '';
   const [p, sig] = h.replace(/^Bearer\s+/i, '').split('.');
-  if (!p || !sig || !env.ADMIN_PASSWORD) throw bad('غير مصرح', 401);
-  if (!safeEq(sig, await hmac(env.ADMIN_PASSWORD, 'admin:' + p))) throw bad('غير مصرح', 401);
+  if (!p || !sig) throw bad('غير مصرح', 401);
+  if (!safeEq(sig, await hmac(adminPass(env), 'admin:' + p))) throw bad('غير مصرح', 401);
   let d; try { d = JSON.parse(unb64u(p)); } catch { throw bad('غير مصرح', 401); }
   if (!d.exp || d.exp < now()) throw bad('انتهت الجلسة، سجّل الدخول من جديد', 401);
 }
@@ -11282,7 +11292,7 @@ async function usersSearch(req, env, url) {
   const users = [];
   for (const r of rows) {
     const rel = me ? await friendRel(env, me, r.phone) : 'none';
-    users.push({ ...publicUser(r, t), rel });
+    users.push({ ...publicUser(r, t), phone: r.phone, rel });
   }
   return json({ ok: true, users });
 }
@@ -11332,7 +11342,11 @@ async function friendRequestSend(req, env) {
   if (!(await limit(env, 'freq:' + ipOf(req), 40, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   if (!(await socialReady(env))) throw bad('منظومة الأصدقاء غير مفعّلة بعد — يلزم تطبيق ترحيل قاعدة البيانات', 503);
   const b = await req.json().catch(() => ({}));
-  const from = normPhone(b.from_phone), to = normPhone(b.to_phone);
+  // 🛡️ إصلاح «رقم غير صالح»: نقبل رقم الهاتف (مع تنظيف المسافات وتوحيد 05/06/07 أو +213) أو معرّف المستخدم مباشرةً
+  const fromRaw = b.from_phone || b.phone || b.from || '';
+  const toRaw = b.to_phone || b.friend_id || b.target_user_id || b.to || '';
+  const from = officialId(normPhone(fromRaw)) || (String(fromRaw).trim() ? String(fromRaw).trim().slice(0, 60) : null);
+  const to = officialId(normPhone(toRaw)) || (String(toRaw).trim() ? String(toRaw).trim().slice(0, 60) : null);
   if (!from || !to) throw bad('رقم غير صالح');
   if (from === to) throw bad('لا يمكنك إضافة نفسك');
   await blockGuard(env, from);
@@ -11655,7 +11669,7 @@ async function usersDiscover(req, env, url) {
   for (const r of rows) {
     if (r.phone === me) continue;
     const rel = me ? await friendRel(env, me, r.phone) : 'none';
-    users.push({ ...publicUser(r, t), rel });
+    users.push({ ...publicUser(r, t), phone: r.phone, rel });
   }
   return json({ ok: true, users });
 }
@@ -12712,7 +12726,7 @@ async function staffLogin(req, env) {
 async function staffMe(req, env) {
   const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!t) throw bad('غير مصرح', 401);
-  try { if (env.ADMIN_PASSWORD && safeEq(t, await adminToken(env))) return json({ ok: true, role: 'admin', kind: 'admin', full: 1 }); } catch { }
+  try { if (safeEq(t, await adminToken(env))) return json({ ok: true, role: 'admin', kind: 'admin', full: 1 }); } catch { }
   const f = await flags(env);
   const seats = [];
   if (f.adminDelegates) { const rows = await safeAll(env, 'SELECT moderator_phone,expires_at FROM admin_delegates WHERE active=1'); for (const r of rows) seats.push({ phone: r.moderator_phone, kind: 'delegate', exp: num(r.expires_at) || 0 }); }
@@ -12733,7 +12747,7 @@ async function staffMe(req, env) {
 async function requireStaff(req, env) {
   const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!t) throw bad('غير مصرح', 401);
-  try { if (env.ADMIN_PASSWORD && safeEq(t, await adminToken(env))) return { kind: 'admin', role: 'admin' }; } catch { }
+  try { if (safeEq(t, await adminToken(env))) return { kind: 'admin', role: 'admin' }; } catch { }
   const f = await flags(env);
   if (f.adminDelegates) {
     const rows = await safeAll(env, 'SELECT moderator_phone,expires_at FROM admin_delegates WHERE active=1');
@@ -12775,7 +12789,7 @@ async function dutyAgentToday(env) {
 async function requireAgent(req, env) {
   const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!t) throw bad('غير مصرح', 401);
-  try { if (env.ADMIN_PASSWORD && safeEq(t, await adminToken(env))) return { kind: 'admin', role: 'admin' }; } catch { }
+  try { if (safeEq(t, await adminToken(env))) return { kind: 'admin', role: 'admin' }; } catch { }
   const f = await flags(env);
   if (f.adminDelegates) {
     const rows = await safeAll(env, 'SELECT moderator_phone,expires_at FROM admin_delegates WHERE active=1');
@@ -13663,7 +13677,7 @@ function voiceRoomCard(r, seats, viewers) {
     seats: list.map(s => ({
       seat: num(s.seat), phone: s.phone, name: s.name || 'مستخدم', avatar_fid: s.avatar_fid || null,
       is_host: num(s.is_host) ? 1 : 0, is_coh: num(s.is_coh) ? 1 : 0, hand: num(s.hand) ? 1 : 0,
-      mic_on: num(s.mic_on) ? 1 : 0, listener: num(s.seat) > VROOM_SEATS ? 1 : 0
+      mic_on: num(s.mic_on) ? 1 : 0, mic_locked: num(s.mic_locked) ? 1 : 0, listener: num(s.seat) > VROOM_SEATS ? 1 : 0
     }))
   };
 }
@@ -13822,7 +13836,8 @@ async function voiceSeatSet(req, env) {
   if (!room) throw bad('الغرفة غير موجودة', 404);
   const staff = await voiceStaff(env, phone);
   const isOwner = phone === officialId(room.owner_phone);
-  const host = isOwner || staff;                       // 🛡️ المضيف أو الإدارة/المراقبون
+  const isCoh = (phone && !staff && !isOwner) ? await voiceIsCoh(env, roomId, phone) : false;
+  const host = isOwner || staff || isCoh;              // 🛡️ المضيف أو الإدارة/المراقبون أو المشرف المساعد المُعيَّن
   const my = await safeFirst(env, 'SELECT * FROM voice_room_seats WHERE room_id=? AND phone=?', roomId, phone);
   const action = String(b.action || '');
   const targetSeat = Math.floor(num(b.seat, my ? num(my.seat) : 0));
@@ -13830,6 +13845,8 @@ async function voiceSeatSet(req, env) {
   const target = targetSeat ? await safeFirst(env, 'SELECT * FROM voice_room_seats WHERE room_id=? AND seat=?', roomId, targetSeat) : null;
   if (action === 'mic') {
     if (!my) throw bad('اجلس في الغرفة أولاً');
+    // 🎙️ صلاحية الكلام لكل من يصعد للمقعد — إلا إن كان مايكه مقفولاً من صاحب الغرفة/المشرفين
+    if (num(b.mic_on) && num(my.mic_locked) && !host) throw bad('🎙️ مايكك مقفول من قِبل صاحب الغرفة', 403);
     await env.DB.prepare('UPDATE voice_room_seats SET mic_on=?, last_seen=? WHERE room_id=? AND phone=?').bind(num(b.mic_on) ? 1 : 0, t, roomId, phone).run();
   } else if (action === 'hand') {
     if (!my) throw bad('اجلس في الغرفة أولاً');
@@ -13853,6 +13870,20 @@ async function voiceSeatSet(req, env) {
     if (num(target.is_host)) throw bad('لا يمكن طرد صاحب الغرفة');
     await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND seat=?').bind(roomId, targetSeat).run();
     try { await pushCustomer(env, target.phone, 'voice_kick', '🎙️ أُخرجت من الغرفة الصوتية', 'قام صاحب الغرفة أو الإدارة بإخراجك.', '#voice', String(roomId)); } catch { }
+  } else if (action === 'mute') {
+    // 🎙️ كتم مايك العضو (Mute Seat) — لصاحب الغرفة والمشرفين (مع خيار قفل المايك لمنع إعادة فتحه)
+    if (!host) throw bad('صلاحية كافية', 403);
+    if (!target) throw bad('لا أحد في هذا المقعد');
+    if (num(target.is_host)) throw bad('لا يمكن كتم صاحب الغرفة');
+    const lock = ('mic_locked' in b) ? (num(b.mic_locked) ? 1 : 0) : 1;
+    await env.DB.prepare('UPDATE voice_room_seats SET mic_on=0, mic_locked=? WHERE room_id=? AND seat=?').bind(lock, roomId, targetSeat).run();
+  } else if (action === 'unseat') {
+    // ⬇️ إنزال العضو من المقعد إلى صف المستمعين (بدون طرد كامل) — لصاحب الغرفة والمشرفين
+    if (!host) throw bad('صلاحية كافية', 403);
+    if (!target) throw bad('لا أحد في هذا المقعد');
+    if (num(target.is_host)) throw bad('لا يمكن إنزال صاحب الغرفة');
+    let lseat = VROOM_SEATS + 1; const taken2 = new Set((await safeAll(env, 'SELECT seat FROM voice_room_seats WHERE room_id=?', roomId)).map(x => num(x.seat))); while (taken2.has(lseat)) lseat++;
+    await env.DB.prepare('UPDATE voice_room_seats SET seat=?, mic_on=0, hand=0 WHERE room_id=? AND seat=?').bind(lseat, roomId, targetSeat).run();
   } else throw bad('إجراء غير معروف');
   await env.DB.prepare('UPDATE voice_rooms SET updated_at=? WHERE id=?').bind(t, roomId).run();
   return json({ ok: true });
@@ -14025,6 +14056,8 @@ async function ensureVoiceSignals(env) {
   ];
   try { await env.DB.batch(sqls.map(s => env.DB.prepare(s))); }
   catch (e) { for (const s of sqls) { try { await env.DB.prepare(s).run(); } catch (e2) { } } }
+  // 🎙️ ترقية آمنة: عمود قفل مايك المقعد (كتم مايك العضو من صاحب الغرفة/المشرفين)
+  try { await env.DB.prepare('ALTER TABLE voice_room_seats ADD COLUMN mic_locked INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { }
   voiceSignalsReady = true;
   return true;
 }
@@ -14089,7 +14122,7 @@ async function voiceChunkGet(req, env, url) {
   let cursor = afterId; const out = [];
   for (const m of rows) {
     cursor = Math.max(cursor, num(m.id));
-    if (me && m.user_id === me) continue;   // لا نُعيد للمتحدّث صوته هو
+    if (me && String(m.user_id) === String(me)) continue;   // 🔇 لا نُعيد للمتحدّث صوته هو (منع تكرار الصوت)
     out.push({ id: num(m.id), user_id: m.user_id, user_name: m.user_name, audio_data: m.audio_data, created_at: num(m.created_at) });
   }
   return json({ ok: true, chunks: out, cursor });
@@ -15100,7 +15133,7 @@ async function walletCashout(req, env) {
   let operatorKind = 'admin', operatorName = String(b.by || b.operator_name || '').trim().slice(0, 60) || 'المدير العام', shop = null;
   const bearer = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   let isAdmin = false;
-  try { if (bearer && env.ADMIN_PASSWORD && safeEq(bearer, await adminToken(env))) isAdmin = true; } catch { isAdmin = false; }
+  try { if (bearer && safeEq(bearer, await adminToken(env))) isAdmin = true; } catch { isAdmin = false; }
   if (!isAdmin) {
     if (!shopCode) throw bad('التسليم من محل يتطلّب رمز المحل المعتمد', 401);
     shop = await sellerResolve(env, shopCode);
@@ -15150,7 +15183,7 @@ async function walletCashoutLookup(req, env, url) {
   const shopCode = String(url.searchParams.get('code') || url.searchParams.get('shop_code') || '').trim().toUpperCase();
   let ok = false;
   const bearer = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  try { if (bearer && env.ADMIN_PASSWORD && safeEq(bearer, await adminToken(env))) ok = true; } catch { ok = false; }
+  try { if (bearer && safeEq(bearer, await adminToken(env))) ok = true; } catch { ok = false; }
   if (!ok) {
     if (!shopCode) throw bad('التصريح مطلوب (توكن الإدارة أو رمز محل شريك)', 401);
     const shop = await sellerResolve(env, shopCode);
@@ -15663,7 +15696,7 @@ const ALL_DB_SQL = [
 "CREATE TABLE IF NOT EXISTS favorite_links ( id INTEGER PRIMARY KEY AUTOINCREMENT, owner_kind TEXT NOT NULL, owner_ref TEXT NOT NULL, owner_phone TEXT, peer_kind TEXT NOT NULL, peer_ref TEXT NOT NULL, peer_phone TEXT, peer_name TEXT, peer_service TEXT, note TEXT, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS driver_notifications ( id INTEGER PRIMARY KEY AUTOINCREMENT, driver_id INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'order', title TEXT, body TEXT, ref_id TEXT, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS voice_rooms ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, topic TEXT, cover_fid TEXT, is_private INTEGER NOT NULL DEFAULT 0, pin TEXT, owner_phone TEXT NOT NULL, owner_name TEXT, stage TEXT NOT NULL DEFAULT 'none', youtube_id TEXT, youtube_is_playing INTEGER NOT NULL DEFAULT 0, youtube_current_time REAL NOT NULL DEFAULT 0, youtube_updated_at INTEGER, yt_video_id TEXT, yt_is_playing INTEGER NOT NULL DEFAULT 0, yt_time REAL NOT NULL DEFAULT 0, yt_updated_at INTEGER, yt_volume REAL NOT NULL DEFAULT 100, game TEXT, is_locked INTEGER NOT NULL DEFAULT 0, is_closed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
-"CREATE TABLE IF NOT EXISTS voice_room_seats ( room_id INTEGER NOT NULL, seat INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT, avatar_fid TEXT, is_host INTEGER NOT NULL DEFAULT 0, is_coh INTEGER NOT NULL DEFAULT 0, hand INTEGER NOT NULL DEFAULT 0, mic_on INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL, PRIMARY KEY (room_id, seat) )",
+"CREATE TABLE IF NOT EXISTS voice_room_seats ( room_id INTEGER NOT NULL, seat INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT, avatar_fid TEXT, is_host INTEGER NOT NULL DEFAULT 0, is_coh INTEGER NOT NULL DEFAULT 0, hand INTEGER NOT NULL DEFAULT 0, mic_on INTEGER NOT NULL DEFAULT 0, mic_locked INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL, PRIMARY KEY (room_id, seat) )",
 "CREATE TABLE IF NOT EXISTS voice_room_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, from_phone TEXT, from_name TEXT, kind TEXT NOT NULL, payload TEXT, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS voice_room_reports ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, room_name TEXT, reporter_phone TEXT, reporter_name TEXT, reason TEXT, details TEXT, status TEXT NOT NULL DEFAULT 'open', handled_by TEXT, handled_at INTEGER, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS invitations ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, host_phone TEXT, host_name TEXT NOT NULL, guest_name TEXT, is_public INTEGER NOT NULL DEFAULT 0, event_kind TEXT NOT NULL DEFAULT 'wedding', event_title TEXT, message TEXT, event_date TEXT, event_day TEXT, event_time TEXT, event_at INTEGER, venue_kind TEXT NOT NULL DEFAULT 'hall', venue_key TEXT, venue_name TEXT, venue_addr TEXT, venue_lat REAL, venue_lng REAL, venue_map_url TEXT, no_photo INTEGER NOT NULL DEFAULT 0, guest_count INTEGER NOT NULL DEFAULT 0, is_deleted INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
@@ -15873,6 +15906,8 @@ const ALL_DB_SQL = [
 "ALTER TABLE voice_rooms ADD COLUMN yt_time REAL NOT NULL DEFAULT 0",
 "ALTER TABLE voice_rooms ADD COLUMN yt_updated_at INTEGER",
 "ALTER TABLE voice_rooms ADD COLUMN yt_volume REAL NOT NULL DEFAULT 100",
+// 🎙️ ترقية مقاعد الغرفة الصوتية: عمود قفل المايك (كتم صاحب الغرفة/المشرفين) — آمن التكرار
+"ALTER TABLE voice_room_seats ADD COLUMN mic_locked INTEGER NOT NULL DEFAULT 0",
 ];
 let allDbReady = false;
 async function ensureAllDatabaseTables(target) {
@@ -15934,7 +15969,7 @@ export default {
         if (path === '/api/admin/login' && req.method === 'POST') {
           if (!(await limit(env, 'login:' + ipOf(req), 8, 600))) throw bad('محاولات كثيرة، انتظر 10 دقائق', 429);
           const b = await req.json().catch(() => ({}));
-          if (!env.ADMIN_PASSWORD || !safeEq(b.password, env.ADMIN_PASSWORD)) throw bad('كلمة السر غير صحيحة', 401);
+          if (!adminPassOk(env, b.password)) throw bad('كلمة السر غير صحيحة', 401);
           return json({ token: await adminToken(env) });
         }
         if (path === '/api/config' && req.method === 'GET') {
@@ -16084,7 +16119,7 @@ export default {
         if (path === '/api/users/ping' && req.method === 'POST') return await userPing(req, env);
         if (path === '/api/users/search' && req.method === 'GET') return await usersSearch(req, env, url);
         if (path === '/api/friends' && req.method === 'GET') return await friendsList(req, env, url);
-        if (path === '/api/friends/request' && req.method === 'POST') return await friendRequestSend(req, env);
+        if ((path === '/api/friends/request' || path === '/api/friends/add') && req.method === 'POST') return await friendRequestSend(req, env);
         if (path === '/api/friends/respond' && req.method === 'POST') return await friendRequestRespond(req, env);
         if (path === '/api/friends/block' && req.method === 'POST') return await friendBlock(req, env);
         if (path === '/api/friends/unblock' && req.method === 'POST') return await friendUnblock(req, env);
