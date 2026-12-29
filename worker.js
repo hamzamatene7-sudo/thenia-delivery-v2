@@ -4718,6 +4718,10 @@ async function flags(env) {
   SCHEMA_FLAGS.topupRequests     = await tableOk(env, 'topup_requests');         // 💳 طلبات الشحن (مجوهرات/رصيد Go)
   SCHEMA_FLAGS.invitations      = await tableOk(env, 'invitations');           // 💌 بطاقات الدعوة الذكية التفاعلية
   SCHEMA_FLAGS.inviteRsvps      = await tableOk(env, 'invitation_rsvps');      // 🎟️ تأكيدات حضور الضيوف (RSVP)
+  SCHEMA_FLAGS.pkChallenges     = await tableOk(env, 'pk_challenges');         // ⚔️ تحدّي الغرف المباشر (PK Battle)
+  SCHEMA_FLAGS.pkSupporters     = await tableOk(env, 'pk_supporters');         // 👥 جمهور «أنا معكم» لكل فريق
+  SCHEMA_FLAGS.voiceBans        = await tableOk(env, 'voice_room_bans');       // 🚫 حظر الغرف الصوتية
+  SCHEMA_FLAGS.roomViewers      = await tableOk(env, 'room_viewers');          // 👁️ عدّاد المشاهدين الحيّ
   SCHEMA_FLAGS.loaded = true;
   return SCHEMA_FLAGS;
 }
@@ -12965,6 +12969,11 @@ async function gameSeatIn(env, roomId, phone, name, avatar, t) {
 }
 // 🚪 إخراج اللاعب من كل غرف لعبة معيّنة
 async function gameLeaveAll(env, game, phone) {
+  // 👁️ إزالة حضور المشاهد الحيّ من كل غرف هذه اللعبة (خروج −1)
+  try {
+    const pr = (await env.DB.prepare('SELECT DISTINCT room_id FROM game_room_players WHERE phone=? AND room_id IN (SELECT id FROM game_rooms WHERE game=?)').bind(phone, game).all()).results || [];
+    for (const r of pr) { try { await env.DB.prepare('DELETE FROM room_viewers WHERE kind=? AND room_id=? AND phone=?').bind('game', num(r.room_id), normPhone(phone)).run(); } catch { } }
+  } catch { }
   try { await env.DB.prepare('DELETE FROM game_room_players WHERE phone=? AND room_id IN (SELECT id FROM game_rooms WHERE game=?)').bind(phone, game).run(); } catch { }
 }
 // 🎮 منطق الدخول/التبديل الموحّد: يخرج من غرفته ثم يختار/ينشئ غرفة ويرجع حالتها ولاعبيها
@@ -12989,6 +12998,9 @@ async function gameEnter(req, env, b, excludeNo) {
   const occ = await safeFirst(env, 'SELECT COUNT(*) AS n FROM game_room_players WHERE room_id=? AND last_seen>=?', room.id, t - GAME_ROOM_TTL);
   if (num(occ && occ.n) >= GAME_ROOM_MAX) room = await gameNewRoom(env, game, t, isPrivate ? 'private' : 'public');   // امتلأت بين الاختيار والدخول
   const seat = await gameSeatIn(env, room.id, phone, name, avatar, t);
+  // 👁️ عدّاد المشاهدين الحيّ (+1 عند دخول غرفة اللعب)
+  await ensurePkTables(env);
+  try { await viewerPulse(env, 'game', room.id, phone, name, avatar, 'player', null); } catch { }
   const row = await safeFirst(env, 'SELECT * FROM game_rooms WHERE id=?', room.id);
   const players = await gameRoomPlayers(env, room.id, t);
   return json({
@@ -13039,11 +13051,20 @@ async function gameRoom(req, env, url) {
   if (phone) { try { await env.DB.prepare('UPDATE game_room_players SET last_seen=? WHERE room_id=? AND phone=?').bind(t, row.id, phone).run(); } catch { } }
   if (phone) { try { await env.DB.prepare('UPDATE game_spectators SET last_seen=? WHERE room_id=? AND phone=?').bind(t, row.id, phone).run(); } catch { } }
   await gameEnsureBot(env, row, t);   // 🤖 دخول الروبوت التلقائي للغرفة العامة الخالية + إبقاؤه حيّاً
+  // 👁️ نبضة المشاهد الحيّ + العدّاد الحيّ للغرفة
+  await ensurePkTables(env);
+  if (phone) {
+    const pl = await safeFirst(env, 'SELECT name,avatar_fid FROM game_room_players WHERE room_id=? AND phone=?', row.id, phone);
+    const sp = pl ? null : await safeFirst(env, 'SELECT name,avatar_fid FROM game_spectators WHERE room_id=? AND phone=?', row.id, phone);
+    const src = pl || sp;
+    try { await viewerPulse(env, 'game', row.id, phone, src ? src.name : null, src ? src.avatar_fid : null, pl ? 'player' : 'spectator', null); } catch { }
+  }
+  const vcount = await viewersCount(env, 'game', row.id);
   const players = await gameRoomPlayers(env, row.id, t);
   const spectators = await gameRoomSpectators(env, row.id, t);
   return json({
     ok: true, gone: false, room_no: roomNo, rev: num(row.rev), turn: num(row.turn),
-    state: gameParse(row.state),
+    state: gameParse(row.state), viewers: vcount,
     players: players.map(p => gamePubPlayer(p, phone)),
     spectators: spectators
   });
@@ -13620,14 +13641,14 @@ async function voiceCleanup(env) {
   } catch { }
 }
 // 🎴 بطاقة الغرفة للعرض (مع المقاعد الحاضرة فقط)
-function voiceRoomCard(r, seats) {
+function voiceRoomCard(r, seats, viewers) {
   const list = (seats || []).filter(s => num(s.last_seen) >= now() - VROOM_TTL);
   return {
     id: num(r.id), name: r.name, topic: r.topic || '', cover_fid: r.cover_fid || null,
     is_private: num(r.is_private) ? 1 : 0, has_pin: !!r.pin, owner_phone: r.owner_phone,
     owner_name: r.owner_name || null, stage: r.stage || 'none', youtube_id: r.youtube_id || null,
     game: r.game || null, is_locked: num(r.is_locked) ? 1 : 0, is_closed: num(r.is_closed) ? 1 : 0,
-    online: list.length, updated_at: num(r.updated_at),
+    online: list.length, viewers: (viewers != null ? num(viewers) : list.length), updated_at: num(r.updated_at),
     seats: list.map(s => ({
       seat: num(s.seat), phone: s.phone, name: s.name || 'مستخدم', avatar_fid: s.avatar_fid || null,
       is_host: num(s.is_host) ? 1 : 0, is_coh: num(s.is_coh) ? 1 : 0, hand: num(s.hand) ? 1 : 0,
@@ -13638,14 +13659,16 @@ function voiceRoomCard(r, seats) {
 // 📋 قائمة الغرف المفتوحة (الإدارة ترى حتى المقفلة)
 async function voiceRoomsList(req, env, url) {
   if (!(await voiceReady(env))) return json({ ok: true, enabled: false, rooms: [] });
+  await ensurePkTables(env);
   await voiceCleanup(env);
   const staff = await voiceStaff(env, url.searchParams.get('phone'));
+  const vmap = await viewersCountMap(env, 'voice');
   const rows = await safeAll(env, 'SELECT * FROM voice_rooms WHERE is_closed=0 ORDER BY is_locked ASC, updated_at DESC LIMIT 100');
   const rooms = [];
   for (const r of rows) {
     if (num(r.is_locked) && !staff) continue;
     const seats = await safeAll(env, 'SELECT * FROM voice_room_seats WHERE room_id=? ORDER BY seat', r.id);
-    rooms.push(voiceRoomCard(r, seats));
+    rooms.push(voiceRoomCard(r, seats, vmap[num(r.id)]));
   }
   return json({ ok: true, enabled: true, is_staff: staff ? 1 : 0, rooms });
 }
@@ -13700,6 +13723,15 @@ async function voiceRoomJoin(req, env) {
     const pin = String(b.pin || '').replace(/\D/g, '');
     if (String(room.pin || '') !== pin) throw bad('🔑 كود الغرفة السري غير صحيح', 403);
   }
+  // 🚫 فحص الحظر: المحظور لا يدخل الغرفة (الإدارة/المراقبون محصّنون — حصانة مطلقة)
+  if (!staff) {
+    await ensurePkTables(env);
+    const vf = await flags(env);
+    if (vf.voiceBans) {
+      const ban = await safeFirst(env, 'SELECT id FROM voice_room_bans WHERE room_id=? AND phone=?', roomId, phone);
+      if (ban) throw bad('🚫 أنت محظور من هذه الغرفة', 403);
+    }
+  }
   const t = now();
   await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND phone=?').bind(roomId, phone).run();
   const all = await safeAll(env, 'SELECT seat,last_seen FROM voice_room_seats WHERE room_id=?', roomId);
@@ -13717,6 +13749,8 @@ async function voiceRoomJoin(req, env) {
     .bind(roomId, seat, phone, name, (prof && prof.avatar_fid) || null, isHost, t).run();
   await env.DB.prepare('UPDATE voice_rooms SET updated_at=? WHERE id=?').bind(t, roomId).run();
   try { await env.DB.prepare('INSERT INTO voice_room_messages(room_id,from_phone,from_name,kind,payload,created_at) VALUES(?,?,?,?,?,?)').bind(roomId, phone, name, 'sys', name + ' دخل الغرفة', t).run(); } catch { }
+  // 👁️ عدّاد المشاهدين الحيّ (+1 عند الدخول)
+  try { await viewerPulse(env, 'voice', roomId, phone, name, (prof && prof.avatar_fid) || null, isHost ? 'host' : (seat > VROOM_SEATS ? 'viewer' : 'speaker'), null); } catch { }
   return json({ ok: true, room_id: roomId, seat, is_host: isHost, is_staff: staff ? 1 : 0 });
 }
 // 🚪 مغادرة الغرفة (حذف المقعد + رسالة نظام)
@@ -13726,6 +13760,7 @@ async function voiceRoomLeave(req, env) {
   const phone = officialId(normPhone(b.phone));
   if (!roomId || !phone) throw bad('معطيات ناقصة');
   await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND phone=?').bind(roomId, phone).run();
+  try { await viewerGone(env, 'voice', roomId, phone); } catch { }   // 👁️ عدّاد المشاهدين الحيّ (−1 عند الخروج)
   const nm = isOfficial(phone) ? OFFICIAL_NAME : (await userDisplayName(env, phone, maskPhone(phone)));
   try { await env.DB.prepare('INSERT INTO voice_room_messages(room_id,from_phone,from_name,kind,payload,created_at) VALUES(?,?,?,?,?,?)').bind(roomId, phone, nm, 'sys', nm + ' غادر الغرفة', now()).run(); } catch { }
   return json({ ok: true });
@@ -13733,6 +13768,7 @@ async function voiceRoomLeave(req, env) {
 // 📡 حالة الغرفة الحيّة (اقتراع) + نبضة حضور الجالس
 async function voiceRoomState(req, env, url) {
   if (!(await voiceReady(env))) return json({ ok: true, enabled: false });
+  await ensurePkTables(env);
   const roomId = Math.floor(num(url.searchParams.get('room_id'), 0));
   const rawPhone = url.searchParams.get('phone');
   const phone = officialId(normPhone(rawPhone) || (isOfficial(rawPhone) ? OFFICIAL_PHONE : null));
@@ -13742,9 +13778,17 @@ async function voiceRoomState(req, env, url) {
   if (num(room.is_closed) && !staff) return json({ ok: true, gone: true });
   if (phone) { try { await env.DB.prepare('UPDATE voice_room_seats SET last_seen=? WHERE room_id=? AND phone=?').bind(now(), roomId, phone).run(); } catch { } }
   const seats = await safeAll(env, 'SELECT * FROM voice_room_seats WHERE room_id=? ORDER BY seat', roomId);
+  // 👁️ نبضة المشاهد الحيّ (يرفع العدّاد فوراً لمن يدخل/يشاهد)
+  if (phone) {
+    const mine = seats.find(s => officialId(s.phone) === phone);
+    const role = mine ? (num(mine.is_host) ? 'host' : (num(mine.seat) > VROOM_SEATS ? 'viewer' : 'speaker')) : 'viewer';
+    try { await viewerPulse(env, 'voice', roomId, phone, mine ? mine.name : null, mine ? mine.avatar_fid : null, role, null); } catch { }
+  }
+  const vcount = await viewersCount(env, 'voice', roomId);
   const mx = await safeFirst(env, 'SELECT MAX(id) AS m FROM voice_room_messages WHERE room_id=?', roomId);
   return json({
-    ok: true, enabled: true, room: voiceRoomCard(room, seats), rev: num(mx && mx.m),
+    ok: true, enabled: true, room: voiceRoomCard(room, seats, vcount), rev: num(mx && mx.m),
+    viewers: vcount,
     me: phone || null,
     is_staff: staff ? 1 : 0, can_control: (phone && (phone === officialId(room.owner_phone) || staff)) ? 1 : 0
   });
@@ -14199,6 +14243,517 @@ async function adminVoiceRoomAction(req, env, staff) {
   else throw bad('إجراء غير معروف');
   await logModerator(env, by, isOfficial(by) ? OFFICIAL_NAME : maskPhone(by), 'voice_' + action, String(roomId), null);
   return json({ ok: true });
+}
+
+// =====================================================================
+//  ⚔️ منظومة تحدّي الغرف المباشر (Room vs Room PK Battle) + 👁️ عدّاد المشاهدين الحيّ
+//   · برمجة تحدٍّ مسبقاً (موعد + فريق أزرق + دعوة قائد أحمر) → موافقة الخصم وملء مقاعده
+//   · 🎚️ شريط قوة مزدوج (أزرق ↔ أحمر) + ⏱️ مؤقّت تنازلي حيّ + 👥 «أنا معكم» لعدّاد الجمهور
+//   · 🎁 تقسيم هدايا تلقائي على مقاعد الفريق + 💌 Open Graph «روم تحدي وتشجيع مباشر»
+//   · 👁️ عدّاد المشاهدين الحيّ لكل غرفة (صوتية/لعبة) — دخول +1 · خروج −1
+//   · 🚫 حظر/فكّ حظر الغرف الصوتية + ⛔ حصانة مطلقة لحسابات الإدارة والمراقبين
+// =====================================================================
+const PK_CODE_RE = /^PK-[0-9A-F]{8}$/;
+const pkCode = () => 'PK-' + randHex(4).toUpperCase();
+const PK_DURATION = 600;      // ⏱ مدة التحدّي الافتراضية (ثوان)
+const VIEWER_TTL = 60;        // ⏱ يُعتبر المتواجد مشاهداً حيّاً إن نبض خلال 60 ثانية
+const PK_MAX_SEATS = 8;       // 👥 الحدّ الأقصى لمقاعد كل فريق
+
+// 🛠️ إنشاء جداول التحدّي/جمهوره/حظر الغرف/عدّاد المشاهدين تلقائياً (بلا حاجة لأي ترحيل يدوي)
+let pkTablesReady = false;
+async function ensurePkTables(env) {
+  if (pkTablesReady) return;
+  try {
+    await env.DB.batch([
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS pk_challenges (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT NOT NULL UNIQUE,
+        game TEXT, title TEXT, cover_fid TEXT,
+        host_room_id INTEGER, host_phone TEXT, host_name TEXT,
+        opp_room_id INTEGER, opp_phone TEXT, opp_name TEXT,
+        blue_seats TEXT, red_seats TEXT,
+        blue_power INTEGER NOT NULL DEFAULT 0, red_power INTEGER NOT NULL DEFAULT 0,
+        blue_supporters INTEGER NOT NULL DEFAULT 0, red_supporters INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'pending', duration INTEGER NOT NULL DEFAULT 600,
+        scheduled_at INTEGER, invited_at INTEGER, accepted_at INTEGER, started_at INTEGER, ended_at INTEGER,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+      )`),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_pk_challenges_code   ON pk_challenges(code)'),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_pk_challenges_status ON pk_challenges(status, id DESC)'),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_pk_challenges_host   ON pk_challenges(host_phone, id DESC)'),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_pk_challenges_opp    ON pk_challenges(opp_phone, id DESC)'),
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS pk_supporters (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        challenge_id INTEGER NOT NULL, phone TEXT, name TEXT,
+        team TEXT NOT NULL, gems INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+      )`),
+      env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_pk_supporters_uniq ON pk_supporters(challenge_id, phone)'),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_pk_supporters_ch   ON pk_supporters(challenge_id, team, gems DESC)'),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_pk_supporters_phone ON pk_supporters(phone, id DESC)'),
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS voice_room_bans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        room_id INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT,
+        by_phone TEXT, by_name TEXT, reason TEXT, created_at INTEGER NOT NULL
+      )`),
+      env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_voice_bans_uniq ON voice_room_bans(room_id, phone)'),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_voice_bans_room ON voice_room_bans(room_id, id DESC)'),
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS room_viewers (
+        kind TEXT NOT NULL, room_id INTEGER NOT NULL, phone TEXT NOT NULL,
+        name TEXT, avatar_fid TEXT, role TEXT NOT NULL DEFAULT 'viewer', team TEXT,
+        last_seen INTEGER NOT NULL,
+        PRIMARY KEY (kind, room_id, phone)
+      )`),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_room_viewers_live ON room_viewers(kind, room_id, last_seen)')
+    ]);
+    SCHEMA_FLAGS.pkChallenges = true;
+    SCHEMA_FLAGS.pkSupporters = true;
+    SCHEMA_FLAGS.voiceBans = true;
+    SCHEMA_FLAGS.roomViewers = true;
+    pkTablesReady = true;
+  } catch { /* تجاهل بهدوء — تُعالَج الحالة عبر فحص الأعلام */ }
+}
+
+// 🧹 تنظيف صفوف الحضور الخاملة (أقدم من 5 دقائق)
+async function viewerCleanup(env) {
+  try { await env.DB.prepare('DELETE FROM room_viewers WHERE last_seen < ?').bind(now() - 300).run(); } catch { }
+}
+// 👁️ نبضة حضور متواجد/مشاهد في غرفة (إنشاء/تحديث صفّ) — دخول +1
+async function viewerPulse(env, kind, roomId, phone, name, avatar, role, team) {
+  const p = normPhone(phone); if (!p || !roomId) return;
+  const t = now();
+  try {
+    await env.DB.prepare('INSERT INTO room_viewers(kind,room_id,phone,name,avatar_fid,role,team,last_seen) VALUES(?,?,?,?,?,?,?,?) ' +
+      'ON CONFLICT(kind,room_id,phone) DO UPDATE SET name=excluded.name, avatar_fid=excluded.avatar_fid, role=excluded.role, team=excluded.team, last_seen=excluded.last_seen')
+      .bind(kind, roomId, p, name || null, avatar || null, role || 'viewer', team || null, t).run();
+  } catch { }
+}
+// 👁️ خروج متواجد من الغرفة (حذف صفّ الحضور) — خروج −1
+async function viewerGone(env, kind, roomId, phone) {
+  const p = normPhone(phone); if (!p || !roomId) return;
+  try { await env.DB.prepare('DELETE FROM room_viewers WHERE kind=? AND room_id=? AND phone=?').bind(kind, roomId, p).run(); } catch { }
+}
+// 👁️ عدد المشاهدين الحيّين في غرفة (نبضة خلال VIEWER_TTL)
+async function viewersCount(env, kind, roomId) {
+  const r = await safeFirst(env, 'SELECT COUNT(*) AS n FROM room_viewers WHERE kind=? AND room_id=? AND last_seen>=?', kind, roomId, now() - VIEWER_TTL);
+  return r ? num(r.n) : 0;
+}
+// 👁️ خريطة أعداد المشاهدين لعدّة غرف دفعة واحدة (لبطاقات القائمة) — { room_id: count }
+async function viewersCountMap(env, kind) {
+  const map = {};
+  const rows = await safeAll(env, 'SELECT room_id, COUNT(*) AS n FROM room_viewers WHERE kind=? AND last_seen>=? GROUP BY room_id', kind, now() - VIEWER_TTL);
+  for (const r of rows) map[num(r.room_id)] = num(r.n);
+  return map;
+}
+// 👁️ عدّاد الألعاب الحيّ (لكل لعبة: عدد الغرف العامة + عدد الحاضرين الحيّين الآن)
+async function gamesLiveCounts(req, env) {
+  await ensurePkTables(env);
+  const out = {};
+  for (const k of GAME_KINDS) out[k] = { rooms: 0, players: 0 };
+  try {
+    const rows = await safeAll(env, "SELECT game, COUNT(*) AS n FROM game_rooms WHERE status<>'private' GROUP BY game");
+    for (const r of rows) if (out[r.game]) out[r.game].rooms = num(r.n);
+  } catch { }
+  try {
+    const rows = await safeAll(env, 'SELECT r.game AS game, COUNT(*) AS n FROM room_viewers v JOIN game_rooms r ON r.id=v.room_id WHERE v.kind=? AND v.last_seen>=? GROUP BY r.game', 'game', now() - VIEWER_TTL);
+    for (const r of rows) if (out[r.game]) out[r.game].players = num(r.n);
+  } catch { }
+  return json({ ok: true, games: out });
+}
+
+// 📞 قائمة مقاعد فريق (من JSON المخزَّن — أرقام حقيقية للاستعمال الداخلي)
+function pkSeatList(raw) {
+  let arr = []; try { arr = JSON.parse(raw || '[]'); } catch { arr = []; }
+  if (!Array.isArray(arr)) arr = [];
+  const out = [];
+  for (const s of arr.slice(0, PK_MAX_SEATS)) {
+    const p = normPhone(s && s.phone);
+    if (!p) continue;
+    out.push({ phone: p, name: String((s && s.name) || '').slice(0, 40) || maskPhone(p), avatar_fid: (s && s.avatar_fid) || null });
+  }
+  return out;
+}
+// 🧩 تحويل قائمة أرقام مُرسَلة من الواجهة إلى مقاعد جاهزة (الاسم/الصورة من ملفات المستخدمين)
+async function pkResolveSeats(env, phones) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of (Array.isArray(phones) ? phones : []).slice(0, PK_MAX_SEATS)) {
+    const p = officialId(normPhone(raw && (raw.phone || raw)));
+    if (!p || seen.has(p)) continue;
+    seen.add(p);
+    const prof = await userProfileRow(env, p);
+    out.push({ phone: p, name: isOfficial(p) ? OFFICIAL_NAME : ((prof && prof.display_name) || maskPhone(p)), avatar_fid: (prof && prof.avatar_fid) || null });
+  }
+  return out;
+}
+// ⏰ تحويل الموعد (تاريخ + ساعة) إلى طابع زمني (ثوان) — أو null
+function pkWhen(dateStr, timeStr) {
+  const d = String(dateStr || '').trim(), h = String(timeStr || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !/^\d{2}:\d{2}$/.test(h)) return null;
+  const ts = Date.parse(d + 'T' + h + ':00');
+  return Number.isNaN(ts) ? null : Math.floor(ts / 1000);
+}
+// 👁️ العرض العام للتحدّي (بلا كشف الأرقام) — لبطاقة الإعلان والساحة المباشرة
+function pkPublicView(ch) {
+  const seats = raw => pkSeatList(raw).map(s => ({ phone: maskPhone(s.phone), name: s.name, avatar_fid: s.avatar_fid }));
+  return {
+    id: num(ch.id), code: ch.code, game: ch.game || null, title: ch.title || null, cover_fid: ch.cover_fid || null,
+    host_name: ch.host_name || null, opp_name: ch.opp_name || null,
+    blue_seats: seats(ch.blue_seats), red_seats: seats(ch.red_seats),
+    blue_power: num(ch.blue_power), red_power: num(ch.red_power),
+    blue_supporters: num(ch.blue_supporters), red_supporters: num(ch.red_supporters),
+    status: ch.status || 'pending', duration: num(ch.duration, PK_DURATION),
+    scheduled_at: ch.scheduled_at != null ? num(ch.scheduled_at) : null,
+    started_at: ch.started_at != null ? num(ch.started_at) : null,
+    ended_at: ch.ended_at != null ? num(ch.ended_at) : null,
+    created_at: num(ch.created_at)
+  };
+}
+// ⏱️ تحديث حالة التحدّي تلقائياً (accepted → live عند الموعد · live → ended بانتهاء المدة)
+async function pkSyncLive(env, ch) {
+  if (!ch) return ch;
+  const t = now();
+  const dur = num(ch.duration, PK_DURATION);
+  if (ch.status === 'accepted' && num(ch.scheduled_at) && t >= num(ch.scheduled_at)) {
+    try { await env.DB.prepare("UPDATE pk_challenges SET status='live', started_at=?, updated_at=? WHERE id=?").bind(t, t, ch.id).run(); } catch { }
+    ch.status = 'live'; ch.started_at = t;
+  } else if (ch.status === 'live' && num(ch.started_at) && t >= num(ch.started_at) + dur) {
+    try { await env.DB.prepare("UPDATE pk_challenges SET status='ended', ended_at=?, updated_at=? WHERE id=?").bind(t, t, ch.id).run(); } catch { }
+    ch.status = 'ended'; ch.ended_at = t;
+  }
+  return ch;
+}
+// 🧮 إعادة حساب عدّادَي جمهور الفريقين من جدول الداعمين
+async function pkRefreshSupport(env, id) {
+  try {
+    const r = await safeFirst(env, "SELECT SUM(CASE WHEN team='blue' THEN 1 ELSE 0 END) AS b, SUM(CASE WHEN team='red' THEN 1 ELSE 0 END) AS r FROM pk_supporters WHERE challenge_id=?", id);
+    await env.DB.prepare('UPDATE pk_challenges SET blue_supporters=?, red_supporters=?, updated_at=? WHERE id=?').bind(num(r && r.b), num(r && r.r), now(), id).run();
+  } catch { }
+}
+// ➕ برمجة تحدٍّ مسبقاً: قائد الفريق الأزرق (صاحب الغرفة) يحدّد الموعد وفريقه ويرسل دعوة لقائد أحمر
+async function pkChallengeCreate(req, env) {
+  await ensurePkTables(env);
+  if (!(await limit(env, 'pkc:' + ipOf(req), 30, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.pkChallenges) throw bad('منظومة تحدّي الغرف غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const host = officialId(normPhone(b.phone || b.host_phone));
+  if (!host) throw bad('رقم غير صالح');
+  await blockGuard(env, host);
+  const oppPhone = officialId(normPhone(b.opp_phone));
+  if (!oppPhone) throw bad('اختر قائد الفريق الخصم (الفريق الأحمر)');
+  if (oppPhone === host) throw bad('لا يمكنك تحدي نفسك');
+  const scheduledAt = pkWhen(b.scheduled_date, b.scheduled_time) || Math.floor(num(b.scheduled_at, 0)) || null;
+  if (!scheduledAt) throw bad('حدّد تاريخ وساعة بدء التحدّي');
+  if (scheduledAt < now() - 60) throw bad('الموعد المحدّد مضى — اختر وقتاً قادماً');
+  const title = String(b.title || '').trim().slice(0, 120) || null;
+  const game = GAME_KINDS.includes(String(b.game)) ? String(b.game) : null;
+  const blueSeats = await pkResolveSeats(env, b.blue_seats);
+  if (!blueSeats.length) throw bad('اختر أصدقاءك للفريق الأزرق');
+  if (!blueSeats.some(s => s.phone === host)) {
+    const prof = await userProfileRow(env, host);
+    blueSeats.unshift({ phone: host, name: isOfficial(host) ? OFFICIAL_NAME : ((prof && prof.display_name) || maskPhone(host)), avatar_fid: (prof && prof.avatar_fid) || null });
+  }
+  const hostName = isOfficial(host) ? OFFICIAL_NAME : ((await userDisplayName(env, host, null)) || maskPhone(host));
+  const oppProf = await userProfileRow(env, oppPhone);
+  const oppName = isOfficial(oppPhone) ? OFFICIAL_NAME : ((oppProf && oppProf.display_name) || maskPhone(oppPhone));
+  const hostRoomId = Math.floor(num(b.room_id, 0)) || null;
+  const dur = Math.min(7200, Math.max(120, Math.floor(num(b.duration, PK_DURATION))));
+  const t = now();
+  let code = pkCode(), ok = false;
+  for (let i = 0; i < 6 && !ok; i++) {
+    const clash = await safeFirst(env, 'SELECT id FROM pk_challenges WHERE code=?', code);
+    if (!clash) ok = true; else code = pkCode();
+  }
+  const r = await env.DB.prepare(
+    'INSERT INTO pk_challenges(code,game,title,host_room_id,host_phone,host_name,opp_phone,opp_name,blue_seats,red_seats,status,duration,scheduled_at,invited_at,created_at,updated_at) ' +
+    'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+  ).bind(code, game, title, hostRoomId, host, hostName, oppPhone, oppName, JSON.stringify(blueSeats), '[]', 'pending', dur, scheduledAt, t, t, t).run();
+  const id = r.meta.last_row_id;
+  // 🔔 إشعار فوري لقائد الفريق الأحمر بدعوة التحدّي
+  try {
+    await pushCustomer(env, oppPhone, 'pk_invite', '⚔️ دعوة تحدّي غرف مباشر!',
+      `${hostName} يتحدّاك في روم تحدٍّ مباشر${title ? ' — ' + title : ''}. افتح الدعوة، جهّز فريقي الأحمر، ثم وافق على التحدّي.`,
+      '/social.html?pk_challenge=' + code, code);
+  } catch { }
+  return json({ ok: true, id, code, link: '/social.html?pk_challenge=' + code }, 201);
+}
+// 👁️ عرض تحدٍّ للزائر/المدعو (عام — بلا مصادقة)
+async function pkChallengeGet(req, env, url) {
+  await ensurePkTables(env);
+  if (!(await limit(env, 'pkg:' + ipOf(req), 120, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.pkChallenges) return json({ ok: false, enabled: false, error: 'منظومة تحدّي الغرف غير مفعّلة بعد' });
+  const code = String(url.searchParams.get('code') || url.searchParams.get('id') || url.searchParams.get('pk_challenge') || '').trim().toUpperCase();
+  if (!code) throw bad('كود التحدّي مطلوب');
+  let ch = await safeFirst(env, 'SELECT * FROM pk_challenges WHERE code=?', code);
+  if (!ch) throw bad('التحدّي غير موجود', 404);
+  ch = await pkSyncLive(env, ch);
+  const view = pkPublicView(ch);
+  const viewer = officialId(normPhone(url.searchParams.get('phone')));
+  view.role = viewer ? (viewer === officialId(ch.host_phone) ? 'host' : (viewer === officialId(ch.opp_phone) ? 'opp' : null)) : null;
+  return json({ ok: true, enabled: true, challenge: view });
+}
+// 📋 تحدّياتي (كقائد فريق أزرق أو أحمر)
+async function pkChallengeMine(req, env, url) {
+  await ensurePkTables(env);
+  const f = await flags(env);
+  if (!f.pkChallenges) return json({ ok: true, enabled: false, mine: [] });
+  const phone = officialId(normPhone(url.searchParams.get('phone')));
+  if (!phone) throw bad('رقم غير صالح');
+  const rows = await safeAll(env, 'SELECT * FROM pk_challenges WHERE (host_phone=? OR opp_phone=?) ORDER BY id DESC LIMIT 60', phone, phone);
+  const mine = [];
+  for (const ch of rows) mine.push(pkPublicView(await pkSyncLive(env, ch)));
+  return json({ ok: true, enabled: true, mine });
+}
+// 📣 التحدّيات النشطة (مقبولة/جارية) — لبطاقة الإعلان أعلى فضاء التواصل
+async function pkChallengesActive(req, env, url) {
+  await ensurePkTables(env);
+  const f = await flags(env);
+  if (!f.pkChallenges) return json({ ok: true, enabled: false, challenges: [] });
+  const rows = await safeAll(env, "SELECT * FROM pk_challenges WHERE status IN ('accepted','live') ORDER BY (status='live') DESC, scheduled_at ASC LIMIT 20");
+  const challenges = [];
+  for (const ch of rows) challenges.push(pkPublicView(await pkSyncLive(env, ch)));
+  return json({ ok: true, enabled: true, challenges });
+}
+// ✅ موافقة قائد الفريق الأحمر: يملأ مقاعده ويوافق على التحدّي → يظهر إعلان الجمهور
+async function pkChallengeAccept(req, env) {
+  await ensurePkTables(env);
+  if (!(await limit(env, 'pka:' + ipOf(req), 30, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.pkChallenges) throw bad('منظومة تحدّي الغرف غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = officialId(normPhone(b.phone));
+  const code = String(b.code || b.id || '').trim().toUpperCase();
+  if (!phone) throw bad('رقم غير صالح');
+  if (!code) throw bad('كود التحدّي مطلوب');
+  const ch = await safeFirst(env, 'SELECT * FROM pk_challenges WHERE code=?', code);
+  if (!ch) throw bad('التحدّي غير موجود', 404);
+  if (officialId(ch.opp_phone) !== phone) throw bad('هذه الدعوة ليست لك', 403);
+  if (ch.status !== 'pending' && ch.status !== 'accepted') throw bad('لا يمكن تعديل هذا التحدّي الآن', 409);
+  const redSeats = await pkResolveSeats(env, b.red_seats);
+  if (!redSeats.length) throw bad('اختر أصدقاءك للفريق الأحمر');
+  if (!redSeats.some(s => s.phone === phone)) {
+    const prof = await userProfileRow(env, phone);
+    redSeats.unshift({ phone, name: isOfficial(phone) ? OFFICIAL_NAME : ((prof && prof.display_name) || maskPhone(phone)), avatar_fid: (prof && prof.avatar_fid) || null });
+  }
+  const oppName = isOfficial(phone) ? OFFICIAL_NAME : ((await userDisplayName(env, phone, null)) || maskPhone(phone));
+  const oppRoomId = Math.floor(num(b.room_id, 0)) || null;
+  const t = now();
+  await env.DB.prepare("UPDATE pk_challenges SET red_seats=?, opp_room_id=?, opp_name=?, status='accepted', accepted_at=?, updated_at=? WHERE id=?")
+    .bind(JSON.stringify(redSeats), oppRoomId, oppName, t, t, ch.id).run();
+  try {
+    await pushCustomer(env, ch.host_phone, 'pk_accept', '✅ قائد الفريق الأحمر وافق على التحدّي!',
+      `${oppName} وافق على تحدّيك${ch.title ? ' — ' + ch.title : ''} وملأ فريقه الأحمر. شارك الإعلان ليدعم الجمهور فريقك!`,
+      '/social.html?pk_challenge=' + code, code);
+  } catch { }
+  return json({ ok: true, code, status: 'accepted' });
+}
+// 🚫 رفض قائد الفريق الأحمر للتحدّي
+async function pkChallengeDecline(req, env) {
+  await ensurePkTables(env);
+  const f = await flags(env);
+  if (!f.pkChallenges) throw bad('منظومة تحدّي الغرف غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = officialId(normPhone(b.phone));
+  const code = String(b.code || b.id || '').trim().toUpperCase();
+  const ch = await safeFirst(env, 'SELECT * FROM pk_challenges WHERE code=?', code);
+  if (!ch) throw bad('التحدّي غير موجود', 404);
+  if (officialId(ch.opp_phone) !== phone) throw bad('هذه الدعوة ليست لك', 403);
+  if (ch.status === 'ended' || ch.status === 'cancelled') throw bad('انتهى هذا التحدّي', 409);
+  const t = now();
+  await env.DB.prepare("UPDATE pk_challenges SET status='declined', updated_at=? WHERE id=?").bind(t, ch.id).run();
+  try { await pushCustomer(env, ch.host_phone, 'pk_decline', '🚫 اعتذر قائد الفريق الأحمر عن التحدّي', 'يمكنك برمجة تحدٍّ جديد مع خصم آخر.', '/social.html', code); } catch { }
+  return json({ ok: true, code, status: 'declined' });
+}
+// 👥 «أنا معكم»: انضمام داعم لجهة فريق (أزرق/أحمر) + تحديث عدّاد الجمهور فوراً
+async function pkSupport(req, env) {
+  await ensurePkTables(env);
+  if (!(await limit(env, 'pks:' + ipOf(req), 120, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.pkChallenges) throw bad('منظومة تحدّي الغرف غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = officialId(normPhone(b.phone));
+  const code = String(b.code || b.id || '').trim().toUpperCase();
+  const team = String(b.team || '').toLowerCase() === 'red' ? 'red' : 'blue';
+  if (!phone) throw bad('رقم غير صالح');
+  const ch = await safeFirst(env, 'SELECT * FROM pk_challenges WHERE code=?', code);
+  if (!ch) throw bad('التحدّي غير موجود', 404);
+  if (ch.status !== 'accepted' && ch.status !== 'live' && ch.status !== 'ended') throw bad('لم يُفعَّل التحدّي بعد', 409);
+  const name = isOfficial(phone) ? OFFICIAL_NAME : ((await userDisplayName(env, phone, null)) || maskPhone(phone));
+  const t = now();
+  await env.DB.prepare('INSERT INTO pk_supporters(challenge_id,phone,name,team,gems,created_at,updated_at) VALUES(?,?,?,?,0,?,?) ' +
+    'ON CONFLICT(challenge_id,phone) DO UPDATE SET team=excluded.team, name=excluded.name, updated_at=excluded.updated_at')
+    .bind(ch.id, phone, name, team, t, t).run();
+  await pkRefreshSupport(env, ch.id);
+  const upd = await safeFirst(env, 'SELECT blue_supporters,red_supporters FROM pk_challenges WHERE id=?', ch.id);
+  return json({ ok: true, team, blue_supporters: num(upd && upd.blue_supporters), red_supporters: num(upd && upd.red_supporters) });
+}
+// 🎁 إرسال هدية أثناء التحدّي: تُقسَّم قيمتها تلقائياً على مقاعد الفريق + تزيد قوّة الشريط
+async function pkGift(req, env) {
+  await ensurePkTables(env);
+  if (!(await limit(env, 'pkgi:' + ipOf(req), 60, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const f = await flags(env);
+  if (!f.pkChallenges) throw bad('منظومة تحدّي الغرف غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const from = officialId(normPhone(b.phone || b.from_phone));
+  const code = String(b.code || b.id || '').trim().toUpperCase();
+  const team = String(b.team || '').toLowerCase() === 'red' ? 'red' : 'blue';
+  const g = GIFT_CATALOG[String(b.gift_key || '')];
+  if (!from) throw bad('رقم غير صالح');
+  if (!g) throw bad('هدية غير معروفة');
+  await blockGuard(env, from);
+  const ch = await safeFirst(env, 'SELECT * FROM pk_challenges WHERE code=?', code);
+  if (!ch) throw bad('التحدّي غير موجود', 404);
+  if (ch.status !== 'live') throw bad('التحدّي ليس مباشراً الآن — انتظر انطلاقه لدعم الفريق', 409);
+  const isOff = isOfficial(from);
+  if (!isOff) {
+    const bal = await jewelEnsure(env, from);
+    if (bal < g.price) throw bad('رصيدك من المجوهرات لا يكفي لهذه الهدية 💎 (تحتاج ' + g.price + ')', 402);
+    await jewelAdd(env, from, -g.price, 'pk_gift', '⚔️ دعم فريق ' + (team === 'blue' ? 'أزرق' : 'أحمر') + ' — ' + g.name, code);
+  }
+  const fromName = isOfficial(from) ? OFFICIAL_NAME : ((await userDisplayName(env, from, null)) || maskPhone(from));
+  const t = now();
+  await env.DB.prepare('INSERT INTO pk_supporters(challenge_id,phone,name,team,gems,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ' +
+    'ON CONFLICT(challenge_id,phone) DO UPDATE SET team=excluded.team, name=excluded.name, gems=COALESCE(pk_supporters.gems,0)+excluded.gems, updated_at=excluded.updated_at')
+    .bind(ch.id, from, fromName, team, g.price, t, t).run();
+  // 🎯 تقسيم قيمة المجوهرات بالتساوي على مقاعد الفريق (بعد نسبة منع التحايل)
+  const seats = pkSeatList(team === 'blue' ? ch.blue_seats : ch.red_seats);
+  const net = await giftRecvAmount(env, g.price);
+  const share = seats.length ? Math.floor(net / seats.length) : 0;
+  for (const s of seats) {
+    if (share <= 0) break;
+    try { await jewelEnsure(env, s.phone); await jewelAdd(env, s.phone, share, 'pk_gift_recv', '⚔️ نصيبك من هدية ' + g.name + ' (روم تحدٍّ)', code); } catch { }
+    if (s.phone !== from) { try { await pushCustomer(env, s.phone, 'pk_gift_recv', '🎁 وصلك نصيب من دعم الفريق', `${fromName} دعم فريقك بـ${g.name} — نصيبك +${share} 💎`, '/social.html?pk_challenge=' + code, code); } catch { } }
+  }
+  // 🎚️ زيادة قوّة الشريط لصالح الفريق
+  const col = team === 'blue' ? 'blue_power' : 'red_power';
+  await env.DB.prepare('UPDATE pk_challenges SET ' + col + '=' + col + '+?, updated_at=? WHERE id=?').bind(g.price, t, ch.id).run();
+  await pkRefreshSupport(env, ch.id);
+  const upd = await safeFirst(env, 'SELECT blue_power,red_power,blue_supporters,red_supporters FROM pk_challenges WHERE id=?', ch.id);
+  return json({ ok: true, team, share, power: num(team === 'blue' ? (upd && upd.blue_power) : (upd && upd.red_power)),
+    blue_power: num(upd && upd.blue_power), red_power: num(upd && upd.red_power),
+    blue_supporters: num(upd && upd.blue_supporters), red_supporters: num(upd && upd.red_supporters),
+    gift: { key: String(b.gift_key), name: g.name, icon: g.icon, price: g.price } });
+}
+// 📡 حالة الساحة المباشرة (اقتراع): العرض العام + المؤقّت + الشريط + كبار الداعمين
+async function pkState(req, env, url) {
+  await ensurePkTables(env);
+  const f = await flags(env);
+  if (!f.pkChallenges) return json({ ok: true, enabled: false });
+  const code = String(url.searchParams.get('code') || url.searchParams.get('id') || url.searchParams.get('pk_challenge') || '').trim().toUpperCase();
+  if (!code) throw bad('كود التحدّي مطلوب');
+  let ch = await safeFirst(env, 'SELECT * FROM pk_challenges WHERE code=?', code);
+  if (!ch) return json({ ok: true, gone: true });
+  ch = await pkSyncLive(env, ch);
+  let top = [];
+  if (f.pkSupporters) top = await safeAll(env, 'SELECT name,team,gems FROM pk_supporters WHERE challenge_id=? AND gems>0 ORDER BY gems DESC LIMIT 10', ch.id);
+  return json({ ok: true, enabled: true, challenge: pkPublicView(ch), now: now(), top });
+}
+// ⚔️💌 حقن وسوم Open Graph لبطاقة «روم تحدي وتشجيع مباشر» (ماسنجر/واتساب/سناب شات)
+async function pkOgResponse(req, env, url) {
+  try {
+    const code = String(url.searchParams.get('pk_challenge') || '').trim().toUpperCase();
+    if (!code || !PK_CODE_RE.test(code)) return null;
+    const f = await flags(env);
+    if (!f.pkChallenges) return null;
+    const ch = await safeFirst(env, 'SELECT host_name,opp_name,title,cover_fid FROM pk_challenges WHERE code=?', code);
+    if (!ch) return null;
+    const res = await env.ASSETS.fetch(new Request(new URL('/social.html', url), { method: 'GET', headers: { accept: 'text/html' } }));
+    if (!res || !res.ok) return null;
+    let html = await res.text();
+    const maybeQuote = s => esc(s).replace(/"/g, '&quot;');
+    const blue = String(ch.host_name || 'الفريق الأزرق');
+    const red = String(ch.opp_name || 'الفريق الأحمر');
+    const title = 'روم تحدّي ناري: فريق ' + blue + ' 🆚 فريق ' + red + ' — ادخل وشجّع فريقك!';
+    const desc = 'كونو في الموعد! اضغط هنا للدخول إلى روم التحدّي، اختر فريقك (أنا معكم) وأرسل الهدايا لدعم أبطال ثنية الحد!';
+    const img = ch.cover_fid ? new URL('/api/user-avatar?fid=' + encodeURIComponent(ch.cover_fid), url).href : new URL('/logo.png', url).href;
+    const meta = `<meta property="og:type" content="website">
+<meta property="og:site_name" content="روم تحدي وتشجيع مباشر">
+<meta property="og:title" content="${maybeQuote(title)}">
+<meta property="og:description" content="${maybeQuote(desc)}">
+<meta property="og:image" content="${maybeQuote(img)}">
+<meta property="og:image:alt" content="${maybeQuote('روم تحدّي — ' + blue + ' ضد ' + red)}">
+<meta property="og:url" content="${maybeQuote(url.href)}">
+<meta property="og:locale" content="ar_DZ">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${maybeQuote(title)}">
+<meta name="twitter:description" content="${maybeQuote(desc)}">
+<meta name="twitter:image" content="${maybeQuote(img)}">`;
+    if (html.includes('</head>')) html = html.replace('</head>', meta + '\n</head>');
+    return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  } catch { return null; }
+}
+// 🚫 حظر عضو من غرفة صوتية (صاحب الغرفة/مشرفوها) مع ⛔ حصانة مطلقة للإدارة والمراقبين
+async function voiceRoomBanSet(req, env) {
+  await ensurePkTables(env);
+  if (!(await voiceReady(env))) throw bad('غير مفعّل', 503);
+  const f = await flags(env);
+  if (!f.voiceBans) throw bad('منظومة حظر الغرف غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const actor = officialId(normPhone(b.phone));
+  if (!roomId || !actor) throw bad('معطيات ناقصة');
+  const room = await safeFirst(env, 'SELECT * FROM voice_rooms WHERE id=?', roomId);
+  if (!room) throw bad('الغرفة غير موجودة', 404);
+  const staff = await voiceStaff(env, actor);
+  if (!(actor === officialId(room.owner_phone) || staff)) throw bad('🔒 الحظر لصاحب الغرفة أو مشرفيها فقط', 403);
+  let targetPhone = officialId(normPhone(b.target_phone));
+  const seat = Math.floor(num(b.seat, 0));
+  const my = seat ? await safeFirst(env, 'SELECT * FROM voice_room_seats WHERE room_id=? AND seat=?', roomId, seat) : null;
+  if (!targetPhone && my) targetPhone = officialId(my.phone);
+  if (!targetPhone) throw bad('حدّد العضو المراد حظره');
+  if (targetPhone === actor) throw bad('لا يمكنك حظر نفسك');
+  if (targetPhone === officialId(room.owner_phone) && !isOfficial(actor)) throw bad('لا يمكن حظر صاحب الغرفة');
+  // ⛔ حصانة مطلقة: لا يُحظر أي حساب إدارة أو مراقب Theniet Go أبداً
+  if (isOfficial(targetPhone) || await isModerator(env, targetPhone)) throw bad('⛔ هذا الحساب محصّن (إدارة/مراقب) — لا يمكن حظره', 403);
+  const targetName = (my && my.name) || (await userDisplayName(env, targetPhone, maskPhone(targetPhone)));
+  const actorName = isOfficial(actor) ? OFFICIAL_NAME : ((await userDisplayName(env, actor, null)) || maskPhone(actor));
+  const t = now();
+  await env.DB.prepare('INSERT INTO voice_room_bans(room_id,phone,name,by_phone,by_name,reason,created_at) VALUES(?,?,?,?,?,?,?) ' +
+    'ON CONFLICT(room_id,phone) DO UPDATE SET name=excluded.name, by_phone=excluded.by_phone, by_name=excluded.by_name, reason=excluded.reason, created_at=excluded.created_at')
+    .bind(roomId, targetPhone, targetName, actor, actorName, String(b.reason || '').trim().slice(0, 200) || null, t).run();
+  // 🚫 طرد المحظور فوراً (حذف مقعده وحضوره)
+  try { await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND phone=?').bind(roomId, targetPhone).run(); } catch { }
+  try { await viewerGone(env, 'voice', roomId, targetPhone); } catch { }
+  try { await pushCustomer(env, targetPhone, 'voice_ban', '🚫 تم حظرك من غرفة صوتية', `حظرك ${actorName} من غرفة «${room.name}».`, '#voice', String(roomId)); } catch { }
+  return json({ ok: true, banned: true });
+}
+// 🔓 فكّ الحظر عن عضو (إزالة من قائمة المحظورين)
+async function voiceRoomBanRemove(req, env) {
+  await ensurePkTables(env);
+  const f = await flags(env);
+  if (!f.voiceBans) throw bad('منظومة حظر الغرف غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const actor = officialId(normPhone(b.phone));
+  if (!roomId || !actor) throw bad('معطيات ناقصة');
+  const room = await safeFirst(env, 'SELECT * FROM voice_rooms WHERE id=?', roomId);
+  if (!room) throw bad('الغرفة غير موجودة', 404);
+  const staff = await voiceStaff(env, actor);
+  if (!(actor === officialId(room.owner_phone) || staff)) throw bad('🔒 فكّ الحظر لصاحب الغرفة أو مشرفيها فقط', 403);
+  const target = officialId(normPhone(b.target_phone));
+  const banId = Math.floor(num(b.id, 0));
+  if (target) await env.DB.prepare('DELETE FROM voice_room_bans WHERE room_id=? AND phone=?').bind(roomId, target).run();
+  else if (banId) await env.DB.prepare('DELETE FROM voice_room_bans WHERE room_id=? AND id=?').bind(roomId, banId).run();
+  else throw bad('حدّد العضو لفكّ الحظر');
+  return json({ ok: true, unbanned: true });
+}
+// 📋 قائمة المحظورين من غرفة (لصاحب الغرفة/مشرفيها فقط)
+async function voiceRoomBans(req, env, url) {
+  await ensurePkTables(env);
+  const f = await flags(env);
+  if (!f.voiceBans) return json({ ok: true, enabled: false, bans: [] });
+  const roomId = Math.floor(num(url.searchParams.get('room_id'), 0));
+  const actor = officialId(normPhone(url.searchParams.get('phone')));
+  if (!roomId || !actor) throw bad('معطيات ناقصة');
+  const room = await safeFirst(env, 'SELECT * FROM voice_rooms WHERE id=?', roomId);
+  if (!room) throw bad('الغرفة غير موجودة', 404);
+  const staff = await voiceStaff(env, actor);
+  if (!(actor === officialId(room.owner_phone) || staff)) throw bad('🔒 قائمة المحظورين لصاحب الغرفة أو مشرفيها فقط', 403);
+  const rows = await safeAll(env, 'SELECT id,phone,name,by_name,reason,created_at FROM voice_room_bans WHERE room_id=? ORDER BY id DESC LIMIT 200', roomId);
+  const bans = rows.map(r => ({ id: num(r.id), phone: maskPhone(r.phone), name: r.name || null, by_name: r.by_name || null, reason: r.reason || null, at: num(r.created_at) }));
+  return json({ ok: true, enabled: true, bans });
 }
 
 // =====================================================================
@@ -14753,6 +15308,372 @@ async function adminSettlementSettle(req, env) {
   return json({ ok: true, code: row.code, amount_dzd: num(row.amount_dzd), settled_at: ts, account_kind: row.account_kind, account_name: row.account_name || '' });
 }
 
+/* =====================================================================
+   🧱 التهيئة التلقائية الشاملة لقاعدة البيانات (Auto DB Bootstrap)
+   تُشغّل كل أوامر CREATE TABLE/INDEX/ALTER الموجودة في schema.sql
+   و migration-all-final.sql (بلا تكرار)، وتُثبّت الحسابين الرسميين.
+   آمنة 100%: كل أمر داخل try/catch — لا تُعطّل أي ميزة قائمة.
+   ===================================================================== */
+const ALL_DB_SQL = [
+"CREATE TABLE IF NOT EXISTS settings ( key TEXT PRIMARY KEY, value TEXT NOT NULL )",
+"CREATE TABLE IF NOT EXISTS neighborhoods ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, fee INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0 )",
+"CREATE TABLE IF NOT EXISTS customers ( phone TEXT PRIMARY KEY, name TEXT NOT NULL, neighborhood_id INTEGER REFERENCES neighborhoods(id) ON DELETE SET NULL, last_lat REAL, last_lng REAL, orders_count INTEGER NOT NULL DEFAULT 0, balance_dzd INTEGER NOT NULL DEFAULT 0, held_dzd INTEGER NOT NULL DEFAULT 0, pin_hash TEXT, trial_started_at INTEGER, vip_until INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS orders ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, track_token TEXT NOT NULL, service TEXT NOT NULL CHECK (service IN ('delivery','parcel','taxi','seat')), status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','on_the_way','delivered','cancelled', 'alt_proposed','alt_approved','alt_rejected')), customer_phone TEXT NOT NULL, customer_name TEXT NOT NULL, seats INTEGER NOT NULL DEFAULT 1, pickup_lat REAL, pickup_lng REAL, pickup_label TEXT, pickup_hood_id INTEGER, drop_lat REAL, drop_lng REAL, drop_label TEXT, drop_hood_id INTEGER, note TEXT NOT NULL DEFAULT '', items_total INTEGER NOT NULL DEFAULT 0, fee_base INTEGER NOT NULL DEFAULT 0, free_delivery INTEGER NOT NULL DEFAULT 0, fee_override INTEGER, photo_file_id TEXT, alt_state TEXT NOT NULL DEFAULT 'none' CHECK (alt_state IN ('none','proposed','approved','rejected','withdrawn')), alt_name TEXT, alt_price INTEGER, alt_note TEXT, alt_file_id TEXT, assigned_driver_id INTEGER REFERENCES drivers(id), assigned_at INTEGER, driver_lat REAL, driver_lng REAL, driver_loc_at INTEGER, tg_message_id INTEGER, tg_has_photo INTEGER NOT NULL DEFAULT 0, tg_ok INTEGER NOT NULL DEFAULT 0, admin_priority_until INTEGER, admin_taken INTEGER NOT NULL DEFAULT 0, assigned_worker_id INTEGER, forwarded_at INTEGER, shop_name TEXT, item_type TEXT, customer_lat REAL, customer_lng REAL, customer_loc_at INTEGER, strike_counted INTEGER NOT NULL DEFAULT 0, shop_id INTEGER, promo_id INTEGER, routing_mode TEXT, shop_owner_notified INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS order_events ( id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE, actor TEXT NOT NULL, event TEXT NOT NULL, detail TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS rate_limits ( k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS bermanos_nights ( id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','full','closed')), announced_by TEXT NOT NULL DEFAULT 'admin', created_at INTEGER NOT NULL, closed_at INTEGER )",
+"CREATE TABLE IF NOT EXISTS bermanos_joins ( id INTEGER PRIMARY KEY AUTOINCREMENT, night_id INTEGER NOT NULL REFERENCES bermanos_nights(id) ON DELETE CASCADE, driver_id INTEGER NOT NULL REFERENCES drivers(id) ON DELETE CASCADE, orders_taken INTEGER NOT NULL DEFAULT 0, joined_at INTEGER NOT NULL, UNIQUE(night_id, driver_id) )",
+"CREATE TABLE IF NOT EXISTS driver_ratings ( id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE, driver_id INTEGER REFERENCES drivers(id) ON DELETE SET NULL, manners INTEGER NOT NULL CHECK (manners BETWEEN 1 AND 5), speed INTEGER NOT NULL CHECK (speed BETWEEN 1 AND 5), item_match TEXT NOT NULL DEFAULT 'yes' CHECK (item_match IN ('yes','note')), comment TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS ps_consoles ( id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, games TEXT NOT NULL DEFAULT '', price_hour INTEGER NOT NULL DEFAULT 200, status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available','busy','maintenance')), created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS ps_bookings ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, console_id INTEGER REFERENCES ps_consoles(id) ON DELETE SET NULL, customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL, game TEXT, hours INTEGER NOT NULL DEFAULT 1, total INTEGER NOT NULL DEFAULT 0, fulfillment TEXT NOT NULL DEFAULT 'in_place', address TEXT, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','done','cancelled')), created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS ps_questions ( id INTEGER PRIMARY KEY AUTOINCREMENT, customer_name TEXT NOT NULL, phone TEXT NOT NULL, question TEXT NOT NULL, answered INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS properties ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, kind TEXT NOT NULL CHECK (kind IN ('sale_home','rent_home','rent_shop','car_rent')), title TEXT NOT NULL, details TEXT, location_label TEXT, area_m2 INTEGER, rooms TEXT, floor TEXT, front_m REAL, amenities TEXT, images TEXT, images_out TEXT, map_lat REAL, map_lng REAL, map_url TEXT, car_model TEXT, car_year INTEGER, fuel TEXT, ac INTEGER NOT NULL DEFAULT 0, mileage_mode TEXT, km_per_day INTEGER, min_age INTEGER, min_license_years INTEGER, caution_dzd INTEGER, available INTEGER NOT NULL DEFAULT 1, return_at INTEGER, owner_code TEXT, price INTEGER NOT NULL DEFAULT 0, price_on_talk INTEGER NOT NULL DEFAULT 0, commission_dzd INTEGER NOT NULL DEFAULT 0, owner_name TEXT, contact_phone TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('pending','approved','rejected')), active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS property_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, property_id INTEGER REFERENCES properties(id) ON DELETE SET NULL, customer_name TEXT NOT NULL, phone TEXT NOT NULL, note TEXT, car_days INTEGER, license_fid TEXT, booking_status TEXT NOT NULL DEFAULT 'new', status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','notified','closed')), owner_notified INTEGER NOT NULL DEFAULT 0, return_km INTEGER, extra_km INTEGER, extra_dzd INTEGER, returned_at INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS go_cards ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, phone TEXT, balance_dzd INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS go_topup_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, card_code TEXT NOT NULL, phone TEXT NOT NULL, amount_dzd INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')), created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS driver_payouts ( id INTEGER PRIMARY KEY AUTOINCREMENT, driver_id INTEGER NOT NULL REFERENCES drivers(id) ON DELETE CASCADE, payout_date TEXT NOT NULL, dues_dzd INTEGER NOT NULL DEFAULT 0, orders_count INTEGER NOT NULL DEFAULT 0, frozen INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, UNIQUE(driver_id, payout_date) )",
+"CREATE TABLE IF NOT EXISTS supervisors ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL, code TEXT, active INTEGER NOT NULL DEFAULT 1, frozen INTEGER NOT NULL DEFAULT 0, banned INTEGER NOT NULL DEFAULT 0, on_duty INTEGER NOT NULL DEFAULT 0, offline_strikes INTEGER NOT NULL DEFAULT 0, last_strike_at INTEGER, last_reset_at INTEGER, note TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS iw_routes ( id INTEGER PRIMARY KEY AUTOINCREMENT, wilaya TEXT NOT NULL, price_oneway INTEGER NOT NULL DEFAULT 0, price_round_quick INTEGER NOT NULL DEFAULT 0, price_round_wait INTEGER NOT NULL DEFAULT 0, meeting_point TEXT, depart_time TEXT, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS iw_taxies ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL, car TEXT NOT NULL DEFAULT '', telegram_chat_id TEXT, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS iw_bookings ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, route_id INTEGER REFERENCES iw_routes(id) ON DELETE SET NULL, trip_type TEXT NOT NULL CHECK (trip_type IN ('oneway','round_quick','round_wait')), smoking TEXT NOT NULL DEFAULT 'no' CHECK (smoking IN ('no','yes')), music TEXT NOT NULL DEFAULT 'none' CHECK (music IN ('none','calm')), stopover TEXT, seats INTEGER NOT NULL DEFAULT 1, ac INTEGER NOT NULL DEFAULT 0, luggage INTEGER NOT NULL DEFAULT 0, customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL, price_dzd INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','assigned','done','cancelled')), assigned_taxi_id INTEGER REFERENCES iw_taxies(id), created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS vtc_cars ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL, car_model TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT 'comfort' CHECK (category IN ('eco','comfort','family')), ac INTEGER NOT NULL DEFAULT 1, music INTEGER NOT NULL DEFAULT 1, telegram_chat_id TEXT, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS vtc_bookings ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, booking_type TEXT NOT NULL CHECK (booking_type IN ('oneway','round','full_day')), wait_hours INTEGER NOT NULL DEFAULT 0, dest_wilaya TEXT NOT NULL, depart_date TEXT NOT NULL, depart_time TEXT NOT NULL, origin_lat REAL, origin_lng REAL, origin_label TEXT, category TEXT NOT NULL DEFAULT 'comfort' CHECK (category IN ('eco','comfort','family')), ac INTEGER NOT NULL DEFAULT 1, music TEXT NOT NULL DEFAULT 'quiet' CHECK (music IN ('quiet','allowed')), customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL, price_dzd INTEGER, status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','confirmed','cancelled')), car_id INTEGER REFERENCES vtc_cars(id), confirmed_at INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS market_posts ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, category TEXT NOT NULL CHECK (category IN ('phones','furniture','vehicles','clothing','misc','animals')), title TEXT NOT NULL, details TEXT, item_condition TEXT NOT NULL DEFAULT 'used' CHECK (item_condition IN ('new','used')), price INTEGER NOT NULL DEFAULT 0, price_on_talk INTEGER NOT NULL DEFAULT 0, animal_type TEXT, animal_age TEXT, animal_breed TEXT, has_box INTEGER, proof_type TEXT, id_proof_image TEXT, seller_selfie_image TEXT, sub_kind TEXT, car_year INTEGER, fuel TEXT, mileage_km INTEGER, body_state TEXT, bike_size TEXT, bike_type TEXT, asking_prev INTEGER NOT NULL DEFAULT 0, images TEXT, seller_name TEXT, seller_phone TEXT NOT NULL, place_street TEXT, place_lat REAL, place_lng REAL, commission_dzd INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')), active INTEGER NOT NULL DEFAULT 1, sold INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS market_orders ( id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER REFERENCES market_posts(id) ON DELETE SET NULL, customer_name TEXT NOT NULL, phone TEXT NOT NULL, note TEXT, status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','closed')), owner_notified INTEGER NOT NULL DEFAULT 0, fulfillment TEXT NOT NULL DEFAULT 'delivery', address TEXT, amount_dzd INTEGER NOT NULL DEFAULT 0, pay_mode TEXT NOT NULL DEFAULT 'cash', delivery_fee_dzd INTEGER NOT NULL DEFAULT 0, delivery_ordered INTEGER NOT NULL DEFAULT 0, delivery_order_code TEXT, go_paid_dzd INTEGER NOT NULL DEFAULT 0, custody_dzd INTEGER NOT NULL DEFAULT 0, hold_until INTEGER, hold_state TEXT NOT NULL DEFAULT 'none', created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS go_partners ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT UNIQUE, name TEXT NOT NULL, area TEXT, pin_hash TEXT, quota_dzd INTEGER NOT NULL DEFAULT 0, discount_pct INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, is_vip INTEGER NOT NULL DEFAULT 0, shop_lat REAL, shop_lng REAL, street TEXT, owner_name TEXT, phone TEXT, specialization TEXT, frozen INTEGER NOT NULL DEFAULT 0, frozen_reason TEXT, profile_set INTEGER NOT NULL DEFAULT 0, logo_file_id TEXT, weekly_due_dzd INTEGER NOT NULL DEFAULT 0, last_collected_at INTEGER, hold_minutes INTEGER NOT NULL DEFAULT 30, cgo_code TEXT, cgo_balance_dzd INTEGER NOT NULL DEFAULT 0, sub_expires_at INTEGER, success_orders INTEGER NOT NULL DEFAULT 0, debt_dzd INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS partner_signups ( id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, prefix TEXT NOT NULL, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT NOT NULL, area TEXT, street TEXT, lat REAL, lng REAL, specialization TEXT, logo_file_id TEXT, note TEXT, source TEXT, frozen INTEGER NOT NULL DEFAULT 0, frozen_reason TEXT, active INTEGER NOT NULL DEFAULT 1, sub_expires_at INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS code_recovery_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL, code TEXT, name TEXT, kind TEXT, specialization TEXT, matched INTEGER NOT NULL DEFAULT 0, handled INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS shop_promos ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, shop_id INTEGER REFERENCES go_partners(id) ON DELETE SET NULL, title TEXT NOT NULL, details TEXT, old_price INTEGER NOT NULL DEFAULT 0, promo_price INTEGER NOT NULL DEFAULT 0, discount_pct INTEGER NOT NULL DEFAULT 0, images TEXT, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')), active INTEGER NOT NULL DEFAULT 1, golden_cup INTEGER NOT NULL DEFAULT 0, sold INTEGER NOT NULL DEFAULT 0, paid_dzd INTEGER NOT NULL DEFAULT 0, paid_phone TEXT, reject_reason TEXT, audience TEXT NOT NULL DEFAULT 'public', created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS promo_orders ( id INTEGER PRIMARY KEY AUTOINCREMENT, promo_id INTEGER REFERENCES shop_promos(id) ON DELETE SET NULL, shop_id INTEGER, customer_name TEXT NOT NULL, phone TEXT NOT NULL, address TEXT, fulfillment TEXT NOT NULL DEFAULT 'delivery', amount_dzd INTEGER NOT NULL DEFAULT 0, routing_mode TEXT, shop_notified INTEGER NOT NULL DEFAULT 0, pay_mode TEXT NOT NULL DEFAULT 'cash', delivery_fee_dzd INTEGER NOT NULL DEFAULT 0, delivery_ordered INTEGER NOT NULL DEFAULT 0, delivery_order_code TEXT, go_paid_dzd INTEGER NOT NULL DEFAULT 0, custody_dzd INTEGER NOT NULL DEFAULT 0, hold_until INTEGER, hold_state TEXT NOT NULL DEFAULT 'none', note TEXT, status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','closed')), created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS go_custody ( id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, order_id INTEGER, shop_id INTEGER, shop_name TEXT, seller_phone TEXT, item_title TEXT, customer_name TEXT, customer_phone TEXT, amount_dzd INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','collected')), collected_at INTEGER, note TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS shop_vip_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER REFERENCES go_partners(id) ON DELETE SET NULL, shop_name TEXT, shop_ref TEXT, phone TEXT, note TEXT, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')), created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS drivers ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'both' CHECK (role IN ('taxi','delivery','both')), pin_hash TEXT NOT NULL UNIQUE, is_active INTEGER NOT NULL DEFAULT 1, is_online INTEGER NOT NULL DEFAULT 0, active_service TEXT, online_until INTEGER, last_seen_at INTEGER, wallet_dzd INTEGER NOT NULL DEFAULT 0, debt_dzd INTEGER NOT NULL DEFAULT 0, salefni_at INTEGER, last_lat REAL, last_lng REAL, last_loc_at INTEGER, gps_frozen INTEGER NOT NULL DEFAULT 0, gps_frozen_at INTEGER, sub_expires_at INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS driver_ledger ( id INTEGER PRIMARY KEY AUTOINCREMENT, driver_id INTEGER NOT NULL, amount_dzd INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'adjust', reason TEXT, actor TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS debt_settlements ( id INTEGER PRIMARY KEY AUTOINCREMENT, account_kind TEXT NOT NULL, account_id INTEGER NOT NULL, name TEXT, phone TEXT, amount_dzd INTEGER NOT NULL DEFAULT 0, note TEXT, actor TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS partner_debts ( phone TEXT PRIMARY KEY, name TEXT, debt_dzd INTEGER NOT NULL DEFAULT 0, salefni_at INTEGER, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS driver_shifts ( id INTEGER PRIMARY KEY AUTOINCREMENT, driver_id INTEGER NOT NULL REFERENCES drivers(id) ON DELETE CASCADE, shift_date TEXT NOT NULL, service TEXT, status TEXT NOT NULL DEFAULT 'present' CHECK (status IN ('present','left','absent')), started_at INTEGER NOT NULL, ended_at INTEGER, note TEXT )",
+"CREATE TABLE IF NOT EXISTS night_pools ( id INTEGER PRIMARY KEY AUTOINCREMENT, from_name TEXT NOT NULL, to_name TEXT NOT NULL, pickup_label TEXT, seat_price INTEGER NOT NULL DEFAULT 0, target_seats INTEGER NOT NULL DEFAULT 4, expires_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','ready','dispatched','expired','closed')), assigned_driver_id INTEGER REFERENCES drivers(id) ON DELETE SET NULL, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS night_pool_bookings ( id INTEGER PRIMARY KEY AUTOINCREMENT, pool_id INTEGER NOT NULL REFERENCES night_pools(id) ON DELETE CASCADE, customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL, seats_requested INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','cancelled')), created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS customer_ledger ( id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL, amount_dzd INTEGER NOT NULL, reason TEXT, order_code TEXT, partner_id INTEGER, agent_id INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS vip_catalog ( id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK (kind IN ('topup','internet','bundle')), provider TEXT NOT NULL, title TEXT NOT NULL, months INTEGER, price_dzd INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1 )",
+"CREATE TABLE IF NOT EXISTS vip_orders ( id INTEGER PRIMARY KEY AUTOINCREMENT, order_code TEXT NOT NULL UNIQUE, customer_phone TEXT NOT NULL, catalog_id INTEGER REFERENCES vip_catalog(id) ON DELETE SET NULL, target TEXT NOT NULL, price_dzd INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','done','cancelled')), note TEXT, created_at INTEGER NOT NULL, done_at INTEGER )",
+"CREATE TABLE IF NOT EXISTS workers ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL, pin_hash TEXT UNIQUE, is_active INTEGER NOT NULL DEFAULT 1, is_online INTEGER NOT NULL DEFAULT 0, online_until INTEGER, last_seen_at INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS worker_shifts ( id INTEGER PRIMARY KEY AUTOINCREMENT, worker_id INTEGER NOT NULL REFERENCES workers(id) ON DELETE CASCADE, shift_date TEXT NOT NULL UNIQUE, source TEXT NOT NULL DEFAULT 'auto' CHECK (source IN ('auto','manual')), created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS go_agents ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT, pin_hash TEXT, is_active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS go_agent_log ( id INTEGER PRIMARY KEY AUTOINCREMENT, agent_id INTEGER REFERENCES go_agents(id) ON DELETE SET NULL, kind TEXT NOT NULL DEFAULT 'topup' CHECK (kind IN ('topup','collect')), target TEXT, phone TEXT, shop_id INTEGER REFERENCES go_partners(id) ON DELETE SET NULL, amount_dzd INTEGER NOT NULL DEFAULT 0, note TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS weekly_collections ( id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES go_partners(id) ON DELETE CASCADE, amount_dzd INTEGER NOT NULL DEFAULT 0, week_label TEXT, agent_id INTEGER REFERENCES go_agents(id) ON DELETE SET NULL, collected_at INTEGER NOT NULL, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS elmedad_photos ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, visitor_name TEXT NOT NULL, caption TEXT, images TEXT, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')), active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS cameraman ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS photo_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, merchant_name TEXT, merchant_phone TEXT NOT NULL, street TEXT, lat REAL, lng REAL, note TEXT, source TEXT, status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','done','cancelled')), cameraman_id INTEGER REFERENCES cameraman(id) ON DELETE SET NULL, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS shop_photos ( id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES go_partners(id) ON DELETE CASCADE, images TEXT NOT NULL, uploaded_by TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS pharmacies ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT, street TEXT, lat REAL, lng REAL, location_set INTEGER NOT NULL DEFAULT 0, on_duty INTEGER NOT NULL DEFAULT 0, duty_end INTEGER, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS bus_drivers ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT, vehicle_type TEXT NOT NULL DEFAULT 'bus', active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS bus_trips ( id INTEGER PRIMARY KEY AUTOINCREMENT, driver_id INTEGER NOT NULL REFERENCES bus_drivers(id) ON DELETE CASCADE, destination TEXT NOT NULL, vehicle_type TEXT NOT NULL DEFAULT 'bus', depart_at INTEGER, status TEXT NOT NULL DEFAULT 'ready' CHECK (status IN ('ready','departed','cancelled')), note TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS vtc_offers ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, owner_name TEXT NOT NULL, owner_phone TEXT NOT NULL, wilaya TEXT NOT NULL, daira TEXT, commune TEXT, car_type TEXT, car_model TEXT, depart_place TEXT, depart_time TEXT, price_dzd INTEGER NOT NULL DEFAULT 0, smoking TEXT NOT NULL DEFAULT 'no' CHECK (smoking IN ('no','yes')), music TEXT NOT NULL DEFAULT 'none' CHECK (music IN ('none','calm')), ac INTEGER NOT NULL DEFAULT 0, coverage_mode TEXT NOT NULL DEFAULT 'all', covered_wilayas TEXT, cgo_balance_dzd INTEGER NOT NULL DEFAULT 0, sub_expires_at INTEGER, telegram_chat_id TEXT, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS vtc_offer_bookings ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, offer_id INTEGER REFERENCES vtc_offers(id) ON DELETE SET NULL, wilaya TEXT, daira TEXT, trip_mode TEXT NOT NULL DEFAULT 'oneway' CHECK (trip_mode IN ('oneway','full_day','stopover')), stopover_wilaya TEXT, customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL, price_dzd INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','notified','confirmed','cancelled')), deposit_dzd INTEGER NOT NULL DEFAULT 0, deposit_status TEXT NOT NULL DEFAULT 'none' CHECK (deposit_status IN ('none','held','completed','noshow_reported','noshow','paid')), deposit_commission_dzd INTEGER NOT NULL DEFAULT 0, driver_dues_dzd INTEGER NOT NULL DEFAULT 0, customer_remaining_dzd INTEGER NOT NULL DEFAULT 0, deposit_decided_at INTEGER, deposit_paid_at INTEGER, dispatch_state TEXT NOT NULL DEFAULT 'admin_window', dispatch_deadline INTEGER, assigned_offer_id INTEGER, assigned_at INTEGER, auto_assigned INTEGER NOT NULL DEFAULT 0, charge_deadline INTEGER, commission_dzd INTEGER NOT NULL DEFAULT 0, commission_status TEXT NOT NULL DEFAULT 'none', notified_at INTEGER, confirmed_at INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS blocked_users ( id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL UNIQUE, reason TEXT NOT NULL, section TEXT, ref TEXT, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS appeals ( id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL, name TEXT, section TEXT, reason_text TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')), created_at INTEGER NOT NULL, decided_at INTEGER )",
+"CREATE TABLE IF NOT EXISTS medad_trips ( id INTEGER PRIMARY KEY AUTOINCREMENT, driver_id INTEGER NOT NULL REFERENCES bus_drivers(id) ON DELETE CASCADE, driver_code TEXT NOT NULL, driver_name TEXT NOT NULL, price_dzd INTEGER NOT NULL DEFAULT 0, family INTEGER NOT NULL DEFAULT 0, seats_total INTEGER NOT NULL DEFAULT 0, seats_taken INTEGER NOT NULL DEFAULT 0, depart_at INTEGER, note TEXT, status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','full','done','cancelled')), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS medad_trip_bookings ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, trip_id INTEGER NOT NULL REFERENCES medad_trips(id) ON DELETE CASCADE, customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL, seats INTEGER NOT NULL DEFAULT 1, price_dzd INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','cancelled')), created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS agencies ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS agency_trips ( id INTEGER PRIMARY KEY AUTOINCREMENT, agency_id INTEGER NOT NULL REFERENCES agencies(id) ON DELETE CASCADE, title TEXT NOT NULL, trip_type TEXT NOT NULL DEFAULT 'day' CHECK (trip_type IN ('day','week','hotel')), duration_label TEXT, adult_price_dzd INTEGER NOT NULL DEFAULT 0, child_price_dzd INTEGER NOT NULL DEFAULT 0, meals TEXT, images TEXT, details TEXT, depart_at INTEGER, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')), active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS agency_trip_bookings ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, trip_id INTEGER NOT NULL REFERENCES agency_trips(id) ON DELETE CASCADE, customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL, adults INTEGER NOT NULL DEFAULT 1, children INTEGER NOT NULL DEFAULT 0, note TEXT, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','contacted','confirmed','cancelled')), created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS finance_distributions ( id INTEGER PRIMARY KEY AUTOINCREMENT, dist_date TEXT NOT NULL UNIQUE, total_revenue_dzd INTEGER NOT NULL DEFAULT 0, manager_share_dzd INTEGER NOT NULL DEFAULT 0, remaining_dzd INTEGER NOT NULL DEFAULT 0, admins_count INTEGER NOT NULL DEFAULT 0, per_admin_dzd INTEGER NOT NULL DEFAULT 0, note TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS shop_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, specialization TEXT NOT NULL, customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL, area TEXT, item_text TEXT NOT NULL, brand TEXT, size TEXT, color TEXT, car_type TEXT, car_year TEXT, specs TEXT, images TEXT, qty TEXT, budget_dzd INTEGER NOT NULL DEFAULT 0, note TEXT, shops_count INTEGER NOT NULL DEFAULT 0, routing_mode TEXT, pay_mode TEXT NOT NULL DEFAULT 'free', deposit_dzd INTEGER NOT NULL DEFAULT 0, deposit_phone TEXT, deposit_refunded INTEGER NOT NULL DEFAULT 0, shop_id INTEGER, shop_ref TEXT, accept_shop_id INTEGER, accept_shop_ref TEXT, pickup_lat REAL, pickup_lng REAL, pickup_label TEXT, status TEXT NOT NULL DEFAULT 'pending_admin', admin_note TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS complaints ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, party_type TEXT NOT NULL, party_ref TEXT, party_name TEXT NOT NULL, party_phone TEXT, category TEXT NOT NULL, details TEXT NOT NULL, evidence TEXT, customer_name TEXT, customer_phone TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', action_taken TEXT, admin_note TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS cgo_wallets ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, shop_id INTEGER, shop_ref TEXT, name TEXT, phone TEXT, balance_dzd INTEGER NOT NULL DEFAULT 0, sub_plan TEXT, sub_expires_at INTEGER, orders_cycle INTEGER NOT NULL DEFAULT 0, bonus_total_dzd INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS cgo_ledger ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, amount_dzd INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'topup', reason TEXT, actor TEXT, payment_status TEXT NOT NULL DEFAULT 'paid', settled_at INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS news_publishers ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS news_posts ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, kind TEXT NOT NULL DEFAULT 'news' CHECK (kind IN ('obituary','news')), publisher_name TEXT, publisher_code TEXT, deceased_name TEXT, burial_time TEXT, burial_time_extra TEXT, cemetery_lat REAL, cemetery_lng REAL, cemetery_name TEXT, condolence_lat REAL, condolence_lng REAL, neighborhood TEXT, title TEXT, body TEXT, image_file_id TEXT, status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published','hidden')), views INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS news_likes ( id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, ip TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE (post_id, ip) )",
+"CREATE TABLE IF NOT EXISTS news_comments ( id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'visible' CHECK (status IN ('visible','deleted')), created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS news_suggestions ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, title TEXT, body TEXT, image_file_id TEXT, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','published','rejected')), post_id INTEGER, created_at INTEGER NOT NULL, reviewed_at INTEGER )",
+"CREATE TABLE IF NOT EXISTS page_views ( day TEXT PRIMARY KEY, views INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS app_installs ( day TEXT PRIMARY KEY, installs INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS seller_products ( id INTEGER PRIMARY KEY AUTOINCREMENT, seller_code TEXT NOT NULL, seller_kind TEXT NOT NULL DEFAULT 'shop', name TEXT NOT NULL, price_dzd INTEGER NOT NULL DEFAULT 0, stock_qty INTEGER NOT NULL DEFAULT 0, details TEXT, images TEXT, active INTEGER NOT NULL DEFAULT 1, audience TEXT NOT NULL DEFAULT 'public', promo_price INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS pos_sales ( id INTEGER PRIMARY KEY AUTOINCREMENT, seller_code TEXT NOT NULL, product_id INTEGER, product_name TEXT, qty INTEGER NOT NULL DEFAULT 1, unit_price INTEGER NOT NULL DEFAULT 0, amount_dzd INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT 'pos', day TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS storefront_orders ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, seller_code TEXT NOT NULL, seller_kind TEXT NOT NULL DEFAULT 'shop', product_id INTEGER, product_name TEXT NOT NULL, qty INTEGER NOT NULL DEFAULT 1, unit_price INTEGER NOT NULL DEFAULT 0, amount_dzd INTEGER NOT NULL DEFAULT 0, fulfillment TEXT NOT NULL DEFAULT 'pickup' CHECK (fulfillment IN ('pickup','delivery')), customer_name TEXT NOT NULL, phone TEXT NOT NULL, address TEXT, note TEXT, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','rejected','delivered','cancelled')), day TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS clinics ( id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL DEFAULT 'doctor', code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT, specialty TEXT, hours TEXT, price INTEGER NOT NULL DEFAULT 0, lat REAL, lng REAL, open INTEGER NOT NULL DEFAULT 0, queue_seq INTEGER NOT NULL DEFAULT 0, queue_day TEXT, now_no INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, frozen INTEGER NOT NULL DEFAULT 0, frozen_reason TEXT, created_at INTEGER NOT NULL, updated_at INTEGER )",
+"CREATE TABLE IF NOT EXISTS clinic_queue ( id INTEGER PRIMARY KEY AUTOINCREMENT, clinic_id INTEGER NOT NULL, clinic_code TEXT NOT NULL, patient_name TEXT NOT NULL, patient_phone TEXT, ticket_no INTEGER NOT NULL, day TEXT NOT NULL, qr TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'waiting', deposit_dzd INTEGER NOT NULL DEFAULT 0, deposit_status TEXT NOT NULL DEFAULT 'none', deposit_commission_dzd INTEGER NOT NULL DEFAULT 0, clinic_dues_dzd INTEGER NOT NULL DEFAULT 0, customer_remaining_dzd INTEGER NOT NULL DEFAULT 0, deposit_decided_at INTEGER, deposit_paid_at INTEGER, source TEXT NOT NULL DEFAULT 'app', note TEXT, created_at INTEGER NOT NULL, called_at INTEGER, closed_at INTEGER, last_seen_at INTEGER, left_at INTEGER, on_the_way INTEGER NOT NULL DEFAULT 0, on_the_way_at INTEGER, on_the_way_lat REAL, on_the_way_lng REAL, alert_deadline INTEGER )",
+"CREATE TABLE IF NOT EXISTS clinic_swaps ( id INTEGER PRIMARY KEY AUTOINCREMENT, clinic_id INTEGER NOT NULL, day TEXT NOT NULL, requester_qr TEXT NOT NULL, target_qr TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, decided_at INTEGER )",
+"CREATE TABLE IF NOT EXISTS shop_follows ( id INTEGER PRIMARY KEY AUTOINCREMENT, seller_code TEXT NOT NULL, seller_kind TEXT NOT NULL DEFAULT 'shop', follower_phone TEXT NOT NULL, follower_name TEXT, created_at INTEGER NOT NULL, UNIQUE (seller_code, follower_phone) )",
+"CREATE TABLE IF NOT EXISTS shop_stories ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, seller_code TEXT NOT NULL, seller_kind TEXT NOT NULL DEFAULT 'shop', seller_name TEXT, caption TEXT, media_file_id TEXT, media_file_ids TEXT, product_id INTEGER, audience TEXT NOT NULL DEFAULT 'public' CHECK (audience IN ('public','followers')), jadore_count INTEGER NOT NULL DEFAULT 0, views INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, deleted_at INTEGER, deleted_reason TEXT, deleted_by TEXT, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS story_reactions ( id INTEGER PRIMARY KEY AUTOINCREMENT, story_id INTEGER NOT NULL, phone TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE (story_id, phone) )",
+"CREATE TABLE IF NOT EXISTS app_notifications ( id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL, seller_code TEXT, seller_name TEXT, kind TEXT NOT NULL DEFAULT 'product' CHECK (kind IN ('product','promo','story')), title TEXT, body TEXT, ref_id INTEGER, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS partner_notifications ( id INTEGER PRIMARY KEY AUTOINCREMENT, seller_code TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'story', title TEXT, body TEXT, ref_id INTEGER, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS customer_notifications ( id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'order', title TEXT, body TEXT, link_url TEXT, ref_id TEXT, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS artisans ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT NOT NULL, category TEXT NOT NULL, experience_years INTEGER NOT NULL DEFAULT 0, bio TEXT, work_start TEXT, work_end TEXT, avatar_file_id TEXT, photos TEXT, lat REAL, lng REAL, area TEXT, street TEXT, approved INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, free_mode INTEGER NOT NULL DEFAULT 1, fee_dzd INTEGER NOT NULL DEFAULT 0, tier TEXT NOT NULL DEFAULT 'pro', discount_pct INTEGER NOT NULL DEFAULT 0, rating_up INTEGER NOT NULL DEFAULT 0, rating_down INTEGER NOT NULL DEFAULT 0, logo_requested INTEGER NOT NULL DEFAULT 0, rating REAL NOT NULL DEFAULT 0, orders_count INTEGER NOT NULL DEFAULT 0, last_seen INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS artisan_works ( id INTEGER PRIMARY KEY AUTOINCREMENT, artisan_ref TEXT NOT NULL, images TEXT, caption TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS artisan_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, artisan_ref TEXT NOT NULL, customer_name TEXT NOT NULL, phone TEXT NOT NULL, description TEXT NOT NULL, photos TEXT, lat REAL, lng REAL, area TEXT, status TEXT NOT NULL DEFAULT 'pending', delay_minutes INTEGER NOT NULL DEFAULT 0, delay_note TEXT, artisan_seen INTEGER NOT NULL DEFAULT 0, pledge_ok INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS artisan_ratings ( id INTEGER PRIMARY KEY AUTOINCREMENT, artisan_ref TEXT NOT NULL, request_id INTEGER UNIQUE, phone TEXT, value INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS artisan_logo_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, artisan_ref TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', note TEXT, created_at INTEGER NOT NULL, done_at INTEGER )",
+"CREATE TABLE IF NOT EXISTS site_analytics ( day TEXT PRIMARY KEY, views INTEGER NOT NULL DEFAULT 0, installs INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS price_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL DEFAULT 'shop', ref_id INTEGER, item_title TEXT, shop_name TEXT, seller_code TEXT, list_price INTEGER NOT NULL DEFAULT 0, customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', discount_dzd INTEGER NOT NULL DEFAULT 0, new_price INTEGER NOT NULL DEFAULT 0, note TEXT, created_at INTEGER NOT NULL, decided_at INTEGER )",
+"CREATE TABLE IF NOT EXISTS job_offers ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT UNIQUE, scope TEXT NOT NULL DEFAULT 'commune', issuer TEXT NOT NULL DEFAULT 'private', org_name TEXT, title TEXT NOT NULL, description TEXT, image_fid TEXT, contact TEXT, publisher_code TEXT, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS job_applications ( id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER NOT NULL, full_name TEXT NOT NULL, phone TEXT NOT NULL, education TEXT, experience TEXT, note TEXT, status TEXT NOT NULL DEFAULT 'new', created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS job_seekers ( id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT NOT NULL, phone TEXT NOT NULL, education TEXT, skill TEXT, note TEXT, job_type TEXT NOT NULL DEFAULT 'other', hide_phone INTEGER NOT NULL DEFAULT 1, cert_fid TEXT, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS job_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, thread TEXT NOT NULL, ctx_tag TEXT, subject TEXT, seeker_id INTEGER, offer_id INTEGER, from_phone TEXT NOT NULL, from_name TEXT, to_phone TEXT, to_code TEXT, body TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS job_official ( id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, source_ar TEXT, title TEXT NOT NULL, org TEXT, info TEXT, url TEXT NOT NULL, deadline TEXT, fetched_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS user_profiles ( id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL UNIQUE, display_name TEXT, avatar_fid TEXT, bio TEXT, password_hash TEXT, plain_password TEXT, is_official INTEGER NOT NULL DEFAULT 0, gender TEXT, birthdate TEXT, show_phone INTEGER NOT NULL DEFAULT 0, show_birthdate INTEGER NOT NULL DEFAULT 0, go_balance INTEGER NOT NULL DEFAULT 0, partner_balance INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL DEFAULT 0, is_blocked INTEGER NOT NULL DEFAULT 0, blocked_reason TEXT, is_moderator INTEGER NOT NULL DEFAULT 0, moderated_by TEXT, moderated_at INTEGER, is_recharge_agent INTEGER NOT NULL DEFAULT 0, recharge_by TEXT, recharge_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS admin_delegates ( id INTEGER PRIMARY KEY AUTOINCREMENT, moderator_phone TEXT NOT NULL, moderator_name TEXT, granted_by TEXT, granted_at INTEGER NOT NULL, expires_at INTEGER, active INTEGER NOT NULL DEFAULT 1, ended_at INTEGER, ended_reason TEXT, note TEXT )",
+"CREATE TABLE IF NOT EXISTS moderator_logs ( id INTEGER PRIMARY KEY AUTOINCREMENT, actor_phone TEXT NOT NULL, actor_name TEXT, action TEXT NOT NULL, target TEXT, detail TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS topup_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL, name TEXT, kind TEXT NOT NULL, pkg_no INTEGER, amount_dzd INTEGER NOT NULL DEFAULT 0, gems INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', note TEXT, agent_phone TEXT, agent_name TEXT, location_text TEXT, paid_kind TEXT, done_at INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS friend_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(from_phone, to_phone) )",
+"CREATE TABLE IF NOT EXISTS friend_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, thread TEXT NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, to_phone TEXT NOT NULL, body TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS friend_groups ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, owner_phone TEXT NOT NULL, members TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS group_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, body TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS user_reports ( id INTEGER PRIMARY KEY AUTOINCREMENT, reporter_phone TEXT, reporter_name TEXT, reported_phone TEXT NOT NULL, reported_name TEXT, reason TEXT NOT NULL, context TEXT, status TEXT NOT NULL DEFAULT 'pending', admin_note TEXT, created_at INTEGER NOT NULL, decided_at INTEGER )",
+"CREATE TABLE IF NOT EXISTS user_posts ( id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL, author_name TEXT, author_avatar TEXT, body TEXT NOT NULL DEFAULT '', photo_fid TEXT, comment_policy TEXT NOT NULL DEFAULT 'all', audience TEXT NOT NULL DEFAULT 'public', video_url TEXT, is_charity INTEGER NOT NULL DEFAULT 0, charity_show_total INTEGER NOT NULL DEFAULT 1, charity_total_dzd INTEGER NOT NULL DEFAULT 0, charity_docs TEXT, charity_status TEXT NOT NULL DEFAULT 'approved', charity_reject_reason TEXT, charity_reviewed_by TEXT, charity_reviewed_at INTEGER, charity_kind TEXT, is_missing INTEGER NOT NULL DEFAULT 0, missing_name TEXT, missing_age TEXT, missing_desc TEXT, missing_since TEXT, missing_place TEXT, missing_phone TEXT, missing_lat REAL, missing_lng REAL, shared_from_id INTEGER, shared_from_name TEXT, is_deleted INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS post_reports ( id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, post_phone TEXT, reporter_phone TEXT, reporter_name TEXT, reason TEXT NOT NULL, details TEXT, status TEXT NOT NULL DEFAULT 'pending', handled_by TEXT, handled_at INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS post_reactions ( id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, phone TEXT NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE(post_id, phone) )",
+"CREATE TABLE IF NOT EXISTS post_comments ( id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT, avatar_fid TEXT, body TEXT NOT NULL, sighting_lat REAL, sighting_lng REAL, sighting_time TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS contact_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, seller_code TEXT NOT NULL, buyer_phone TEXT NOT NULL, sender TEXT NOT NULL DEFAULT 'buyer', buyer_name TEXT, anon INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'text', body TEXT, media_fid TEXT, lat REAL, lng REAL, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS go_transfers ( id INTEGER PRIMARY KEY AUTOINCREMENT, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, amount_dzd INTEGER NOT NULL, note TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS calls ( id TEXT PRIMARY KEY, caller_phone TEXT NOT NULL, caller_name TEXT, callee_phone TEXT NOT NULL, callee_name TEXT, kind TEXT NOT NULL DEFAULT 'voice', context TEXT, ref_id TEXT, status TEXT NOT NULL DEFAULT 'ringing', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS call_signals ( id INTEGER PRIMARY KEY AUTOINCREMENT, call_id TEXT NOT NULL, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, type TEXT NOT NULL, payload TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS game_rooms ( id INTEGER PRIMARY KEY AUTOINCREMENT, game TEXT NOT NULL, room_no INTEGER NOT NULL, state TEXT, turn INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS game_room_players ( room_id INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT, avatar_fid TEXT, seat INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL, PRIMARY KEY (room_id, phone) )",
+"CREATE TABLE IF NOT EXISTS jewel_wallets ( phone TEXT PRIMARY KEY, jewels INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS jewel_ledger ( id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL, amount INTEGER NOT NULL, kind TEXT NOT NULL, note TEXT, ref TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS gifts ( id INTEGER PRIMARY KEY AUTOINCREMENT, from_phone TEXT, from_name TEXT, to_phone TEXT, to_name TEXT, gift_key TEXT NOT NULL, price INTEGER NOT NULL DEFAULT 0, context TEXT, game TEXT, room_no INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS post_gifts ( id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, from_avatar TEXT, to_phone TEXT, gift_key TEXT NOT NULL, icon TEXT, price INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS post_donations ( id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, to_phone TEXT NOT NULL, amount_dzd INTEGER NOT NULL, note TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS cashout_proofs ( id INTEGER PRIMARY KEY AUTOINCREMENT, target_phone TEXT NOT NULL, target_name TEXT, amount_dzd INTEGER NOT NULL, id_photo_fid TEXT, operator_kind TEXT NOT NULL DEFAULT 'admin', operator_name TEXT, shop_code TEXT, shop_phone TEXT, balance_after INTEGER, note TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS game_events ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, game TEXT, from_phone TEXT, from_name TEXT, kind TEXT NOT NULL, payload TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS report_evidence ( report_id INTEGER PRIMARY KEY, screenshot_fid TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS game_player_stats ( phone TEXT PRIMARY KEY, name TEXT, level INTEGER NOT NULL DEFAULT 1, xp INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, show_gifts INTEGER NOT NULL DEFAULT 1, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS game_spectators ( room_id INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT, avatar_fid TEXT, last_seen INTEGER NOT NULL, PRIMARY KEY (room_id, phone) )",
+"CREATE TABLE IF NOT EXISTS product_gifts ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, order_code TEXT, from_phone TEXT NOT NULL, from_name TEXT, from_avatar TEXT, to_phone TEXT NOT NULL, to_name TEXT, product_id INTEGER, product_name TEXT NOT NULL, product_image TEXT, shop_code TEXT, shop_ref TEXT, shop_name TEXT, price_dzd INTEGER NOT NULL DEFAULT 0, qty INTEGER NOT NULL DEFAULT 1, delivery INTEGER NOT NULL DEFAULT 1, address TEXT, gift_note TEXT, status TEXT NOT NULL DEFAULT 'preparing' CHECK (status IN ('preparing','on_the_way','delivered','cancelled')), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS settlement_codes ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, account_kind TEXT NOT NULL, account_id TEXT, account_name TEXT, account_phone TEXT, order_ref TEXT, product_name TEXT, amount_dzd INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'unused' CHECK (status IN ('unused','used')), used_at INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS favorite_links ( id INTEGER PRIMARY KEY AUTOINCREMENT, owner_kind TEXT NOT NULL, owner_ref TEXT NOT NULL, owner_phone TEXT, peer_kind TEXT NOT NULL, peer_ref TEXT NOT NULL, peer_phone TEXT, peer_name TEXT, peer_service TEXT, note TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS driver_notifications ( id INTEGER PRIMARY KEY AUTOINCREMENT, driver_id INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'order', title TEXT, body TEXT, ref_id TEXT, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS voice_rooms ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, topic TEXT, cover_fid TEXT, is_private INTEGER NOT NULL DEFAULT 0, pin TEXT, owner_phone TEXT NOT NULL, owner_name TEXT, stage TEXT NOT NULL DEFAULT 'none', youtube_id TEXT, game TEXT, is_locked INTEGER NOT NULL DEFAULT 0, is_closed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS voice_room_seats ( room_id INTEGER NOT NULL, seat INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT, avatar_fid TEXT, is_host INTEGER NOT NULL DEFAULT 0, is_coh INTEGER NOT NULL DEFAULT 0, hand INTEGER NOT NULL DEFAULT 0, mic_on INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL, PRIMARY KEY (room_id, seat) )",
+"CREATE TABLE IF NOT EXISTS voice_room_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, from_phone TEXT, from_name TEXT, kind TEXT NOT NULL, payload TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS voice_room_reports ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, room_name TEXT, reporter_phone TEXT, reporter_name TEXT, reason TEXT, details TEXT, status TEXT NOT NULL DEFAULT 'open', handled_by TEXT, handled_at INTEGER, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS invitations ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, host_phone TEXT, host_name TEXT NOT NULL, guest_name TEXT, is_public INTEGER NOT NULL DEFAULT 0, event_kind TEXT NOT NULL DEFAULT 'wedding', event_title TEXT, message TEXT, event_date TEXT, event_day TEXT, event_time TEXT, event_at INTEGER, venue_kind TEXT NOT NULL DEFAULT 'hall', venue_key TEXT, venue_name TEXT, venue_addr TEXT, venue_lat REAL, venue_lng REAL, venue_map_url TEXT, no_photo INTEGER NOT NULL DEFAULT 0, guest_count INTEGER NOT NULL DEFAULT 0, is_deleted INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS invitation_rsvps ( id INTEGER PRIMARY KEY AUTOINCREMENT, invitation_id INTEGER NOT NULL, inv_code TEXT, guest_phone TEXT, guest_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'in', note TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS pk_challenges ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, game TEXT, title TEXT, cover_fid TEXT, host_room_id INTEGER, host_phone TEXT, host_name TEXT, opp_room_id INTEGER, opp_phone TEXT, opp_name TEXT, blue_seats TEXT, red_seats TEXT, blue_power INTEGER NOT NULL DEFAULT 0, red_power INTEGER NOT NULL DEFAULT 0, blue_supporters INTEGER NOT NULL DEFAULT 0, red_supporters INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', duration INTEGER NOT NULL DEFAULT 600, scheduled_at INTEGER, invited_at INTEGER, accepted_at INTEGER, started_at INTEGER, ended_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS pk_supporters ( id INTEGER PRIMARY KEY AUTOINCREMENT, challenge_id INTEGER NOT NULL, phone TEXT, name TEXT, team TEXT NOT NULL, gems INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS voice_room_bans ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT, by_phone TEXT, by_name TEXT, reason TEXT, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS room_viewers ( kind TEXT NOT NULL, room_id INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT, avatar_fid TEXT, role TEXT NOT NULL DEFAULT 'viewer', team TEXT, last_seen INTEGER NOT NULL, PRIMARY KEY (kind, room_id, phone) )",
+"CREATE TABLE IF NOT EXISTS property_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, property_id INTEGER REFERENCES properties(id) ON DELETE SET NULL, customer_name TEXT NOT NULL, phone TEXT NOT NULL, note TEXT, car_days INTEGER, license_fid TEXT, booking_status TEXT NOT NULL DEFAULT 'new', status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','notified','closed')), owner_notified INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS blood_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL UNIQUE, blood_type TEXT NOT NULL, phone TEXT NOT NULL, place TEXT, status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')), created_at INTEGER NOT NULL, closed_at INTEGER )",
+"CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_orders_driver ON orders(assigned_driver_id, status)",
+"CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders(customer_phone)",
+"CREATE INDEX IF NOT EXISTS idx_orders_tgmsg ON orders(tg_message_id)",
+"CREATE INDEX IF NOT EXISTS idx_events_order ON order_events(order_id)",
+"CREATE INDEX IF NOT EXISTS idx_bermanos_nights ON bermanos_nights(status, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_bermanos_joins ON bermanos_joins(night_id, joined_at)",
+"CREATE INDEX IF NOT EXISTS idx_ratings_driver ON driver_ratings(driver_id)",
+"CREATE INDEX IF NOT EXISTS idx_supervisors_state ON supervisors(active, frozen, banned)",
+"CREATE INDEX IF NOT EXISTS idx_market_posts ON market_posts(status, active, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_market_orders ON market_orders(post_id, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_partner_signups ON partner_signups(kind, frozen, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_code_recovery ON code_recovery_requests(handled, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_shop_promos ON shop_promos(status, active, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_promo_orders ON promo_orders(promo_id, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_promo_orders_hold ON promo_orders(hold_state, hold_until)",
+"CREATE INDEX IF NOT EXISTS idx_go_custody ON go_custody(status, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_shop_vip_requests ON shop_vip_requests(status, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_drivers_pin ON drivers(pin_hash)",
+"CREATE INDEX IF NOT EXISTS idx_drivers_gps ON drivers(gps_frozen, is_online)",
+"CREATE INDEX IF NOT EXISTS idx_driver_ledger ON driver_ledger(driver_id, id)",
+"CREATE INDEX IF NOT EXISTS idx_debt_settlements ON debt_settlements(account_kind, account_id)",
+"CREATE INDEX IF NOT EXISTS idx_driver_shifts ON driver_shifts(driver_id, shift_date)",
+"CREATE INDEX IF NOT EXISTS idx_npb ON night_pool_bookings(pool_id, status)",
+"CREATE INDEX IF NOT EXISTS idx_ledger_phone ON customer_ledger(phone, id)",
+"CREATE INDEX IF NOT EXISTS idx_vip_orders ON vip_orders(status, id)",
+"CREATE INDEX IF NOT EXISTS idx_workers_pin ON workers(pin_hash)",
+"CREATE INDEX IF NOT EXISTS idx_worker_shifts ON worker_shifts(shift_date)",
+"CREATE INDEX IF NOT EXISTS idx_agent_log ON go_agent_log(agent_id, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_weekly_collections ON weekly_collections(shop_id, collected_at)",
+"CREATE INDEX IF NOT EXISTS idx_elmedad_photos ON elmedad_photos(status, active, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_photo_requests ON photo_requests(status, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_shop_photos ON shop_photos(shop_id, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_pharmacies_duty ON pharmacies(on_duty, duty_end)",
+"CREATE INDEX IF NOT EXISTS idx_bus_trips_live ON bus_trips(status, depart_at)",
+"CREATE INDEX IF NOT EXISTS idx_vtc_offers ON vtc_offers(active, wilaya)",
+"CREATE INDEX IF NOT EXISTS idx_vtc_offer_bookings ON vtc_offer_bookings(status, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_vtc_offer_bookings_deposit ON vtc_offer_bookings(deposit_status)",
+"CREATE INDEX IF NOT EXISTS idx_vtc_offer_bookings_dispatch ON vtc_offer_bookings(dispatch_state, dispatch_deadline)",
+"CREATE INDEX IF NOT EXISTS idx_blocked_users ON blocked_users(active, phone)",
+"CREATE INDEX IF NOT EXISTS idx_appeals ON appeals(status, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_medad_trips ON medad_trips(status, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_medad_trip_bookings ON medad_trip_bookings(trip_id, status)",
+"CREATE INDEX IF NOT EXISTS idx_agency_trips ON agency_trips(status, active)",
+"CREATE INDEX IF NOT EXISTS idx_agency_trip_bookings ON agency_trip_bookings(trip_id, status)",
+"CREATE INDEX IF NOT EXISTS idx_finance_dist ON finance_distributions(dist_date)",
+"CREATE INDEX IF NOT EXISTS idx_shop_requests ON shop_requests(specialization, status, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_complaints ON complaints(status, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_cgo_wallets ON cgo_wallets(shop_ref, code)",
+"CREATE INDEX IF NOT EXISTS idx_cgo_ledger ON cgo_ledger(code, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_news_publishers ON news_publishers(code, active)",
+"CREATE INDEX IF NOT EXISTS idx_news_posts ON news_posts(status, kind, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_news_likes ON news_likes(post_id)",
+"CREATE INDEX IF NOT EXISTS idx_news_comments ON news_comments(post_id, status)",
+"CREATE INDEX IF NOT EXISTS idx_news_suggestions ON news_suggestions(status, created_at)",
+"CREATE INDEX IF NOT EXISTS idx_page_views ON page_views(day)",
+"CREATE INDEX IF NOT EXISTS idx_app_installs ON app_installs(day)",
+"CREATE INDEX IF NOT EXISTS idx_seller_products_code ON seller_products(seller_code, active, id)",
+"CREATE INDEX IF NOT EXISTS idx_pos_sales_code_day ON pos_sales(seller_code, day, id)",
+"CREATE INDEX IF NOT EXISTS idx_storefront_orders ON storefront_orders(seller_code, status, id)",
+"CREATE INDEX IF NOT EXISTS idx_clinics_kind ON clinics(kind, active, open)",
+"CREATE INDEX IF NOT EXISTS idx_clinic_queue ON clinic_queue(clinic_id, day, status)",
+"CREATE INDEX IF NOT EXISTS idx_clinic_queue_phone ON clinic_queue(patient_phone, status)",
+"CREATE INDEX IF NOT EXISTS idx_clinic_swaps ON clinic_swaps(clinic_id, day, status)",
+"CREATE INDEX IF NOT EXISTS idx_shop_follows_code ON shop_follows(seller_code, id)",
+"CREATE INDEX IF NOT EXISTS idx_shop_follows_phone ON shop_follows(follower_phone, id)",
+"CREATE INDEX IF NOT EXISTS idx_shop_stories_live ON shop_stories(active, expires_at, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_shop_stories_code ON shop_stories(seller_code, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_story_reactions ON story_reactions(story_id)",
+"CREATE INDEX IF NOT EXISTS idx_app_notifications ON app_notifications(phone, is_read, id)",
+"CREATE INDEX IF NOT EXISTS idx_app_notifications_phone ON app_notifications(phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_partner_notifications ON partner_notifications(seller_code, is_read, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_customer_notifications ON customer_notifications(phone, is_read, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_customer_notifications_phone ON customer_notifications(phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_artisans_cat ON artisans(category, approved, blocked, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_artisans_phone ON artisans(phone)",
+"CREATE INDEX IF NOT EXISTS idx_artisan_works_ref ON artisan_works(artisan_ref, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_artisan_requests_ref ON artisan_requests(artisan_ref, status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_artisan_requests_phone ON artisan_requests(phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_artisan_ratings_ref ON artisan_ratings(artisan_ref, value)",
+"CREATE INDEX IF NOT EXISTS idx_artisan_logo_reqs ON artisan_logo_requests(status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_price_requests_seller ON price_requests(seller_code, status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_price_requests_phone ON price_requests(customer_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_job_offers_status ON job_offers(status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_job_applications ON job_applications(job_id, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_job_seekers ON job_seekers(active, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_job_messages_thread ON job_messages(thread, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_job_messages_to ON job_messages(to_phone, is_read, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_job_messages_from ON job_messages(from_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_job_official_source ON job_official(source, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_user_profiles_seen ON user_profiles(last_seen DESC)",
+"CREATE INDEX IF NOT EXISTS idx_admin_delegates_active ON admin_delegates(active, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_moderator_logs_actor ON moderator_logs(actor_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_topup_requests_status ON topup_requests(status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_topup_requests_phone ON topup_requests(phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_friend_requests_to ON friend_requests(to_phone, status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_friend_requests_from ON friend_requests(from_phone, status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_friend_messages_thread ON friend_messages(thread, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_friend_messages_to ON friend_messages(to_phone, is_read, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_friend_messages_from ON friend_messages(from_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_friend_groups_owner ON friend_groups(owner_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_group_messages_group ON group_messages(group_id, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_user_reports_status ON user_reports(status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_user_posts_phone ON user_posts(phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_user_posts_feed ON user_posts(is_deleted, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_post_reports_status ON post_reports(status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_post_reports_post ON post_reports(post_id, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_post_reactions_post ON post_reactions(post_id)",
+"CREATE INDEX IF NOT EXISTS idx_post_comments_post ON post_comments(post_id, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_contact_messages_pair ON contact_messages(seller_code, buyer_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_contact_messages_read ON contact_messages(seller_code, is_read, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_go_transfers_from ON go_transfers(from_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_go_transfers_to ON go_transfers(to_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_calls_callee ON calls(callee_phone, status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_calls_caller ON calls(caller_phone, status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_call_signals_to ON call_signals(to_phone, id)",
+"CREATE INDEX IF NOT EXISTS idx_call_signals_call ON call_signals(call_id, id)",
+"CREATE INDEX IF NOT EXISTS idx_game_rooms_game ON game_rooms(game, updated_at DESC)",
+"CREATE INDEX IF NOT EXISTS idx_game_room_players_room ON game_room_players(room_id)",
+"CREATE INDEX IF NOT EXISTS idx_game_room_players_phone ON game_room_players(phone)",
+"CREATE INDEX IF NOT EXISTS idx_jewel_ledger_phone ON jewel_ledger(phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_gifts_to ON gifts(to_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_gifts_from ON gifts(from_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_post_gifts_post ON post_gifts(post_id, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_post_gifts_to ON post_gifts(to_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_post_donations_post ON post_donations(post_id, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_post_donations_to ON post_donations(to_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_cashout_proofs_target ON cashout_proofs(target_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_cashout_proofs_shop ON cashout_proofs(shop_code, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_game_events_room ON game_events(room_id, id)",
+"CREATE INDEX IF NOT EXISTS idx_game_stats_level ON game_player_stats(level DESC, wins DESC)",
+"CREATE INDEX IF NOT EXISTS idx_game_spectators_room ON game_spectators(room_id, last_seen DESC)",
+"CREATE INDEX IF NOT EXISTS idx_product_gifts_to ON product_gifts(to_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_product_gifts_from ON product_gifts(from_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_product_gifts_shop ON product_gifts(shop_ref, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_settlement_codes_status ON settlement_codes(status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_settlement_codes_account ON settlement_codes(account_kind, account_id, status, id DESC)",
+"CREATE UNIQUE INDEX IF NOT EXISTS idx_favorite_links_uniq ON favorite_links(owner_kind, owner_ref, peer_kind, peer_ref)",
+"CREATE INDEX IF NOT EXISTS idx_favorite_links_owner ON favorite_links(owner_kind, owner_ref, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_favorite_links_peer ON favorite_links(peer_kind, peer_ref, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_driver_notifications ON driver_notifications(driver_id, is_read, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_voice_rooms_open ON voice_rooms(is_closed, updated_at DESC)",
+"CREATE INDEX IF NOT EXISTS idx_voice_rooms_owner ON voice_rooms(owner_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_voice_seats_room ON voice_room_seats(room_id, seat)",
+"CREATE INDEX IF NOT EXISTS idx_voice_seats_phone ON voice_room_seats(phone)",
+"CREATE INDEX IF NOT EXISTS idx_voice_msgs_room ON voice_room_messages(room_id, id)",
+"CREATE INDEX IF NOT EXISTS idx_voice_reports_status ON voice_room_reports(status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_voice_reports_room ON voice_room_reports(room_id, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_invitations_code ON invitations(code)",
+"CREATE INDEX IF NOT EXISTS idx_invitations_host ON invitations(host_phone, id DESC)",
+"CREATE UNIQUE INDEX IF NOT EXISTS idx_inv_rsvps_uniq ON invitation_rsvps(invitation_id, guest_phone)",
+"CREATE INDEX IF NOT EXISTS idx_inv_rsvps_inv ON invitation_rsvps(invitation_id, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_pk_challenges_code ON pk_challenges(code)",
+"CREATE INDEX IF NOT EXISTS idx_pk_challenges_status ON pk_challenges(status, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_pk_challenges_host ON pk_challenges(host_phone, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_pk_challenges_opp ON pk_challenges(opp_phone, id DESC)",
+"CREATE UNIQUE INDEX IF NOT EXISTS idx_pk_supporters_uniq ON pk_supporters(challenge_id, phone)",
+"CREATE INDEX IF NOT EXISTS idx_pk_supporters_ch ON pk_supporters(challenge_id, team, gems DESC)",
+"CREATE INDEX IF NOT EXISTS idx_pk_supporters_phone ON pk_supporters(phone, id DESC)",
+"CREATE UNIQUE INDEX IF NOT EXISTS idx_voice_bans_uniq ON voice_room_bans(room_id, phone)",
+"CREATE INDEX IF NOT EXISTS idx_voice_bans_room ON voice_room_bans(room_id, id DESC)",
+"CREATE INDEX IF NOT EXISTS idx_room_viewers_live ON room_viewers(kind, room_id, last_seen)",
+"CREATE INDEX IF NOT EXISTS idx_blood_requests ON blood_requests(status, created_at)",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('free_delivery_threshold','3000'), ('center_lat','35.8667'), ('center_lng','2.0167'), ('base_fee','100'), ('per_km','30'), ('road_factor','1.3'), ('taxi_base','150'), ('taxi_per_km','40'), ('seat_base','50'), ('seat_per_km','15'), ('site_url','')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('market_commission','0')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('sub_price_once','100'), ('sub_price_month','1000'), ('sub_price_6m','5000'), ('sub_price_year','9000'), ('go_office_lat','35.8667'), ('go_office_lng','2.0167'), ('go_office_link',''), ('go_office_name','مكتب Theniet Go — ثنية الحد')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('promo_delivery_fee','100'), ('promo_hold_minutes','30')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('publish_fee','100'), ('trial_days','7'), ('vip_month_price','1500'), ('admin_priority_secs','60')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('promo_fee','0')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('free_mode','0'), ('free_sections','all')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('taxi58_deposit_enabled','1'), ('taxi58_deposit_dzd','500'), ('taxi58_deposit_commission_pct','10')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('taxi_dispatch_secs','1800'), ('taxi_charge_secs','1800'), ('taxi_commission_pct','10')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('agency_commission_pct','20')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('manager_share_dzd','3000'), ('delivery_commission_pct','20'), ('estate_commission_pct','0'), ('market_commission_pct','0'), ('vip_share_pct','100'), ('strike_limit','3')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('clinic_deposit_enabled','0')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('clinic_deposit_dzd','100')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('clinic_deposit_commission_pct','10')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('artisans_free_mode','1')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('artisans_fee_dzd','0')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_mode','default')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_text','')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_link','')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_video_url','')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_video_fid','')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('ad_image_fid','')",
+"INSERT OR IGNORE INTO user_profiles(phone,display_name,avatar_fid,bio,password_hash,is_official,last_seen,created_at,updated_at) VALUES('0774748484','Theniet Go 👑',NULL,'الحساب الرسمي الموثّق لمنصة Theniet Go — ثنية الحد · خدمة 24/24',NULL,1,0, CAST(strftime('%s','now') AS INTEGER),CAST(strftime('%s','now') AS INTEGER))",
+"INSERT OR IGNORE INTO user_profiles(phone,display_name,avatar_fid,bio,password_hash,is_official,last_seen,created_at,updated_at) VALUES('0771727334','hamza matene',NULL,'🖋️ matene hamza — المدير العام لمنصة Theniet Go · ثنية الحد',NULL,1,0, CAST(strftime('%s','now') AS INTEGER),CAST(strftime('%s','now') AS INTEGER))",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('subscription_required','0')",
+"INSERT OR IGNORE INTO settings(key,value) VALUES ('km_extra_price','0')",
+];
+let allDbReady = false;
+async function ensureAllDatabaseTables(target) {
+  if (allDbReady) return true;
+  const db = (target && typeof target.prepare === 'function') ? target : (target && target.DB);
+  if (!db || typeof db.prepare !== 'function') return false;
+  // 1) تشغيل كل أوامر CREATE/ALTER بأمان (دفعات + احتياط فردي لكل أمر)
+  for (let i = 0; i < ALL_DB_SQL.length; i += 40) {
+    const chunk = ALL_DB_SQL.slice(i, i + 40);
+    try { await db.batch(chunk.map(s => db.prepare(s))); }
+    catch (e) { for (const s of chunk) { try { await db.prepare(s).run(); } catch (e2) { } } }
+  }
+  // 2) تثبيت حسابَي الإدارة (Theniet Go 👑 · hamza matene) — بلا حذف أو تغيير أي بيانات قائمة
+  try {
+    const t = now();
+    await db.prepare('INSERT OR IGNORE INTO user_profiles(phone,display_name,bio,is_official,last_seen,created_at,updated_at) VALUES(?,?,?,1,?,?,?)')
+      .bind(OFFICIAL_ACCOUNT_PHONE, OFFICIAL_NAME, OFFICIAL_ACCOUNT_BIO, t, t, t).run();
+    await db.prepare('INSERT OR IGNORE INTO user_profiles(phone,display_name,bio,is_official,last_seen,created_at,updated_at) VALUES(?,?,?,1,?,?,?)')
+      .bind(OWNER_ACCOUNT_PHONE, OWNER_NAME, OWNER_ACCOUNT_BIO, t, t, t).run();
+    await db.prepare('UPDATE user_profiles SET is_official=1 WHERE phone IN (?,?)').bind(OFFICIAL_ACCOUNT_PHONE, OWNER_ACCOUNT_PHONE).run();
+  } catch (e) { }
+  // 3) إعادة تقييم أعلام الجداول لتختفي رسالة «يلزم ترحيل قاعدة البيانات» نهائياً
+  try { SCHEMA_FLAGS.loaded = false; } catch (e) { }
+  allDbReady = true;
+  return true;
+}
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), path = url.pathname.replace(/(.)\/+$/, '$1');
@@ -14763,6 +15684,7 @@ export default {
       return freezeDues(env);
     }
     try {
+      await ensureAllDatabaseTables(env);
       if (path === '/telegram/webhook' && req.method === 'POST') return await webhook(req, env, ctx);
       if (path.startsWith('/api/')) {
         // 🛡️ تصريح «موظف»: المدير العام (توكن الإدارة) أو نائب مراقب نشط (توكن النيابة) — رقابة المبادرات والبلاغات
@@ -14971,6 +15893,22 @@ export default {
         if (path === '/api/voice/msg' && req.method === 'POST') return await voiceMsgPost(req, env);
         if (path === '/api/voice/msgs' && req.method === 'GET') return await voiceMsgGet(req, env, url);
         if (path === '/api/voice/report' && req.method === 'POST') return await voiceRoomReport(req, env);
+        // 👁️ عدّاد المشاهدين الحيّ لغرف الألعاب/الصوتية
+        if (path === '/api/games/live' && req.method === 'GET') return await gamesLiveCounts(req, env);
+        // 🚫 حظر وفك حظر الغرف الصوتية (مع حصانة الإدارة والمراقبين)
+        if (path === '/api/voice/ban' && req.method === 'POST') return await voiceRoomBanSet(req, env);
+        if (path === '/api/voice/unban' && req.method === 'POST') return await voiceRoomBanRemove(req, env);
+        if (path === '/api/voice/bans' && req.method === 'GET') return await voiceRoomBans(req, env, url);
+        // ⚔️ تحدي الغرف المباشر (Room vs Room PK Battle): برمجة · دعوة · موافقة · «أنا معكم» · هدايا + تقسيم تلقائي
+        if (path === '/api/pk/create' && req.method === 'POST') return await pkChallengeCreate(req, env);
+        if (path === '/api/pk/view' && req.method === 'GET') return await pkChallengeGet(req, env, url);
+        if (path === '/api/pk/mine' && req.method === 'GET') return await pkChallengeMine(req, env, url);
+        if (path === '/api/pk/active' && req.method === 'GET') return await pkChallengesActive(req, env, url);
+        if (path === '/api/pk/accept' && req.method === 'POST') return await pkChallengeAccept(req, env);
+        if (path === '/api/pk/decline' && req.method === 'POST') return await pkChallengeDecline(req, env);
+        if (path === '/api/pk/support' && req.method === 'POST') return await pkSupport(req, env);
+        if (path === '/api/pk/gift' && req.method === 'POST') return await pkGift(req, env);
+        if (path === '/api/pk/state' && req.method === 'GET') return await pkState(req, env, url);
         // 💌 بطاقات الدعوة الذكية التفاعلية: إنشاء · عرض عام · دعواتي · قائمة الضيوف · 🎟️ تأكيد الحضور
         if (path === '/api/invite/create' && req.method === 'POST') return await invitationCreate(req, env);
         if (path === '/api/invite/view' && req.method === 'GET') return await invitationView(req, env, url);
@@ -15182,6 +16120,11 @@ export default {
       // 💌 بطاقة الدعوة: حقن وسوم Open Graph الديناميكية ليظهر الرابط كبطاقة رسالة أنيقة في ماسنجر/واتساب/فيسبوك/سناب شات
       if (req.method === 'GET' && (path === '/invite.html' || path === '/invite')) {
         const og = await inviteOgResponse(req, env, url);
+        if (og) return og;
+      }
+      // ⚔️ بطاقة روم التحدي (PK Battle): حقن وسوم Open Graph لتظهر كـ«روم تحدي وتشجيع مباشر» في ماسنجر/واتساب/سناب شات
+      if (req.method === 'GET' && (path === '/social.html' || path === '/social') && url.searchParams.get('pk_challenge')) {
+        const og = await pkOgResponse(req, env, url);
         if (og) return og;
       }
       const target = PAGES[path] ? new URL(PAGES[path], url) : url;

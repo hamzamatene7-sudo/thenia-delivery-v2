@@ -2758,3 +2758,96 @@ CREATE TABLE IF NOT EXISTS invitation_rsvps (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_inv_rsvps_uniq ON invitation_rsvps(invitation_id, guest_phone);
 CREATE INDEX IF NOT EXISTS idx_inv_rsvps_inv ON invitation_rsvps(invitation_id, id DESC);
+
+-- =====================================================================
+--  ⚔️ 56) تحدّي الغرف المباشر (Room vs Room PK Battle) — ثنية الحد
+--   صاحب غرفة (الفريق الأزرق 🟦) يبرمج تحدّياً بموعد محدّد ويختار مقاعد فريقه
+--   ثم يرسل دعوة لقائد الخصم (الفريق الأحمر 🟥) ليملأ مقاعده ويوافق على التحدّي.
+--   مؤقّت تنازلي حيّ + 🎚️ شريط قوة مزدوج (أزرق ↔ أحمر) + 🎁 تقسيم هدايا تلقائي
+--   على مقاعد الفريق + 👥 «أنا معكم» لعدّاد الجمهور الداعم + Open Graph مشاركة.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS pk_challenges (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  code            TEXT    NOT NULL UNIQUE,      -- كود التحدّي في الرابط (PK-XXXXXXXX)
+  game            TEXT,                         -- 🎮 لعبة اختيارية للتحدّي
+  title           TEXT,                         -- 🏷️ عنوان التحدّي
+  cover_fid       TEXT,                         -- 🖼️ صورة غلاف غرفة التحدّي (Telegram file_id)
+  host_room_id    INTEGER,                      -- 🟦 غرفة قائد الفريق الأزرق
+  host_phone      TEXT,                         -- 📞 قائد الفريق الأزرق (صاحب الغرفة)
+  host_name       TEXT,
+  opp_room_id     INTEGER,                      -- 🟥 غرفة قائد الفريق الأحمر
+  opp_phone       TEXT,                         -- 📞 قائد الفريق الأحمر (الخصم)
+  opp_name        TEXT,
+  blue_seats      TEXT,                         -- 🟦 مقاعد الفريق الأزرق JSON [{phone,name,avatar_fid}]
+  red_seats       TEXT,                         -- 🟥 مقاعد الفريق الأحمر JSON [{phone,name,avatar_fid}]
+  blue_power      INTEGER NOT NULL DEFAULT 0,   -- 🎚️ قوة الشريط الأزرق (مجموع قيم الهدايا)
+  red_power       INTEGER NOT NULL DEFAULT 0,   -- 🎚️ قوة الشريط الأحمر
+  blue_supporters INTEGER NOT NULL DEFAULT 0,   -- 👥 عدد جمهور «أنا معكم» للأزرق
+  red_supporters  INTEGER NOT NULL DEFAULT 0,   -- 👥 عدد جمهور «أنا معكم» للأحمر
+  status          TEXT    NOT NULL DEFAULT 'pending', -- pending | accepted | live | ended | declined | cancelled
+  duration        INTEGER NOT NULL DEFAULT 600, -- ⏱ مدة التحدّي (ثوان) بعد الموعد
+  scheduled_at    INTEGER,                      -- ⏰ موعد بدء التحدّي (طابع زمني)
+  invited_at      INTEGER,
+  accepted_at     INTEGER,
+  started_at      INTEGER,
+  ended_at        INTEGER,
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pk_challenges_code   ON pk_challenges(code);
+CREATE INDEX IF NOT EXISTS idx_pk_challenges_status ON pk_challenges(status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_pk_challenges_host   ON pk_challenges(host_phone, id DESC);
+CREATE INDEX IF NOT EXISTS idx_pk_challenges_opp    ON pk_challenges(opp_phone, id DESC);
+
+-- =====================================================================
+--  👥 57) جمهور التحدّي «أنا معكم» (PK Supporters) — داعمو كل فريق
+--   صفّ واحد لكل رقم في كل تحدٍّ (فريق أزرق أو أحمر) + مجموع مجوهرات دعمه.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS pk_supporters (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  challenge_id INTEGER NOT NULL,                -- معرّف التحدّي
+  phone        TEXT,                            -- 📞 رقم الداعم (محميّ — قد يكون فارغاً لزائر)
+  name         TEXT,                            -- الاسم الظاهر للداعم
+  team         TEXT    NOT NULL,                -- blue | red (الجهة التي يشجّعها)
+  gems         INTEGER NOT NULL DEFAULT 0,      -- 💎 مجموع مجوهرات دعمه للفريق
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pk_supporters_uniq ON pk_supporters(challenge_id, phone);
+CREATE INDEX IF NOT EXISTS idx_pk_supporters_ch   ON pk_supporters(challenge_id, team, gems DESC);
+CREATE INDEX IF NOT EXISTS idx_pk_supporters_phone ON pk_supporters(phone, id DESC);
+
+-- =====================================================================
+--  🚫 58) حظر الغرف الصوتية (Voice Room Bans) — لمنع المخالف من العودة للغرفة
+--   يملك صاحب الغرفة ومشرفوه (Co-Hosts) الحظر وفكّ الحظر.
+--   ⛔ حصانة مطلقة: لا يُحظر أي حساب إدارة/مراقب Theniet Go (يُتجاهل الحظر تلقائياً).
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS voice_room_bans (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id    INTEGER NOT NULL,                  -- الغرفة
+  phone      TEXT    NOT NULL,                  -- 📞 المحظور (محميّ)
+  name       TEXT,                              -- الاسم الظاهر
+  by_phone   TEXT,                              -- 📞 من قام بالحظر (المالك/المشرف)
+  by_name    TEXT,
+  reason     TEXT,                              -- سبب الحظر (اختياري)
+  created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_voice_bans_uniq ON voice_room_bans(room_id, phone);
+CREATE INDEX IF NOT EXISTS idx_voice_bans_room ON voice_room_bans(room_id, id DESC);
+
+-- =====================================================================
+--  👁️ 59) عدّاد المشاهدين/المتواجدين الحيّ (Live Room Viewers) — كل الغرف
+--   نبضة حضور واحدة لكل رقم في كل غرفة (صوتية/لعبة/تحدٍّ) — دخول +1 · خروج −1.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS room_viewers (
+  kind       TEXT    NOT NULL,                  -- voice | game | pk (نوع الغرفة)
+  room_id    INTEGER NOT NULL,                  -- معرّف الغرفة
+  phone      TEXT    NOT NULL,                  -- 📞 الحاضر (محميّ)
+  name       TEXT,                              -- الاسم الظاهر
+  avatar_fid TEXT,                              -- 🖼️ الصورة
+  role       TEXT    NOT NULL DEFAULT 'viewer', -- host | speaker | viewer | player | spectator | supporter
+  team       TEXT,                              -- blue | red (أثناء التحدّي)
+  last_seen  INTEGER NOT NULL,                  -- 🟢 نبضة الحضور
+  PRIMARY KEY (kind, room_id, phone)
+);
+CREATE INDEX IF NOT EXISTS idx_room_viewers_live ON room_viewers(kind, room_id, last_seen);
