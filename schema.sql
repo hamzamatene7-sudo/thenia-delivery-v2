@@ -2554,6 +2554,9 @@ CREATE TABLE IF NOT EXISTS voice_rooms (
   owner_name  TEXT,
   stage       TEXT    NOT NULL DEFAULT 'none',  -- none | youtube | games (مسرح الغرفة القابل للتبديل)
   youtube_id  TEXT,                             -- 🎬 معرّف فيديو اليوتيوب المشترك
+  youtube_is_playing  INTEGER NOT NULL DEFAULT 0,  -- ⏯️ 1 = الفيديو يعمل الآن للجميع (مزامنة نفس الثانية)
+  youtube_current_time REAL   NOT NULL DEFAULT 0,  -- ⏱️ الثانية الحالية للفيديو
+  youtube_updated_at  INTEGER,                     -- 🕒 وقت آخر تحديث بالميلي (لزمن السيرفر) — لحساب موضع التشغيل الحيّ
   game        TEXT,                             -- 🎮 لعبة التحدي الحالية: ludo | pool | uno | jackaroo
   is_locked   INTEGER NOT NULL DEFAULT 0,       -- 🔒 1 = أغلقها المدير العام/المراقبون (دخول الإدارة فقط)
   is_closed   INTEGER NOT NULL DEFAULT 0,       -- 🔚 1 = أُغلقت من صاحبها

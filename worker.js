@@ -13624,6 +13624,13 @@ async function voiceStaff(env, phone) {
   if (isOfficial(p)) return true;
   return await isModerator(env, p);
 }
+// 🛡️ هل الرقم مشرف مساعد (Co-Host) مُعيَّن في هذه الغرفة؟ (يملك صلاحية التحكم بالمشغّل مع صاحب الغرفة)
+async function voiceIsCoh(env, roomId, phone) {
+  const p = officialId(normPhone(phone));
+  if (!p) return false;
+  const s = await safeFirst(env, 'SELECT is_coh FROM voice_room_seats WHERE room_id=? AND phone=?', roomId, p);
+  return !!(s && num(s.is_coh));
+}
 // 🎬 استخراج معرّف فيديو اليوتيوب من رابط أو معرّف مباشر
 function voiceYtId(v) {
   const s = String(v || '').trim();
@@ -13647,6 +13654,8 @@ function voiceRoomCard(r, seats, viewers) {
     id: num(r.id), name: r.name, topic: r.topic || '', cover_fid: r.cover_fid || null,
     is_private: num(r.is_private) ? 1 : 0, has_pin: !!r.pin, owner_phone: r.owner_phone,
     owner_name: r.owner_name || null, stage: r.stage || 'none', youtube_id: r.youtube_id || null,
+    youtube_is_playing: num(r.youtube_is_playing) ? 1 : 0, youtube_current_time: Number(r.youtube_current_time) || 0,
+    youtube_updated_at: num(r.youtube_updated_at),
     game: r.game || null, is_locked: num(r.is_locked) ? 1 : 0, is_closed: num(r.is_closed) ? 1 : 0,
     online: list.length, viewers: (viewers != null ? num(viewers) : list.length), updated_at: num(r.updated_at),
     seats: list.map(s => ({
@@ -13786,11 +13795,13 @@ async function voiceRoomState(req, env, url) {
   }
   const vcount = await viewersCount(env, 'voice', roomId);
   const mx = await safeFirst(env, 'SELECT MAX(id) AS m FROM voice_room_messages WHERE room_id=?', roomId);
+  const isCoh = (phone && !staff && phone !== officialId(room.owner_phone)) ? await voiceIsCoh(env, roomId, phone) : false;
   return json({
     ok: true, enabled: true, room: voiceRoomCard(room, seats, vcount), rev: num(mx && mx.m),
     viewers: vcount,
     me: phone || null,
-    is_staff: staff ? 1 : 0, can_control: (phone && (phone === officialId(room.owner_phone) || staff)) ? 1 : 0
+    is_staff: staff ? 1 : 0, can_control: (phone && (phone === officialId(room.owner_phone) || staff)) ? 1 : 0,
+    can_player: (phone && (phone === officialId(room.owner_phone) || staff || isCoh)) ? 1 : 0
   });
 }
 // 🪑 إجراءات المقعد: 🎙️ مايك (النفس) · ✋ رفع اليد · ↔️ نقل مقعد · 🛡️ مشرف مساعد · 🚫 طرد (المضيف/الإدارة)
@@ -13848,18 +13859,68 @@ async function voiceStageSet(req, env) {
   const room = await safeFirst(env, 'SELECT * FROM voice_rooms WHERE id=?', roomId);
   if (!room) throw bad('الغرفة غير موجودة', 404);
   const staff = await voiceStaff(env, phone);
-  if (!(phone === officialId(room.owner_phone) || staff)) throw bad('🔒 التبديل لصاحب الغرفة فقط', 403);
+  const isOwner = phone === officialId(room.owner_phone);
+  const isCoh = (!isOwner && !staff) ? await voiceIsCoh(env, roomId, phone) : false;
+  const canHost = isOwner || staff;                 // 🛡️ صاحب الغرفة/الإدارة: كل الصلاحيات
+  const canStage = canHost || isCoh;                // 🎬 المشرف المساعد: تبديل المسرح/الفيديو/اللعبة فقط
+  if (!canStage) throw bad('🔒 التبديل لصاحب الغرفة والمشرفين فقط', 403);
   const sets = [], vals = [];
   if ('stage' in b) { sets.push('stage=?'); vals.push(['none', 'youtube', 'games'].includes(String(b.stage)) ? String(b.stage) : 'none'); }
-  if ('youtube_id' in b) { sets.push('youtube_id=?'); vals.push(voiceYtId(b.youtube_id)); }
+  if ('youtube_id' in b) {
+    const newId = voiceYtId(b.youtube_id);
+    sets.push('youtube_id=?'); vals.push(newId);
+    if (String(newId || '') !== String(room.youtube_id || '')) {   // فيديو جديد → صفّر حالة التشغيل ليتزامن الجميع من البداية
+      sets.push('youtube_is_playing=?'); vals.push(0);
+      sets.push('youtube_current_time=?'); vals.push(0);
+      sets.push('youtube_updated_at=?'); vals.push(now());
+    }
+  }
   if ('game' in b) { sets.push('game=?'); vals.push(['ludo', 'pool', 'uno', 'jackaroo'].includes(String(b.game)) ? String(b.game) : null); }
-  if ('topic' in b) { sets.push('topic=?'); vals.push(String(b.topic || '').trim().slice(0, 160) || null); }
-  if ('is_locked' in b) { sets.push('is_locked=?'); vals.push(num(b.is_locked) ? 1 : 0); }
-  if ('is_closed' in b) { sets.push('is_closed=?'); vals.push(num(b.is_closed) ? 1 : 0); }
+  if ('topic' in b) { if (!canHost) throw bad('صلاحية غير كافية', 403); sets.push('topic=?'); vals.push(String(b.topic || '').trim().slice(0, 160) || null); }
+  if ('is_locked' in b) { if (!canHost) throw bad('صلاحية غير كافية', 403); sets.push('is_locked=?'); vals.push(num(b.is_locked) ? 1 : 0); }
+  if ('is_closed' in b) { if (!canHost) throw bad('صلاحية غير كافية', 403); sets.push('is_closed=?'); vals.push(num(b.is_closed) ? 1 : 0); }
   if (!sets.length) return json({ ok: true });
   sets.push('updated_at=?'); vals.push(now()); vals.push(roomId);
   await env.DB.prepare('UPDATE voice_rooms SET ' + sets.join(',') + ' WHERE id=?').bind(...vals).run();
   return json({ ok: true });
+}
+// ⏯️ التحكم الحصري بالمشغّل (المشاهدة الجماعية المتزامنة): صاحب الغرفة + المشرفون فقط يدفعون الحالة/الثانية
+async function voicePlayerSet(req, env) {
+  if (!(await voiceReady(env))) throw bad('غير مفعّل', 503);
+  if (!(await limit(env, 'vpl:' + ipOf(req), 900, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  if (!roomId || !phone) throw bad('معطيات ناقصة');
+  const room = await safeFirst(env, 'SELECT * FROM voice_rooms WHERE id=?', roomId);
+  if (!room) throw bad('الغرفة غير موجودة', 404);
+  const staff = await voiceStaff(env, phone);
+  const isOwner = phone === officialId(room.owner_phone);
+  const isCoh = (!isOwner && !staff) ? await voiceIsCoh(env, roomId, phone) : false;
+  if (!(isOwner || staff || isCoh)) throw bad('🔒 التحكم بالمشغّل لصاحب الغرفة والمشرفين فقط', 403);
+  const t = now();
+  const playing = num(b.is_playing) ? 1 : 0;
+  let cur = Number(b.current_time); if (!Number.isFinite(cur) || cur < 0) cur = 0; cur = Math.round(cur * 10) / 10;
+  await env.DB.prepare('UPDATE voice_rooms SET youtube_is_playing=?, youtube_current_time=?, youtube_updated_at=?, updated_at=? WHERE id=?')
+    .bind(playing, cur, t, t, roomId).run();
+  return json({ ok: true, is_playing: playing, current_time: cur, updated_at: t, now: t });
+}
+// 📡 حالة المشغّل الحيّة (للمزامنة في نفس الثانية): يُرجع الثانية الحالية مُصحّحة بزمن السيرفر — متاح لكل الحاضرين
+async function voicePlayerGet(req, env, url) {
+  if (!(await voiceReady(env))) return json({ ok: true, enabled: false });
+  const roomId = Math.floor(num(url.searchParams.get('room_id'), 0));
+  if (!roomId) throw bad('معرّف الغرفة مطلوب');
+  const room = await safeFirst(env, 'SELECT youtube_id, youtube_is_playing, youtube_current_time, youtube_updated_at FROM voice_rooms WHERE id=?', roomId);
+  if (!room) return json({ ok: true, gone: true });
+  const t = now();
+  let cur = Number(room.youtube_current_time) || 0;
+  if (num(room.youtube_is_playing) && num(room.youtube_updated_at)) cur += Math.max(0, t - num(room.youtube_updated_at));
+  return json({
+    ok: true, enabled: true, youtube_id: room.youtube_id || null,
+    is_playing: num(room.youtube_is_playing) ? 1 : 0,
+    current_time: Math.round(cur * 10) / 10,
+    updated_at: num(room.youtube_updated_at), now: t
+  });
 }
 // 💬 إرسال رسالة غرفة (دردشة/تفاعل/صوت تفاعلي/هدية 💎/إشارة WebRTC موجّهة)
 async function voiceMsgPost(req, env) {
@@ -15524,7 +15585,7 @@ const ALL_DB_SQL = [
 "CREATE TABLE IF NOT EXISTS settlement_codes ( id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, account_kind TEXT NOT NULL, account_id TEXT, account_name TEXT, account_phone TEXT, order_ref TEXT, product_name TEXT, amount_dzd INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'unused' CHECK (status IN ('unused','used')), used_at INTEGER, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS favorite_links ( id INTEGER PRIMARY KEY AUTOINCREMENT, owner_kind TEXT NOT NULL, owner_ref TEXT NOT NULL, owner_phone TEXT, peer_kind TEXT NOT NULL, peer_ref TEXT NOT NULL, peer_phone TEXT, peer_name TEXT, peer_service TEXT, note TEXT, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS driver_notifications ( id INTEGER PRIMARY KEY AUTOINCREMENT, driver_id INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'order', title TEXT, body TEXT, ref_id TEXT, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
-"CREATE TABLE IF NOT EXISTS voice_rooms ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, topic TEXT, cover_fid TEXT, is_private INTEGER NOT NULL DEFAULT 0, pin TEXT, owner_phone TEXT NOT NULL, owner_name TEXT, stage TEXT NOT NULL DEFAULT 'none', youtube_id TEXT, game TEXT, is_locked INTEGER NOT NULL DEFAULT 0, is_closed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS voice_rooms ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, topic TEXT, cover_fid TEXT, is_private INTEGER NOT NULL DEFAULT 0, pin TEXT, owner_phone TEXT NOT NULL, owner_name TEXT, stage TEXT NOT NULL DEFAULT 'none', youtube_id TEXT, youtube_is_playing INTEGER NOT NULL DEFAULT 0, youtube_current_time REAL NOT NULL DEFAULT 0, youtube_updated_at INTEGER, game TEXT, is_locked INTEGER NOT NULL DEFAULT 0, is_closed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS voice_room_seats ( room_id INTEGER NOT NULL, seat INTEGER NOT NULL, phone TEXT NOT NULL, name TEXT, avatar_fid TEXT, is_host INTEGER NOT NULL DEFAULT 0, is_coh INTEGER NOT NULL DEFAULT 0, hand INTEGER NOT NULL DEFAULT 0, mic_on INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL, PRIMARY KEY (room_id, seat) )",
 "CREATE TABLE IF NOT EXISTS voice_room_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, from_phone TEXT, from_name TEXT, kind TEXT NOT NULL, payload TEXT, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS voice_room_reports ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, room_name TEXT, reporter_phone TEXT, reporter_name TEXT, reason TEXT, details TEXT, status TEXT NOT NULL DEFAULT 'open', handled_by TEXT, handled_at INTEGER, created_at INTEGER NOT NULL )",
@@ -15725,6 +15786,10 @@ const ALL_DB_SQL = [
 "INSERT OR IGNORE INTO user_profiles(phone,display_name,avatar_fid,bio,password_hash,is_official,last_seen,created_at,updated_at) VALUES('0771727334','hamza matene',NULL,'🖋️ matene hamza — المدير العام لمنصة Theniet Go · ثنية الحد',NULL,1,0, CAST(strftime('%s','now') AS INTEGER),CAST(strftime('%s','now') AS INTEGER))",
 "INSERT OR IGNORE INTO settings(key,value) VALUES ('subscription_required','0')",
 "INSERT OR IGNORE INTO settings(key,value) VALUES ('km_extra_price','0')",
+// 🎬 ترقية مشغّل يوتيوب الغرفة إلى المشاهدة الجماعية المتزامنة (آمنة التكرار — تُتجاهل إن كانت الأعمدة موجودة)
+"ALTER TABLE voice_rooms ADD COLUMN youtube_is_playing INTEGER NOT NULL DEFAULT 0",
+"ALTER TABLE voice_rooms ADD COLUMN youtube_current_time REAL NOT NULL DEFAULT 0",
+"ALTER TABLE voice_rooms ADD COLUMN youtube_updated_at INTEGER",
 ];
 let allDbReady = false;
 async function ensureAllDatabaseTables(target) {
@@ -15967,6 +16032,9 @@ export default {
         if (path === '/api/voice/state' && req.method === 'GET') return await voiceRoomState(req, env, url);
         if (path === '/api/voice/seat' && req.method === 'POST') return await voiceSeatSet(req, env);
         if (path === '/api/voice/stage' && req.method === 'POST') return await voiceStageSet(req, env);
+        // 🎬 المشاهدة الجماعية المتزامنة: دفع حالة المشغّل (المضيف/المشرف) + قراءة الحالة لكل الحاضرين
+        if (path === '/api/voice/player' && req.method === 'POST') return await voicePlayerSet(req, env);
+        if (path === '/api/voice/player' && req.method === 'GET') return await voicePlayerGet(req, env, url);
         if (path === '/api/voice/msg' && req.method === 'POST') return await voiceMsgPost(req, env);
         if (path === '/api/voice/msgs' && req.method === 'GET') return await voiceMsgGet(req, env, url);
         // 🔊 تبادل إشارات الصوت الفعلي بين الأعضاء (WebRTC Signaling) — غرف صوتية + مكالمات خاصة
