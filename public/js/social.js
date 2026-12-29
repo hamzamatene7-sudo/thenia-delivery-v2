@@ -58,6 +58,29 @@
     return ytApiPromise;
   }
 
+  // 🔓 فتح قفل التشغيل التلقائي (Autoplay Unlock) — نُجهّز مشغّل يوتيوب مخفيّاً في الخلفية لحظة الدخول للغرفة
+  //    فيصبح المتصفّح مصرّحاً للفيديو بالعمل بالصوت والصورة فوراً دون أن يلمس الزائر الشاشة إطلاقاً
+  let ytPrewarm = null;
+  function vrPrewarmYt() {
+    try {
+      loadYTApi().then(YT => {
+        if (!YT || !YT.Player || ytPrewarm) return;
+        if (document.getElementById('ytPrewarmBox')) return;
+        const box = document.createElement('div');
+        box.id = 'ytPrewarmBox';
+        box.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:2px;height:2px;opacity:0;pointer-events:none;overflow:hidden';
+        const box2 = document.createElement('div'); box2.id = 'ytPrewarmTarget'; box.appendChild(box2);
+        (document.body || document.documentElement).appendChild(box);
+        try { ytPrewarm = new YT.Player('ytPrewarmTarget', { height: 2, width: 2, playerVars: { autoplay: 1, mute: 1, controls: 0, playsinline: 1, rel: 0 } }); } catch (e) { }
+      }).catch(() => { });
+    } catch (e) { }
+  }
+  function vrDestroyPrewarm() {
+    try { if (ytPrewarm && ytPrewarm.destroy) ytPrewarm.destroy(); } catch (e) { }
+    ytPrewarm = null;
+    try { const b = document.getElementById('ytPrewarmBox'); if (b && b.parentNode) b.parentNode.removeChild(b); } catch (e) { }
+  }
+
   function logoUrl(code, logo) { return logo ? '/api/storefront-photo?fid=' + encodeURIComponent(logo) : ''; }
 
   // 🎨 أيقونات خطية ذهبية فخمة (#D4AF37) بديل إيموجي الكيبورد في الهيدر — أسلوب موحّد (Feather/Lucide)
@@ -3270,7 +3293,9 @@
     sound: vIco('<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'),
     spark: vIco('<path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/>'),
     eye: vIco('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3.1"/>'),
-    swords: vIco('<path d="M14.6 14.6 20.6 8.6 21.6 3.6 16.6 4.6 10.6 10.6"/><path d="M9.4 9.4 3.4 15.4 2.4 20.4 7.4 19.4 13.4 13.4"/><path d="m14.6 14.6-4.2-4.2"/>')
+    swords: vIco('<path d="M14.6 14.6 20.6 8.6 21.6 3.6 16.6 4.6 10.6 10.6"/><path d="M9.4 9.4 3.4 15.4 2.4 20.4 7.4 19.4 13.4 13.4"/><path d="m14.6 14.6-4.2-4.2"/>'),
+    msg: vIco('<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.7 8.7 0 0 1-3.8-.8L3 21l1.9-5.6A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/>'),
+    menu: vIco('<path d="M4 6h16M4 12h16M4 18h16"/>')
   };
   const VR_CSS = `
   .vr-i{display:inline-flex;align-items:center;gap:7px}
@@ -3305,23 +3330,68 @@
   .vr-hall-list .vr-card,.vr-hall-list .vr-crt{width:100%;height:118px}
   @media(max-width:520px){.vr-hall-list{grid-template-columns:1fr}}
   /* نافذة الغرفة */
-  .vr-ov{position:fixed;inset:0;z-index:99997;background:radial-gradient(1200px 700px at 50% -10%,#1b2a4a 0%,#070b14 60%);display:flex;flex-direction:column;font-family:Cairo,system-ui,sans-serif;direction:rtl;color:#f1f5fb}
-  .vr-top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.09);background:rgba(7,11,20,.75);flex-wrap:wrap}
-  .vr-top .ttl{min-width:0}
-  .vr-top .ttl b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
-  .vr-top .ttl small{display:block;font-size:11px;color:#a9b6cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
-  .vr-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#e7eefc;font-family:inherit;font-weight:800;font-size:12px;padding:8px 11px;border-radius:11px;cursor:pointer}
-  .vr-btn:hover{border-color:rgba(37,99,235,.7);background:rgba(37,99,235,.16)}
+  /* ================= نافذة الغرفة الصوتية (تصميم فاخر عصري 10/10) ================= */
+  .vr-ov{position:fixed;inset:0;z-index:99997;display:flex;flex-direction:column;font-family:Cairo,system-ui,sans-serif;direction:rtl;color:#fff;background:radial-gradient(1200px 700px at 50% -10%,#2a1430 0%,#0a0710 62%);overflow:hidden}
+  .vr-bg{position:absolute;inset:0;z-index:0;background-size:cover;background-position:center;filter:blur(2.5px) brightness(.42);transform:scale(1.08)}
+  .vr-ov:after{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(10,5,14,.5) 0%,rgba(10,5,14,.18) 42%,rgba(10,5,14,.8) 100%)}
+  /* الشريط العلوي للغرفة */
+  .vr-hd{position:relative;z-index:3;padding:9px 11px 0}
+  .vr-hd-top{display:flex;align-items:center;gap:8px;border-radius:20px;padding:7px 9px;background:linear-gradient(120deg,rgba(44,14,34,.74),rgba(22,10,30,.62));border:1px solid rgba(245,215,110,.28);backdrop-filter:blur(12px);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+  .vr-hd-av{flex:0 0 auto;width:44px;height:44px;border-radius:14px;overflow:hidden;background:#331127;border:1.5px solid rgba(245,215,110,.6);display:flex;align-items:center;justify-content:center;font-size:21px}
+  .vr-hd-av img{width:100%;height:100%;object-fit:cover}
+  .vr-hd-id{min-width:0;flex:1}
+  .vr-hd-id b{display:block;font-size:13.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vr-hd-id small{display:block;font-size:10.5px;color:#f0d9a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .vr-lv{flex:0 0 auto;font-size:10.5px;font-weight:900;color:#3a1a05;background:linear-gradient(120deg,#ffe08a,#f0b93b);border-radius:999px;padding:3px 9px;box-shadow:0 3px 10px rgba(240,185,59,.45)}
+  .vr-hd-btn{flex:0 0 auto;width:36px;height:36px;border-radius:13px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#ffdfe6;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .vr-hd-btn.red{border-color:rgba(239,68,68,.55);color:#ffd0d0}
+  .vr-hd-btn .vr-ic{width:18px;height:18px}
+  /* شريط إعلان الهدايا المتحرّك */
+  .vr-giftstrip{position:relative;z-index:3;margin:8px 11px 0;display:none;align-items:center;gap:9px;border-radius:15px;padding:8px 13px;background:linear-gradient(100deg,rgba(16,185,129,.95),rgba(6,182,212,.88));border:1px solid rgba(255,255,255,.4);overflow:hidden;box-shadow:0 10px 26px rgba(16,185,129,.4)}
+  .vr-giftstrip.on{display:flex;animation:vrGsIn .4s ease}
+  .vr-giftstrip .em{font-size:24px;flex:0 0 auto;animation:vrGsPop .7s ease}
+  .vr-giftstrip .tx{min-width:0;flex:1;font-size:12.5px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vr-giftstrip .tx b{color:#fffbe0}
+  @keyframes vrGsIn{from{transform:translateY(-16px);opacity:0}to{transform:none;opacity:1}}
+  @keyframes vrGsPop{0%{transform:scale(.3) rotate(-14deg)}60%{transform:scale(1.3)}100%{transform:scale(1)}}
+  .vr-mid{position:relative;z-index:3;flex:1;overflow:auto;padding:11px;width:100%;max-width:820px;margin:0 auto}
+  /* شريط المتواجدين والمشاهدين */
+  .vr-cap{display:flex;align-items:center;gap:8px;margin:4px 2px 10px}
+  .vr-vbar{display:flex;align-items:center;gap:8px;width:100%}
+  .vr-vb{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:900;color:#ffe6f0;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:4px 11px}
+  .vr-vb .vr-ic{width:15px;height:15px;color:#7dd3fc}
+  .vr-vstack{display:flex;align-items:center}
+  .vr-vstack span{width:28px;height:28px;border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,.35);margin-inline-start:-9px;background:#2a1430;display:flex;align-items:center;justify-content:center;font-size:14px}
+  .vr-vstack span:first-child{margin-inline-start:0}
+  .vr-vstack img{width:100%;height:100%;object-fit:cover}
+  .vr-vsp{flex:1}
+  .vr-vall{font-size:10.5px;font-weight:900;color:#f5d76e;border:1px solid rgba(245,215,110,.5);background:rgba(245,215,110,.12);border-radius:999px;padding:3px 10px}
+  .vr-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#f2e9f4;font-family:inherit;font-weight:800;font-size:12px;padding:8px 11px;border-radius:12px;cursor:pointer}
+  .vr-btn:hover{border-color:rgba(245,215,110,.6);background:rgba(245,215,110,.14)}
   .vr-btn.blue{background:linear-gradient(120deg,#2563EB,#7C3AED);border:0;color:#fff}
   .vr-btn.cyan{border-color:rgba(6,182,212,.6);color:#a5f3fc}
   .vr-btn.green{border-color:rgba(16,185,129,.6);color:#a7f3d0}
   .vr-btn.red{border-color:rgba(239,68,68,.6);color:#fecaca}
-  .vr-mid{flex:1;overflow:auto;padding:12px;max-width:760px;margin:0 auto;width:100%}
-  .vr-cap{display:flex;align-items:center;gap:6px;font-weight:800;font-size:12.5px;color:#a9b6cc;margin:2px 2px 9px}
-  .vr-stage{margin-bottom:12px;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.10);background:#0b1120}
+  /* ===== المسرح (شاشة اليوتيوب / ألعاب التحدّي) بإطار أنيق ===== */
+  .vr-stage{position:relative;margin:0 auto 14px;max-width:660px;border-radius:20px;overflow:hidden;border:2px solid rgba(245,215,110,.5);background:#07040a;box-shadow:0 18px 46px rgba(0,0,0,.65),0 0 34px rgba(239,68,68,.2)}
+  .vr-stage.hide{display:none!important}
   .vr-stage .yta{position:relative;padding-top:56.25%;background:#000}
   .vr-stage .yta iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .vr-stage .yta .vr-yt-veil{position:absolute;inset:0;z-index:6;background:transparent;pointer-events:none}
+  /* 🔊 شريط التحكّم في مستوى صوت الفيديو (يُطبّق على الجميع) */
+  .vr-ytvol{display:inline-flex;align-items:center;gap:6px;color:#a5f3fc;font-size:11.5px;font-weight:800}
+  .vr-ytvol input[type=range]{width:110px;accent-color:#06B6D4}
+  /* 👤 شريط اختيار المستلِم في صندوق الهدايا */
+  .vr-gr{border:1px solid rgba(245,215,110,.35);background:rgba(245,215,110,.07);border-radius:14px;padding:9px;margin-bottom:10px}
+  .vr-gr-top{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+  .vr-gr-av{width:38px;height:38px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#111a2e;border:2px solid rgba(245,215,110,.5);font-size:18px;flex:0 0 auto}
+  .vr-gr-av img{width:100%;height:100%;object-fit:cover}
+  .vr-gr-nm{font-size:13px;font-weight:900;color:#f5d76e}
+  .vr-gr-sub{font-size:10.5px;color:#93a3b8}
+  .vr-gr-chips{display:flex;gap:6px;flex-wrap:wrap;max-height:104px;overflow:auto}
+  .vr-gr-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#e7eefc;font-family:inherit;font-weight:800;font-size:11.5px;padding:5px 9px;border-radius:999px;cursor:pointer}
+  .vr-gr-chip.on{border-color:rgba(245,215,110,.7);background:rgba(245,215,110,.16);color:#f5d76e}
+  .vr-gr-chip img{width:18px;height:18px;border-radius:50%;object-fit:cover}
   .vr-stage .ygrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:11px}
   .vr-stage .ygrid button{display:flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e7eefc;font-family:inherit;font-weight:800;font-size:12.5px;padding:12px;border-radius:12px;cursor:pointer}
   .vr-stage .ygrid button:hover{border-color:rgba(6,182,212,.7)}
@@ -3329,36 +3399,55 @@
   .vr-board{padding:0 11px 11px}
   .vr-board .row{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 0;border-top:1px dashed rgba(255,255,255,.1);color:#cbd8ee}
   .vr-board .row b{margin-inline-start:auto;color:#f5d76e}
-  .vr-seats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-  @media(max-width:520px){.vr-seats{grid-template-columns:repeat(2,1fr)}}
-  .vr-seat{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:16px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);cursor:pointer;transition:.15s}
-  .vr-seat:hover{border-color:rgba(37,99,235,.6)}
-  .vr-seat.empty{border-style:dashed;color:#7c8aa3}
-  .vr-av{position:relative;width:62px;height:62px;border-radius:50%;overflow:hidden;background:#111a2e;display:flex;align-items:center;justify-content:center;font-size:26px;border:2px solid rgba(255,255,255,.14)}
-  .vr-seat.me .vr-av{border-color:#06B6D4}
-  .vr-seat.speak .vr-av{border-color:#10B981;box-shadow:0 0 0 0 rgba(16,185,129,.55);animation:vrpulse 1.5s infinite}
-  @keyframes vrpulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.55)}70%{box-shadow:0 0 0 12px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+  /* ===== المقاعد الحمراء الفاخرة (Red Velvet VIP Seats) ===== */
+  .vr-seats{display:flex;gap:10px;overflow-x:auto;padding:6px 2px 12px;scroll-snap-type:x proximity}
+  .vr-seats::-webkit-scrollbar{height:6px}
+  .vr-seats::-webkit-scrollbar-thumb{background:rgba(245,215,110,.4);border-radius:99px}
+  .vr-seat{scroll-snap-align:center;position:relative;flex:0 0 auto;width:100px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:17px 6px 10px;border-radius:20px 20px 14px 14px;border:1px solid rgba(245,215,110,.4);background:linear-gradient(180deg,rgba(140,26,40,.9),rgba(58,10,20,.94));box-shadow:0 10px 22px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14);cursor:pointer;transition:.16s}
+  .vr-seat:hover{transform:translateY(-3px);border-color:rgba(245,215,110,.85)}
+  .vr-seat.empty{border-style:dashed;border-color:rgba(255,255,255,.25);background:linear-gradient(180deg,rgba(60,16,30,.5),rgba(28,8,16,.62));color:#ecc9d4}
+  .vr-seat.me{border-color:#06B6D4;box-shadow:0 0 0 2px rgba(6,182,212,.35),0 10px 22px rgba(0,0,0,.5)}
+  .vr-seat.speak .vr-av{border-color:#10B981}
+  .vr-num{position:absolute;top:5px;inset-inline-start:8px;font-size:9.5px;font-weight:900;color:#3a1a05;background:linear-gradient(120deg,#ffe08a,#f0b93b);border-radius:8px;padding:1px 7px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .vr-join{font-size:10.5px;font-weight:900;color:#3a1a05;background:linear-gradient(120deg,#ffe08a,#f0b93b);border-radius:999px;padding:2px 13px}
+  @keyframes vrpulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.6)}70%{box-shadow:0 0 0 14px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+  .vr-av{position:relative;width:62px;height:62px;border-radius:50%;overflow:hidden;background:#2a0f1a;display:flex;align-items:center;justify-content:center;font-size:25px;border:2.5px solid rgba(245,215,110,.75);box-shadow:0 5px 16px rgba(0,0,0,.5)}
+  .vr-seat.empty .vr-av{border-style:dashed;border-color:rgba(255,255,255,.35);color:#e7c2cf}
+  .vr-seat.vrspeak .vr-av{border-color:#10B981;box-shadow:0 0 0 0 rgba(16,185,129,.6);animation:vrpulse 1.1s infinite}
   .vr-av img{width:100%;height:100%;object-fit:cover}
-  .vr-nm{font-size:11.5px;font-weight:800;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .vr-tag{position:absolute;top:-4px;inset-inline-end:-4px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#111a2e;border:1px solid rgba(255,255,255,.2)}
-  .vr-tag.crown{background:linear-gradient(140deg,#2563EB,#7C3AED);color:#fff}
+  .vr-nm{font-size:11.5px;font-weight:800;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffeaf1}
+  .vr-tag{position:absolute;top:-5px;inset-inline-end:-5px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#2a0f1a;border:1px solid rgba(255,255,255,.22)}
+  .vr-tag.crown{background:linear-gradient(140deg,#ffe08a,#f0b93b);color:#3a1a05}
   .vr-tag.coh{background:linear-gradient(140deg,#06B6D4,#10B981);color:#04222b}
   .vr-tag .vr-ic{width:13px;height:13px}
-  .vr-micbadge{position:absolute;bottom:-3px;inset-inline-start:-3px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#10B981;color:#04241a;border:2px solid #070b14}
-  .vr-micbadge.off{background:#334155;color:#94a3b8}
+  .vr-micbadge{position:absolute;bottom:-2px;inset-inline-start:-2px;width:23px;height:23px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(140deg,#22c55e,#10b981);color:#04241a;border:2px solid #150409;box-shadow:0 0 10px rgba(16,185,129,.75)}
+  .vr-micbadge.off{background:linear-gradient(140deg,#ef4444,#b91c1c);color:#fff;box-shadow:0 0 10px rgba(239,68,68,.8)}
   .vr-micbadge .vr-ic{width:13px;height:13px}
   .vr-hand{position:absolute;top:-6px;inset-inline-start:-6px;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#7C3AED;color:#fff;animation:vrpulse 1.4s infinite}
   .vr-hand .vr-ic{width:14px;height:14px}
-  .vr-listeners{margin-top:12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;color:#a9b6cc}
-  .vr-lchip{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:3px 9px}
-  .vr-chat{margin-top:12px;border-top:1px solid rgba(255,255,255,.09);padding-top:10px}
-  .vr-log{max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:5px;font-size:12.5px;padding:2px 2px 6px}
-  .vr-log .sys{color:#93c5fd;font-size:11.5px}
-  .vr-log .giftline{color:#f5d76e}
-  .vr-foot{border-top:1px solid rgba(255,255,255,.10);background:rgba(7,11,20,.92);padding:9px 11px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;max-width:760px;margin:0 auto;width:100%}
-  .vr-foot input{flex:1;min-width:110px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:#f1f5fb;font-family:inherit;font-size:14px}
-  .vr-micbig{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(16,185,129,.6);background:rgba(16,185,129,.16);color:#a7f3d0;font-family:inherit;font-weight:900;font-size:12.5px;padding:10px 13px;border-radius:999px;cursor:pointer}
-  .vr-micbig.on{background:linear-gradient(120deg,#10B981,#06B6D4);color:#04241a;border:0}
+  .vr-listeners{margin-top:4px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;color:#e6cfd9}
+  .vr-lchip{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:3px 9px}
+  /* ===== منطقة التعليقات الشفافة فوق خلفية الغرفة ===== */
+  .vr-chat{margin-top:12px;border:1px solid rgba(255,255,255,.13);border-radius:18px;padding:10px 11px;background:linear-gradient(180deg,rgba(24,9,18,.4),rgba(14,5,12,.62));backdrop-filter:blur(6px);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+  .vr-log{max-height:190px;overflow:auto;display:flex;flex-direction:column;gap:6px;font-size:12.5px;padding:2px}
+  .vr-log>div{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:6px 10px;line-height:1.75;color:#f4e9ee}
+  .vr-log .sys{color:#a8c7ff;font-size:11.5px;background:rgba(59,130,246,.14);border-color:rgba(59,130,246,.28)}
+  .vr-log .giftline{color:#ffe9a8;background:linear-gradient(100deg,rgba(245,215,110,.18),rgba(239,68,68,.16));border-color:rgba(245,215,110,.4)}
+  /* ===== الشريط السفلي العصري النحيف ===== */
+  .vr-foot{position:relative;z-index:5;display:flex;align-items:center;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid rgba(245,215,110,.25);background:linear-gradient(180deg,rgba(20,7,16,.94),rgba(8,3,8,.98));backdrop-filter:blur(14px);max-width:820px;margin:0 auto;width:100%}
+  .vr-foot input{flex:1;min-width:70px;padding:11px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.4);color:#f6eef2;font-family:inherit;font-size:13.5px}
+  .vr-foot input::placeholder{color:#c3a9b6}
+  .vr-foot input:focus{outline:none;border-color:rgba(245,215,110,.6)}
+  .vr-fb{flex:0 0 auto;position:relative;width:42px;height:42px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#ffe6f0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .vr-fb .vr-ic{width:21px;height:21px}
+  .vr-fb.gold{background:linear-gradient(140deg,#ffe08a,#f0b93b);color:#3a1a05;border:0}
+  .vr-fb.gift{background:linear-gradient(140deg,#f472b6,#db2777);color:#fff;border:0;box-shadow:0 6px 16px rgba(219,39,119,.4)}
+  .vr-fb.on{background:linear-gradient(140deg,#7C3AED,#a855f7);color:#fff;border:0}
+  .vr-fb .bdg{position:absolute;top:-5px;inset-inline-end:-5px;min-width:18px;height:18px;border-radius:9px;background:#ef4444;color:#fff;font-size:10.5px;font-weight:900;display:flex;align-items:center;justify-content:center;padding:0 4px;border:2px solid #14060e}
+  .vr-fb .bdg.hide{display:none}
+  .vr-micbig{flex:0 0 auto;width:42px;height:42px;border-radius:14px;border:1px solid rgba(16,185,129,.6);background:rgba(16,185,129,.18);color:#a7f3d0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .vr-micbig .vr-ic{width:21px;height:21px}
+  .vr-micbig.on{background:linear-gradient(140deg,#ef4444,#b91c1c);color:#fff;border:0;box-shadow:0 6px 16px rgba(239,68,68,.4)}
   .vr-pin-in{width:100%;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:#f1f5fb;font-family:inherit;font-size:18px;letter-spacing:4px;text-align:center;margin-top:8px}
   /* قائمة الدعوة */
   .vr-inv a{display:flex;align-items:center;gap:9px;text-decoration:none;color:#e7eefc;font-weight:800;font-size:13.5px;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);margin-top:8px}
@@ -3374,8 +3463,6 @@
   body.vr-active .soc-back-services,body.vr-active #navServices{display:none!important}
   /* 🔎 نتائج البحث في يوتيوب داخل الغرفة */
   .oy-res:hover{border-color:rgba(6,182,212,.7);background:rgba(6,182,212,.12)}
-  /* 🔈 حلقة المتحدث الحقيقي (تتحرك حسب مستوى الصوت المسموع) */
-  .vr-seat.vrspeak .vr-av{border-color:#10B981;box-shadow:0 0 0 0 rgba(16,185,129,.6);animation:vrpulse 1s infinite}
   `;
   function vrInjectCSS() { if ($('soc-voice-css')) return; const s = document.createElement('style'); s.id = 'soc-voice-css'; s.textContent = VR_CSS; document.head.appendChild(s); }
   SOC.downloadApk = function () { try { location.href = VR_APK; } catch (e) { } };
@@ -3494,7 +3581,7 @@
   // 💬 إرسال رسالة/حدث داخل غرفة صوتية
   SOC.voiceMsgSend = function (roomId, kind, o) {
     o = o || {};
-    return api('voice/msg', { json: { room_id: roomId, phone: SOC.phone(), name: SOC.name(), kind: kind, payload: o.payload || '', gift_key: o.gift_key || null } });
+    return api('voice/msg', { json: { room_id: roomId, phone: SOC.phone(), name: SOC.name(), kind: kind, payload: o.payload || '', gift_key: o.gift_key || null, to_phone: o.to_phone || null, to_name: o.to_name || null } });
   };
 
   // 🛡️ تبليغ عاجل عن غرفة صوتية (يصل فوراً للإدارة والمراقبين)
@@ -3645,6 +3732,7 @@
   SOC.voiceEnter = async function (roomId, opts) {
     opts = opts || {}; vrInjectCSS();
     if (document.querySelector('.vr-ov')) return;
+    vrPrewarmYt();   // 🔓 فتْح قفل التشغيل التلقائي (يُجهّز مشغّل يوتيوب مخفيّاً في الخلفية لحظة الضغط)
     if (!SOC.phone()) { await SOC.ensurePhone({ title: '🎙️ الغرف الصوتية', note: 'أدخل رقمك للدخول إلى الغرفة الصوتية والتحدث مع الحاضرين.' }); }
     const me = SOC.phone(); if (!me) return;
     if (!(await SOC.showCharter())) return;
@@ -3664,37 +3752,47 @@
     }
     if (!joined) { toast('⚠️ تعذّر الدخول للغرفة'); return; }
 
-    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, canPlayer: 0, isStaff: 0, micOn: false, handOn: false, stream: null, pcs: {}, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null, ytPlayer: null, ytPoll: null, ytVideoId: null, ytCanPlay: 0, ytReady: false, ytApplying: false, ytSyncAt: 0, ytLocalAt: 0 };
+    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, canPlayer: 0, isStaff: 0, micOn: false, handOn: false, stream: null, pcs: {}, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null, ytPlayer: null, ytPoll: null, ytVideoId: null, ytCanPlay: 0, ytReady: false, ytApplying: false, ytSyncAt: 0, ytLocalAt: 0, ytVolume: 100, ytDuck: false, ytVolApplied: -1, shownGiftIds: new Set(), lastSeenGiftId: -1, giftMarked: false, gsT: null, lvDone: false, friendPoll: null };
     // 🙈 إخفاء زرّ «العودة إلى خدمات ثنية الحد» داخل الغرفة الصوتية (يُعاد عند الخروج)
     try { document.body.classList.add('vr-active'); } catch (e) { }
 
     const ov = document.createElement('div'); ov.className = 'vr-ov';
     ov.innerHTML = `
-      <div class="vr-top">
-        <div class="ttl"><b id="vrName">🎙️ غرفة صوتية</b><small id="vrTopic">⏳…</small></div>
-        <span style="flex:1"></span>
-        <button class="vr-btn green" id="vrShare" type="button">${VRI.share} مشاركة / دعوة</button>
-        <button class="vr-btn cyan" id="vrStageBtn" type="button" style="display:none">${VRI.yt} المسرح</button>
-        <button class="vr-btn red" id="vrReport" type="button">${VRI.report} تبليغ</button>
-        <button class="vr-btn" id="vrExit" type="button">${VRI.exit} خروج</button>
+      <div class="vr-bg" id="vrBg"></div>
+      <div class="vr-hd">
+        <div class="vr-hd-top">
+          <div class="vr-hd-av" id="vrRoomAv">🎙️</div>
+          <div class="vr-hd-id"><b id="vrName">🎙️ غرفة صوتية</b><small id="vrTopic">⏳…</small></div>
+          <span class="vr-lv" id="vrRoomLv">Lv.1</span>
+          <button class="vr-hd-btn" id="vrShare" type="button" title="مشاركة / دعوة">${VRI.share}</button>
+          <button class="vr-hd-btn red" id="vrReport" type="button" title="تبليغ">${VRI.report}</button>
+          <button class="vr-hd-btn red" id="vrExit" type="button" title="خروج من الغرفة">${VRI.exit}</button>
+        </div>
+        <div class="vr-giftstrip" id="vrGiftStrip"><span class="em" id="vrGsEm">🎁</span><span class="tx" id="vrGsTx"></span></div>
       </div>
       <div class="vr-mid">
         <div class="vr-stage hide" id="vrStage"></div>
-        <div class="vr-cap"><span id="vrCount">⏳…</span></div>
         <div class="vr-seats" id="vrSeats"></div>
-        <div class="vr-listeners" id="vrListeners"></div>
-        <div class="vr-chat">
-          <div class="vr-log" id="vrLog"></div>
+        <div class="vr-cap">
+          <div class="vr-vbar">
+            <span class="vr-vb" id="vrCount">${VRI.users} ⏳…</span>
+            <span class="vr-vstack" id="vrViewStack"></span>
+            <span class="vr-vsp"></span>
+          </div>
         </div>
+        <div class="vr-listeners" id="vrListeners"></div>
+        <div class="vr-chat"><div class="vr-log" id="vrLog"></div></div>
       </div>
       <div class="vr-foot">
-        <button class="vr-micbig" id="vrMic" type="button" style="display:none">${VRI.mic} فتح المايك</button>
-        <button class="vr-btn" id="vrHand" type="button" style="display:none">${VRI.hand} رفع اليد</button>
-        <button class="vr-btn" id="vrGift" type="button">${VRI.gift} هدية</button>
-        <button class="vr-btn" id="vrTopup" type="button">💳 شحن</button>
-        <button class="vr-btn" id="vrSound" type="button">${VRI.sound} مؤثرات</button>
-        <input id="vrIn" maxlength="400" placeholder="💬 اكتب رسالة للحاضرين…">
-        <button class="vr-btn blue" id="vrSend" type="button">➤</button>
+        <button class="vr-micbig" id="vrMic" type="button" style="display:none" title="الصوت العام — فتح/كتم المايك">${VRI.mic}</button>
+        <button class="vr-fb" id="vrHand" type="button" style="display:none" title="طلب مايك (رفع اليد)">${VRI.hand}</button>
+        <input id="vrIn" maxlength="400" placeholder="قل شيئاً...">
+        <button class="vr-fb" id="vrMenu" type="button" title="الأدوات">${VRI.menu}</button>
+        <button class="vr-fb gift" id="vrGift" type="button" title="صندوق الهدايا">${VRI.gift}</button>
+        <button class="vr-fb" id="vrMsg" type="button" title="الرسائل الخاصة">${VRI.msg}<span class="bdg hide" id="vrMsgBdg">0</span></button>
+        <button class="vr-fb gold" id="vrSend" type="button" title="إرسال">➤</button>
+        <button class="vr-btn" id="vrSound" type="button" style="display:none">${VRI.sound}</button>
+        <button class="vr-btn" id="vrTopup" type="button" style="display:none">💳</button>
       </div>`;
     document.body.appendChild(ov);
     st.el = ov;
@@ -3732,21 +3830,24 @@
         const an = ctx.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.72;
         src.connect(an);
         st.anaMap[key] = { an: an, buf: new Uint8Array(an.frequencyBinCount) };
+        if (!st.anaRAF) st.anaRAF = requestAnimationFrame(vrAnaTick);   // 🎙️ نبدأ المراقبة حتى لو كان المستخدم مستمعاً فقط (لتفعيل خفض صوت الفيديو)
       } catch (e) { }
     }
     function vrAnaUnbind(key) { try { delete st.anaMap[key]; } catch (e) { } }
     function vrAnaTick() {
       if (st.ended) { st.anaRAF = null; return; }
       const grid = q('vrSeats');
-      if (grid) {
-        Object.keys(st.anaMap).forEach(key => {
-          const rec = st.anaMap[key]; if (!rec) return;
-          let loud = false;
-          try { rec.an.getByteFrequencyData(rec.buf); let sum = 0; for (let i = 0; i < rec.buf.length; i++) sum += rec.buf[i]; loud = (sum / rec.buf.length) > 16; } catch (e) { }
-          const cell = key === 'me' ? grid.querySelector('.vr-seat.me') : grid.querySelector('[data-ph="' + key + '"]');
-          if (cell) cell.classList.toggle('vrspeak', loud);
-        });
-      }
+      let anyLoud = false;
+      Object.keys(st.anaMap).forEach(key => {
+        const rec = st.anaMap[key]; if (!rec) return;
+        let loud = false;
+        try { rec.an.getByteFrequencyData(rec.buf); let sum = 0; for (let i = 0; i < rec.buf.length; i++) sum += rec.buf[i]; loud = (sum / rec.buf.length) > 16; } catch (e) { }
+        if (loud) anyLoud = true;
+        if (grid) { const cell = key === 'me' ? grid.querySelector('.vr-seat.me') : grid.querySelector('[data-ph="' + key + '"]'); if (cell) cell.classList.toggle('vrspeak', loud); }
+      });
+      // 🔊 خفض صوت فيديو اليوتيوب تلقائياً إلى 20% أثناء كلام أي عضو ثم إعادته فوراً لطبيعته
+      st.ytDuck = anyLoud;
+      ytApplyVolume();
       st.anaRAF = requestAnimationFrame(vrAnaTick);
     }
     function vrNewPc(peer) {
@@ -3823,7 +3924,10 @@
       if (st.poll) { clearInterval(st.poll); st.poll = null; }
       if (st.msgPoll) { clearInterval(st.msgPoll); st.msgPoll = null; }
       if (st.sigPoll) { clearInterval(st.sigPoll); st.sigPoll = null; }
+      if (st.friendPoll) { clearInterval(st.friendPoll); st.friendPoll = null; }
+      try { if (st.gsT) clearTimeout(st.gsT); } catch (e) { }
       try { vrDestroyYt(); } catch (e) { }
+      try { vrDestroyPrewarm(); } catch (e) { }
       if (st.anaRAF) { try { cancelAnimationFrame(st.anaRAF); } catch (e) { } st.anaRAF = null; }
       try { if (st.anaCtx) st.anaCtx.close(); } catch (e) { }
       try { if (st.stream) st.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
@@ -3836,19 +3940,20 @@
 
     function paintMic() {
       const b = q('vrMic'), seated = st.mySeat >= 1 && st.mySeat <= VR_SEATS;
-      if (seated) { b.style.display = ''; b.classList.toggle('on', st.micOn); b.innerHTML = (st.micOn ? VRI.micOff : VRI.mic) + ' ' + (st.micOn ? 'كتم المايك' : 'فتح المايك'); }
+      if (seated) { b.style.display = ''; b.classList.toggle('on', st.micOn); b.innerHTML = st.micOn ? VRI.micOff : VRI.mic; b.title = st.micOn ? 'كتم الصوت (المايك)' : 'فتح المايك (الصوت العام)'; }
       else b.style.display = 'none';
       const h = q('vrHand');
-      if (!seated) { h.style.display = ''; h.innerHTML = VRI.hand + ' ' + (st.handOn ? '✋ أُنزل اليد' : 'طلب مايك (رفع اليد)'); }
+      if (!seated) { h.style.display = ''; h.classList.toggle('on', !!st.handOn); h.innerHTML = VRI.hand; h.title = st.handOn ? 'أُنزل اليد' : 'طلب مايك (رفع اليد)'; }
       else h.style.display = 'none';
     }
 
     function seatHTML(i) {
       const s = (st.seats || []).find(x => num0(x.seat) === i);
-      if (!s) return `<div class="vr-seat empty" data-seat="${i}"><div class="vr-av">${VRI.plus}</div><div class="vr-nm">مقعد ${i}</div></div>`;
+      if (!s) return `<div class="vr-seat empty" data-seat="${i}"><span class="vr-num">${i}</span><div class="vr-av">${VRI.plus}</div><span class="vr-join">انضم +</span></div>`;
       const mine = isMe(s.phone);
       const cls = 'vr-seat' + (mine ? ' me' : '') + (num0(s.mic_on) ? ' speak' : '');
       return `<div class="${cls}" data-seat="${i}" data-ph="${esc(s.phone)}">` +
+        `<span class="vr-num">${i}</span>` +
         `<div class="vr-av">${userAvatarHTML(s.avatar_fid, '👤')}` +
         (num0(s.is_host) ? `<span class="vr-tag crown">${VRI.crown}</span>` : (num0(s.is_coh) ? `<span class="vr-tag coh">${VRI.shield}</span>` : '')) +
         (num0(s.hand) ? `<span class="vr-hand">${VRI.hand}</span>` : '') +
@@ -3861,7 +3966,11 @@
       grid.innerHTML = html;
       grid.querySelectorAll('[data-seat]').forEach(c => c.onclick = () => onSeatClick(Number(c.dataset.seat), c.dataset.ph || ''));
       const listeners = (st.seats || []).filter(s => num0(s.seat) > VR_SEATS);
-      q('vrCount').innerHTML = `${VRI.users} ${num0((st.room || {}).online)} حاضر · ${listeners.length} مستمع · ${num0((st.room || {}).is_private) ? '🔒 خاصة' : '🌍 عامة'}`;
+      const online = num0((st.room || {}).online), viewers = num0((st.room || {}).viewers);
+      q('vrCount').innerHTML = `${VRI.users} ${online} حاضر · ${VRI.eye}${viewers} مشاهد`;
+      // 🖼️ صور المتواجدين والمشاهدين الحيّين (Live Viewers)
+      const present = (st.seats || []).filter(s => s.phone);
+      q('vrViewStack').innerHTML = present.slice(0, 6).map(s => `<span title="${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}">${userAvatarHTML(s.avatar_fid, '👤')}</span>`).join('');
       q('vrListeners').innerHTML = listeners.length
         ? '🎧 المستمعون: ' + listeners.map(s => `<span class="vr-lchip">${userAvatarHTML(s.avatar_fid, '👤')} ${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}${num0(s.hand) ? ' ✋' : ''}</span>`).join('')
         : '';
@@ -3899,6 +4008,7 @@
       st.ytCanPlay = canPlay ? 1 : 0;
       if (st.ytPlayer && st.ytVideoId === vid) return;   // نفس الفيديو → لا نُعيد التحميل إطلاقاً (منع reload أثناء تحديث الغرفة)
       vrDestroyYt();
+      vrDestroyPrewarm();   // لم نعد بحاجة لمشغّل التهيئة المسبقة بعد إنشاء المشغّل الحقيقي
       st.ytVideoId = vid;
       let YT; try { YT = await loadYTApi(); } catch (e) { return; }
       if (st.ended) return;
@@ -3908,15 +4018,29 @@
       try {
         st.ytPlayer = new YT.Player('ytRoomPlayer', {
           videoId: vid,
-          playerVars: { rel: 0, playsinline: 1, modestbranding: 1, controls: canPlay ? 1 : 0, disablekb: canPlay ? 0 : 1, fs: canPlay ? 1 : 0 },
+          // 🔊 mute+autoplay يجبران متصفّح الهاتف على تشغيل الفيديو فوراً بلا زرّ أحمر، ثم نُلغيهما تلقائياً عند PLAYING
+          playerVars: { rel: 0, playsinline: 1, modestbranding: 1, autoplay: 1, mute: 1, controls: canPlay ? 1 : 0, disablekb: canPlay ? 0 : 1, fs: canPlay ? 1 : 0 },
           events: {
             onReady: () => { st.ytReady = true; ytPullOnce(); },
-            onStateChange: () => { if (st.ytReady && !st.ytApplying && st.ytCanPlay) ytPushState(); }
+            onStateChange: (ev) => {
+              if (!st.ytReady) return;
+              if (ev && ev.data === 1) setTimeout(() => { try { st.ytPlayer.unMute(); } catch (e) { } ytApplyVolume(true); }, 300);   // 🔓 فتح الصوت تلقائياً فور التشغيل
+              if (!st.ytApplying && st.ytCanPlay) ytPushState();
+            }
           }
         });
       } catch (e) { }
       // ⏱️ سحب حالة المضيف كل ثانية ومطابقة الزمن لكل الحاضرين (وخاصة الزوار المقفول تحكّمهم)
       if (!st.ytPoll) st.ytPoll = setInterval(() => { if (st.ended || !document.body.contains(ov) || !st.ytPlayer) { if (st.ytPoll) { clearInterval(st.ytPoll); st.ytPoll = null; } return; } ytPullOnce(); }, 1000);
+    }
+    // 🔊 تطبيق مستوى صوت الفيديو الموحّد على المتصفّح (مع خفض تلقائي إلى 20% أثناء الكلام)
+    function ytApplyVolume(force) {
+      const p = st.ytPlayer; if (!p || !st.ytReady) return;
+      let base = Number(st.ytVolume); if (!isFinite(base)) base = 100; base = Math.max(0, Math.min(100, Math.round(base)));
+      const target = st.ytDuck ? Math.max(0, Math.round(base * 0.2)) : base;
+      if (!force && target === st.ytVolApplied) return;
+      st.ytVolApplied = target;
+      try { p.setVolume(target); } catch (e) { }
     }
     // 📤 دفع حالة المشغّل إلى السيرفر (صاحب الغرفة + المشرفون فقط)
     function ytPushState() {
@@ -3924,7 +4048,7 @@
       let playing = 0, cur = 0;
       try { playing = st.ytPlayer.getPlayerState() === 1 ? 1 : 0; cur = st.ytPlayer.getCurrentTime() || 0; } catch (e) { return; }
       st.ytLocalAt = Date.now();
-      api('voice/youtube-sync', { json: { room_id: st.roomId, phone: st.me, video_id: st.ytVideoId, is_playing: playing, current_time: cur } }).catch(() => { });
+      api('voice/youtube-sync', { json: { room_id: st.roomId, phone: st.me, video_id: st.ytVideoId, is_playing: playing, current_time: cur, volume: Math.max(0, Math.min(100, Math.round(Number(st.ytVolume) || 100))) } }).catch(() => { });
     }
     // 🎯 مطابقة صارمة: إن زاد الانحراف عن 2.5 ثانية → seekTo فوري + مطابقة حالة التشغيل (playVideo/pauseVideo)
     function ytMatch(targetTime, isPlaying) {
@@ -3946,11 +4070,13 @@
       try { d = await api('voice/player?room_id=' + st.roomId); } catch (e) { return; }
       if (!d || d.ok === false) return;
       if (d.youtube_id && d.youtube_id !== st.ytVideoId) { st.stageSig = null; paintStage(); return; }   // تغيّر الفيديو من المضيف
+      if (d.yt_volume != null) { st.ytVolume = Number(d.yt_volume); ytApplyVolume(); }                  // 🔊 مزامنة مستوى الصوت للجميع
       if (st.ytReady) ytMatch(Number(d.current_time) || 0, num0(d.is_playing));
     }
     // 📥 مطابقة من استجابة حالة الغرفة (كل ثانيتين) — احتياط مضمون لكل الحاضرين
     function ytSyncFromRoom(d) {
       if (st.ended || !st.ytReady) return;
+      if (d.yt_volume != null) { st.ytVolume = Number(d.yt_volume); ytApplyVolume(); }                  // 🔊 مزامنة مستوى الصوت للجميع
       const vid = d.yt_video_id || (d.room && d.room.yt_video_id) || null;
       if (vid && st.ytPlayer && vid !== st.ytVideoId) { st.stageSig = null; paintStage(); return; }
       ytMatch(Number(d.yt_target) || 0, num0(d.yt_is_playing));
@@ -3971,8 +4097,7 @@
     }
     function paintStage() {
       const room = st.room || {}, owner = st.canCtl, canPlay = num0(st.canPlayer);
-      const box = q('vrStage'), btn = q('vrStageBtn');
-      if (owner) btn.style.display = ''; else btn.style.display = 'none';
+      const box = q('vrStage');
       const showYt = (room.stage === 'youtube' && room.youtube_id && !st.hideYt);
       const stage = showYt ? 'youtube' : (room.stage === 'games' ? 'games' : 'none');
       const sig = stage === 'youtube' ? ('yt:' + String(room.youtube_id)) : stage;
@@ -3994,6 +4119,7 @@
             `<button class="vr-btn" id="vrYtToggle">⏯️ تشغيل/إيقاف</button>` +
             `<button class="vr-btn" id="vrYtBack">⏪ 10ث</button>` +
             `<button class="vr-btn" id="vrYtFwd">⏩ 10ث</button>` +
+            `<label class="vr-ytvol">🔊 <input type="range" id="vrYtVol" min="0" max="100" step="1" value="${Math.max(0, Math.min(100, Math.round(Number(st.ytVolume) || 100)))}"><span id="vrYtVolN">${Math.max(0, Math.min(100, Math.round(Number(st.ytVolume) || 100)))}%</span></label>` +
             `<button class="vr-btn" id="vrYtHide">🙈 إخفاء</button>` +
             `<button class="vr-btn" id="vrYtChange">${VRI.yt} تغيير الفيديو</button>` +
             `<span style="margin-inline-start:auto;font-size:11px;color:#a5f3fc">🔴 مشاهدة متزامنة</span>` +
@@ -4002,6 +4128,9 @@
         if (box.querySelector('#vrYtToggle')) box.querySelector('#vrYtToggle').onclick = () => ytToggle();
         if (box.querySelector('#vrYtBack')) box.querySelector('#vrYtBack').onclick = () => ytSeekBy(-10);
         if (box.querySelector('#vrYtFwd')) box.querySelector('#vrYtFwd').onclick = () => ytSeekBy(10);
+        { const v = box.querySelector('#vrYtVol'), vn = box.querySelector('#vrYtVolN');
+          if (v) v.oninput = () => { st.ytVolume = Math.max(0, Math.min(100, num0(v.value))); if (vn) vn.textContent = Math.round(st.ytVolume) + '%'; ytApplyVolume(); };
+          if (v) v.onchange = () => { ytPushState(); }; }
         vrMountYt(room.youtube_id, canPlay);
       } else if (stage === 'games') {
         box.classList.remove('hide');
@@ -4070,10 +4199,39 @@
       } catch (e) { }
     }
 
+    // 🎁 شريط إعلان الهدايا المتحرّك أعلى الغرفة
+    function showGiftStrip(from, p) {
+      const strip = q('vrGiftStrip'); if (!strip) return;
+      const em = q('vrGsEm'), tx = q('vrGsTx');
+      if (em) em.textContent = p.icon || '🎁';
+      if (tx) tx.innerHTML = `<b>${esc(from || 'عضو')}</b> أهدى <b>${esc(p.name || 'هدية')}</b>${p.to_name ? (' إلى <b>' + esc(p.to_name) + '</b>') : ' للحاضرين'} ${esc(p.icon || '')}`;
+      strip.classList.remove('on'); void strip.offsetWidth; strip.classList.add('on');
+      try { if (st.gsT) clearTimeout(st.gsT); } catch (e) { }
+      st.gsT = setTimeout(() => { try { strip.classList.remove('on'); } catch (e) { } }, 6000);
+    }
+    // 💬 عدّاد إشعارات الرسائل الخاصة في الشريط السفلي
+    function paintRoomMsgBadge() {
+      try {
+        const b = q('vrMsgBdg'); if (!b) return;
+        const n = ((FRIENDS.incoming || []).length) + num0(FRIENDS.unread) + ((FRIENDS.friends || []).reduce((s, f) => s + num0(f.unread), 0));
+        b.textContent = n; b.classList.toggle('hide', !n);
+      } catch (e) { }
+    }
+
     function handleMsg(m) {
       if (m.kind === 'sys') { logAdd('<div class="sys">' + esc(m.payload || '') + '</div>'); return; }
       if (m.kind === 'chat') { logAdd(`<div><b style="color:#93c5fd">${esc(m.name || 'مستخدم')}</b>: ${esc(m.payload || '')}</div>`); return; }
-      if (m.kind === 'gift') { let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch (e) { } SOC.playGiftFx(p.key, m.name); logAdd(`<div class="giftline">🎁 ${esc(m.name || 'مستخدم')} أهدى ${esc(p.name || 'هدية')} ${esc(p.icon || '')}</div>`); return; }
+      if (m.kind === 'gift') {
+        // 🚫 منع إعادة عرض الهدايا القديمة: نتجاهل كل هدية أُرسلت قبل لحظة دخولنا، ومنع التكرار عبر shownGiftIds
+        const gid = num0(m.id);
+        if (gid <= st.lastSeenGiftId || st.shownGiftIds.has(gid)) return;
+        st.shownGiftIds.add(gid);
+        let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch (e) { }
+        SOC.playGiftFx(p.key, m.name);
+        showGiftStrip(m.name, p);
+        logAdd(`<div class="giftline">🎁 ${esc(m.name || 'مستخدم')} أهدى ${esc(p.name || 'هدية')} ${esc(p.icon || '')}${p.to_name ? (' لـ ' + esc(p.to_name)) : ' للحاضرين'}</div>`);
+        return;
+      }
       if (m.kind === 'sound') { vrBeep(String(m.payload || '')); logAdd(`<div class="sys">🔊 ${esc(m.name || '')}: ${esc({ clap: 'تصفيق', laugh: 'ضحك', drum: 'طبلة', tada: 'تحية', wow: 'إعجاب', boom: 'قصف' }[m.payload] || m.payload || '')}</div>`); return; }
       if (m.kind === 'react') { logAdd(`<div class="sys">${esc(m.payload || '❤️')} ${esc(m.name || '')}</div>`); return; }
       if (m.kind === 'board') { let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch (e) { } logAdd(`<div class="giftline">🏆 فاز ${esc(p.name || '')} في ${esc((GAMES[p.game] && GAMES[p.game].name) || 'لعبة')}</div>`); loadBoard(); return; }
@@ -4086,13 +4244,23 @@
       try { d = await api('voice/state?room_id=' + st.roomId + '&phone=' + encodeURIComponent(st.me)); } catch (e) { return; }
       if (!d || d.gone || d.enabled === false) { if (d && d.gone) { toast('🔚 أُغلقت الغرفة'); vrCleanup(); } return; }
       st.room = d.room || {}; st.seats = (d.room && d.room.seats) || []; st.rev = num0(d.rev);
+      // 🚫 عند أول جلبٍ لحالة الغرفة (لحظة الدخول) نثبّت آخر هدية موجودة حتى لا تُعاد الهدايا القديمة أبداً
+      if (!st.giftMarked) { st.lastSeenGiftId = num0(d.rev); st.giftMarked = true; }
       st.meId = d.me || st.meId; st.canCtl = num0(d.can_control); st.isStaff = num0(d.is_staff);
       st.canPlayer = num0(d.can_player);
       const mine = (st.seats || []).find(s => isMe(s.phone));
       st.mySeat = mine ? num0(mine.seat) : 0;
       if (mine) st.handOn = !!num0(mine.hand);
-      q('vrName').textContent = '🎙️ ' + (st.room.name || 'غرفة صوتية');
-      q('vrTopic').textContent = st.room.topic ? ('📌 ' + st.room.topic) : (st.room.is_private ? '🔒 غرفة خاصة' : '🌍 غرفة عامة');
+      q('vrName').textContent = st.room.name || 'غرفة صوتية';
+      q('vrTopic').textContent = 'ID ' + num0(st.room.id) + ' · ' + (st.room.topic ? st.room.topic : (st.room.is_private ? '🔒 غرفة خاصة' : '🌍 غرفة عامة'));
+      // 🖼️ صورة خلفية الغرفة + صورة الغرفة في الشريط العلوي
+      const cov = vrCover(st.room.cover_fid);
+      if (cov) { q('vrBg').style.backgroundImage = `url('${cov}')`; q('vrRoomAv').innerHTML = `<img src="${esc(cov)}" alt="">`; }
+      // 🏅 شارة المستوى (Lv) — من مستوى صاحب الغرفة
+      if (!st.lvDone && st.room.owner_phone) {
+        st.lvDone = true;
+        api('games/profile?phone=' + encodeURIComponent(st.room.owner_phone)).then(gp => { if (gp && gp.enabled !== false) q('vrRoomLv').textContent = 'Lv.' + (num0(gp.level) || 1); }).catch(() => { });
+      }
       paintSeats(); paintStage(); ytSyncFromRoom(d); vrSync();
     }
     async function msgPollOnce() {
@@ -4120,7 +4288,25 @@
     q('vrExit').onclick = () => vrCleanup();
     q('vrShare').onclick = () => SOC.voiceInviteMenu('room', st.roomId, (st.room && st.room.name) || '');
     q('vrReport').onclick = () => SOC.voiceReport(st.roomId, (st.room && st.room.name) || '');
-    q('vrStageBtn').onclick = () => { const cur = (st.room && st.room.stage) || 'none'; chooseStage(cur); };
+    // 🧰 نافذة أدوات الغرفة (المسرح · الألعاب · المؤثرات · الشحن · التبليغ) — تعويضاً عن الأزرار القديمة المخفية
+    q('vrMenu').onclick = () => {
+      const owner = !!(st.room && st.room.owner_phone && isMe(st.room.owner_phone));
+      const sx = sheet('🧰 أدوات الغرفة', `<div class="vr-hall">
+        ${owner ? `<button class="vr-new" id="mnStage">${VRI.yt} المسرح · شاشة يوتيوب</button>
+        <button class="vr-new" id="mnGames" style="background:linear-gradient(120deg,#06B6D4,#10B981)">${VRI.game} ألعاب التحدّي</button>` : ''}
+        <button class="vr-new" id="mnSound">${VRI.sound} مؤثرات صوتية تفاعلية</button>
+        <button class="vr-new" id="mnTopup" style="background:linear-gradient(120deg,#ffe08a,#f0b93b);color:#3a1a05">💳 شحن المجوهرات</button>
+        <button class="vr-new" id="mnReport" style="background:linear-gradient(120deg,#ef4444,#b91c1c)">${VRI.report} تبليغ عن الغرفة</button>
+      </div>`);
+      const gs = id => sx.body.querySelector('#' + id);
+      if (gs('mnStage')) gs('mnStage').onclick = () => { sx.close(); chooseStage((st.room && st.room.stage) || 'none'); };
+      if (gs('mnGames')) gs('mnGames').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'games' } }); } catch (e) { toast('⚠️ ' + e.message); } sx.close(); };
+      if (gs('mnSound')) gs('mnSound').onclick = () => { sx.close(); q('vrSound').click(); };
+      if (gs('mnTopup')) gs('mnTopup').onclick = () => { sx.close(); SOC.openTopup(); };
+      if (gs('mnReport')) gs('mnReport').onclick = () => { sx.close(); SOC.voiceReport(st.roomId, (st.room && st.room.name) || ''); };
+    };
+    // 💬 الرسائل الخاصة + عدّاد الإشعارات
+    q('vrMsg').onclick = () => { try { SOC.openFriends(); } catch (e) { } try { paintRoomMsgBadge(); } catch (e) { } };
     function chooseStage(cur) {
       const sx = sheet('🎬 مسرح الغرفة', `<div class="vr-hall">
         <button class="vr-new" id="csYt">${VRI.yt} شاشة يوتيوب مشتركة</button>
@@ -4137,9 +4323,28 @@
       try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'hand', hand: st.handOn ? 1 : 0 } }); vrPollOnce(); } catch (e) { }
     };
     q('vrGift').onclick = () => {
-      const sx = sheet('🎁 إرسال هدية للحاضرين', `<div class="soc-gift-grid">${Object.keys(GIFT_META).map(k => { const g = GIFT_META[k]; return `<button type="button" class="soc-gift-item" data-k="${k}"><b>${g.icon}</b><span>${g.name}</span><small>${g.price} 💎</small></button>`; }).join('')}</div>`);
+      // 👤 قائمة المُستلِمين: كل من يجلس على المقاعد + خيار «توزيع على كل الجالسين»
+      const seated = (st.seats || []).filter(s => num0(s.seat) >= 1 && num0(s.seat) <= VR_SEATS);
+      let pick = { phone: null, name: '', av: '' };
+      const rcpHTML = `<div class="vr-gr">
+        <div class="vr-gr-top"><span class="vr-gr-av" id="vrGrAv">${VRI.gift}</span>
+          <div><div class="vr-gr-nm" id="vrGrNm">كل الجالسين في المقاعد</div><small class="vr-gr-sub" id="vrGrSub">سيوزَّع إهداؤك على جميع الجالسين</small></div></div>
+        <div class="vr-gr-chips" id="vrGrChips">
+          <button type="button" class="vr-gr-chip on" data-rcp="">🎁 كل الجالسين</button>
+          ${seated.map(s => `<button type="button" class="vr-gr-chip" data-rcp="${esc(s.phone)}" data-rnm="${esc(s.name || 'مستخدم')}" data-rav="${esc(s.avatar_fid || '')}">${userAvatarHTML(s.avatar_fid, '👤')} ${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}</button>`).join('')}
+        </div></div>`;
+      const sx = sheet('🎁 إرسال هدية للحاضرين', rcpHTML + `<div class="soc-gift-grid">${Object.keys(GIFT_META).map(k => { const g = GIFT_META[k]; return `<button type="button" class="soc-gift-item" data-k="${k}"><b>${g.icon}</b><span>${g.name}</span><small>${g.price} 💎</small></button>`; }).join('')}</div>`);
+      const av = sx.body.querySelector('#vrGrAv'), nm = sx.body.querySelector('#vrGrNm'), sub = sx.body.querySelector('#vrGrSub');
+      sx.body.querySelectorAll('.vr-gr-chip').forEach(c => c.onclick = () => {
+        sx.body.querySelectorAll('.vr-gr-chip').forEach(x => x.classList.remove('on'));
+        c.classList.add('on');
+        const ph = c.dataset.rcp || '';
+        pick = { phone: ph || null, name: ph ? (c.dataset.rnm || 'مستخدم') : '', av: c.dataset.rav || '' };
+        if (ph) { av.innerHTML = pick.av ? userAvatarHTML(pick.av, '👤') : '👤'; nm.textContent = pick.name; sub.textContent = 'ستُرسل الهدية إلى ' + pick.name + ' فقط'; }
+        else { av.innerHTML = VRI.gift; nm.textContent = 'كل الجالسين في المقاعد'; sub.textContent = 'سيوزَّع إهداؤك على جميع الجالسين'; }
+      });
       sx.body.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
-        try { await SOC.voiceMsgSend(st.roomId, 'gift', { gift_key: b.dataset.k }); sx.close(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإهداء')); }
+        try { await SOC.voiceMsgSend(st.roomId, 'gift', { gift_key: b.dataset.k, to_phone: pick.phone, to_name: pick.name }); sx.close(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإهداء')); }
       });
     };
     q('vrTopup').onclick = () => SOC.openTopup();
@@ -4163,6 +4368,8 @@
     st.poll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.poll); return; } vrPollOnce(); }, 2400);
     st.msgPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.msgPoll); return; } msgPollOnce(); }, 1400);
     st.sigPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.sigPoll); return; } vrSigPollOnce(); }, 1000);
+    st.friendPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.friendPoll); return; } paintRoomMsgBadge(); }, 5000);
+    paintRoomMsgBadge();
     paintMic();
   };
   SOC.openVoice = SOC.voiceEnter;
