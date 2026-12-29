@@ -3321,6 +3321,7 @@
   .vr-stage{margin-bottom:12px;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.10);background:#0b1120}
   .vr-stage .yta{position:relative;padding-top:56.25%;background:#000}
   .vr-stage .yta iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .vr-stage .yta .vr-yt-veil{position:absolute;inset:0;z-index:6;background:transparent;pointer-events:none}
   .vr-stage .ygrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:11px}
   .vr-stage .ygrid button{display:flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e7eefc;font-family:inherit;font-weight:800;font-size:12.5px;padding:12px;border-radius:12px;cursor:pointer}
   .vr-stage .ygrid button:hover{border-color:rgba(6,182,212,.7)}
@@ -3887,7 +3888,7 @@
         if (seat === st.mySeat) { st.micOn ? vrMicDisable() : vrMicEnable(); }
       }
     }
-    // ===== 🎬 مشغّل يوتيوب الرسمي + المشاهدة الجماعية المتزامنة في نفس الثانية =====
+    // ===== 🎬 مشغّل يوتيوب الرسمي (IFrame Player API) + المزامنة الإجبارية في نفس الثانية =====
     function vrDestroyYt() {
       try { if (st.ytPlayer && st.ytPlayer.destroy) st.ytPlayer.destroy(); } catch (e) { }
       st.ytPlayer = null; st.ytVideoId = null; st.ytReady = false;
@@ -3896,56 +3897,63 @@
     async function vrMountYt(vid, canPlay) {
       if (!vid) return;
       st.ytCanPlay = canPlay ? 1 : 0;
-      if (st.ytPlayer && st.ytVideoId === vid) return;   // نفس الفيديو → لا نُعيد التحميل
+      if (st.ytPlayer && st.ytVideoId === vid) return;   // نفس الفيديو → لا نُعيد التحميل إطلاقاً (منع reload أثناء تحديث الغرفة)
       vrDestroyYt();
       st.ytVideoId = vid;
       let YT; try { YT = await loadYTApi(); } catch (e) { return; }
       if (st.ended) return;
-      const el = document.getElementById('vrYtPlayer');
+      const el = document.getElementById('ytRoomPlayer');
       if (!el || !document.body.contains(el)) return;
       st.ytCanPlay = canPlay ? 1 : 0;
       try {
-        st.ytPlayer = new YT.Player('vrYtPlayer', {
+        st.ytPlayer = new YT.Player('ytRoomPlayer', {
           videoId: vid,
-          playerVars: { rel: 0, playsinline: 1, modestbranding: 1, controls: canPlay ? 1 : 0, disablekb: canPlay ? 1 : 0, fs: canPlay ? 1 : 0 },
+          playerVars: { rel: 0, playsinline: 1, modestbranding: 1, controls: canPlay ? 1 : 0, disablekb: canPlay ? 0 : 1, fs: canPlay ? 1 : 0 },
           events: {
-            onReady: () => { st.ytReady = true; ytFastPollOnce(); },
+            onReady: () => { st.ytReady = true; ytPullOnce(); },
             onStateChange: () => { if (st.ytReady && !st.ytApplying && st.ytCanPlay) ytPushState(); }
           }
         });
       } catch (e) { }
-      if (!st.ytPoll) st.ytPoll = setInterval(() => { if (st.ended || !document.body.contains(ov) || !st.ytPlayer) { if (st.ytPoll) { clearInterval(st.ytPoll); st.ytPoll = null; } return; } ytFastPollOnce(); }, 1000);
+      // ⏱️ سحب حالة المضيف كل ثانية ومطابقة الزمن لكل الحاضرين (وخاصة الزوار المقفول تحكّمهم)
+      if (!st.ytPoll) st.ytPoll = setInterval(() => { if (st.ended || !document.body.contains(ov) || !st.ytPlayer) { if (st.ytPoll) { clearInterval(st.ytPoll); st.ytPoll = null; } return; } ytPullOnce(); }, 1000);
     }
+    // 📤 دفع حالة المشغّل إلى السيرفر (صاحب الغرفة + المشرفون فقط)
     function ytPushState() {
       if (!st.ytCanPlay || !st.ytPlayer || !st.ytReady) return;
       let playing = 0, cur = 0;
       try { playing = st.ytPlayer.getPlayerState() === 1 ? 1 : 0; cur = st.ytPlayer.getCurrentTime() || 0; } catch (e) { return; }
       st.ytLocalAt = Date.now();
-      api('voice/player', { json: { room_id: st.roomId, phone: st.me, is_playing: playing, current_time: cur } }).catch(() => { });
+      api('voice/youtube-sync', { json: { room_id: st.roomId, phone: st.me, video_id: st.ytVideoId, is_playing: playing, current_time: cur } }).catch(() => { });
     }
-    function ytApplyState(d) {
+    // 🎯 مطابقة صارمة: إن زاد الانحراف عن 2.5 ثانية → seekTo فوري + مطابقة حالة التشغيل (playVideo/pauseVideo)
+    function ytMatch(targetTime, isPlaying) {
       const p = st.ytPlayer; if (!p || !st.ytReady || typeof p.getPlayerState !== 'function') return;
-      // المضيف/المشرف: لا نُعارضه أثناء تحكّمه المباشر (نمنع ارتداد الحالة عليه)
-      if (st.ytCanPlay && st.ytLocalAt && (Date.now() - st.ytLocalAt) < 3000) return;
+      if (st.ytCanPlay && st.ytLocalAt && (Date.now() - st.ytLocalAt) < 3000) return;   // المضيف يتحكّم الآن — لا نُعارضه
       let state; try { state = p.getPlayerState(); } catch (e) { return; }
-      if (state === 3) return;   // قيد التحميل فقط — ننتظر
-      const elapsed = st.ytSyncAt ? Math.max(0, Date.now() - st.ytSyncAt) / 1000 : 0;
-      const want = (Number(d.current_time) || 0) + (num0(d.is_playing) ? elapsed : 0);
-      const playing = !!num0(d.is_playing);
-      const nowPlaying = state === 1;
+      if (state === 3) return;                 // قيد التحميل — ننتظر
+      const playing = !!isPlaying, nowPlaying = state === 1;
       let cur = 0; try { cur = p.getCurrentTime() || 0; } catch (e) { }
-      if (Math.abs(cur - want) > 1.3) { st.ytApplying = true; try { p.seekTo(want, true); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 700); }
-      if (playing && !nowPlaying) { st.ytApplying = true; try { p.playVideo(); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 700); }
-      else if (!playing && nowPlaying) { st.ytApplying = true; try { p.pauseVideo(); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 700); }
+      const t = Number(targetTime) || 0;
+      if (Math.abs(cur - t) > 2.5) { st.ytApplying = true; try { p.seekTo(t, true); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 800); }
+      if (playing && !nowPlaying) { st.ytApplying = true; try { p.playVideo(); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 800); }
+      else if (!playing && nowPlaying) { st.ytApplying = true; try { p.pauseVideo(); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 800); }
     }
-    async function ytFastPollOnce() {
+    // 📥 سحب الحالة الحيّة من السيرفر وتطبيقها (كل ثانية)
+    async function ytPullOnce() {
       if (st.ended) return;
       let d;
       try { d = await api('voice/player?room_id=' + st.roomId); } catch (e) { return; }
       if (!d || d.ok === false) return;
       if (d.youtube_id && d.youtube_id !== st.ytVideoId) { st.stageSig = null; paintStage(); return; }   // تغيّر الفيديو من المضيف
-      st.ytSyncAt = Date.now();
-      if (st.ytReady) ytApplyState(d);
+      if (st.ytReady) ytMatch(Number(d.current_time) || 0, num0(d.is_playing));
+    }
+    // 📥 مطابقة من استجابة حالة الغرفة (كل ثانيتين) — احتياط مضمون لكل الحاضرين
+    function ytSyncFromRoom(d) {
+      if (st.ended || !st.ytReady) return;
+      const vid = d.yt_video_id || (d.room && d.room.yt_video_id) || null;
+      if (vid && st.ytPlayer && vid !== st.ytVideoId) { st.stageSig = null; paintStage(); return; }
+      ytMatch(Number(d.yt_target) || 0, num0(d.yt_is_playing));
     }
     function ytToggle() {
       if (!st.ytCanPlay || !st.ytPlayer || !st.ytReady) return;
@@ -3981,7 +3989,7 @@
       if (stage === 'youtube') {
         box.classList.remove('hide');
         vrDestroyYt();
-        box.innerHTML = `<div class="yta"><div id="vrYtPlayer"></div></div>` +
+        box.innerHTML = `<div class="yta"><div id="ytRoomPlayer"></div>${canPlay ? '' : '<div class="vr-yt-veil"></div>'}</div>` +
           `<div id="vrYtBar" style="display:${canPlay ? 'flex' : 'none'};gap:6px;padding:9px;flex-wrap:wrap;align-items:center">` +
             `<button class="vr-btn" id="vrYtToggle">⏯️ تشغيل/إيقاف</button>` +
             `<button class="vr-btn" id="vrYtBack">⏪ 10ث</button>` +
@@ -4085,7 +4093,7 @@
       if (mine) st.handOn = !!num0(mine.hand);
       q('vrName').textContent = '🎙️ ' + (st.room.name || 'غرفة صوتية');
       q('vrTopic').textContent = st.room.topic ? ('📌 ' + st.room.topic) : (st.room.is_private ? '🔒 غرفة خاصة' : '🌍 غرفة عامة');
-      paintSeats(); paintStage(); vrSync();
+      paintSeats(); paintStage(); ytSyncFromRoom(d); vrSync();
     }
     async function msgPollOnce() {
       if (st.ended) return;
