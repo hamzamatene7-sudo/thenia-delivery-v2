@@ -3833,7 +3833,7 @@
     }
     if (!joined) { toast('⚠️ تعذّر الدخول للغرفة'); return; }
 
-    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, canPlayer: 0, isStaff: 0, micOn: false, handOn: false, stream: null, pcs: {}, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null, ytPlayer: null, ytPoll: null, ytVideoId: null, ytCanPlay: 0, ytReady: false, ytApplying: false, ytSyncAt: 0, ytLocalAt: 0, ytVolume: 100, ytDuck: false, ytVolApplied: -1, shownGiftIds: new Set(), lastSeenGiftId: -1, giftMarked: false, gsT: null, lvDone: false, friendPoll: null };
+    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, canPlayer: 0, isStaff: 0, micOn: false, handOn: false, stream: null, pcs: {}, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null, ytPlayer: null, ytPoll: null, ytVideoId: null, ytCanPlay: 0, ytReady: false, ytApplying: false, ytSyncAt: 0, ytLocalAt: 0, ytVolume: 100, ytDuck: false, ytVolApplied: -1, shownGiftIds: new Set(), lastSeenGiftId: -1, giftMarked: false, gsT: null, lvDone: false, friendPoll: null, relCur: 0, relRec: null, relTimer: null, relPoll: null, relGotRemote: false };
     // 🙈 إخفاء زرّ «العودة إلى خدمات ثنية الحد» داخل الغرفة الصوتية (يُعاد عند الخروج)
     try { document.body.classList.add('vr-active'); } catch (e) { }
 
@@ -3941,7 +3941,7 @@
         catch (e) { } finally { rec.makingOffer = false; }
       };
       pc.onicecandidate = ev => { if (ev.candidate) vrSignal(peer, { t: 'ice', c: ev.candidate }); };
-      pc.ontrack = ev => { try { if (!rec.audio) { rec.audio = new Audio(); rec.audio.autoplay = true; } rec.audio.srcObject = ev.streams[0]; rec.audio.play().catch(() => { }); vrAnaBind(peer, ev.streams[0]); } catch (e) { } };
+      pc.ontrack = ev => { try { if (!rec.audio) { rec.audio = new Audio(); rec.audio.autoplay = true; } rec.audio.srcObject = ev.streams[0]; if (!st.relGotRemote) rec.audio.play().catch(() => { }); vrAnaBind(peer, ev.streams[0]); } catch (e) { } };
       st.pcs[peer] = rec;
       return rec;
     }
@@ -3984,6 +3984,76 @@
         try { await pc.addIceCandidate(m.c); } catch (e) { }
       }
     }
+    // 🎧 البثّ الصوتي المتدفق المضمون (Live Audio Chunk Relay) — يعمل فوق HTTP/D1 ويخترق حجب WebRTC على شبكات 4G
+    //     · يلتقط شرائح صوتية خفيفة كل ~1.5 ثانية من المايك ويرفعها عبر /api/voice/chunk
+    function vrRelayMime() {
+      try {
+        const cands = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+        for (const m of cands) { if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m; }
+      } catch (e) { }
+      return '';
+    }
+    function vrRelayStop() {
+      try { if (st.relTimer) { clearTimeout(st.relTimer); st.relTimer = null; } } catch (e) { }
+      try { if (st.relRec && st.relRec.state !== 'inactive') st.relRec.stop(); } catch (e) { }
+      st.relRec = null;
+    }
+    function vrRelayCycle() {
+      if (!st.micOn || !st.stream || st.ended || !window.MediaRecorder) return;
+      const mime = vrRelayMime(); let rec;
+      try { rec = new MediaRecorder(st.stream, mime ? { mimeType: mime } : undefined); } catch (e) { return; }
+      st.relRec = rec; const parts = [];
+      rec.ondataavailable = ev => { if (ev.data && ev.data.size) parts.push(ev.data); };
+      rec.onstop = () => {
+        try {
+          if (parts.length && !st.ended) {
+            const blob = new Blob(parts, { type: mime || 'audio/webm' });
+            const fr = new FileReader();
+            fr.onload = () => { const b64 = String(fr.result || '').split(',')[1]; if (b64) api('voice/chunk', { json: { room_id: String(st.roomId), user_id: st.me, user_name: (SOC.name() || ''), audio_data: b64 } }).catch(() => { }); };
+            fr.readAsDataURL(blob);
+          }
+        } catch (e) { }
+        if (st.micOn && st.stream && !st.ended) { try { vrRelayCycle(); } catch (e) { } }
+      };
+      try { rec.start(); } catch (e) { return; }
+      st.relTimer = setTimeout(() => { try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { } }, 1500);
+    }
+    function vrRelayStart() { try { vrRelayStop(); } catch (e) { } vrRelayCycle(); }
+    // 🔈 طابور تشغيل مقاطع بقية المتحدثين فور وصولها (Audio Queue) + موجة صوتية حول صورة المتحدث
+    const vrAudioQ = []; let vrPlaying = false, vrBlobUrl = null;
+    function vrWave(userId, on) {
+      try { const grid = q('vrSeats'); if (!grid || !userId) return; const cell = grid.querySelector('[data-ph="' + userId + '"]'); if (cell) cell.classList.toggle('vrspeak', !!on); } catch (e) { }
+    }
+    function vrPlayNext() {
+      if (vrPlaying || !vrAudioQ.length) return;
+      const item = vrAudioQ.shift(); if (!item) return;
+      vrPlaying = true;
+      try {
+        const bin = atob(item.audio_data || ''); const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        if (vrBlobUrl) { try { URL.revokeObjectURL(vrBlobUrl); } catch (e) { } }
+        vrBlobUrl = URL.createObjectURL(new Blob([arr], { type: 'audio/webm' }));
+        const au = new Audio(); au.autoplay = true; au.src = vrBlobUrl;
+        vrWave(item.user_id, true);
+        const done = () => { vrPlaying = false; vrWave(item.user_id, false); vrPlayNext(); };
+        au.onended = done; au.onerror = done;
+        au.play().catch(done);
+      } catch (e) { vrPlaying = false; vrPlayNext(); }
+    }
+    async function vrChunkPollOnce() {
+      if (st.ended) return;
+      let d;
+      try { d = await api('voice/chunks?room_id=' + encodeURIComponent(String(st.roomId)) + '&after_id=' + st.relCur + '&user_id=' + encodeURIComponent(st.me)); } catch (e) { return; }
+      if (!d) return;
+      st.relCur = num0(d.cursor) || st.relCur;
+      const list = d.chunks || [];
+      if (list.length) {
+        // 🚫 منع الصوت المزدوج: بما أنّ البثّ المتدفق يعمل دائماً نُسكت صوت الـ P2P عند وصول أول مقطع
+        if (!st.relGotRemote) { st.relGotRemote = true; Object.keys(st.pcs).forEach(k => { try { if (st.pcs[k].audio) st.pcs[k].audio.pause(); } catch (e) { } }); }
+        list.forEach(c => vrAudioQ.push(c));
+        vrPlayNext();
+      }
+    }
     async function vrMicEnable() {
       if (st.micOn) return;
       try { st.stream = await micGetUserMedia(); }
@@ -3991,11 +4061,13 @@
       st.micOn = true; paintMic(); vrSync();
       vrAnaBind('me', st.stream);
       if (!st.anaRAF) st.anaRAF = requestAnimationFrame(vrAnaTick);
+      try { vrRelayStart(); } catch (e) { }   // 🎧 بدء بثّ الصوت المتدفق المضمون نحو المستمعين
       SOC.voiceMsgSend(st.roomId, 'sys', { payload: (SOC.name() || 'مستخدم') + ' فتح المايك 🎙️' }).catch(() => { });
     }
     function vrMicDisable() {
       if (!st.micOn) return;
       st.micOn = false; paintMic(); vrSync();
+      try { vrRelayStop(); } catch (e) { }
       try { if (st.stream) st.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
       st.stream = null; vrApplyMic(); vrAnaUnbind('me');
       const mySeat = q('vrSeats') && q('vrSeats').querySelector('.vr-seat.me'); if (mySeat) mySeat.classList.remove('vrspeak');
@@ -4006,6 +4078,10 @@
       if (st.msgPoll) { clearInterval(st.msgPoll); st.msgPoll = null; }
       if (st.sigPoll) { clearInterval(st.sigPoll); st.sigPoll = null; }
       if (st.friendPoll) { clearInterval(st.friendPoll); st.friendPoll = null; }
+      if (st.relPoll) { clearInterval(st.relPoll); st.relPoll = null; }
+      try { vrRelayStop(); } catch (e) { }
+      try { if (vrBlobUrl) { URL.revokeObjectURL(vrBlobUrl); vrBlobUrl = null; } } catch (e) { }
+      try { vrAudioQ.length = 0; } catch (e) { }
       try { if (st.gsT) clearTimeout(st.gsT); } catch (e) { }
       try { vrDestroyYt(); } catch (e) { }
       try { vrDestroyPrewarm(); } catch (e) { }
@@ -4466,9 +4542,11 @@
     await vrPollOnce();
     await msgPollOnce();
     await vrSigPollOnce();
+    await vrChunkPollOnce();
     st.poll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.poll); return; } vrPollOnce(); }, 2400);
     st.msgPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.msgPoll); return; } msgPollOnce(); }, 1400);
     st.sigPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.sigPoll); return; } vrSigPollOnce(); }, 1000);
+    st.relPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.relPoll); return; } vrChunkPollOnce(); }, 1200);
     st.friendPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.friendPoll); return; } paintRoomMsgBadge(); }, 5000);
     paintRoomMsgBadge();
     paintMic();
@@ -5007,7 +5085,7 @@
   //  📞 المكالمات الصوتية المجانية داخل التطبيق (WebRTC عبر إشارات D1) — بلا كشف أرقام الهواتف
   // ===============================================================
   const CALL_ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
-  let CURCALL = null, CALL_CURSOR = 0, CALL_WATCH = null, CALL_POLL_FAST = null;
+  let CURCALL = null, CALL_CURSOR = 0, CALL_WATCH = null, CALL_POLL_FAST = null, CALL_POLL_RELAY = null;
   const PEND_OFFER = {}, SEEN_RING = {};
 
   function callStatus(text, showCtrls) {
@@ -5045,12 +5123,13 @@
     try { if (c.stream) c.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
     try { if (c.pc) c.pc.close(); } catch (e) { }
     try { if (c.ov && c.ov.parentNode) c.ov.remove(); } catch (e) { }
+    try { callRelayStop(); } catch (e) { }
     stopFastPoll();
   }
   function buildPC(me, callId) {
     const pc = new RTCPeerConnection(CALL_ICE);
     pc.onicecandidate = e => { if (e.candidate) api('calls/signal', { json: { call_id: callId, from_phone: me, type: 'ice', payload: JSON.stringify(e.candidate) } }).catch(() => { }); };
-    pc.ontrack = e => { try { const a = new Audio(); a.srcObject = e.streams[0]; a.play().catch(() => { }); if (CURCALL) CURCALL.audio = a; } catch (err) { } };
+    pc.ontrack = e => { try { const a = new Audio(); a.srcObject = e.streams[0]; if (!(CURCALL && CURCALL.relGotRemote)) a.play().catch(() => { }); if (CURCALL) CURCALL.audio = a; } catch (err) { } };
     return pc;
   }
   function onSignal(sig, me) {
@@ -5088,6 +5167,7 @@
           callStatus('🟢 متصل — تكلم الآن', true);
         } else { callStatus('⏳ جارٍ الاتصال…', true); }
         startFastPoll();
+        try { callRelayStart(); } catch (e) { }   // 🎧 بدء بثّ الصوت المتدفق المضمون (يعمل على 4G)
       } catch (e) { toast('⚠️ تعذّر الرد على المكالمة'); try { ov.remove(); } catch (err) { } }
     };
   }
@@ -5115,6 +5195,7 @@
       const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
       await api('calls/signal', { json: { call_id: callId, from_phone: me, type: 'offer', payload: JSON.stringify(offer) } });
       startFastPoll();
+      try { callRelayStart(); } catch (e) { }   // 🎧 بدء بثّ الصوت المتدفق المضمون (يعمل على 4G)
     } catch (e) { toast('⚠️ تعذّر تشغيل الميكروفون أو بدء الاتصال'); endCall(true); }
   };
   SOC.isCalling = () => !!CURCALL;
@@ -5128,6 +5209,70 @@
   SOC.startCallWatch = function () { if (CALL_WATCH) return; callTick(); CALL_WATCH = setInterval(callTick, 4000); };
   function startFastPoll() { if (CALL_POLL_FAST) return; CALL_POLL_FAST = setInterval(() => { if (!CURCALL) { stopFastPoll(); return; } callTick(); }, 1200); }
   function stopFastPoll() { if (CALL_POLL_FAST) { clearInterval(CALL_POLL_FAST); CALL_POLL_FAST = null; } }
+  // 🎧 البثّ الصوتي المتدفق المضمون للمكالمات (نفس مسار الغرف فوق HTTP/D1) — يعمل رغم حجب WebRTC على 4G
+  const CALL_AUDIOQ = []; let CALL_PLAYING = false, CALL_BLOB = null, CALL_REL_CUR = 0;
+  function callRelayMime() {
+    try { const cands = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']; for (const m of cands) { if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m; } } catch (e) { }
+    return '';
+  }
+  function callRelayStop() {
+    try { if (CURCALL && CURCALL.relTimer) { clearTimeout(CURCALL.relTimer); CURCALL.relTimer = null; } } catch (e) { }
+    try { if (CURCALL && CURCALL.relRec && CURCALL.relRec.state !== 'inactive') CURCALL.relRec.stop(); } catch (e) { }
+    if (CALL_POLL_RELAY) { clearInterval(CALL_POLL_RELAY); CALL_POLL_RELAY = null; }
+    try { if (CALL_BLOB) { URL.revokeObjectURL(CALL_BLOB); CALL_BLOB = null; } } catch (e) { }
+    try { CALL_AUDIOQ.length = 0; } catch (e) { }
+    CALL_PLAYING = false;
+  }
+  function callRelayCycle() {
+    if (!CURCALL || !CURCALL.stream || !window.MediaRecorder) return;
+    const mime = callRelayMime(); let rec;
+    try { rec = new MediaRecorder(CURCALL.stream, mime ? { mimeType: mime } : undefined); } catch (e) { return; }
+    CURCALL.relRec = rec; const parts = [];
+    const cid = CURCALL.id, mine = CURCALL.me, nm = SOC.name() || '';
+    rec.ondataavailable = ev => { if (ev.data && ev.data.size) parts.push(ev.data); };
+    rec.onstop = () => {
+      try {
+        if (parts.length && CURCALL) {
+          const blob = new Blob(parts, { type: mime || 'audio/webm' });
+          const fr = new FileReader();
+          fr.onload = () => { const b64 = String(fr.result || '').split(',')[1]; if (b64) api('voice/chunk', { json: { room_id: 'c:' + cid, user_id: mine, user_name: nm, audio_data: b64 } }).catch(() => { }); };
+          fr.readAsDataURL(blob);
+        }
+      } catch (e) { }
+      if (CURCALL && CURCALL.stream) { try { callRelayCycle(); } catch (e) { } }
+    };
+    try { rec.start(); } catch (e) { return; }
+    CURCALL.relTimer = setTimeout(() => { try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { } }, 1500);
+  }
+  function callPlayNext() {
+    if (CALL_PLAYING || !CALL_AUDIOQ.length) return;
+    const item = CALL_AUDIOQ.shift(); if (!item) return;
+    CALL_PLAYING = true;
+    try {
+      const bin = atob(item.audio_data || ''); const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      if (CALL_BLOB) { try { URL.revokeObjectURL(CALL_BLOB); } catch (e) { } }
+      CALL_BLOB = URL.createObjectURL(new Blob([arr], { type: 'audio/webm' }));
+      const au = new Audio(); au.autoplay = true; au.src = CALL_BLOB;
+      const done = () => { CALL_PLAYING = false; callPlayNext(); };
+      au.onended = done; au.onerror = done;
+      au.play().catch(done);
+    } catch (e) { CALL_PLAYING = false; callPlayNext(); }
+  }
+  async function callRelayPoll() {
+    if (!CURCALL) return;
+    const cid = CURCALL.id, mine = CURCALL.me;
+    let d; try { d = await api('voice/chunks?room_id=' + encodeURIComponent('c:' + cid) + '&after_id=' + CALL_REL_CUR + '&user_id=' + encodeURIComponent(mine)); } catch (e) { return; }
+    if (!d) return;
+    CALL_REL_CUR = Number(d.cursor) || CALL_REL_CUR;
+    const list = d.chunks || [];
+    if (list.length) {
+      if (CURCALL && !CURCALL.relGotRemote) { CURCALL.relGotRemote = true; try { if (CURCALL.audio) CURCALL.audio.pause(); } catch (e) { } }
+      list.forEach(c => CALL_AUDIOQ.push(c));
+      callPlayNext();
+    }
+  }
+  function callRelayStart() { CALL_REL_CUR = 0; try { callRelayCycle(); } catch (e) { } if (!CALL_POLL_RELAY) CALL_POLL_RELAY = setInterval(callRelayPoll, 1200); }
 
   // ===============================================================
   //  🧱 جدار المنشورات: نشر (نص+صورة) + التحكم في التعليقات + التفاعلات الأربعة + 🔁 المشاركة
