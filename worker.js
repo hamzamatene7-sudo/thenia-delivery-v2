@@ -14060,11 +14060,11 @@ async function voiceSignalGet(req, env, url) {
   for (const m of rows) { cursor = Math.max(cursor, num(m.id)); out.push({ id: num(m.id), phone: m.from_phone, kind: m.kind, payload: m.payload, created_at: num(m.created_at) }); }
   return json({ ok: true, signals: out, cursor });
 }
-// 🎧 البثّ الصوتي المتدفق المضمون (Live Audio Chunk Relay) — بديل يعمل فوق HTTP/D1 ولا يتأثّر بحجب WebRTC على شبكات 4G
-//     · يستقبل شرائح صوتية خفيفة (base64) كل ~1.5 ثانية من المتحدث ويخزّنها في D1 مؤقتاً
+// 🎧 البثّ الاحتياطي فائق السرعة (Live Audio Chunk Relay) — يعمل فوق HTTP/D1 ويُستخدم فقط عند تعذّر WebRTC المباشر
+//     · يستقبل شرائح صوتية فائقة القصر (base64) كل ~600ms من المتحدث ويخزّنها في D1 مؤقتاً
 async function voiceChunkPost(req, env) {
   await ensureVoiceSignals(env);
-  if (!(await limit(env, 'vch:' + ipOf(req), 600, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await limit(env, 'vch:' + ipOf(req), 1500, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   const b = await req.json().catch(() => ({}));
   const roomId = String(b.room_id == null ? '' : b.room_id).trim().slice(0, 40);
   const userId = officialId(normPhone(b.user_id || b.phone)) || String(b.user_id || b.phone || '').slice(0, 40);
