@@ -9,7 +9,24 @@
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const api = (p, o) => (window.api ? window.api(p, o) : socApi(p, o));
   const norm = p => (window.normPhone ? window.normPhone(p) : socNorm(p));
-  const LS_P = 'th_cust_phone', LS_N = 'th_cust_name';
+  const LS_P = 'th_cust_phone', LS_N = 'th_cust_name', LS_AV = 'th_cust_avatar';
+  // 🗜️ ضغط الصورة داخل المتصفح (Canvas) قبل الرفع: يستعمل compressImage العام في common.js، ويحوي بديلاً مستقلاً عند غيابه
+  function vrCompressImg(file, max, q) {
+    if (typeof compressImage === 'function') return compressImage(file, max || 500, q || 0.75);
+    return new Promise((res, rej) => {
+      try {
+        const url = URL.createObjectURL(file), im = new Image();
+        im.onload = () => {
+          const k = Math.min(1, (max || 500) / Math.max(im.width, im.height)), c = document.createElement('canvas');
+          c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+          c.toBlob(b => b ? res(b) : rej(new Error('تعذّر ضغط الصورة')), 'image/jpeg', q || 0.75);
+        };
+        im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('ملف الصورة غير صالح')); };
+        im.src = url;
+      } catch (e) { rej(e); }
+    });
+  }
   // 🧩 احتياطي مستقل: يتيح تشغيل منظومة التواصل والمكالمات في أي صفحة حتى دون تحميل common.js
   function socNorm(p) {
     let d = String(p == null ? '' : p).replace(/\D/g, '');
@@ -789,7 +806,7 @@
   SOC.ensurePhone = function (opts) { const p = SOC.phone(); return p ? Promise.resolve(p) : SOC.askPhone(opts); };
   // 🚪 تسجيل الخروج / تبديل الحساب
   SOC.logout = function () {
-    try { localStorage.removeItem('th_cust_phone'); localStorage.removeItem('th_cust_name'); } catch (e) { }
+    try { localStorage.removeItem('th_cust_phone'); localStorage.removeItem('th_cust_name'); localStorage.removeItem(LS_AV); } catch (e) { }
     PROFILE = null; paintUserBtn();
     try { SOC.refreshFriends(); SOC.refreshFollowCount(); } catch (e) { }
     toast('🚪 تم تسجيل الخروج');
@@ -1168,6 +1185,7 @@
   SOC.loadProfile = async function () {
     const ph = SOC.phone(); if (!ph) { PROFILE = null; paintUserBtn(); return null; }
     try { const d = await api('users/profile?phone=' + encodeURIComponent(ph)); PROFILE = d.profile || null; } catch (e) { }
+    try { const fid = (PROFILE && PROFILE.avatar_fid) || ''; if (fid) localStorage.setItem(LS_AV, fid); else localStorage.removeItem(LS_AV); } catch (e) { }
     paintUserBtn(); return PROFILE;
   };
   function userAvatarHTML(fid, fallback) { const u = userAvatarUrl(fid); return u ? `<img src="${esc(u)}" alt="" onerror="this.parentNode.textContent='${fallback || '👤'}'">` : (fallback || '👤'); }
@@ -1175,7 +1193,9 @@
 
   function paintUserBtn() {
     const b = $('socUserBtn'); if (!b) return;
-    const fid = PROFILE && PROFILE.avatar_fid;
+    let fid = (PROFILE && PROFILE.avatar_fid) || '';
+    // 📌 قبل تحميل الملف من الشبكة: استعمل الصورة المخزّنة محلياً حتى تظهر ثابتة فوراً (لا تختفي عند تحديث الصفحة)
+    if (!fid && PROFILE === null) { try { fid = localStorage.getItem(LS_AV) || ''; } catch (e) { } }
     const off = !!(PROFILE && (PROFILE.official || PROFILE.verified));   // 👑 حساب المنصة الرسمي
     b.innerHTML = fid ? userAvatarHTML(fid, '👤') : HDR_ICO[off ? 'crown' : 'user'];
     b.title = (PROFILE && PROFILE.name) ? ('👤 ' + PROFILE.name) : '👤 حسابي';
@@ -1290,9 +1310,15 @@
     s.ov.querySelector('#pfTransfer').onclick = () => SOC.transferGo(phone, Number(p.go_balance) || 0, () => SOC.loadProfile());
     const pfTu = s.ov.querySelector('#pfTopup'); if (pfTu) pfTu.onclick = () => SOC.openTopup();
     s.ov.querySelector('#pfFile').onchange = function () {
-      const f = this.files && this.files[0]; if (!f) return; avatarFile = f; removeAvatar = false;
-      const av = s.ov.querySelector('#pfAv'); av.innerHTML = '';
-      const img = document.createElement('img'); img.src = URL.createObjectURL(f); av.appendChild(img);
+      const f = this.files && this.files[0]; if (!f) return;
+      removeAvatar = false;
+      const av = s.ov.querySelector('#pfAv');
+      const old = av.innerHTML; av.innerHTML = '<span style="font-size:11px;color:#9aa8a0">⏳ جارٍ الضغط…</span>';
+      // 🗜️ ضغط تلقائي (Canvas · 500px · جودة 0.75) قبل الرفع حتى لا تُرفض الصورة من قاعدة البيانات
+      vrCompressImg(f, 500, 0.75).then(function (blob) {
+        avatarFile = new File([blob], 'avatar.jpg', { type: 'image/jpeg' });
+        av.innerHTML = ''; const img = document.createElement('img'); img.src = URL.createObjectURL(blob); av.appendChild(img);
+      }).catch(function () { avatarFile = null; av.innerHTML = old; toast('⚠️ تعذّر معالجة الصورة'); });
     };
     const del = s.ov.querySelector('#pfDel');
     if (del) del.onclick = () => { removeAvatar = true; avatarFile = null; s.ov.querySelector('#pfAv').innerHTML = '👤'; del.remove(); };
@@ -1311,7 +1337,9 @@
         if (avatarFile) fd.append('avatar', avatarFile);
         if (removeAvatar) fd.append('remove_avatar', '1');
         const d = await api('users/profile', { body: fd });
-        PROFILE = d.profile || PROFILE; SOC.set(phone, name); paintUserBtn();
+        PROFILE = d.profile || PROFILE; SOC.set(phone, name);
+        try { const fid = (PROFILE && PROFILE.avatar_fid) || ''; if (fid) localStorage.setItem(LS_AV, fid); else localStorage.removeItem(LS_AV); } catch (e) { }
+        paintUserBtn();
         toast('✅ تم حفظ حسابك بنجاح'); s.close();
       } catch (e) { msg.textContent = '⚠️ ' + (e.message || 'تعذّر الحفظ'); }
     };
@@ -3549,7 +3577,16 @@
       <div style="font-size:11.5px;color:#9aa8a0;margin-top:8px">ستُنشأ لك غرفة واحدة في كل مرّة، وتُغلق غرفتك السابقة تلقائياً. 🎙️</div>`);
     let cover = null;
     const cf = s.body.querySelector('#vcCover');
-    cf.onchange = function () { cover = this.files && this.files[0] || null; s.body.querySelector('#vcCoverName').textContent = cover ? ('📎 ' + cover.name.slice(0, 24)) : ''; };
+    const covName = s.body.querySelector('#vcCoverName');
+    cf.onchange = function () {
+      const f = this.files && this.files[0]; if (!f) { cover = null; covName.textContent = ''; return; }
+      covName.textContent = '⏳ جارٍ ضغط الصورة…';
+      // 🗜️ ضغط تلقائي (Canvas · 500px · جودة 0.75) لصورة غلاف الغرفة قبل الرفع حتى لا تُرفض من قاعدة البيانات
+      vrCompressImg(f, 500, 0.75).then(function (blob) {
+        cover = new File([blob], 'voice-cover.jpg', { type: 'image/jpeg' });
+        covName.textContent = '📎 صورة الغلاف جاهزة (' + Math.round(blob.size / 1024) + 'KB)';
+      }).catch(function () { cover = null; covName.textContent = '⚠️ تعذّر معالجة الصورة'; });
+    };
     let priv = 0;
     const vis = s.body.querySelector('#vcVis'), pin = s.body.querySelector('#vcPin');
     vis.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
@@ -4001,6 +4038,8 @@
     function vrDestroyYt() {
       try { if (st.ytPlayer && st.ytPlayer.destroy) st.ytPlayer.destroy(); } catch (e) { }
       st.ytPlayer = null; st.ytVideoId = null; st.ytReady = false;
+      st.ytAutoStarted = false;
+      if (st.ytAutoT) { clearTimeout(st.ytAutoT); st.ytAutoT = null; }
       if (st.ytPoll) { clearInterval(st.ytPoll); st.ytPoll = null; }
     }
     async function vrMountYt(vid, canPlay) {
@@ -4010,6 +4049,8 @@
       vrDestroyYt();
       vrDestroyPrewarm();   // لم نعد بحاجة لمشغّل التهيئة المسبقة بعد إنشاء المشغّل الحقيقي
       st.ytVideoId = vid;
+      st.ytAutoStarted = false;                                   // 🎬 فيديو جديد → أعِد تفعيل التشغيل الفوري التلقائي
+      if (st.ytAutoT) { clearTimeout(st.ytAutoT); st.ytAutoT = null; }
       let YT; try { YT = await loadYTApi(); } catch (e) { return; }
       if (st.ended) return;
       const el = document.getElementById('ytRoomPlayer');
@@ -4021,10 +4062,10 @@
           // 🔊 mute+autoplay يجبران متصفّح الهاتف على تشغيل الفيديو فوراً بلا زرّ أحمر، ثم نُلغيهما تلقائياً عند PLAYING
           playerVars: { rel: 0, playsinline: 1, modestbranding: 1, autoplay: 1, mute: 1, controls: canPlay ? 1 : 0, disablekb: canPlay ? 0 : 1, fs: canPlay ? 1 : 0 },
           events: {
-            onReady: () => { st.ytReady = true; ytPullOnce(); },
+            onReady: () => { st.ytReady = true; ytAutoStart(); ytPullOnce(); },   // 🎬 تشغيل فوري عند الجاهزية (mute→play→unmute) ثم مزامنة
             onStateChange: (ev) => {
               if (!st.ytReady) return;
-              if (ev && ev.data === 1) setTimeout(() => { try { st.ytPlayer.unMute(); } catch (e) { } ytApplyVolume(true); }, 300);   // 🔓 فتح الصوت تلقائياً فور التشغيل
+              if (ev && ev.data === 1) setTimeout(() => { try { st.ytPlayer.unMute(); } catch (e) { } st.ytVolApplied = -1; ytApplyVolume(true); }, 300);   // 🔓 فتح الصوت تلقائياً فور التشغيل
               if (!st.ytApplying && st.ytCanPlay) ytPushState();
             }
           }
@@ -4032,6 +4073,22 @@
       } catch (e) { }
       // ⏱️ سحب حالة المضيف كل ثانية ومطابقة الزمن لكل الحاضرين (وخاصة الزوار المقفول تحكّمهم)
       if (!st.ytPoll) st.ytPoll = setInterval(() => { if (st.ended || !document.body.contains(ov) || !st.ytPlayer) { if (st.ytPoll) { clearInterval(st.ytPoll); st.ytPoll = null; } return; } ytPullOnce(); }, 1000);
+    }
+    // 🎬 تشغيل فوري مضمون عند الزائر: mute → playVideo → ثم فتح الصوت تلقائياً بعد 400 مللي ثانية (بدون أي ضغط أو شاشة سوداء)
+    function ytAutoStart() {
+      const p = st.ytPlayer; if (!p || !st.ytReady) return;
+      st.ytAutoStarted = true;
+      try { p.mute(); } catch (e) { }
+      try { p.playVideo(); } catch (e) { }
+      if (st.ytAutoT) clearTimeout(st.ytAutoT);
+      st.ytAutoT = setTimeout(() => {
+        st.ytAutoT = null;
+        const q2 = st.ytPlayer; if (!q2) return;
+        try { q2.unMute(); } catch (e) { }
+        const v = Math.max(0, Math.min(100, Math.round(Number(st.ytVolume) || 80)));
+        try { q2.setVolume(v); } catch (e) { }
+        st.ytVolApplied = -1; ytApplyVolume(true);
+      }, 400);
     }
     // 🔊 تطبيق مستوى صوت الفيديو الموحّد على المتصفّح (مع خفض تلقائي إلى 20% أثناء الكلام)
     function ytApplyVolume(force) {
@@ -4060,7 +4117,7 @@
       let cur = 0; try { cur = p.getCurrentTime() || 0; } catch (e) { }
       const t = Number(targetTime) || 0;
       if (Math.abs(cur - t) > 2.5) { st.ytApplying = true; try { p.seekTo(t, true); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 800); }
-      if (playing && !nowPlaying) { st.ytApplying = true; try { p.playVideo(); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 800); }
+      if (playing && !nowPlaying) { st.ytApplying = true; if (!st.ytAutoStarted) ytAutoStart(); else { try { p.playVideo(); } catch (e) { } } setTimeout(() => { st.ytApplying = false; }, 800); }
       else if (!playing && nowPlaying) { st.ytApplying = true; try { p.pauseVideo(); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 800); }
     }
     // 📥 سحب الحالة الحيّة من السيرفر وتطبيقها (كل ثانية)
