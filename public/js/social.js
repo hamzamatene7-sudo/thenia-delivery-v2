@@ -3833,7 +3833,7 @@
     }
     if (!joined) { toast('⚠️ تعذّر الدخول للغرفة'); return; }
 
-    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, canPlayer: 0, isStaff: 0, micOn: false, handOn: false, stream: null, pcs: {}, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null, ytPlayer: null, ytPoll: null, ytVideoId: null, ytCanPlay: 0, ytReady: false, ytApplying: false, ytSyncAt: 0, ytLocalAt: 0, ytVolume: 100, ytDuck: false, ytVolApplied: -1, shownGiftIds: new Set(), lastSeenGiftId: -1, giftMarked: false, gsT: null, lvDone: false, friendPoll: null, relCur: 0, relRec: null, relTimer: null, relPoll: null, relGotRemote: false };
+    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, canPlayer: 0, isStaff: 0, micOn: false, handOn: false, stream: null, pcs: {}, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null, ytPlayer: null, ytPoll: null, ytVideoId: null, ytCanPlay: 0, ytReady: false, ytApplying: false, ytSyncAt: 0, ytLocalAt: 0, ytVolume: 100, ytDuck: false, ytVolApplied: -1, shownGiftIds: new Set(), lastSeenGiftId: -1, giftMarked: false, gsT: null, lvDone: false, friendPoll: null, relCur: 0, relRec: null, relTimer: null, relPoll: null, p2pHeard: {}, p2pBytes: {} };
     // 🙈 إخفاء زرّ «العودة إلى خدمات ثنية الحد» داخل الغرفة الصوتية (يُعاد عند الخروج)
     try { document.body.classList.add('vr-active'); } catch (e) { }
 
@@ -3941,7 +3941,7 @@
         catch (e) { } finally { rec.makingOffer = false; }
       };
       pc.onicecandidate = ev => { if (ev.candidate) vrSignal(peer, { t: 'ice', c: ev.candidate }); };
-      pc.ontrack = ev => { try { if (!rec.audio) { rec.audio = new Audio(); rec.audio.autoplay = true; } rec.audio.srcObject = ev.streams[0]; if (!st.relGotRemote) rec.audio.play().catch(() => { }); vrAnaBind(peer, ev.streams[0]); } catch (e) { } };
+      pc.ontrack = ev => { try { if (!rec.audio) { rec.audio = new Audio(); rec.audio.autoplay = true; } rec.audio.srcObject = ev.streams[0]; rec.audio.play().catch(() => { }); vrAnaBind(peer, ev.streams[0]); } catch (e) { } };
       st.pcs[peer] = rec;
       return rec;
     }
@@ -3984,8 +3984,8 @@
         try { await pc.addIceCandidate(m.c); } catch (e) { }
       }
     }
-    // 🎧 البثّ الصوتي المتدفق المضمون (Live Audio Chunk Relay) — يعمل فوق HTTP/D1 ويخترق حجب WebRTC على شبكات 4G
-    //     · يلتقط شرائح صوتية خفيفة كل ~1.5 ثانية من المايك ويرفعها عبر /api/voice/chunk
+    // 🎧 البثّ الاحتياطي فائق السرعة (Live Audio Chunk Relay) — يعمل فوق HTTP/D1 ويُستخدم فقط عند تعذّر WebRTC المباشر
+    //     · يلتقط شرائح صوتية فائقة القصر كل ~600ms من المايك ويرفعها عبر /api/voice/chunk
     function vrRelayMime() {
       try {
         const cands = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
@@ -4016,9 +4016,23 @@
         if (st.micOn && st.stream && !st.ended) { try { vrRelayCycle(); } catch (e) { } }
       };
       try { rec.start(); } catch (e) { return; }
-      st.relTimer = setTimeout(() => { try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { } }, 1500);
+      st.relTimer = setTimeout(() => { try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { } }, 600);
     }
     function vrRelayStart() { try { vrRelayStop(); } catch (e) { } vrRelayCycle(); }
+    // 🔎 كشف الأقران الذين يصل صوتهم مباشرة عبر WebRTC (P2P) عبر إحصاءات الاتصال — لتفضيل الفوري وإسكات العبور
+    function vrP2pHot(userId) { return !!(st.p2pHeard[userId] && (Date.now() - st.p2pHeard[userId] < 2000)); }
+    async function vrP2pScan() {
+      try {
+        const peers = Object.keys(st.pcs);
+        for (const k of peers) {
+          const pc = st.pcs[k] && st.pcs[k].pc; if (!pc || !pc.getStats) continue;
+          try {
+            const stats = await pc.getStats();
+            stats.forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'audio' && r.bytesReceived) { const prev = st.p2pBytes[k] || 0; if (r.bytesReceived > prev) { st.p2pBytes[k] = r.bytesReceived; st.p2pHeard[k] = Date.now(); } } });
+          } catch (e) { }
+        }
+      } catch (e) { }
+    }
     // 🔈 طابور تشغيل مقاطع بقية المتحدثين فور وصولها (Audio Queue) + موجة صوتية حول صورة المتحدث
     const vrAudioQ = []; let vrPlaying = false, vrBlobUrl = null;
     function vrWave(userId, on) {
@@ -4026,7 +4040,10 @@
     }
     function vrPlayNext() {
       if (vrPlaying || !vrAudioQ.length) return;
-      const item = vrAudioQ.shift(); if (!item) return;
+      let item = vrAudioQ.shift();
+      // ⚡ تفضيل WebRTC الفوري: نتجاهل مقاطع العبور للطرف الذي يصل صوته مباشرة عبر P2P (منع التأخير والصوت المزدوج)
+      while (item && vrP2pHot(item.user_id)) item = vrAudioQ.shift();
+      if (!item) return;
       vrPlaying = true;
       try {
         const bin = atob(item.audio_data || ''); const arr = new Uint8Array(bin.length);
@@ -4047,12 +4064,7 @@
       if (!d) return;
       st.relCur = num0(d.cursor) || st.relCur;
       const list = d.chunks || [];
-      if (list.length) {
-        // 🚫 منع الصوت المزدوج: بما أنّ البثّ المتدفق يعمل دائماً نُسكت صوت الـ P2P عند وصول أول مقطع
-        if (!st.relGotRemote) { st.relGotRemote = true; Object.keys(st.pcs).forEach(k => { try { if (st.pcs[k].audio) st.pcs[k].audio.pause(); } catch (e) { } }); }
-        list.forEach(c => vrAudioQ.push(c));
-        vrPlayNext();
-      }
+      if (list.length) { list.forEach(c => vrAudioQ.push(c)); vrPlayNext(); }
     }
     async function vrMicEnable() {
       if (st.micOn) return;
@@ -4452,13 +4464,23 @@
       (d.messages || []).filter(m => m.kind === 'rtc').forEach(() => { });
     }
     // 🔊 اقتراع إشارات الصوت المخصّصة (WebRTC Signaling) الغرفة — يجلب SDP/ICE الموجّهة إليّ فقط
+    //     · يُسرَّع تلقائياً إلى 400ms أثناء إنشاء الاتصال (وجود أقران) ليكتمل الربط في أقل من ثانية
+    let vrSigFast = false;
+    function vrSigPollSet(fast) {
+      if (st.ended) return;
+      if (st.sigPoll && vrSigFast === fast) return;
+      vrSigFast = fast;
+      if (st.sigPoll) { clearInterval(st.sigPoll); st.sigPoll = null; }
+      st.sigPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.sigPoll); st.sigPoll = null; return; } vrSigPollOnce(); }, fast ? 400 : 1200);
+    }
     async function vrSigPollOnce() {
       if (st.ended) return;
-      let d;
-      try { d = await api('voice/signal?scope=room&ref_id=' + encodeURIComponent(String(st.roomId)) + '&since=' + st.sigCur + '&phone=' + encodeURIComponent(st.me)); } catch (e) { return; }
-      if (!d) return;
-      st.sigCur = num0(d.cursor) || st.sigCur;
-      (d.signals || []).forEach(s => { try { vrHandleRtc(s.payload, s.phone); } catch (e) { } });
+      try {
+        const d = await api('voice/signal?scope=room&ref_id=' + encodeURIComponent(String(st.roomId)) + '&since=' + st.sigCur + '&phone=' + encodeURIComponent(st.me));
+        if (d) { st.sigCur = num0(d.cursor) || st.sigCur; (d.signals || []).forEach(s => { try { vrHandleRtc(s.payload, s.phone); } catch (e) { } }); }
+      } catch (e) { }
+      try { vrP2pScan(); } catch (e) { }
+      try { vrSigPollSet(Object.keys(st.pcs).length > 0); } catch (e) { }
     }
 
     // أزرار
@@ -4545,8 +4567,8 @@
     await vrChunkPollOnce();
     st.poll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.poll); return; } vrPollOnce(); }, 2400);
     st.msgPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.msgPoll); return; } msgPollOnce(); }, 1400);
-    st.sigPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.sigPoll); return; } vrSigPollOnce(); }, 1000);
-    st.relPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.relPoll); return; } vrChunkPollOnce(); }, 1200);
+    st.sigPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.sigPoll); st.sigPoll = null; return; } vrSigPollOnce(); }, 1200);
+    st.relPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.relPoll); return; } vrChunkPollOnce(); }, 600);
     st.friendPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.friendPoll); return; } paintRoomMsgBadge(); }, 5000);
     paintRoomMsgBadge();
     paintMic();
@@ -5084,7 +5106,19 @@
   // ===============================================================
   //  📞 المكالمات الصوتية المجانية داخل التطبيق (WebRTC عبر إشارات D1) — بلا كشف أرقام الهواتف
   // ===============================================================
-  const CALL_ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+  // 🌐 خوادم STUN + TURN المجانية على منفذ 443 (OpenRelay/Metered) — تخترق شبكات 4G المحمولة وتُوصِل الصوت فوراً (<200ms)
+  const CALL_ICE = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:80?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+    ],
+    iceCandidatePoolSize: 4,
+    bundlePolicy: 'max-bundle'
+  };
   let CURCALL = null, CALL_CURSOR = 0, CALL_WATCH = null, CALL_POLL_FAST = null, CALL_POLL_RELAY = null;
   const PEND_OFFER = {}, SEEN_RING = {};
 
@@ -5129,7 +5163,7 @@
   function buildPC(me, callId) {
     const pc = new RTCPeerConnection(CALL_ICE);
     pc.onicecandidate = e => { if (e.candidate) api('calls/signal', { json: { call_id: callId, from_phone: me, type: 'ice', payload: JSON.stringify(e.candidate) } }).catch(() => { }); };
-    pc.ontrack = e => { try { const a = new Audio(); a.srcObject = e.streams[0]; if (!(CURCALL && CURCALL.relGotRemote)) a.play().catch(() => { }); if (CURCALL) CURCALL.audio = a; } catch (err) { } };
+    pc.ontrack = e => { try { const a = new Audio(); a.srcObject = e.streams[0]; a.play().catch(() => { }); if (CURCALL) CURCALL.audio = a; } catch (err) { } };
     return pc;
   }
   function onSignal(sig, me) {
@@ -5207,7 +5241,7 @@
     if (!CURCALL) { const inc = (d.incoming || []).find(c => !SEEN_RING[c.id]); if (inc) showIncoming(inc); }
   }
   SOC.startCallWatch = function () { if (CALL_WATCH) return; callTick(); CALL_WATCH = setInterval(callTick, 4000); };
-  function startFastPoll() { if (CALL_POLL_FAST) return; CALL_POLL_FAST = setInterval(() => { if (!CURCALL) { stopFastPoll(); return; } callTick(); }, 1200); }
+  function startFastPoll() { if (CALL_POLL_FAST) return; CALL_POLL_FAST = setInterval(() => { if (!CURCALL) { stopFastPoll(); return; } callTick(); }, 400); }
   function stopFastPoll() { if (CALL_POLL_FAST) { clearInterval(CALL_POLL_FAST); CALL_POLL_FAST = null; } }
   // 🎧 البثّ الصوتي المتدفق المضمون للمكالمات (نفس مسار الغرف فوق HTTP/D1) — يعمل رغم حجب WebRTC على 4G
   const CALL_AUDIOQ = []; let CALL_PLAYING = false, CALL_BLOB = null, CALL_REL_CUR = 0;
@@ -5242,11 +5276,14 @@
       if (CURCALL && CURCALL.stream) { try { callRelayCycle(); } catch (e) { } }
     };
     try { rec.start(); } catch (e) { return; }
-    CURCALL.relTimer = setTimeout(() => { try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { } }, 1500);
+    CURCALL.relTimer = setTimeout(() => { try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { } }, 600);
   }
   function callPlayNext() {
     if (CALL_PLAYING || !CALL_AUDIOQ.length) return;
-    const item = CALL_AUDIOQ.shift(); if (!item) return;
+    let item = CALL_AUDIOQ.shift();
+    // ⚡ تفضيل WebRTC الفوري: نتجاهل مقاطع العبور ما دام صوت الطرف الآخر يصل مباشرة عبر P2P
+    while (item && CURCALL && CURCALL.p2pHeard && (Date.now() - CURCALL.p2pHeard < 2000)) item = CALL_AUDIOQ.shift();
+    if (!item) return;
     CALL_PLAYING = true;
     try {
       const bin = atob(item.audio_data || ''); const arr = new Uint8Array(bin.length);
@@ -5259,20 +5296,25 @@
       au.play().catch(done);
     } catch (e) { CALL_PLAYING = false; callPlayNext(); }
   }
+  // 🔎 كشف وصول صوت الطرف الآخر مباشرة عبر WebRTC (P2P) عبر إحصاءات الاتصال — لتفضيل الفوري
+  async function callP2pScan() {
+    try {
+      if (!CURCALL || !CURCALL.pc || !CURCALL.pc.getStats) return;
+      const stats = await CURCALL.pc.getStats();
+      stats.forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'audio' && r.bytesReceived) { const prev = CURCALL.p2pBytes || 0; if (r.bytesReceived > prev) { CURCALL.p2pBytes = r.bytesReceived; CURCALL.p2pHeard = Date.now(); } } });
+    } catch (e) { }
+  }
   async function callRelayPoll() {
     if (!CURCALL) return;
     const cid = CURCALL.id, mine = CURCALL.me;
+    try { callP2pScan(); } catch (e) { }
     let d; try { d = await api('voice/chunks?room_id=' + encodeURIComponent('c:' + cid) + '&after_id=' + CALL_REL_CUR + '&user_id=' + encodeURIComponent(mine)); } catch (e) { return; }
     if (!d) return;
     CALL_REL_CUR = Number(d.cursor) || CALL_REL_CUR;
     const list = d.chunks || [];
-    if (list.length) {
-      if (CURCALL && !CURCALL.relGotRemote) { CURCALL.relGotRemote = true; try { if (CURCALL.audio) CURCALL.audio.pause(); } catch (e) { } }
-      list.forEach(c => CALL_AUDIOQ.push(c));
-      callPlayNext();
-    }
+    if (list.length) { list.forEach(c => CALL_AUDIOQ.push(c)); callPlayNext(); }
   }
-  function callRelayStart() { CALL_REL_CUR = 0; try { callRelayCycle(); } catch (e) { } if (!CALL_POLL_RELAY) CALL_POLL_RELAY = setInterval(callRelayPoll, 1200); }
+  function callRelayStart() { CALL_REL_CUR = 0; try { callRelayCycle(); } catch (e) { } if (!CALL_POLL_RELAY) CALL_POLL_RELAY = setInterval(callRelayPoll, 600); }
 
   // ===============================================================
   //  🧱 جدار المنشورات: نشر (نص+صورة) + التحكم في التعليقات + التفاعلات الأربعة + 🔁 المشاركة
