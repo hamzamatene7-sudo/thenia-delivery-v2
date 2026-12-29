@@ -3877,6 +3877,10 @@
       </div>`;
     document.body.appendChild(ov);
     st.el = ov;
+    // 🔊 فتح الاستماع التلقائي للزائر: نستأنف سياق الصوت ونمنح تصريح التشغيل فوراً بمجرد دخول الغرفة — دون الحاجة لضغط زرّ المايك
+    try { vrUnlockMedia(); } catch (e) { }
+    try { ov.addEventListener('pointerdown', () => { try { vrUnlockMedia(); } catch (e) { } }, { passive: true }); } catch (e) { }
+    try { ['touchstart', 'click'].forEach(ev => ov.addEventListener(ev, () => { try { vrUnlockMedia(); } catch (e) { } }, { passive: true })); } catch (e) { }
     const q = id => ov.querySelector('#' + id);
     const logEl = q('vrLog');
     const logAdd = html => { const d = document.createElement('div'); d.innerHTML = html; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; while (logEl.childElementCount > 80) logEl.removeChild(logEl.firstChild); };
@@ -4042,7 +4046,8 @@
       if (vrPlaying || !vrAudioQ.length) return;
       let item = vrAudioQ.shift();
       // ⚡ تفضيل WebRTC الفوري: نتجاهل مقاطع العبور للطرف الذي يصل صوته مباشرة عبر P2P (منع التأخير والصوت المزدوج)
-      while (item && vrP2pHot(item.user_id)) item = vrAudioQ.shift();
+      // 🔇 ونتجاهل دائماً أي مقطع مصدره أنا (Ignore Own Audio) حتى لا يسمع المتحدث صدى صوته أبداً
+      while (item && (vrP2pHot(item.user_id) || String(item.user_id) === String(st.me) || (st.meId && String(item.user_id) === String(st.meId)))) item = vrAudioQ.shift();
       if (!item) return;
       vrPlaying = true;
       try {
@@ -4064,13 +4069,18 @@
       if (!d) return;
       st.relCur = num0(d.cursor) || st.relCur;
       const list = d.chunks || [];
-      if (list.length) { list.forEach(c => vrAudioQ.push(c)); vrPlayNext(); }
+      // 🔇 منع تكرار صوت المتحدث لنفسه: نتجاهل أي مقطع معرّف مرسله يطابق حسابي
+      const mine = list.filter(c => c && String(c.user_id) !== String(st.me) && !(st.meId && String(c.user_id) === String(st.meId)));
+      if (mine.length) { mine.forEach(c => vrAudioQ.push(c)); vrPlayNext(); }
     }
     async function vrMicEnable() {
       if (st.micOn) return;
+      // 🎙️ صلاحية الكلام لكل من يصعد للمقعد: نُبلّغ السيرفر أولاً (يرفض إن كان المايك مقفولاً من صاحب الغرفة)
+      try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mic', mic_on: 1 } }); }
+      catch (e) { toast('⚠️ ' + (e.message || 'تعذّر فتح المايك')); return; }
       try { st.stream = await micGetUserMedia(); }
-      catch (e) { toast('⚠️ تعذّر الوصول للميكروفون — اسمح بالإذن'); return; }
-      st.micOn = true; paintMic(); vrSync();
+      catch (e) { toast('⚠️ تعذّر الوصول للميكروفون — اسمح بالإذن'); try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mic', mic_on: 0 } }); } catch (e2) { } return; }
+      st.micOn = true; paintMic(); vrSync(); vrPollOnce();
       vrAnaBind('me', st.stream);
       if (!st.anaRAF) st.anaRAF = requestAnimationFrame(vrAnaTick);
       try { vrRelayStart(); } catch (e) { }   // 🎧 بدء بثّ الصوت المتدفق المضمون نحو المستمعين
@@ -4079,6 +4089,7 @@
     function vrMicDisable() {
       if (!st.micOn) return;
       st.micOn = false; paintMic(); vrSync();
+      try { api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mic', mic_on: 0 } }).catch(() => { }); } catch (e) { }
       try { vrRelayStop(); } catch (e) { }
       try { if (st.stream) st.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
       st.stream = null; vrApplyMic(); vrAnaUnbind('me');
@@ -4109,7 +4120,7 @@
 
     function paintMic() {
       const b = q('vrMic'), seated = st.mySeat >= 1 && st.mySeat <= VR_SEATS;
-      if (seated) { b.style.display = ''; b.classList.toggle('on', st.micOn); b.innerHTML = st.micOn ? VRI.micOff : VRI.mic; b.title = st.micOn ? 'كتم الصوت (المايك)' : 'فتح المايك (الصوت العام)'; }
+      if (seated) { b.style.display = ''; b.classList.toggle('on', st.micOn); b.innerHTML = st.myMicLocked ? '🔒' : (st.micOn ? VRI.micOff : VRI.mic); b.title = st.myMicLocked ? '🎙️ مايكك مقفول من صاحب الغرفة أو المشرفين' : (st.micOn ? 'كتم الصوت (المايك)' : 'فتح المايك (الصوت العام)'); }
       else b.style.display = 'none';
       const h = q('vrHand');
       if (!seated) { h.style.display = ''; h.classList.toggle('on', !!st.handOn); h.innerHTML = VRI.hand; h.title = st.handOn ? 'أُنزل اليد' : 'طلب مايك (رفع اليد)'; }
@@ -4126,7 +4137,7 @@
         `<div class="vr-av">${userAvatarHTML(s.avatar_fid, '👤')}` +
         (num0(s.is_host) ? `<span class="vr-tag crown">${VRI.crown}</span>` : (num0(s.is_coh) ? `<span class="vr-tag coh">${VRI.shield}</span>` : '')) +
         (num0(s.hand) ? `<span class="vr-hand">${VRI.hand}</span>` : '') +
-        `<span class="vr-micbadge${num0(s.mic_on) ? '' : ' off'}">${num0(s.mic_on) ? VRI.mic : VRI.micOff}</span>` +
+        `<span class="vr-micbadge${num0(s.mic_on) ? '' : ' off'}">${num0(s.mic_locked) ? '🔒' : (num0(s.mic_on) ? VRI.mic : VRI.micOff)}</span>` +
         `</div><div class="vr-nm">${esc(mine ? 'أنا' : (s.name || 'مستخدم'))}</div></div>`;
     }
     function paintSeats() {
@@ -4137,25 +4148,74 @@
       const listeners = (st.seats || []).filter(s => num0(s.seat) > VR_SEATS);
       const online = num0((st.room || {}).online), viewers = num0((st.room || {}).viewers);
       q('vrCount').innerHTML = `${VRI.users} ${online} حاضر · ${VRI.eye}${viewers} مشاهد`;
-      // 🖼️ صور المتواجدين والمشاهدين الحيّين (Live Viewers)
+      // 🖼️ صور المتواجدين والمشاهدين الحيّين (Live Viewers) — قابلة للنقر لفتح بطاقة العضو
       const present = (st.seats || []).filter(s => s.phone);
-      q('vrViewStack').innerHTML = present.slice(0, 6).map(s => `<span title="${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}">${userAvatarHTML(s.avatar_fid, '👤')}</span>`).join('');
+      q('vrViewStack').innerHTML = present.slice(0, 6).map(s => `<span title="${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}" data-ph="${esc(s.phone)}" style="cursor:pointer">${userAvatarHTML(s.avatar_fid, '👤')}</span>`).join('');
       q('vrListeners').innerHTML = listeners.length
-        ? '🎧 المستمعون: ' + listeners.map(s => `<span class="vr-lchip">${userAvatarHTML(s.avatar_fid, '👤')} ${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}${num0(s.hand) ? ' ✋' : ''}</span>`).join('')
+        ? '🎧 المستمعون: ' + listeners.map(s => `<span class="vr-lchip" data-ph="${esc(s.phone)}" style="cursor:pointer">${userAvatarHTML(s.avatar_fid, '👤')} ${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}${num0(s.hand) ? ' ✋' : ''}</span>`).join('')
         : '';
+      q('vrViewStack').querySelectorAll('[data-ph]').forEach(c => c.onclick = () => vrOpenMember(c.dataset.ph));
+      q('vrListeners').querySelectorAll('[data-ph]').forEach(c => c.onclick = () => vrOpenMember(c.dataset.ph));
       paintMic();
     }
+    // 👤 فتح بطاقة عضو من قائمة الحاضرين/المستمعين
+    function vrOpenMember(phone) {
+      if (!phone || isMe(phone)) return;
+      const t = (st.seats || []).find(x => String(x.phone) === String(phone)) || { name: '', avatar_fid: null, mic_locked: 0 };
+      vrSeatCard(num0(t.seat), phone, t);
+    }
+    // 🗂️ بطاقة الحساب المصغّرة عند الضغط على أي شخص في المقعد (صورة + اسم + شارة + إضافة صديق/هدية + أدوات الإدارة للمضيف/المشرفين)
+    function vrSeatCard(seat, phone, t) {
+      if (!phone || isMe(phone)) return;
+      t = t || {};
+      const nm = t.name || 'مستخدم';
+      const badge = num0(t.is_host) ? '👑 صاحب الغرفة' : num0(t.is_coh) ? '🛡️ مشرف مساعد' : '';
+      const mgmt = (st.canCtl || st.isCoh) ? `
+        <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:10px 0 6px">🛠️ إدارة العضو</div>
+        <button class="soc-prime" type="button" id="vscMute">${num0(t.mic_locked) ? '🔊 إلغاء كتم المايك' : '🎙️ كتم مايك العضو'}</button>
+        <button class="soc-mini no" type="button" id="vscUnseat" style="margin-top:8px;width:100%">⬇️ إنزال من المقعد</button>
+        <button class="soc-mini no" type="button" id="vscKick" style="margin-top:8px;width:100%">🚫 حظر من الغرفة</button>
+        <button class="soc-mini" type="button" id="vscCoh" style="margin-top:8px;width:100%">${num0(t.is_coh) ? '❌ إزالة مشرف مساعد' : '🛡️ تعيين مشرف مساعد'}</button>` : '';
+      const s = sheet('👤 بطاقة العضو', `
+        <div style="text-align:center;margin-bottom:10px">
+          <div class="soc-u-av" style="width:80px;height:80px;font-size:38px;margin:0 auto">${userAvatarHTML(t.avatar_fid, '👤')}</div>
+          <div style="font-weight:900;font-size:16px;color:#f5d76e;margin-top:8px">${esc(nm)}</div>
+          ${badge ? `<div style="font-size:12px;color:#9aa8a0;margin-top:2px">${badge}</div>` : ''}
+        </div>
+        <div class="soc-u-act" style="justify-content:center;margin-bottom:8px">
+          <button class="soc-mini" type="button" id="vscAdd">➕ إضافة صديق</button>
+          <button class="soc-mini gift" type="button" id="vscGift">🎁 إرسال هدية</button>
+          <button class="soc-mini ok" type="button" id="vscFile">👤 الملف الشخصي</button>
+        </div>
+        ${mgmt}`);
+      const ab = s.body.querySelector('#vscAdd');
+      if (ab) ab.onclick = async () => {
+        try {
+          const d = await api('friends/request', { json: { from_phone: st.me, to_phone: phone } });
+          toast(d && d.status === 'friends' ? '✅ أصبحتما صديقين' : '📨 أُرسل طلب الإضافة'); ab.textContent = '⏳ تم الإرسال'; ab.disabled = true;
+        } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإرسال')); }
+      };
+      const gb = s.body.querySelector('#vscGift'); if (gb) gb.onclick = () => { s.close(); try { SOC.giftToUser(phone, nm); } catch (e) { } };
+      const fb = s.body.querySelector('#vscFile'); if (fb) fb.onclick = () => { s.close(); try { SOC.openUserFile(phone); } catch (e) { } };
+      const mb = s.body.querySelector('#vscMute');
+      if (mb) mb.onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mute', seat: seat, mic_locked: num0(t.mic_locked) ? 0 : 1 } }); toast(num0(t.mic_locked) ? '🔊 أُلغي كتم المايك' : '🎙️ كُتم مايك العضو'); s.close(); vrPollOnce(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الكتم')); } };
+      const ub = s.body.querySelector('#vscUnseat');
+      if (ub) ub.onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'unseat', seat: seat } }); toast('⬇️ أُنزل العضو من المقعد'); s.close(); vrPollOnce(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإنزال')); } };
+      const kb = s.body.querySelector('#vscKick');
+      if (kb) kb.onclick = async () => {
+        try { await api('voice/ban', { json: { room_id: st.roomId, phone: st.me, seat: seat } }); toast('🚫 حُظر من الغرفة'); s.close(); vrPollOnce(); }
+        catch (e) {
+          try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'kick', seat: seat } }); toast('🚫 طُرد من الغرفة'); s.close(); vrPollOnce(); }
+          catch (e2) { toast('⚠️ ' + (e2.message || 'تعذّر الحظر')); }
+        }
+      };
+      const cb = s.body.querySelector('#vscCoh');
+      if (cb) cb.onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'coh', seat: seat, is_coh: num0(t.is_coh) ? 0 : 1 } }); s.close(); vrPollOnce(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر')); } };
+    }
     async function onSeatClick(seat, phone) {
-      if (phone && !isMe(phone)) {
-        if (!st.canCtl) return;
-        const t = (st.seats || []).find(x => num0(x.seat) === seat); if (!t) return;
-        const sx = sheet('🛠️ إدارة المقعد', `
-          <div style="font-size:12.5px;color:#cfe6dc">${esc(t.name || 'مستخدم')}</div>
-          <button class="soc-prime" id="smCoh" style="margin-top:10px">${num0(t.is_coh) ? '❌ إزالة مشرف مساعد' : '🛡️ تعيين مشرف مساعد (Co-Host)'}</button>
-          <button class="soc-mini no" id="smKick" style="margin-top:8px;width:100%">🚫 طرد من الغرفة</button>`);
-        sx.body.querySelector('#smCoh').onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'coh', seat: seat, is_coh: num0(t.is_coh) ? 0 : 1 } }); sx.close(); } catch (e) { toast('⚠️ ' + e.message); } };
-        const kb = sx.body.querySelector('#smKick');
-        if (kb) kb.onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'kick', seat: seat } }); sx.close(); toast('🚫 طُرد من الغرفة'); } catch (e) { toast('⚠️ ' + e.message); } };
+      if (phone && !isMe(phone)) {   // 👤 الضغط على عضو جالس → بطاقة حسابه المصغّرة (إضافة صديق/هدية/أدوات الإدارة)
+        const t = (st.seats || []).find(x => num0(x.seat) === seat) || { name: '', avatar_fid: null, mic_locked: 0 };
+        vrSeatCard(seat, phone, t);
         return;
       }
       if (!phone) {   // مقعد فارغ → اجلس فيه
@@ -4439,6 +4499,11 @@
       st.canPlayer = num0(d.can_player);
       const mine = (st.seats || []).find(s => isMe(s.phone));
       st.mySeat = mine ? num0(mine.seat) : 0;
+      st.isCoh = mine ? num0(mine.is_coh) : 0;             // 🛡️ هل أنا مشرف مساعد مُعيَّن في الغرفة؟
+      st.myMicLocked = mine ? num0(mine.mic_locked) : 0;   // 🎙️ مايكي مقفول من صاحب الغرفة/المشرفين؟
+      // 🔇 إن أُنزلت من مقعد المتحدثين أو كُتم مايكي من صاحب الغرفة → نُغلق المايك محلياً
+      if (st.micOn && !(st.mySeat >= 1 && st.mySeat <= VR_SEATS)) { try { vrMicDisable(); } catch (e) { } }
+      else if (st.micOn && st.myMicLocked) { try { vrMicDisable(); } catch (e) { } }
       if (mine) st.handOn = !!num0(mine.hand);
       q('vrName').textContent = st.room.name || 'غرفة صوتية';
       q('vrTopic').textContent = 'ID ' + num0(st.room.id) + ' · ' + (st.room.topic ? st.room.topic : (st.room.is_private ? '🔒 غرفة خاصة' : '🌍 غرفة عامة'));

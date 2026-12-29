@@ -14,7 +14,7 @@ function trackMsg(o) {
 function logout() { TOKEN = ''; try { sessionStorage.removeItem('th_admin'); } catch { } $('app').classList.add('hide'); $('logout').classList.add('hide'); $('login').classList.remove('hide'); clearInterval(timer); }
 $('logout').onclick = e => { e.preventDefault(); logout(); };
 $('lgo').onclick = async () => {
-  try { const d = await api('admin/login', { json: { password: $('pw').value } }); TOKEN = d.token; try { sessionStorage.setItem('th_admin', TOKEN); } catch { } start(); }
+  try { const d = await api('admin/login', { json: { password: ($('pw').value || '').trim() } }); TOKEN = d.token; try { sessionStorage.setItem('th_admin', TOKEN); } catch { } start(); }
   catch (e) { $('lerr').textContent = e.message; }
 };
 $('pw').onkeydown = e => { if (e.key === 'Enter') $('lgo').click(); };
