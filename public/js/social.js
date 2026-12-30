@@ -847,6 +847,16 @@
   .soc-call-btn svg{width:25px;height:25px;stroke:#fff}
   .soc-call-btn.mute.on{background:#f59e0b;border-color:#fbbf24}
   .soc-call-btn.mute.on svg{stroke:#161206}
+  /* 🖼️🎙️ رسائل الوسائط في المحادثة الخاصة */
+  .soc-msg .soc-img{display:block;margin:-4px -6px 2px;border-radius:12px;overflow:hidden;line-height:0}
+  .soc-msg .soc-img img{width:100%;max-width:250px;max-height:320px;object-fit:cover;border-radius:12px;display:block}
+  .soc-msg .soc-voice{display:flex;align-items:center;gap:8px;min-width:200px}
+  .soc-msg .soc-voice svg{width:22px;height:22px;flex:0 0 auto;stroke:#D4AF37}
+  .soc-msg .soc-voice audio{width:100%;height:34px}
+  .soc-msg .soc-cap{margin-top:4px}
+  .soc-cico.rec{background:#ef4444!important;border-color:#fca5a5!important;animation:socRecPulse 1.1s infinite}
+  .soc-cico.rec svg{stroke:#fff}
+  @keyframes socRecPulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.6)}50%{box-shadow:0 0 0 7px rgba(239,68,68,0)}}
   `;
   function injectCSS() { if ($('soc-css')) return; const s = document.createElement('style'); s.id = 'soc-css'; s.textContent = CSS; document.head.appendChild(s); }
   function toast(msg) { const t = document.createElement('div'); t.className = 'soc-toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
@@ -1926,7 +1936,8 @@
       </div>
     </div>`;
     document.body.appendChild(ov);
-    const close = () => { if (chatPoll) { clearInterval(chatPoll); chatPoll = null; } ov.remove(); SOC.refreshFriends(); };
+    let vmReset = null;   // 🎙️ إيقاف أي تسجيل صوتي جارٍ عند إغلاق المحادثة
+    const close = () => { if (chatPoll) { clearInterval(chatPoll); chatPoll = null; } try { if (vmReset) vmReset(); } catch (e) { } ov.remove(); SOC.refreshFriends(); };
     ov.querySelector('#chClose').onclick = close;
     ov.querySelector('#chBack').onclick = close;
     ov.addEventListener('click', e => { if (e.target === ov) close(); });
@@ -1945,8 +1956,74 @@
       if (!e.target.closest('#chPlusPop') && !e.target.closest('#chPlus')) plusPop.classList.add('hide');
       if (!e.target.closest('#chEmojiPop') && !e.target.closest('#chSmile')) emoPop.classList.add('hide');
     });
-    ov.querySelector('#chImg').onclick = () => toast('🖼️ إرسال الصور سيتوفر قريباً في Theniet Go');
-    ov.querySelector('#chMic').onclick = () => toast('🎙️ الرسائل الصوتية ستتوفر قريباً في Theniet Go');
+    // 🖼️ إرسال صورة: اختيار الملف → ضغط داخل المتصفح → رفع multipart
+    const chImg = ov.querySelector('#chImg');
+    chImg.onclick = () => {
+      const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*';
+      fi.onchange = async () => {
+        const f = fi.files && fi.files[0]; if (!f) return;
+        chImg.disabled = true; toast('🖼️ جارٍ إرسال الصورة…');
+        try {
+          const blob = await vrCompressImg(f, 1000, 0.72);
+          const fd = new FormData();
+          fd.append('from_phone', me); fd.append('to_phone', other); fd.append('from_name', SOC.name() || '');
+          fd.append('kind', 'image'); fd.append('media', blob, 'chat.jpg');
+          await api('friends/chat/send', { body: fd });
+          await load(true);
+        } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إرسال الصورة')); }
+        finally { chImg.disabled = false; }
+      };
+      fi.click();
+    };
+    // 🎙️ رسالة صوتية: ضغطة تبدأ التسجيل · ضغطة ثانية توقف وترسل
+    const chMic = ov.querySelector('#chMic');
+    let vmRec = null, vmChunks = [], vmStream = null, vmT0 = 0, vmTmr = null;
+    const vmStopTimer = () => { if (vmTmr) { clearInterval(vmTmr); vmTmr = null; } };
+    vmReset = function () {
+      try { if (vmStream) vmStream.getTracks().forEach(t => t.stop()); } catch (e) { }
+      vmStream = null; vmRec = null; vmChunks = []; vmStopTimer();
+      chMic.classList.remove('rec'); chMic.innerHTML = UI_ICO.mic;
+      const inp = ov.querySelector('#chIn'); if (inp) inp.placeholder = 'رسالة...';
+    };
+    const vmMime = () => {
+      try { const c = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']; for (const m of c) { if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m; } } catch (e) { }
+      return '';
+    };
+    chMic.onclick = async () => {
+      if (vmRec) { try { vmRec.stop(); } catch (e) { } return; }   // ⏹️ إيقاف وإرسال
+      if (!window.MediaRecorder) { toast('🎙️ متصفّحك لا يدعم التسجيل الصوتي'); return; }
+      try {
+        vmStream = await micGetUserMedia();
+        vmChunks = [];
+        const mime = vmMime();
+        vmRec = new MediaRecorder(vmStream, mime ? { mimeType: mime } : undefined);
+        vmRec.ondataavailable = e => { if (e.data && e.data.size) vmChunks.push(e.data); };
+        vmRec.onstop = async () => {
+          const blob = new Blob(vmChunks, { type: (vmRec && vmRec.mimeType) || 'audio/webm' });
+          const dur = Math.round((Date.now() - vmT0) / 1000);
+          vmReset();
+          if (blob.size < 800 || dur < 1) { toast('🎙️ التسجيل قصير جداً'); return; }
+          toast('🎙️ جارٍ إرسال الرسالة الصوتية…');
+          try {
+            const fd = new FormData();
+            const ext = /webm/i.test(blob.type) ? 'webm' : (/mp4|m4a/i.test(blob.type) ? 'm4a' : 'ogg');
+            fd.append('from_phone', me); fd.append('to_phone', other); fd.append('from_name', SOC.name() || '');
+            fd.append('kind', 'voice'); fd.append('media', blob, 'voice.' + ext);
+            await api('friends/chat/send', { body: fd });
+            await load(true);
+          } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إرسال الرسالة الصوتية')); }
+        };
+        vmRec.start();
+        vmT0 = Date.now();
+        chMic.classList.add('rec'); chMic.innerHTML = UI_ICO.send;
+        const inp = ov.querySelector('#chIn'); if (inp) inp.placeholder = '⏺ 00:00 — اضغط الزرّ الأحمر للإرسال';
+        vmTmr = setInterval(() => {
+          const s = Math.floor((Date.now() - vmT0) / 1000);
+          const inp2 = ov.querySelector('#chIn');
+          if (inp2) inp2.placeholder = '⏺ ' + String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') + ' — اضغط الزرّ الأحمر للإرسال';
+        }, 500);
+      } catch (e) { toast('⚠️ تعذّر الوصول إلى الميكروفون'); vmReset(); }
+    };
     let lastId = 0;
     const body = ov.querySelector('#chBody');
     // 🎴 بطاقة تعريف الصديق في وسط بداية المحادثة
@@ -1970,6 +2047,15 @@
       if (!list.length) { body.innerHTML = card + '<div class="soc-empty">💬 لا رسائل بعد — ابدأ المحادثة!</div>'; bindCard(); return; }
       const who = m => m.mine ? 'أنا' : esc((head && head.name) || 'صديق');
       body.innerHTML = card + list.map(m => {
+        // 🖼️🎙️ رسالة وسائط (صورة / تسجيل صوتي) — تُعرض مباشرة من مُمرّر الوسائط
+        if (m.media_fid && (m.kind === 'image' || m.kind === 'voice')) {
+          const url = '/api/friends/chat/media?fid=' + encodeURIComponent(m.media_fid);
+          const cap = m.body ? `<div class="soc-cap">${esc(m.body)}</div>` : '';
+          const inner = m.kind === 'image'
+            ? `<a class="soc-img" href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="صورة" loading="lazy"></a>`
+            : `<div class="soc-voice">${UI_ICO.mic}<audio controls preload="none" src="${esc(url)}"></audio></div>`;
+          return `<div class="soc-msg ${m.mine ? 'me' : 'you'}">${inner}${cap}<small>${who(m)} · ${relTime(m.created_at)}</small></div>`;
+        }
         const g = parseGame(m.body);
         if (g) {
           const G = GAMES[g.gid] || { icon: '🎮', name: g.gid };
