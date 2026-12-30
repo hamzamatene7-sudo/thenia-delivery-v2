@@ -1363,15 +1363,18 @@ async function parseBody(req) {
 }
 
 // رفع صورة إلى تيليغرام (مخزن الوسائط) واسترجاع file_id — بلا إزعاج (disable_notification)
+// 🛡️ غير مُعطِّل: أي فشل في تيليغرام يُرجِع null بدل إسقاط الطلب كاملاً (لتعمل البدائل المخزَّنة في D1 دائماً)
 async function uploadToTg(env, blob, name = 'img.jpg') {
   if (!env.TELEGRAM_CHAT_ID) return null;
-  const fd = new FormData();
-  fd.append('chat_id', env.TELEGRAM_CHAT_ID);
-  fd.append('disable_notification', 'true');
-  fd.append('photo', blob, name);
-  const m = await tg(env, 'sendPhoto', fd);
-  const best = (m.photo || []).slice(-1)[0];
-  return best ? best.file_id : null;
+  try {
+    const fd = new FormData();
+    fd.append('chat_id', env.TELEGRAM_CHAT_ID);
+    fd.append('disable_notification', 'true');
+    fd.append('photo', blob, name);
+    const m = await tg(env, 'sendPhoto', fd);
+    const best = (m.photo || []).slice(-1)[0];
+    return best ? best.file_id : null;
+  } catch (e) { console.log('uploadToTg', e.message); return null; }
 }
 async function uploadMany(env, files, name = 'img.jpg') {
   const out = [];
@@ -11490,49 +11493,76 @@ async function friendUnblock(req, env) {
 }
 
 // 💬 إرسال رسالة خاصة بين صديقين مقبولين (نص · 🖼️ صورة · 🎙️ رسالة صوتية) + إشعار فوري 🔔 للطرف الآخر
+// 🖼️🎙️ الحفظ المباشر: تُخزَّن الوسائط مباشرة داخل قاعدة بيانات D1 كـ Data URL مُضغوط في المتصفح — بلا أي مسار رفع خارجي (لا R2 ولا تيليغرام)
 async function friendChatSend(req, env) {
   if (!(await limit(env, 'fch:' + ipOf(req), 60, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   if (!(await socialReady(env))) throw bad('المحادثة الخاصة غير مفعّلة بعد', 503);
-  // 📎 دعم الرفع المتعدّد الأجزاء (multipart) للمرفقات، أو JSON العادي للنصوص
+  // 📎 استقبال الوسيط إمّا كـ Data URL داخل JSON، أو كملف multipart (يُحوَّل داخلياً إلى Data URL)
   const ct = req.headers.get('content-type') || '';
   let b = {}, file = null;
   if (ct.includes('multipart/form-data')) {
     const fd = await req.formData();
     for (const [k, v] of fd.entries()) {
       if (typeof v === 'string') b[k] = v;
-      else if ((k === 'media' || k === 'image' || k === 'img' || k === 'voice' || k === 'audio') && v && v.size) file = v;
+      else if ((k === 'media' || k === 'image' || k === 'img' || k === 'voice' || k === 'audio' || k === 'attachment') && v && v.size && !file) file = v;
     }
   } else b = await req.json().catch(() => ({}));
   const from = officialId(normPhone(b.from_phone));
   const to = isOfficial(b.to_phone) ? OFFICIAL_PHONE : normPhone(b.to_phone);   // 👑 الحساب الرسمي مقبول كطرف
-  let kind = ['text', 'image', 'voice'].includes(String(b.kind)) ? String(b.kind) : 'text';
-  const body = String(b.text || '').trim().slice(0, 1000);
+  const wantKind = ['text', 'image', 'voice'].includes(String(b.kind)) ? String(b.kind) : 'text';
+  const body = String(b.text || b.caption || '').trim().slice(0, 1000);
   if (!from || !to) throw bad('رقم غير صالح');
-  if (!body && !file) throw bad('اكتب رسالتك أو أضف مرفقاً');
   await blockGuard(env, from);
   if (await isBlockedPair(env, from, to)) throw bad('تعذّر إرسال الرسالة', 403);
   const rel = await friendRel(env, from, to);
   if (rel !== 'friends') throw bad('المحادثة متاحة بين الأصدقاء المقبولين فقط', 403);
+  // 🖼️🎙️ تجهيز الوسيط: Data URL جاهز من الواجهة، أو ملف multipart يُحوَّل إلى Data URL
+  let mediaData = String(b.media_data || b.media_url || b.attachment || '').trim();
+  let mediaType = String(b.media_type || '').trim().slice(0, 60);
+  if (file) {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    mediaType = mediaType || file.type || (wantKind === 'voice' ? 'audio/webm' : 'image/jpeg');
+    mediaData = 'data:' + mediaType + ';base64,' + b64FromBytes(buf);
+  }
+  let storeKind = 'text', storeType = null, storeData = null;
+  if (mediaData) {
+    const mm = /^data:([^;,]+)[^,]*;base64,([A-Za-z0-9+/=\s]+)$/i.exec(mediaData);
+    if (!mm) throw bad('صيغة المرفق غير مدعومة، حاول مرة أخرى');
+    const mt = (/^(image|audio|video)\//i.test(mediaType) ? mediaType : mm[1]);
+    if (!/^(image|audio)\//i.test(mt)) throw bad('نوع المرفق غير مدعوم');
+    if (mediaData.length > 400000) throw bad('حجم المرفق كبير جداً — اختر صورة أصغر أو تسجيلاً أقصر');
+    storeKind = /^audio\//i.test(mt) ? 'voice' : 'image';
+    storeType = mt; storeData = mediaData;
+  } else if (wantKind !== 'text') {
+    throw bad('لم يصل المرفق، حاول مرة أخرى');
+  }
+  if (!body && !storeData) throw bad('اكتب رسالتك أو أضف مرفقاً');
   const thread = friendThread(from, to);
   const fromName = isOfficial(from) ? OFFICIAL_NAME : (String(b.from_name || '').trim().slice(0, 60) || await userDisplayName(env, from, maskPhone(from)));
-  // 🖼️/🎙️ رفع المرفق إلى مخزن الوسائط (تيليغرام) واسترجاع معرّفه — يُقدَّم عبر /api/friends/chat/media
-  let mediaFid = null;
-  if (file) {
-    if (kind === 'voice') { mediaFid = await uploadVoiceToTg(env, file, 'voice.ogg'); if (!mediaFid) mediaFid = await uploadFileToTg(env, file, 'voice.ogg'); }
-    else { mediaFid = await uploadToTg(env, file, 'chat.jpg'); kind = 'image'; }
-    if (!mediaFid) throw bad('تعذّر رفع المرفق، حاول مرة أخرى', 502);
-  }
-  const storeKind = mediaFid ? kind : 'text';
-  const r = await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,kind,media_fid,is_read,created_at) VALUES(?,?,?,?,?,?,?,0,?)')
-    .bind(thread, from, fromName, to, body, storeKind, mediaFid, now()).run();
+  const st = now();
+  const r = await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,kind,media_fid,media_type,media_data,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,?,0,?)')
+    .bind(thread, from, fromName, to, body, storeData ? storeKind : 'text', null, storeType, storeData, st).run();
   const preview = body || (storeKind === 'voice' ? '🎙️ رسالة صوتية' : storeKind === 'image' ? '🖼️ صورة' : 'رسالة');
   try { await pushCustomer(env, to, 'friend_msg', '💬 رسالة جديدة من صديق', `${fromName || 'صديق'}: ${preview.slice(0, 80)}`, '#friends', thread); } catch { }
-  return json({ ok: true, thread, id: r.meta.last_row_id, kind: storeKind }, 201);
+  return json({ ok: true, thread, id: r.meta.last_row_id, kind: storeData ? storeKind : 'text' }, 201);
 }
 
-// 🖼️🎙️ تقديم وسائط المحادثة الخاصة (صور · رسائل صوتية) من مخزن الوسائط مع نوع محتوى دقيق
+// 🖼️🎙️ تقديم وسائط المحادثة الخاصة (صور · رسائل صوتية) مع نوع محتوى دقيق
+//  • ?m=<id>   → الوسيط المخزَّن مباشرة في قاعدة بيانات D1 (Data URL)
+//  • ?fid=<id> → توافق خلفي: وسيط قديم مخزَّن في مخزن تيليغرام
 async function friendChatMedia(req, env, url) {
   if (!(await limit(env, 'fcmed:' + ipOf(req), 900, 300))) throw bad('محاولات كثيرة', 429);
+  const mid = parseInt(url.searchParams.get('m') || '', 10);
+  if (mid) {
+    const row = await safeFirst(env, 'SELECT media_type,media_data FROM friend_messages WHERE id=?', mid);
+    const d = row && String(row.media_data || '');
+    const mm = d && /^data:([^;,]+)[^,]*;base64,(.*)$/is.exec(d);
+    if (!mm) throw bad('لا توجد وسائط', 404);
+    let bytes;
+    try { bytes = Uint8Array.from(atob(mm[2]), c => c.charCodeAt(0)); } catch (e) { throw bad('وسائط تالفة', 500); }
+    const ct = (row.media_type && /^(image|audio)\//i.test(row.media_type)) ? row.media_type : (/^(image|audio)\//i.test(mm[1]) ? mm[1] : 'application/octet-stream');
+    return new Response(bytes, { headers: { 'content-type': ct, 'cache-control': 'public, max-age=86400', ...CORS } });
+  }
   const fid = String(url.searchParams.get('fid') || '');
   if (!fid || fid.length > 400) throw bad('لا توجد وسائط', 404);
   const f = await tg(env, 'getFile', { file_id: fid });
@@ -11560,11 +11590,17 @@ async function friendChatMessages(req, env, url) {
   const t = now();
   const rel = await friendRel(env, phone, other);
   const head = { other: isOfficial(other) ? officialPublic() : publicUser(await userProfileRow(env, other), t), rel };
-  if (rel !== 'friends') return json({ ok: true, ...head, messages: [] });
   const thread = friendThread(phone, other);
-  const rows = await safeAll(env, 'SELECT id,from_phone,from_name,body,kind,media_fid,is_read,created_at FROM friend_messages WHERE thread=? ORDER BY id ASC LIMIT 300', thread);
+  // 🎮 رسائل التعارف من غرفة اللعب (هدية/طلب صداقة) تبقى مرئية حتى قبل قبول الصداقة
+  if (rel !== 'friends') {
+    const gs = await safeFirst(env, "SELECT COUNT(*) AS n FROM friend_messages WHERE thread=? AND kind='game_social'", thread);
+    if (!(gs && num(gs.n))) return json({ ok: true, ...head, messages: [] });
+    head.rel = 'game_social';
+  }
+  const rows = await safeAll(env, "SELECT id,from_phone,from_name,body,kind,media_fid,CASE WHEN media_data IS NOT NULL AND media_data<>'' THEN 1 ELSE 0 END AS has_media,is_read,created_at FROM friend_messages WHERE thread=? ORDER BY id ASC LIMIT 300", thread);
   try { await env.DB.prepare('UPDATE friend_messages SET is_read=1 WHERE thread=? AND from_phone<>? AND is_read=0').bind(thread, phone).run(); } catch { }
-  return json({ ok: true, ...head, thread, messages: rows.map(m => ({ id: m.id, mine: m.from_phone === phone, from_name: m.from_name, body: m.body, kind: m.kind || 'text', media_fid: m.media_fid || null, created_at: m.created_at })) });
+  // 🖼️🎙️ رابط الوسيط: يُفضّل النسخة المخزَّنة مباشرة في D1 (media_data) ثم معرّف تيليغرام القديم (media_fid)
+  return json({ ok: true, ...head, thread, messages: rows.map(m => ({ id: m.id, mine: m.from_phone === phone, from_name: m.from_name, body: m.body, kind: m.kind || 'text', media: num(m.has_media) ? ('/api/friends/chat/media?m=' + m.id) : (m.media_fid ? ('/api/friends/chat/media?fid=' + encodeURIComponent(m.media_fid)) : null), media_fid: m.media_fid || null, created_at: m.created_at })) });
 }
 
 // 👥 مجموعات الأصدقاء — قائمة مجموعات العضو (مع آخر رسالة وعدد غير المقروء)
@@ -11870,10 +11906,12 @@ async function callsStart(req, env) {
   const t = now();
   const id = 'C' + t.toString(36) + Math.random().toString(36).slice(2, 8);
   const fromName = isOfficial(from) ? OFFICIAL_NAME : (String(b.from_name || '').trim().slice(0, 60) || await userDisplayName(env, from, maskPhone(from)));
+  // 📹 نوع المكالمة: صوتية أو مرئية (يسمح للطرف الآخر بإظهار الكاميرا فوراً عند الردّ)
+  const callKind = (String(b.kind || '').toLowerCase() === 'video' || b.video === true) ? 'video' : 'voice';
   await env.DB.prepare('INSERT INTO calls(id,caller_phone,caller_name,callee_phone,kind,context,ref_id,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-    .bind(id, from, fromName, to, 'voice', context, refId, 'ringing', t, t).run();
-  if (!isOfficial(to)) { try { await pushCustomer(env, to, 'call', '📞 مكالمة صوتية واردة', `${fromName || 'مستخدم'} يتصل بك — افتح التطبيق للرد`, '#messages', id); } catch { } }
-  return json({ ok: true, call_id: id, from, to }, 201);
+    .bind(id, from, fromName, to, callKind, context, refId, 'ringing', t, t).run();
+  if (!isOfficial(to)) { try { await pushCustomer(env, to, 'call', callKind === 'video' ? '📹 مكالمة فيديو واردة' : '📞 مكالمة صوتية واردة', `${fromName || 'مستخدم'} يتصل بك — افتح التطبيق للرد`, '#messages', id); } catch { } }
+  return json({ ok: true, call_id: id, from, to, kind: callKind }, 201);
 }
 
 // 📡 استقبال: المكالمات الرنّانة الواردة + الإشارات الجديدة الموجّهة لي
@@ -11882,7 +11920,7 @@ async function callsPoll(req, env, url) {
   const since = Math.max(0, num(url.searchParams.get('since'), 0));
   if (!phone || !(await callReady(env))) return json({ ok: true, incoming: [], signals: [], cursor: since });
   const t = now();
-  const rawIn = await safeAll(env, "SELECT id,caller_phone,caller_name,context,ref_id,created_at,status FROM calls WHERE callee_phone=? AND status='ringing' AND created_at>=? ORDER BY id DESC LIMIT 5", phone, t - 45);
+  const rawIn = await safeAll(env, "SELECT id,caller_phone,caller_name,kind,context,ref_id,created_at,status FROM calls WHERE callee_phone=? AND status='ringing' AND created_at>=? ORDER BY id DESC LIMIT 5", phone, t - 45);
   const signals = await safeAll(env, 'SELECT id,call_id,from_phone,type,payload FROM call_signals WHERE to_phone=? AND id>? ORDER BY id ASC LIMIT 60', phone, since);
   const cursor = signals.length ? signals[signals.length - 1].id : since;
   return json({ ok: true, incoming: rawIn.filter(c => c.status === 'ringing'), signals, cursor, ts: t });
@@ -13015,6 +13053,70 @@ const GAME_BOT_PREFIX = 'bot:';   // 🤖 بادئة رقم الروبوت ال�
 const GAME_BOT_WAIT = 6;     // ⏱ ثانية يُمنحها اللاعبون الأونلاين للانضمام قبل دخول الروبوت
 const GAME_BOT_NAME = '🤖 روبوت';
 const gameParse = s => { if (!s) return null; try { return JSON.parse(s); } catch { return null; } };
+
+// =====================================================================
+//  🎙️ ZegoCloud — محرك الصوت والمكالمات الفورية (Zego Token04 Generator)
+//  يولّد رمز دخول رسمي صالح (Token04) عبر Web Crypto بلا أي مكتبة خارجية.
+//  الخوارزمية مطابقة تماماً لـ zego_server_assistant الرسمي:
+//    token = "04" + base64( [8B expire BE] [2B ivLen] [16B iv] [2B cipherLen] [AES-CBC ciphertext] )
+//  المفتاح = السِّر (32 بايت ⇒ AES-256-CBC) · المُتجه iv = 16 حرفاً عشوائياً · بلا HMAC
+// =====================================================================
+const ZEGO_APP_ID = 728298478;
+const ZEGO_SERVER_SECRET = '3389dd5da24f8aa9643a12dd7166cec1';
+const ZEGO_TOKEN_TTL = 86400;   // صلاحية الرمز الافتراضية (24 ساعة)
+
+function zegoBytesToB64(bytes) {
+  let s = '';
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s);
+}
+function zegoRandomIv() {
+  const chars = '0123456789abcdefghijklmnopqrstuvwxyz';
+  let iv = '';
+  for (let i = 0; i < 16; i++) iv += chars[Math.floor(Math.random() * chars.length)];
+  return iv;
+}
+async function zegoGenerateToken04(appId, userId, secret, ttl, payloadStr) {
+  const enc = new TextEncoder();
+  const t = now();
+  const tokenInfo = {
+    app_id: num(appId),
+    user_id: String(userId),
+    nonce: Math.floor(Math.random() * 4294967295) - 2147483648,
+    ctime: t,
+    expire: t + Math.max(60, num(ttl, ZEGO_TOKEN_TTL)),
+    payload: payloadStr || ''
+  };
+  const plain = enc.encode(JSON.stringify(tokenInfo));
+  const ivBytes = enc.encode(zegoRandomIv());
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'AES-CBC' }, false, ['encrypt']);
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv: ivBytes }, key, plain));
+  const out = new Uint8Array(8 + 2 + ivBytes.length + 2 + cipher.length);
+  const dv = new DataView(out.buffer);
+  dv.setBigUint64(0, BigInt(tokenInfo.expire), false);
+  dv.setUint16(8, ivBytes.length, false);
+  out.set(ivBytes, 10);
+  dv.setUint16(10 + ivBytes.length, cipher.length, false);
+  out.set(cipher, 12 + ivBytes.length);
+  return '04' + zegoBytesToB64(out);
+}
+// 🎫 نقطة توليد الرمز: GET /api/zego/token?user_id=...&room_id=...
+async function zegoTokenGet(req, env, url) {
+  try {
+    const userId = String(url.searchParams.get('user_id') || '').trim();
+    const roomId = String(url.searchParams.get('room_id') || '').trim() || userId;
+    const ttl = Math.min(86400 * 24, Math.max(60, Math.floor(num(url.searchParams.get('ttl'), ZEGO_TOKEN_TTL)) || ZEGO_TOKEN_TTL));
+    if (!userId) return json({ error: 'user_id مطلوب' }, 400);
+    if (userId.length > 128 || roomId.length > 128) return json({ error: 'المعرّف طويل جداً' }, 400);
+    // الصلاحيات: 1 = دخول الغرفة · 2 = نشر (بثّ) الصوت/الفيديو
+    const payload = JSON.stringify({ room_id: roomId, privilege: { 1: 1, 2: 1 }, stream_id_list: null });
+    const token = await zegoGenerateToken04(ZEGO_APP_ID, userId, ZEGO_SERVER_SECRET, ttl, payload);
+    return json({ ok: true, appID: ZEGO_APP_ID, token: token, expire: ttl, room_id: roomId, user_id: userId });
+  } catch (e) {
+    return json({ error: 'تعذّر توليد رمز Zego', detail: String((e && e.message) || e) }, 500);
+  }
+}
 async function gamesReady(env) { const f = await flags(env); return !!(f.gameRooms && f.gamePlayers); }
 
 // 👤 عرض لاعب الغرفة للعموم: رقم الغرباء مموّه (الخصوصية) — رقمي يظهر لي فقط
@@ -13373,6 +13475,57 @@ async function gameSpectate(req, env) {
     rev: num(full && full.rev), turn: num(full && full.turn), state: gameParse(full && full.state),
     players: players.map(p => gamePubPlayer(p, phone)), spectators
   });
+}
+
+// =====================================================================
+//  🎮 التعارف السريع داخل غرفة اللعب: 🎁 هدية + 👥 طلب صداقة + ✉️ رسالة دائمة
+//   تُحفظ في صندوق الرسائل (friend_messages) ويُنبَّه المُستلِم (customer_notifications)
+//   حتى لو غادر الغرفة أو بدّلها — فلا تضيع أي هدية أو طلب صداقة أبداً.
+// =====================================================================
+async function gameSocialSend(req, env) {
+  if (!(await limit(env, 'gmsoc:' + ipOf(req), 60, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const from = normPhone(b.from_phone), to = normPhone(b.to_phone);
+  if (!from || !to) throw bad('رقم غير صالح');
+  if (from === to) throw bad('لا يمكنك إرسال هدية أو طلب لنفسك');
+  await blockGuard(env, from);
+  if (await isBlockedPair(env, from, to)) throw bad('تعذّر الإرسال', 403);
+  const fromName = String(b.from_name || '').trim().slice(0, 40) || 'لاعب';
+  const giftName = String(b.gift_name || '').trim().slice(0, 60);
+  const wantGift = !!b.gift;
+  const wantFriend = b.friend !== false;
+  const t = now();
+  let title, body;
+  if (wantGift && wantFriend) { title = '🎁 هدية وطلب صداقة من غرفة اللعب'; body = `أرسل لك ${fromName} هدية (${giftName || 'هدية'}) من داخل غرفة اللعب وأرسل لك طلب صداقة!`; }
+  else if (wantGift) { title = '🎁 هدية من غرفة اللعب'; body = `أرسل لك ${fromName} هدية (${giftName || 'هدية'}) من داخل غرفة اللعب!`; }
+  else { title = '👥 طلب صداقة من غرفة اللعب'; body = `أرسل لك ${fromName} طلب صداقة من داخل غرفة اللعب!`; }
+  // ✉️ رسالة دائمة في صندوق الرسائل الخاصة (تبقى حتى لو غادر الغرفة أو بدّلها)
+  const thread = friendThread(from, to);
+  try {
+    await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,kind,is_read,created_at) VALUES(?,?,?,?,?,?,0,?)')
+      .bind(thread, from, fromName, to, body, 'game_social', t).run();
+  } catch { }
+  // 👥 طلب صداقة حقيقي (لا يُنزّل صداقة قائمة)
+  if (wantFriend) {
+    try {
+      const rel0 = await friendRel(env, from, to);
+      if (rel0 !== 'friends') {
+        await env.DB.prepare(
+          `INSERT INTO friend_requests(from_phone,to_phone,status,created_at,updated_at) VALUES(?,?,'pending',?,?)
+           ON CONFLICT(from_phone,to_phone) DO UPDATE SET status='pending', updated_at=excluded.updated_at`).bind(from, to, t, t).run();
+        try {
+          await env.DB.prepare(
+            `INSERT INTO friendships(sender_phone,sender_name,receiver_phone,receiver_name,status,created_at)
+             VALUES(?,?,?,?,?,?)
+             ON CONFLICT(sender_phone,receiver_phone) DO UPDATE SET sender_name=excluded.sender_name, receiver_name=excluded.receiver_name`)
+            .bind(from, fromName, to, null, 'pending', t).run();
+        } catch { }
+      }
+    } catch { }
+  }
+  // 🔔 إشعار فوري لدى المُستلِم
+  try { await pushCustomer(env, to, 'game_social', title, body, '#messages', from); } catch { }
+  return json({ ok: true });
 }
 
 // =====================================================================
@@ -15775,7 +15928,7 @@ const ALL_DB_SQL = [
 "CREATE TABLE IF NOT EXISTS friend_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(from_phone, to_phone) )",
 // 🤝 جدول الصداقة الموحّد (Dual ID & Phone) — يضمن وصول الطلب للمستلم بالمعرّف أو بالرقم دون أن يضيع
 "CREATE TABLE IF NOT EXISTS friendships ( id INTEGER PRIMARY KEY AUTOINCREMENT, sender_id TEXT, sender_phone TEXT, sender_name TEXT, sender_avatar TEXT, receiver_id TEXT, receiver_phone TEXT, receiver_name TEXT, status TEXT DEFAULT 'pending', created_at DATETIME DEFAULT CURRENT_TIMESTAMP )",
-"CREATE TABLE IF NOT EXISTS friend_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, thread TEXT NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, to_phone TEXT NOT NULL, body TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'text', media_fid TEXT, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS friend_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, thread TEXT NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, to_phone TEXT NOT NULL, body TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'text', media_fid TEXT, media_type TEXT, media_url TEXT, attachment TEXT, media_data TEXT, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS friend_groups ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, owner_phone TEXT NOT NULL, members TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS group_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, body TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS user_reports ( id INTEGER PRIMARY KEY AUTOINCREMENT, reporter_phone TEXT, reporter_name TEXT, reported_phone TEXT NOT NULL, reported_name TEXT, reason TEXT NOT NULL, context TEXT, status TEXT NOT NULL DEFAULT 'pending', admin_note TEXT, created_at INTEGER NOT NULL, decided_at INTEGER )",
@@ -16030,6 +16183,11 @@ const ALL_DB_SQL = [
 // 🖼️🎙️ إرسال الصور والرسائل الصوتية في المحادثة الخاصة بين الأصدقاء (نوع الرسالة + معرّف الوسيط) — آمن التكرار
 "ALTER TABLE friend_messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'",
 "ALTER TABLE friend_messages ADD COLUMN media_fid TEXT",
+// 🖼️🎙️ التخزين المباشر للمرفقات داخل قاعدة بيانات D1 (Data URL مضغوط في المتصفح) — بلا حاجة إلى R2 أو أي مسار رفع خارجي
+"ALTER TABLE friend_messages ADD COLUMN media_type TEXT",
+"ALTER TABLE friend_messages ADD COLUMN media_url TEXT",
+"ALTER TABLE friend_messages ADD COLUMN attachment TEXT",
+"ALTER TABLE friend_messages ADD COLUMN media_data TEXT",
 ];
 let allDbReady = false;
 async function ensureAllDatabaseTables(target) {
@@ -16266,6 +16424,9 @@ export default {
         if (path === '/api/games/result' && req.method === 'POST') return await gameResultPost(req, env);
         if (path === '/api/games/privacy' && req.method === 'POST') return await gamePrivacySet(req, env);
         if (path === '/api/games/spectate' && req.method === 'POST') return await gameSpectate(req, env);
+        if (path === '/api/games/social' && req.method === 'POST') return await gameSocialSend(req, env);   // 🎁 هدية + 👥 طلب صداقة داخل غرفة اللعب (رسالة دائمة)
+        // 🎙️ ZegoCloud — رمز دخول فوري (Token04) للغرف الصوتية وغرف الألعاب والمكالمات
+        if (path === '/api/zego/token' && req.method === 'GET') return await zegoTokenGet(req, env, url);
         // 🎙️ الغرف الصوتية المباشرة: مقاعد 8 + مايك WebRTC + يوتيوب + ألعاب تحدّي + هدايا + تبليغ
         if (path === '/api/voice/rooms' && req.method === 'GET') return await voiceRoomsList(req, env, url);
         if (path === '/api/voice/create' && req.method === 'POST') return await voiceRoomCreate(req, env);
