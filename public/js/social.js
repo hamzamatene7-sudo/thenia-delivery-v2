@@ -183,6 +183,38 @@
     socSocial: _gi('<circle cx="12" cy="12" r="9.2"/><path d="M2.8 12h18.4"/><path d="M12 2.8a13.6 13.6 0 0 1 3.9 9.2 13.6 13.6 0 0 1-3.9 9.2 13.6 13.6 0 0 1-3.9-9.2A13.6 13.6 0 0 1 12 2.8z"/><path d="M4.6 6.6a10.6 10.6 0 0 0 0 10.8M19.4 6.6a10.6 10.6 0 0 1 0 10.8"/>')
   };
 
+  // 🆕 مجموعة أيقونات SVG ذهبية لواجهات Theniet Go (رسائل · محادثة · أصدقاء · مكالمة) — بلا إيموجي الكيبورد
+  const _ui = p => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#D4AF37" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+  const UI_ICO = {
+    search: _ui('<circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-3.6-3.6"/>'),
+    compose: _ui('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+    phone: _ui('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.6a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.5-1.2a2 2 0 0 1 2.1-.5c.8.3 1.7.6 2.6.7a2 2 0 0 1 1.7 2z"/>'),
+    hangup: _ui('<path d="M10.7 13.3a16 16 0 0 0 3.3 2.6l1.5-1.2a2 2 0 0 1 2.1-.5c.8.3 1.7.6 2.6.7a2 2 0 0 1 1.7 2v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.6 19.6 0 0 1-4.4-3.4"/><path d="M2 2l20 20"/>'),
+    video: _ui('<rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10.5 22 7v10l-6-3.5z"/>'),
+    info: _ui('<circle cx="12" cy="12" r="9.2"/><path d="M12 11v5"/><path d="M12 7.6h.01"/>'),
+    back: _ui('<path d="M9 6l6 6-6 6"/>'),
+    image: _ui('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l4.5-4.5 3.5 3.5 3-3L20 17"/>'),
+    mic: _ui('<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/>'),
+    micOff: _ui('<path d="M9 5.5A3 3 0 0 1 15 6v4.5"/><path d="M9 9v2.5a3 3 0 0 0 4.6 2.5"/><path d="M18.5 11a6.5 6.5 0 0 1-1.4 4"/><path d="M5.5 11a6.5 6.5 0 0 0 6.5 6.5c.6 0 1.2-.1 1.7-.2"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/><path d="M3 3l18 18"/>'),
+    spk: _ui('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'),
+    spkOff: _ui('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9.5l4 5M20 9.5l-4 5"/>'),
+    smile: _ui('<circle cx="12" cy="12" r="9.2"/><path d="M8.5 14.5a4.2 4.2 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/>'),
+    send: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#161206" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 8 6 8z"/></svg>',
+    chats: _ui('<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/>'),
+    people: _ui('<path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.2a4 4 0 0 1 0 7.6"/>'),
+    bell: _ui('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
+    menu: _ui('<path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/>'),
+    plus: _ui('<path d="M12 5v14"/><path d="M5 12h14"/>'),
+    gift: _ui('<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/><path d="M12 8S10.5 3.5 8.5 3.5a2.2 2.2 0 0 0 0 4.5M12 8s1.5-4.5 3.5-4.5a2.2 2.2 0 0 1 0 4.5"/>'),
+    game: _ui('<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><path d="M16 11.5h.01M18.5 14h.01"/>'),
+    card: _ui('<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/>'),
+    user: _ui('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),
+    ban: _ui('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'),
+    shield: _ui('<path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10z"/>'),
+    check: _ui('<path d="M20 6L9 17l-5-5"/>'),
+    trash: _ui('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>')
+  };
+
   // ---------------------------------------------------------------
   //  التنسيقات (تُحقن مرّة واحدة)
   // ---------------------------------------------------------------
@@ -323,7 +355,7 @@
   .soc-th{cursor:pointer}
   .soc-th:hover{border-color:rgba(212,175,55,.45)}
   .soc-th-off{border-color:rgba(212,175,55,.6);background:linear-gradient(160deg,rgba(212,175,55,.12),rgba(255,255,255,.03));box-shadow:0 0 14px rgba(212,175,55,.22)}
-  .soc-call{width:min(340px,92vw);background:linear-gradient(170deg,#16261e,#0a0f0d);border:1px solid rgba(212,175,55,.5);border-radius:24px;padding:26px 20px;text-align:center;color:#f4f4f0;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+  .soc-call{width:min(340px,92vw);background:linear-gradient(170deg,#151519,#0b0c10);border:1px solid rgba(212,175,55,.5);border-radius:24px;padding:26px 20px;text-align:center;color:#ffffff;box-shadow:0 24px 60px rgba(0,0,0,.6)}
   .soc-call-av{width:104px;height:104px;margin:0 auto 14px;border-radius:50%;overflow:hidden;border:3px solid rgba(212,175,55,.7);display:flex;align-items:center;justify-content:center;font-size:48px;background:#0f1714;box-shadow:0 0 26px rgba(212,175,55,.5);animation:socPulse 1.6s infinite}
   .soc-call-av img{width:100%;height:100%;object-fit:cover}
   @keyframes socPulse{0%,100%{box-shadow:0 0 22px rgba(212,175,55,.4)}50%{box-shadow:0 0 40px rgba(212,175,55,.85)}}
@@ -717,6 +749,104 @@
   .soc-gf-qty button{width:40px;height:40px;border-radius:11px;border:1px solid rgba(212,175,55,.5);background:rgba(212,175,55,.12);color:#f5d76e;font-size:20px;font-weight:900;cursor:pointer}
   .soc-gf-qty b{min-width:40px;text-align:center;font-size:17px;color:#fff}
   .soc-gf-total{font-weight:900;color:#f5d76e;font-size:15px;margin:8px 0}
+  /* ============================================================
+     🆕 هوية Theniet Go الفخمة (أسود ملكي #0b0c10 · ذهبي #D4AF37 · أبيض نقي)
+     قائمة المحادثات والقصص · شاشة المحادثة · الأصدقاء وطلبات الصداقة · شاشة المكالمة
+     ============================================================ */
+  .hide{display:none!important}
+  /* 🧭 رأس داخلي ذهبي + بحث */
+  .soc-appbar{display:flex;align-items:center;gap:10px;padding:10px 2px 6px}
+  .soc-appbar .ttl{display:flex;align-items:center;gap:9px;font-weight:900;font-size:19px;color:#D4AF37;letter-spacing:.3px}
+  .soc-appbar .ttl svg{width:23px;height:23px;flex:0 0 auto}
+  .soc-appbar .ttl span{display:block;line-height:1.15}
+  .soc-appbar .ttl small{display:block;font-size:10.5px;font-weight:700;color:#9aa8a0;letter-spacing:0;margin-top:2px}
+  .soc-appbar .sp{margin-inline-start:auto}
+  .soc-iconbtn{width:40px;height:40px;flex:0 0 auto;border-radius:50%;border:1px solid rgba(212,175,55,.4);background:rgba(212,175,55,.1);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#D4AF37}
+  .soc-iconbtn:hover{background:rgba(212,175,55,.22)}
+  .soc-iconbtn svg{width:20px;height:20px}
+  .soc-search{display:flex;align-items:center;gap:9px;margin:2px 0 10px;padding:12px 15px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(212,175,55,.2)}
+  .soc-search svg{width:19px;height:19px;flex:0 0 auto}
+  .soc-search input{flex:1;min-width:0;border:0;background:transparent;color:#fff;font-family:inherit;font-size:14.5px;outline:none}
+  .soc-search input::placeholder{color:#7d8a84}
+  /* 🟢 شريط الأصدقاء المتصلين والقصص والحالات */
+  .soc-onb{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}
+  .soc-onb::-webkit-scrollbar{display:none}
+  .soc-on{flex:0 0 auto;width:76px;background:none;border:0;cursor:pointer;color:#fff;font-family:inherit;padding:0;text-align:center;position:relative}
+  .soc-on-av{position:relative;width:66px;height:66px;margin:0 auto;border-radius:50%;background:#0f1714;border:2px solid rgba(212,175,55,.5);display:flex;align-items:center;justify-content:center;font-size:27px}
+  .soc-on-av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+  .soc-on-dot{position:absolute;bottom:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#6b7280;border:2.5px solid #0b0c10}
+  .soc-on-dot.on{background:#22c55e;box-shadow:0 0 9px rgba(34,197,94,.95)}
+  .soc-on-name{margin-top:6px;font-size:11px;color:#e8efe9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .soc-on-note{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:#fff;color:#0b0c10;font-size:10px;font-weight:800;border-radius:14px;padding:3px 9px;max-width:112px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 12px rgba(0,0,0,.45);z-index:2}
+  .soc-on-add{position:absolute;bottom:0;right:2px;width:25px;height:25px;border-radius:50%;background:linear-gradient(135deg,#e0b84a,#D4AF37);color:#0b0c10;font-size:18px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2.5px solid #0b0c10;line-height:1}
+  /* 💬 قائمة المحادثات المرتّبة */
+  .soc-newbar{display:flex;align-items:center;gap:10px;padding:11px 13px;margin:2px 0 8px;border-radius:15px;background:linear-gradient(120deg,rgba(212,175,55,.16),rgba(212,175,55,.04));border:1px solid rgba(212,175,55,.38);cursor:pointer}
+  .soc-newbar b{flex:1;color:#f5d76e;font-size:13.5px;font-weight:800}
+  .soc-newbar .badge{background:#D4AF37;color:#0b0c10;font-size:10.5px;font-weight:900;border-radius:999px;padding:2px 9px}
+  .soc-rows{display:flex;flex-direction:column;gap:3px}
+  .soc-mrow{display:flex;align-items:center;gap:12px;padding:11px 10px;border-radius:16px;cursor:pointer;border:1px solid transparent;transition:.15s}
+  .soc-mrow:hover{background:rgba(212,175,55,.08);border-color:rgba(212,175,55,.24)}
+  .soc-mrow-av{position:relative;width:54px;height:54px;flex:0 0 auto;border-radius:50%;background:#0f1714;border:2px solid rgba(212,175,55,.4);display:flex;align-items:center;justify-content:center;font-size:23px}
+  .soc-mrow-av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+  .soc-mrow-dot{position:absolute;bottom:1px;left:1px;width:13px;height:13px;border-radius:50%;background:#6b7280;border:2.5px solid #0b0c10}
+  .soc-mrow-dot.on{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.9)}
+  .soc-mrow-main{flex:1;min-width:0}
+  .soc-mrow-nm{display:flex;align-items:center;gap:6px;font-weight:800;font-size:14.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .soc-mrow-sub{margin-top:2px;font-size:12.5px;color:#9aa8a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .soc-mrow-sub.un{color:#e6d8a8;font-weight:700}
+  .soc-mrow-meta{display:flex;flex-direction:column;align-items:flex-start;gap:5px;flex:0 0 auto}
+  .soc-mrow-time{font-size:11px;color:#9aa8a0;white-space:nowrap}
+  .soc-mrow-bdg{background:#D4AF37;color:#0b0c10;border-radius:999px;min-width:20px;height:20px;line-height:20px;font-size:11.5px;font-weight:900;padding:0 6px;text-align:center}
+  /* 📱 شريط التنقّل السفلي */
+  .soc-mnav{position:sticky;bottom:0;display:flex;gap:4px;margin-top:12px;padding:8px 4px;border-top:1px solid rgba(212,175,55,.2);background:linear-gradient(0deg,#0b0c10,#0b0c10f7);z-index:7}
+  .soc-mnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:#7d8a84;font-family:inherit;font-weight:800;font-size:10.5px;cursor:pointer;padding:5px 2px;border-radius:12px;position:relative}
+  .soc-mnav button svg{width:23px;height:23px;stroke:#7d8a84}
+  .soc-mnav button.on{color:#D4AF37}
+  .soc-mnav button.on svg{stroke:#D4AF37}
+  .soc-mnav button .n{position:absolute;top:0;inset-inline-end:14px;background:#ef4444;color:#fff;border-radius:999px;font-size:10px;font-weight:900;min-width:16px;height:16px;line-height:16px;padding:0 4px;text-align:center}
+  /* 🏷️ أزرار كبسولية */
+  .soc-caps{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+  .soc-caps::-webkit-scrollbar{display:none}
+  .soc-caps button{flex:0 0 auto;display:flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#dfe9e4;border-radius:999px;padding:9px 16px;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap}
+  .soc-caps button.on{border-color:#D4AF37;background:linear-gradient(135deg,rgba(212,175,55,.3),rgba(212,175,55,.08));color:#f5d76e}
+  .soc-caps button .c{background:#22c55e;color:#04120d;border-radius:999px;font-size:11px;font-weight:900;padding:1px 8px}
+  /* 🎴 بطاقة طلب الصداقة + الأزرار الكبيرة */
+  .soc-req{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;border:1px solid rgba(212,175,55,.16);background:rgba(255,255,255,.04);margin-bottom:10px}
+  .soc-req-av{width:58px;height:58px;flex:0 0 auto;border-radius:50%;overflow:hidden;background:#0f1714;border:2px solid rgba(212,175,55,.45);display:flex;align-items:center;justify-content:center;font-size:25px;cursor:pointer}
+  .soc-req-av img{width:100%;height:100%;object-fit:cover}
+  .soc-req-main{flex:1;min-width:0}
+  .soc-req-nm{font-weight:800;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .soc-req-sub{margin-top:2px;font-size:12px;color:#9aa8a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .soc-req-acts{display:flex;gap:8px;flex:0 0 auto}
+  .soc-big{border:0;border-radius:12px;padding:11px 20px;font-family:inherit;font-weight:900;font-size:14px;cursor:pointer;min-width:76px}
+  .soc-big.ok{background:linear-gradient(135deg,#e0b84a,#D4AF37);color:#161206;box-shadow:0 4px 14px rgba(212,175,55,.4)}
+  .soc-big.no{background:#2a2f34;color:#dfe9e4;border:1px solid rgba(255,255,255,.12)}
+  /* 💬 شاشة المحادثة: رأس + بطاقة الصديق + شريط كتابة نحيف */
+  .soc-chat{position:relative;background:#0b0c10;border-color:rgba(212,175,55,.3)}
+  .soc-chat-top{background:#0b0c10;border-bottom-color:rgba(212,175,55,.2)}
+  .soc-chat-icos{margin-inline-start:auto;display:flex;gap:7px}
+  .soc-cico{width:38px;height:38px;flex:0 0 auto;border-radius:50%;border:1px solid rgba(212,175,55,.35);background:rgba(212,175,55,.08);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#D4AF37}
+  .soc-cico:hover{background:rgba(212,175,55,.2)}
+  .soc-cico svg{width:20px;height:20px}
+  .soc-fcard{align-self:center;text-align:center;padding:18px 16px 16px;max-width:300px}
+  .soc-fcard-av{width:96px;height:96px;margin:0 auto 12px;border-radius:50%;overflow:hidden;background:#0f1714;border:3px solid rgba(212,175,55,.6);display:flex;align-items:center;justify-content:center;font-size:44px;box-shadow:0 0 26px rgba(212,175,55,.35)}
+  .soc-fcard-av img{width:100%;height:100%;object-fit:cover}
+  .soc-fcard-nm{font-weight:900;font-size:18px;color:#fff}
+  .soc-fcard-sub{margin-top:5px;font-size:12.5px;color:#9aa8a0}
+  .soc-fcard-btn{margin-top:13px;border:1px solid rgba(212,175,55,.55);background:rgba(212,175,55,.12);color:#f5d76e;border-radius:999px;padding:9px 18px;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer}
+  .soc-compose{display:flex;align-items:center;gap:8px;padding:9px 10px;border-top:1px solid rgba(212,175,55,.18);background:#0b0c10}
+  .soc-compose .soc-cico{width:36px;height:36px;border-color:transparent;background:rgba(255,255,255,.06)}
+  .soc-compose input{flex:1;min-width:0;padding:11px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:#fff;font-family:inherit;font-size:15px;outline:none}
+  .soc-compose input::placeholder{color:#7d8a84}
+  .soc-compose .snd{width:40px;height:40px;flex:0 0 auto;border:0;border-radius:50%;background:linear-gradient(135deg,#e0b84a,#D4AF37);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .soc-pluspop{position:absolute;bottom:62px;inset-inline-start:10px;z-index:20;display:flex;flex-direction:column;gap:6px;background:#141b20;border:1px solid rgba(212,175,55,.35);border-radius:14px;padding:8px;box-shadow:0 18px 50px rgba(0,0,0,.6);min-width:196px}
+  .soc-pluspop button{display:flex;align-items:center;gap:10px;border:0;background:none;color:#f4f4f0;font-family:inherit;font-weight:800;font-size:13px;padding:9px 10px;border-radius:10px;cursor:pointer;text-align:right}
+  .soc-pluspop button:hover{background:rgba(212,175,55,.14)}
+  /* 📞 شاشة المكالمة: العدّاد الحيّ + الأزرار */
+  .soc-call-timer{margin-top:6px;font-size:32px;font-weight:900;color:#fff;letter-spacing:2px;font-variant-numeric:tabular-nums}
+  .soc-call-btn svg{width:25px;height:25px;stroke:#fff}
+  .soc-call-btn.mute.on{background:#f59e0b;border-color:#fbbf24}
+  .soc-call-btn.mute.on svg{stroke:#161206}
   `;
   function injectCSS() { if ($('soc-css')) return; const s = document.createElement('style'); s.id = 'soc-css'; s.textContent = CSS; document.head.appendChild(s); }
   function toast(msg) { const t = document.createElement('div'); t.className = 'soc-toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
@@ -1511,34 +1641,65 @@
         return `<div class="soc-live-badge">🎮 <b>${esc(f.name || 'صديق')}</b> · ${g.icon} ${esc(g.name)}<button type="button" data-watch="${esc(f.phone)}" data-wgame="${esc(f.playing)}" data-wroom="${num0(f.room_no)}">👁️ شاهد اللعب</button></div>`;
       }).join('') + `</div>` : '';
       // 3) 📥 الواردة + 📤 المرسلة
-      const incHTML = inc.length ? inc.map(r => userRow(r, `<button class="soc-mini ok" type="button" data-acc="${esc(r.phone)}">✅ قبول</button><button class="soc-mini no" type="button" data-rej="${esc(r.phone)}">❌ رفض</button><button class="soc-mini block" type="button" data-blk="${esc(r.phone)}">🚫 حظر</button>`)).join('') : '<div class="soc-empty" style="padding:8px">لا طلبات واردة.</div>';
+      const incHTML = inc.length ? inc.map(r => `<div class="soc-req">
+          <div class="soc-req-av" data-frfile="${esc(r.phone)}">${userAvatarHTML(r.avatar_fid, '👤')}</div>
+          <div class="soc-req-main"><div class="soc-req-nm">${esc(r.name || 'مستخدم')}</div><div class="soc-req-sub">${esc(r.masked || 'طلب صداقة جديد')}</div></div>
+          <div class="soc-req-acts"><button class="soc-big ok" type="button" data-acc="${esc(r.phone)}">تأكيد</button><button class="soc-big no" type="button" data-rej="${esc(r.phone)}">حذف</button></div>
+        </div>`).join('') : '<div class="soc-empty" style="padding:8px">لا طلبات واردة.</div>';
       const outHTML = out.length ? out.map(r => userRow(r, `<span style="font-size:11.5px;color:#9aa8a0">⏳ في انتظار القبول</span><button class="soc-mini no" type="button" data-cancel="${esc(r.phone)}">↩️ إلغاء</button><button class="soc-mini block" type="button" data-blk="${esc(r.phone)}">🚫 حظر</button>`)).join('') : '<div class="soc-empty" style="padding:8px">لا طلبات مرسلة.</div>';
       const blHTML = bl.length ? bl.map(r => userRow(r, `<button class="soc-mini" type="button" data-ublk="${esc(r.phone)}">↩️ إلغاء الحظر</button>`)).join('') : '<div class="soc-empty" style="padding:8px">لا مستخدمين محظورين.</div>';
       body.innerHTML = `
-        <div style="font-weight:800;color:#f5d76e;font-size:13px;margin-bottom:2px">🟢 الأصدقاء المتصلون الآن</div>
-        <div class="soc-fr-bar">${barHTML}</div>
-        <button type="button" class="soc-hall-btn" id="frHall">🎮 صالة الألعاب — لودو · 8 بول · أونو 🌐</button>
-        ${liveHTML}
-        <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:10px 0 2px">👥 مستخدمون فاتحون حسابات في المنصة <span style="font-weight:600;color:#9aa8a0;font-size:11px">(أشخاص لا تعرفهم بعد — أرسل لهم إضافة)</span></div>
-        <div class="soc-fr-bar" id="frDisc"><div class="soc-empty" style="padding:8px">⏳…</div></div>
-        <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:10px 0 2px">📥 شكون بعثلك إضافة (طلبات واردة)${inc.length ? ' · ' + inc.length : ''}</div>
+        <div class="soc-appbar">
+          <div class="ttl">${UI_ICO.people}<span>الأصدقاء<small>أصدقاء · اقتراحات · طلبات الصداقة</small></span></div>
+          <button class="soc-iconbtn sp" type="button" id="frSearchBtn" title="بحث">${UI_ICO.search}</button>
+        </div>
+        <div class="soc-caps">
+          <button type="button" data-fcap="on" class="on">🟢 أصدقاء متصلون الآن <span class="c">${onlineFr.length || fr.length}</span></button>
+          <button type="button" data-fcap="sug">الاقتراحات</button>
+          <button type="button" data-fcap="mine">أصدقاؤك <span class="c">${fr.length}</span></button>
+        </div>
+        <div class="soc-appbar" style="padding:8px 2px 2px">
+          <div class="ttl" style="font-size:15px">${UI_ICO.plus}<span>طلبات الصداقة <span style="color:#ef4444">${inc.length}</span></span></div>
+        </div>
         <div>${incHTML}</div>
-        <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:10px 0 2px">📤 شكون بعثتلو إضافة (طلبات مرسلة)</div>
-        <div>${outHTML}</div>
+        <div data-fpane="on">
+          <div class="soc-fr-bar">${barHTML}</div>
+          ${liveHTML}
+        </div>
+        <div data-fpane="sug" class="hide">
+          <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:8px 0 4px">👥 مستخدمون فاتحون حسابات في المنصة <span style="font-weight:600;color:#9aa8a0;font-size:11px">(أشخاص لا تعرفهم بعد — أرسل لهم إضافة)</span></div>
+          <div class="soc-fr-bar" id="frDisc"><div class="soc-empty" style="padding:8px">⏳…</div></div>
+        </div>
+        <div data-fpane="mine" class="hide">
+          <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:8px 0 4px">👥 أصدقاؤك</div>
+          <div>${fr.length ? fr.map(f => `<div class="soc-u" data-fphone="${esc(f.phone)}" style="cursor:pointer"><div class="soc-u-av">${userAvatarHTML(f.avatar_fid, '👤')}</div><div class="soc-u-main"><div class="soc-u-nm">${esc(f.name || 'صديق')} ${f.online ? '<span style="color:#22c55e;font-size:11px">🟢</span>' : ''}</div><div class="soc-u-sub">${f.unread ? (f.unread + ' رسالة جديدة') : 'اضغط للمحادثة'}</div></div></div>`).join('') : '<div class="soc-empty" style="padding:8px">لا أصدقاء بعد.</div>'}</div>
+        </div>
+        <button type="button" class="soc-hall-btn" id="frHall">🎮 صالة الألعاب — لودو · 8 بول · أونو 🌐</button>
         <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:14px 0 2px">💬 سجل المحادثات (خاصة وجماعية) — الأحدث أولاً</div>
         <div>${convoHTML || '<div class="soc-empty" style="padding:8px">لا محادثات بعد — ابدأ مع صديق 💬</div>'}</div>
-        <details style="margin-top:14px"><summary style="cursor:pointer;color:#9aa8a0;font-size:12.5px;font-weight:700">🔍 البحث بالاسم · 🚫 المحظورون</summary>
+        <details style="margin-top:14px"><summary style="cursor:pointer;color:#9aa8a0;font-size:12.5px;font-weight:700">🔍 البحث بالاسم · 📤 المرسلة · 🚫 المحظورون</summary>
           <input class="soc-field" id="frQ" maxlength="60" placeholder="🔍 ابحث عن مستخدم بالاسم الظاهر…" style="margin-top:8px">
           <div id="frResults"></div>
+          <div style="font-weight:800;color:#f5d76e;font-size:12.5px;margin:10px 0 2px">📤 شكون بعثتلو إضافة (طلبات مرسلة)</div>
+          <div>${outHTML}</div>
           <div style="font-weight:800;color:#f5d76e;font-size:12.5px;margin:10px 0 2px">🚫 المحظورون</div>
           <div>${blHTML}</div>
         </details>`;
       // ربط الأحداث
+      const goPane = name => {
+        body.querySelectorAll('[data-fcap]').forEach(x => x.classList.toggle('on', x.dataset.fcap === name));
+        body.querySelectorAll('[data-fpane]').forEach(p => p.classList.toggle('hide', p.dataset.fpane !== name));
+        if (name === 'sug') loadDiscover();
+      };
+      body.querySelectorAll('[data-fcap]').forEach(b => b.onclick = () => goPane(b.dataset.fcap));
+      const frSearchBtn = body.querySelector('#frSearchBtn'); if (frSearchBtn) frSearchBtn.onclick = () => { const det = body.querySelector('details'); if (det) det.open = true; const qi = body.querySelector('#frQ'); if (qi) qi.focus(); };
       body.querySelectorAll('.soc-fr').forEach(b => b.onclick = () => { if (b.dataset.fphone) { s.close(); SOC.openChat(b.dataset.fphone); } });
       const ng = body.querySelector('#frNewGroup'); if (ng) ng.onclick = () => openNewGroup();
       const hb = body.querySelector('#frHall'); if (hb) hb.onclick = () => { s.close(); SOC._gameCtx = null; SOC.openHall(); };
       body.querySelectorAll('[data-grp]').forEach(el => el.onclick = () => { s.close(); SOC.openGroupChat(Number(el.dataset.grp)); });
       body.querySelectorAll('[data-thphone]').forEach(el => el.onclick = () => { s.close(); SOC.openChat(el.dataset.thphone); });
+      body.querySelectorAll('.soc-u[data-fphone]').forEach(el => el.onclick = () => { s.close(); SOC.openChat(el.dataset.fphone); });
+      body.querySelectorAll('[data-frfile]').forEach(b => b.onclick = () => SOC.openUserFile(b.dataset.frfile));
       body.querySelectorAll('[data-watch]').forEach(b => b.onclick = () => { s.close(); SOC.spectateGame(b.dataset.wgame, num0(b.dataset.wroom)); });
       body.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => respond(b.dataset.acc, 'accept'));
       body.querySelectorAll('[data-rej]').forEach(b => b.onclick = () => respond(b.dataset.rej, 'reject'));
@@ -1734,38 +1895,81 @@
     const ov = document.createElement('div'); ov.className = 'soc-ov';
     ov.innerHTML = `<div class="soc-chat">
       <div class="soc-chat-top">
+        <button class="soc-cico" type="button" id="chBack" title="رجوع">${UI_ICO.back}</button>
         <div class="soc-u-av" id="chAv">👤</div>
         <div><div class="soc-chat-nm" id="chNm">صديق</div><div class="soc-chat-st" id="chSt">⏳…</div></div>
-        <div class="soc-chat-acts">
-          <button class="soc-mini ok" type="button" id="chCall" title="📞 مكالمة صوتية مجانية">📞</button>
-          <button class="soc-mini block" type="button" id="chBlock" title="حظر المستخدم">🚫</button>
-          <button class="soc-mini no" type="button" id="chReport" title="إرسال شكوى للإدارة">🛡️</button>
-          <button class="soc-mini" type="button" id="chClose" title="إغلاق">✕</button>
+        <div class="soc-chat-icos">
+          <button class="soc-cico" type="button" id="chCall" title="مكالمة صوتية مجانية">${UI_ICO.phone}</button>
+          <button class="soc-cico" type="button" id="chVideo" title="مكالمة فيديو">${UI_ICO.video}</button>
+          <button class="soc-cico" type="button" id="chInfo" title="معلومات وخيارات الصديق">${UI_ICO.info}</button>
+          <button class="soc-cico" type="button" id="chClose" title="إغلاق">✕</button>
         </div>
       </div>
       <div class="soc-chat-body" id="chBody"><div class="soc-empty">⏳ جارٍ التحميل…</div></div>
-      <div class="soc-chat-foot"><button type="button" id="chGift" title="🛍️🎁 أهدِ صديقك منتجاً حقيقياً من المحلات">🛍️🎁</button><button type="button" id="chGames" title="🎮 العب مع صديقك">🎮</button><button type="button" id="chTopup" title="💳 رواق الشحن والرصيد">💳</button><input id="chIn" maxlength="1000" placeholder="اكتب رسالتك…"><button type="button" id="chSend">➤</button></div>
+      <div class="soc-compose">
+        <button class="soc-cico" type="button" id="chPlus" title="إضافة · هدية">${UI_ICO.plus}</button>
+        <input id="chIn" maxlength="1000" placeholder="رسالة...">
+        <button class="soc-cico" type="button" id="chImg" title="إرسال صورة">${UI_ICO.image}</button>
+        <button class="soc-cico" type="button" id="chMic" title="رسالة صوتية">${UI_ICO.mic}</button>
+        <button class="soc-cico" type="button" id="chSmile" title="رموز تعبيرية">${UI_ICO.smile}</button>
+        <button class="snd" type="button" id="chSend" title="إرسال">${UI_ICO.send}</button>
+        <div class="soc-pluspop hide" id="chPlusPop">
+          <button type="button" id="chGift">${UI_ICO.gift} هدية</button>
+          <button type="button" id="chGames">${UI_ICO.game} العب مع صديقك</button>
+          <button type="button" id="chTopup">${UI_ICO.card} شحن الرصيد</button>
+          <button type="button" id="chBlock">${UI_ICO.ban} حظر المستخدم</button>
+          <button type="button" id="chReport">${UI_ICO.shield} شكوى للإدارة</button>
+        </div>
+        <div class="soc-pluspop hide" id="chEmojiPop" style="min-width:210px;flex-flow:row wrap">
+          ${['😀', '😂', '❤️', '👍', '🙏', '🔥', '😍', '🎉', '😢', '😮', '🌟', '☕'].map(x => `<button type="button" data-emo="${x}" style="justify-content:center;font-size:20px;padding:6px 8px;flex:0 0 auto">${x}</button>`).join('')}
+        </div>
+      </div>
     </div>`;
     document.body.appendChild(ov);
     const close = () => { if (chatPoll) { clearInterval(chatPoll); chatPoll = null; } ov.remove(); SOC.refreshFriends(); };
     ov.querySelector('#chClose').onclick = close;
+    ov.querySelector('#chBack').onclick = close;
     ov.addEventListener('click', e => { if (e.target === ov) close(); });
     ov.querySelector('#chBlock').onclick = () => { close(); SOC.confirmBlock(other, (head && head.name) || 'المستخدم'); };
     ov.querySelector('#chReport').onclick = () => SOC.openReport(other, (head && head.name) || 'المستخدم');
     ov.querySelector('#chCall').onclick = () => SOC.startCall(other, { name: (head && head.name) || 'مستخدم', avatar_fid: head && head.avatar_fid });
-    if (isOfficialPhone(other)) ov.querySelector('#chCall').style.display = 'none';
+    ov.querySelector('#chVideo').onclick = () => SOC.startCall(other, { name: (head && head.name) || 'مستخدم', avatar_fid: head && head.avatar_fid });
+    ov.querySelector('#chInfo').onclick = () => SOC.openUserFile(other);
+    if (isOfficialPhone(other)) { ov.querySelector('#chCall').style.display = 'none'; ov.querySelector('#chVideo').style.display = 'none'; }
+    // ➕ قائمة الإضافة · 😊 الرموز التعبيرية
+    const plusPop = ov.querySelector('#chPlusPop'), emoPop = ov.querySelector('#chEmojiPop');
+    ov.querySelector('#chPlus').onclick = () => { emoPop.classList.add('hide'); plusPop.classList.toggle('hide'); };
+    ov.querySelector('#chSmile').onclick = () => { plusPop.classList.add('hide'); emoPop.classList.toggle('hide'); };
+    emoPop.querySelectorAll('[data-emo]').forEach(b => b.onclick = () => { const inp = ov.querySelector('#chIn'); inp.value = (inp.value || '') + b.dataset.emo; inp.focus(); });
+    ov.addEventListener('click', e => {
+      if (!e.target.closest('#chPlusPop') && !e.target.closest('#chPlus')) plusPop.classList.add('hide');
+      if (!e.target.closest('#chEmojiPop') && !e.target.closest('#chSmile')) emoPop.classList.add('hide');
+    });
+    ov.querySelector('#chImg').onclick = () => toast('🖼️ إرسال الصور سيتوفر قريباً في Theniet Go');
+    ov.querySelector('#chMic').onclick = () => toast('🎙️ الرسائل الصوتية ستتوفر قريباً في Theniet Go');
     let lastId = 0;
     const body = ov.querySelector('#chBody');
+    // 🎴 بطاقة تعريف الصديق في وسط بداية المحادثة
+    function fcHTML() {
+      if (!head) return '';
+      return `<div class="soc-fcard">
+        <div class="soc-fcard-av">${userAvatarHTML(head.avatar_fid, '👤')}</div>
+        <div class="soc-fcard-nm">${esc(head.name || 'صديق')}</div>
+        <div class="soc-fcard-sub">أنتما صديقان في Theniet Go</div>
+        <button class="soc-fcard-btn" type="button" id="chProfile">👤 عرض الملف الشخصي</button></div>`;
+    }
+    function bindCard() { const pb = body.querySelector('#chProfile'); if (pb) pb.onclick = () => SOC.openUserFile(other); }
     function paintHead() {
       if (!head) return;
       ov.querySelector('#chAv').innerHTML = userAvatarHTML(head.avatar_fid, '👤');
       ov.querySelector('#chNm').textContent = head.name || 'صديق';
-      const st = ov.querySelector('#chSt'); st.textContent = head.online ? '🟢 أونلاين' : '⚪ غير متصل'; st.classList.toggle('on', !!head.online);
+      const st = ov.querySelector('#chSt'); st.textContent = head.online ? '🟢 متصل الآن' : 'نشط منذ فترة'; st.classList.toggle('on', !!head.online);
     }
     function paintMsgs(list) {
-      if (!list.length) { body.innerHTML = '<div class="soc-empty">💬 لا رسائل بعد — ابدأ المحادثة!</div>'; return; }
+      const card = fcHTML();
+      if (!list.length) { body.innerHTML = card + '<div class="soc-empty">💬 لا رسائل بعد — ابدأ المحادثة!</div>'; bindCard(); return; }
       const who = m => m.mine ? 'أنا' : esc((head && head.name) || 'صديق');
-      body.innerHTML = list.map(m => {
+      body.innerHTML = card + list.map(m => {
         const g = parseGame(m.body);
         if (g) {
           const G = GAMES[g.gid] || { icon: '🎮', name: g.gid };
@@ -1778,6 +1982,7 @@
         return `<div class="soc-msg ${m.mine ? 'me' : 'you'}">${esc(m.body)}<small>${who(m)} · ${relTime(m.created_at)}</small></div>`;
       }).join('');
       body.querySelectorAll('[data-gplay]').forEach(b => b.onclick = () => SOC.openGame(b.dataset.gplay));
+      bindCard();
       fillGiftCards(body);
       body.scrollTop = body.scrollHeight;
     }
@@ -5213,44 +5418,105 @@
       try { fr = await api('friends?phone=' + encodeURIComponent(phone)); } catch (e) { }
       const threads = th.threads || [], friends = fr.friends || [], inc = fr.incoming || [];
       paintMsgBadge(threads.reduce((n, x) => n + (x.unread || 0), 0) + inc.length);
-      const frBar = friends.length ? friends.map(f => `<button class="soc-fr" type="button" data-thphone="${esc(f.phone)}">
-          <div class="soc-fr-av">${userAvatarHTML(f.avatar_fid, '👤')}<span class="soc-fr-dot${f.online ? ' on' : ''}"></span>${f.unread ? `<span class="soc-fr-un">${f.unread}</span>` : ''}</div>
-          <div class="soc-fr-name">${esc(f.name || 'صديق')}</div><div class="soc-fr-onl">${f.online ? '🟢' : ''}</div></button>`).join('')
-        : '<div class="soc-empty" style="padding:8px">لا أصدقاء بعد — أضِفهم من «👥 زبائن ثنية الحد».</div>';
-      const thRows = threads.map(t => {
+      // 📝 ملاحظتي السريعة (محفوظة محلياً) تظهر كفقاعة فوق صورتي في الشريط العلوي
+      let myNote = ''; try { myNote = localStorage.getItem('th_soc_note') || ''; } catch (e) { }
+      const meName = SOC.name() || 'أنا';
+      const myHTML = `<button class="soc-on" type="button" id="msgMyStory" title="إنشاء قصة / حالة">
+          ${myNote ? `<span class="soc-on-note">${esc(myNote)}</span>` : ''}
+          <span class="soc-on-av">${userAvatarHTML(PROFILE && PROFILE.avatar_fid, '👤')}<span class="soc-on-add">+</span></span>
+          <span class="soc-on-name">${esc(meName)}</span></button>`;
+      // 🟢 شريط الأصدقاء المتصلين الآن (وإن لم يكن أحد متصلاً نعرض الأصدقاء)
+      const onFr = friends.filter(f => f.online); const barList = onFr.length ? onFr : friends;
+      const onHTML = myHTML + barList.map(f => `<button class="soc-on" type="button" data-thphone="${esc(f.phone)}" title="${esc(f.name || 'صديق')}">
+          <span class="soc-on-av">${userAvatarHTML(f.avatar_fid, '👤')}<span class="soc-on-dot${f.online ? ' on' : ''}"></span></span>
+          <span class="soc-on-name">${esc(f.name || 'صديق')}</span></button>`).join('');
+      // 💬 قائمة المحادثات مرتّبة من الأحدث للأقدم (الوقت على اليسار)
+      const rows = threads.map(t => {
         const o = t.other_info || {};
         const av = o.official ? '👑' : userAvatarHTML(o.avatar_fid, '👤');
-        return `<div class="soc-u soc-th${o.official ? ' soc-th-off' : ''}" data-thphone="${esc(t.other)}">
-          <div class="soc-u-av">${av}</div>
-          <div class="soc-u-main"><div class="soc-u-nm">${esc(o.name || 'مستخدم')} ${o.official ? '<span class="soc-ver">✔️ موثّق</span>' : ''} ${(o.online && !o.official) ? '<span style="color:#22c55e;font-size:11px">🟢</span>' : ''} ${t.pinned ? '<span style="font-size:10px;color:#f5d76e">📌</span>' : ''}</div>
-            <div class="soc-u-sub">${esc((t.last_mine ? 'أنت: ' : '') + (t.last_body || ''))}</div></div>
-          <div class="soc-u-act">${t.unread ? `<span class="soc-fr-un" style="position:static">${t.unread}</span>` : ''}</div></div>`;
-      }).join('');
-      const incRows = inc.length ? inc.map(r => userRow(r, `<button class="soc-mini ok" type="button" data-acc="${esc(r.phone)}">✅ قبول</button><button class="soc-mini no" type="button" data-rej="${esc(r.phone)}">❌ رفض</button><button class="soc-mini block" type="button" data-blk="${esc(r.phone)}">🚫 حظر</button>`)).join('') : '<div class="soc-empty">لا طلبات إضافة واردة.</div>';
+        const sub = (t.last_mine ? 'أنت: ' : '') + (t.last_body || '');
+        return `<div class="soc-mrow" data-thphone="${esc(t.other)}" data-sname="${esc(o.name || 'مستخدم')}">
+          <div class="soc-mrow-av">${av}<span class="soc-mrow-dot${(o.online && !o.official) ? ' on' : ''}"></span></div>
+          <div class="soc-mrow-main"><div class="soc-mrow-nm">${esc(o.name || 'مستخدم')}${o.official ? ' <span class="soc-ver">✔️ موثّق</span>' : ''}${t.pinned ? ' <span style="font-size:10px;color:#f5d76e">📌</span>' : ''}</div>
+            <div class="soc-mrow-sub${t.last_mine ? '' : ' un'}">${esc(sub)}</div></div>
+          <div class="soc-mrow-meta"><div class="soc-mrow-time">${t.last_at ? esc(relTime(t.last_at)) : ''}</div>${t.unread ? `<div class="soc-mrow-bdg">${t.unread}</div>` : ''}</div></div>`;
+      }).join('') || '<div class="soc-empty">لا محادثات بعد — راسل الحساب الرسمي 👑 أو ابدأ مع صديق.</div>';
+      // 📥 بطاقات طلبات الصداقة: بزرّين كبيرين (تأكيد ذهبي · حذف رمادي)
+      const incRows = inc.length ? inc.map(r => `<div class="soc-req">
+          <div class="soc-req-av" data-reqfile="${esc(r.phone)}">${userAvatarHTML(r.avatar_fid, '👤')}</div>
+          <div class="soc-req-main"><div class="soc-req-nm">${esc(r.name || 'مستخدم')}</div><div class="soc-req-sub">${esc(r.masked || 'طلب صداقة جديد')}</div></div>
+          <div class="soc-req-acts"><button class="soc-big ok" type="button" data-acc="${esc(r.phone)}">تأكيد</button><button class="soc-big no" type="button" data-rej="${esc(r.phone)}">حذف</button></div>
+        </div>`).join('') : '<div class="soc-empty">لا طلبات إضافة واردة.</div>';
+      const newbar = inc.length ? `<div class="soc-newbar" data-go="req"><b>صديق جديد على Theniet Go</b><span class="badge">جديد ${inc.length}</span></div>` : '';
       body.innerHTML = `
-        <div style="font-weight:800;color:#f5d76e;font-size:13px;margin-bottom:2px">🟢 الأصدقاء (المتصلون الآن أولاً)</div>
-        <div class="soc-fr-bar">${frBar}</div>
-        <button type="button" class="soc-hall-btn" id="msgHall">🎮 صالة الألعاب — لودو · 8 بول · أونو 🌐</button>
-        <div class="soc-tabs">
-          <button type="button" data-mtab="chats" class="on">💬 المحادثات</button>
-          <button type="button" data-mtab="users">👥 زبائن ثنية الحد</button>
-          <button type="button" data-mtab="req">📥 الطلبات${inc.length ? ' (' + inc.length + ')' : ''}</button>
+        <div class="soc-appbar">
+          <div class="ttl">${UI_ICO.chats}<span>رسائل Theniet Go<small>تواصل فوري مع أصدقائك وزبائن ثنية الحد</small></span></div>
+          <button class="soc-iconbtn sp" type="button" id="msgCompose" title="محادثة جديدة">${UI_ICO.compose}</button>
         </div>
-        <div data-mpane="chats">${thRows || '<div class="soc-empty">لا محادثات بعد — راسل الحساب الرسمي 👑 أو ابدأ مع صديق.</div>'}</div>
+        <div class="soc-search">${UI_ICO.search}<input id="msgSearch" maxlength="60" placeholder="ابحث عن صديق أو محادثة..."></div>
+        <div class="soc-onb">${onHTML}</div>
+        ${newbar}
+        <div class="soc-caps">
+          <button type="button" data-mtab="chats" class="on">${UI_ICO.chats} الدردشات</button>
+          <button type="button" data-mtab="users">${UI_ICO.people} أصدقاء متصلون <span class="c">${onFr.length || friends.length}</span></button>
+          <button type="button" data-mtab="req">${UI_ICO.plus} طلبات الصداقة${inc.length ? ' <span class="c" style="background:#ef4444;color:#fff">' + inc.length + '</span>' : ''}</button>
+        </div>
+        <div data-mpane="chats">
+          <button type="button" class="soc-hall-btn" id="msgHall">🎮 صالة الألعاب — لودو · 8 بول · أونو 🌐</button>
+          <div class="soc-rows">${rows}</div>
+        </div>
         <div data-mpane="users" class="hide"><input class="soc-field" id="msgUserQ" maxlength="60" placeholder="🔍 ابحث في زبائن ثنية الحد بالاسم…"><div id="msgUsers"><div class="soc-empty">⏳…</div></div></div>
-        <div data-mpane="req" class="hide">${incRows}</div>`;
-      body.querySelectorAll('[data-mtab]').forEach(b => b.onclick = () => {
-        body.querySelectorAll('[data-mtab]').forEach(x => x.classList.toggle('on', x === b));
-        body.querySelectorAll('[data-mpane]').forEach(p => p.classList.toggle('hide', p.dataset.mpane !== b.dataset.mtab));
-        if (b.dataset.mtab === 'users') loadDiscover();
+        <div data-mpane="req" class="hide">${incRows}</div>
+        <div class="soc-mnav">
+          <button type="button" data-mnav="chats" class="on">${UI_ICO.chats}<span>الدردشات</span></button>
+          <button type="button" data-mnav="users">${UI_ICO.people}<span>الأصدقاء</span></button>
+          <button type="button" data-mnav="notifs">${UI_ICO.bell}<span>الإشعارات</span></button>
+          <button type="button" data-mnav="menu">${UI_ICO.menu}<span>القائمة</span></button>
+        </div>`;
+      const goTab = name => {
+        body.querySelectorAll('[data-mtab]').forEach(x => x.classList.toggle('on', x.dataset.mtab === name));
+        body.querySelectorAll('[data-mpane]').forEach(p => p.classList.toggle('hide', p.dataset.mpane !== name));
+        body.querySelectorAll('[data-mnav]').forEach(x => x.classList.toggle('on', x.dataset.mnav === name));
+        if (name === 'users') loadDiscover();
+      };
+      body.querySelectorAll('[data-mtab]').forEach(b => b.onclick = () => goTab(b.dataset.mtab));
+      body.querySelectorAll('[data-mnav]').forEach(b => b.onclick = () => {
+        const k = b.dataset.mnav;
+        if (k === 'notifs') { s.close(); SOC.loadNotifs(true); return; }
+        if (k === 'menu') { s.close(); SOC.openFriends(); return; }
+        goTab(k);
       });
-      body.querySelectorAll('.soc-th').forEach(el => el.onclick = () => { s.close(); SOC.openChat(el.dataset.thphone); });
-      body.querySelectorAll('.soc-fr').forEach(b => b.onclick = () => { s.close(); SOC.openChat(b.dataset.thphone); });
+      body.querySelectorAll('.soc-mrow').forEach(el => el.onclick = () => { s.close(); SOC.openChat(el.dataset.thphone); });
+      body.querySelectorAll('.soc-on[data-thphone]').forEach(b => b.onclick = () => { s.close(); SOC.openChat(b.dataset.thphone); });
+      const cmp = body.querySelector('#msgCompose'); if (cmp) cmp.onclick = () => goTab('users');
+      const myS = body.querySelector('#msgMyStory'); if (myS) myS.onclick = () => openNote();
       const hallBtn = s.ov.querySelector('#msgHall'); if (hallBtn) hallBtn.onclick = () => { SOC._gameCtx = null; SOC.openHall(); };
       body.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => respond(b.dataset.acc, 'accept'));
       body.querySelectorAll('[data-rej]').forEach(b => b.onclick = () => respond(b.dataset.rej, 'reject'));
-      body.querySelectorAll('[data-blk]').forEach(b => b.onclick = () => SOC.confirmBlock(b.dataset.blk, ''));
+      body.querySelectorAll('[data-reqfile]').forEach(b => b.onclick = () => SOC.openUserFile(b.dataset.reqfile));
+      body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goTab(b.dataset.go));
+      const sea = body.querySelector('#msgSearch'); if (sea) sea.oninput = () => {
+        const q2 = (sea.value || '').trim().toLowerCase();
+        body.querySelectorAll('.soc-mrow').forEach(el => { el.style.display = (!q2 || String(el.dataset.sname || '').toLowerCase().indexOf(q2) >= 0) ? '' : 'none'; });
+        body.querySelectorAll('.soc-on[data-thphone]').forEach(el => { el.style.display = (!q2 || String(el.textContent || '').toLowerCase().indexOf(q2) >= 0) ? '' : 'none'; });
+      };
       const q = s.ov.querySelector('#msgUserQ'); if (q) { let tmr = null; q.oninput = () => { clearTimeout(tmr); tmr = setTimeout(loadDiscover, 250); }; }
+    }
+    // 📝 محرّر الملاحظة السريعة (تُعرض كفقاعة فوق صورتي) — محفوظة محلياً
+    function openNote() {
+      let cur = ''; try { cur = localStorage.getItem('th_soc_note') || ''; } catch (e) { }
+      const ns = sheet('📝 ملاحظة سريعة / حالة', `
+        <div style="font-size:12.5px;color:#9aa8a0;margin-bottom:8px">اكتب حالة قصيرة تظهر فوق صورتك لأصدقائك في ثمينة الرسائل.</div>
+        <input class="soc-field" id="ntIn" maxlength="60" placeholder="ما الذي يدور في بالك؟" value="${esc(cur)}">
+        <div class="soc-caps" style="padding:2px 0 8px">${['كيف الحال؟', 'متوفر الآن', 'أنا مشغول', '☕ قهوة', '🎧 أسمع'].map(x => `<button type="button" data-nt="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+        <div class="soc-u-act" style="margin-top:6px">
+          <button class="soc-big ok" type="button" id="ntSave">حفظ</button>
+          <button class="soc-big no" type="button" id="ntDel">حذف</button>
+        </div>`);
+      const inp = ns.ov.querySelector('#ntIn');
+      ns.ov.querySelectorAll('[data-nt]').forEach(b => b.onclick = () => { inp.value = b.dataset.nt; });
+      ns.ov.querySelector('#ntSave').onclick = () => { try { localStorage.setItem('th_soc_note', (inp.value || '').trim()); } catch (e) { } toast('✅ حُفظت ملاحظتك'); ns.close(); render(); };
+      ns.ov.querySelector('#ntDel').onclick = () => { try { localStorage.removeItem('th_soc_note'); } catch (e) { } ns.close(); render(); };
     }
     render();
   };
@@ -5274,23 +5540,54 @@
   let CURCALL = null, CALL_CURSOR = 0, CALL_WATCH = null, CALL_POLL_FAST = null, CALL_POLL_RELAY = null;
   const PEND_OFFER = {}, SEEN_RING = {};
 
-  function callStatus(text, showCtrls) {
-    const st = $('socCallSt'); if (st) st.textContent = text;
-    if (!showCtrls || !CURCALL || !CURCALL.ov) return;
-    const acts = CURCALL.ov.querySelector('#socCallActs'); if (!acts) return;
+  // 🎛️ أزرار شاشة المكالمة: 🎙️ كتم المايك · 🔊 مكبّر الصوت · ❌ إنهاء (أحمر)
+  function ensureCallCtrls(ovArg) {
+    const ov = ovArg || (CURCALL && CURCALL.ov); if (!ov) return;
+    const acts = ov.querySelector('#socCallActs'); if (!acts) return;
     if (!acts.querySelector('#ccMute')) {
-      acts.insertAdjacentHTML('afterbegin', '<button class="soc-call-btn mute" id="ccMute" title="كتم المايك">🎤</button>');
+      acts.insertAdjacentHTML('afterbegin', `<button class="soc-call-btn mute" id="ccMute" title="كتم / فتح المايك">${UI_ICO.mic}</button>`);
       acts.querySelector('#ccMute').onclick = () => {
         const b = acts.querySelector('#ccMute'); const on = b.dataset.on !== '1';
         b.dataset.on = on ? '1' : '0';
         if (CURCALL && CURCALL.stream) CURCALL.stream.getAudioTracks().forEach(t => t.enabled = !on);
-        b.classList.toggle('on', on); b.textContent = on ? '🔇' : '🎤';
+        b.classList.toggle('on', on); b.innerHTML = on ? UI_ICO.micOff : UI_ICO.mic;
+      };
+    }
+    if (!acts.querySelector('#ccSpk')) {
+      acts.insertAdjacentHTML('afterbegin', `<button class="soc-call-btn spk" id="ccSpk" title="مكبّر الصوت">${UI_ICO.spk}</button>`);
+      acts.querySelector('#ccSpk').onclick = () => {
+        const b = acts.querySelector('#ccSpk'); const off = b.dataset.off !== '1';
+        b.dataset.off = off ? '1' : '0';
+        try { if (CURCALL && CURCALL.audio) { CURCALL.audio.muted = off; CURCALL.audio.volume = off ? 0 : 1; } } catch (e) { }
+        try { _vrRemoteAudio.forEach(a => { a.muted = off; }); } catch (e) { }
+        b.classList.toggle('on', off); b.innerHTML = off ? UI_ICO.spkOff : UI_ICO.spk;
       };
     }
     if (!acts.querySelector('#ccEnd')) {
-      acts.insertAdjacentHTML('beforeend', '<button class="soc-call-btn end" id="ccEnd" title="إنهاء">❌</button>');
+      acts.insertAdjacentHTML('beforeend', `<button class="soc-call-btn end" id="ccEnd" title="إنهاء المكالمة">${UI_ICO.hangup}</button>`);
       acts.querySelector('#ccEnd').onclick = () => endCall(true);
     }
+  }
+  // ⏱️ عدّاد وقت المكالمة الحيّ (00:00 تصاعدي) — يُلغى في endCall
+  function callTimerStart(ovArg) {
+    const ov = ovArg || (CURCALL && CURCALL.ov); if (!ov) return;
+    const el = ov.querySelector('#ccTimer'); if (!el) return;
+    if (CURCALL && CURCALL.timer) return;
+    el.style.display = '';
+    const t0 = Date.now();
+    const tick = () => {
+      if (!CURCALL || CURCALL.ov !== ov) return;
+      const s = Math.floor((Date.now() - t0) / 1000);
+      el.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    };
+    tick();
+    try { if (CURCALL) CURCALL.timer = setInterval(tick, 1000); } catch (e) { }
+  }
+  function callStatus(text, showCtrls) {
+    const st = $('socCallSt'); if (st) st.textContent = text;
+    if (!showCtrls || !CURCALL || !CURCALL.ov) return;
+    ensureCallCtrls();
+    callTimerStart();
   }
   function callOverlay(name, avatarFid, statusText) {
     const ov = document.createElement('div'); ov.className = 'soc-ov';
@@ -5298,6 +5595,7 @@
       <div class="soc-call-av">${avatarFid ? `<img src="${esc(userAvatarUrl(avatarFid))}" alt="">` : '👤'}</div>
       <div class="soc-call-nm">${esc(name || 'مستخدم')}</div>
       <div class="soc-call-st" id="socCallSt">${esc(statusText || '')}</div>
+      <div class="soc-call-timer" id="ccTimer" style="display:none">00:00</div>
       <div class="soc-call-acts" id="socCallActs"></div></div>`;
     document.body.appendChild(ov); return ov;
   }
@@ -5309,6 +5607,7 @@
     try { if (c.audioEl) { const i = _vrRemoteAudio.indexOf(c.audioEl); if (i >= 0) _vrRemoteAudio.splice(i, 1); } } catch (e) { }
     try { if (c.stream) c.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
     try { if (c.pc) c.pc.close(); } catch (e) { }
+    try { if (c.timer) { clearInterval(c.timer); c.timer = null; } } catch (e) { }
     try { if (c.ov && c.ov.parentNode) c.ov.remove(); } catch (e) { }
     try { callRelayStop(); } catch (e) { }
     stopFastPoll();
@@ -5358,7 +5657,7 @@
     SEEN_RING[inc.id] = 1;
     const ov = callOverlay(inc.caller_name || 'مستخدم', null, '📞 مكالمة صوتية واردة…');
     const acts = ov.querySelector('#socCallActs');
-    acts.innerHTML = `<button class="soc-call-btn acc" id="icAcc" title="ردّ">✅</button><button class="soc-call-btn end" id="icRej" title="رفض">❌</button>`;
+    acts.innerHTML = `<button class="soc-call-btn acc" id="icAcc" title="ردّ">${UI_ICO.check}</button><button class="soc-call-btn end" id="icRej" title="رفض">${UI_ICO.hangup}</button>`;
     ov.querySelector('#icRej').onclick = () => { const me = SOC.phone(); api('calls/signal', { json: { call_id: inc.id, from_phone: me, type: 'reject' } }).catch(() => { }); try { ov.remove(); } catch (e) { } };
     ov.querySelector('#icAcc').onclick = async () => {
       const me = SOC.phone();
@@ -5394,7 +5693,7 @@
     catch (e) { toast('⚠️ ' + (e.message || 'تعذّر بدء المكالمة')); return; }
     const callId = r.call_id;
     const ov = callOverlay(opts.name || 'مستخدم', opts.avatar_fid, '📞 جارٍ الرنين…');
-    ov.querySelector('#socCallActs').innerHTML = '<button class="soc-call-btn end" id="ccEnd" title="إنهاء">❌</button>';
+    ov.querySelector('#socCallActs').innerHTML = `<button class="soc-call-btn end" id="ccEnd" title="إنهاء">${UI_ICO.hangup}</button>`;
     try {
       const stream = await micGetUserMedia();
       const pc = buildPC(me, callId);
