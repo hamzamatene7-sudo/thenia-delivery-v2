@@ -27,6 +27,17 @@
       } catch (e) { rej(e); }
     });
   }
+  // 🔡 تحويل أي Blob/ملف إلى Data URL (Base64) ليُخزَّن مباشرة في قاعدة بيانات D1 بلا أي مسار رفع خارجي
+  function vrToDataURL(blob) {
+    return new Promise((res, rej) => {
+      try {
+        const fr = new FileReader();
+        fr.onload = () => res(String(fr.result || ''));
+        fr.onerror = () => rej(new Error('تعذّر قراءة الملف'));
+        fr.readAsDataURL(blob);
+      } catch (e) { rej(e); }
+    });
+  }
   // 🧩 احتياطي مستقل: يتيح تشغيل منظومة التواصل والمكالمات في أي صفحة حتى دون تحميل common.js
   function socNorm(p) {
     let d = String(p == null ? '' : p).replace(/\D/g, '');
@@ -366,6 +377,12 @@
   .soc-call-btn.acc{background:linear-gradient(135deg,#10b981,#059669);border-color:#34d399}
   .soc-call-btn.end{background:linear-gradient(135deg,#ef4444,#b91c1c);border-color:#f87171}
   .soc-call-btn.mute.on{background:#f59e0b;border-color:#fbbf24}
+  /* 📹 مكالمة الفيديو: فيديو الطرف الآخر يملأ البطاقة + فيديو لك في زاوية معكوسة */
+  .soc-call.soc-call-video{width:min(430px,96vw);min-height:min(620px,86vh);padding:14px;position:relative;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+  .soc-call-rvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#05070a;border-radius:22px;z-index:0}
+  .soc-call-lvid{position:absolute;top:14px;left:14px;width:92px;height:126px;object-fit:cover;border-radius:14px;border:2px solid rgba(212,175,55,.85);background:#05070a;z-index:3;transform:scaleX(-1);box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .soc-call-video .soc-call-av{position:relative;z-index:2;width:76px;height:76px;margin:0 auto 8px}
+  .soc-call-video .soc-call-nm,.soc-call-video .soc-call-st,.soc-call-video .soc-call-timer,.soc-call-video .soc-call-acts{position:relative;z-index:2}
   /* ⚧🎂 أزرار الجنس + مفاتيح الخصوصية */
   .soc-pick2{display:flex;gap:8px;margin:2px 0 8px}
   .soc-pick2 button{flex:1;padding:11px 8px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.3);color:#f4f4f0;border-radius:12px;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer}
@@ -627,7 +644,8 @@
   .soc-hall-pick button small{color:#9aa8a0;font-weight:600;font-size:11.5px}
   .soc-hall-pick button.inv{border-color:rgba(59,130,246,.5);background:rgba(59,130,246,.1)}
   .soc-room-st{font-size:11.5px;font-weight:700;color:#cfe6dc;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:5px 8px}
-  .soc-hall-btn{width:100%;margin:2px 0 8px;border:1px solid rgba(212,175,55,.5);background:linear-gradient(135deg,rgba(212,175,55,.22),rgba(212,175,55,.08));color:#f5d76e;border-radius:12px;padding:11px;font:inherit;font-weight:900;font-size:14px;cursor:pointer}
+  .soc-hall-btn{width:100%;margin:2px 0 8px;border:1px solid rgba(212,175,55,.5);background:linear-gradient(135deg,rgba(212,175,55,.22),rgba(212,175,55,.08));color:#f5d76e;border-radius:12px;padding:11px;font:inherit;font-weight:900;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+  .soc-hall-btn .g-ico{filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
   /* ⏱️ مؤقّت الدور 15ث + 🤖 الروبوت البديل · 👑 جاكارو · 👁️ المشاهدة · ⭐ ملف اللاعب */
   .soc-turn-timer{font-weight:900;font-size:12.5px;color:#f5d76e;background:rgba(212,175,55,.12);border:1px solid rgba(212,175,55,.45);border-radius:999px;padding:4px 10px}
   .soc-jack{display:flex;flex-direction:column;gap:12px;width:100%;max-width:400px}
@@ -636,6 +654,59 @@
   .soc-jack .cells{display:grid;grid-template-columns:repeat(11,1fr);gap:3px}
   .soc-jack .jc{aspect-ratio:1;border:1px solid rgba(255,255,255,.1);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;background:rgba(255,255,255,.03);min-width:0;overflow:hidden}
   .soc-jack .jc.fin{border-color:#d4af37;background:rgba(212,175,55,.18)}
+  .soc-empty{text-align:center;color:#9aa8a0;font-size:13px;font-weight:700;padding:22px 8px}
+  /* 🎱 8 بول — عدّاد الكرات المُسقطة تحت صورة كل لاعب */
+  .soc-pk{display:inline-flex;gap:3px;flex-wrap:wrap;align-items:center;vertical-align:middle}
+  .soc-pk i{width:15px;height:15px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:900;color:#101418;font-style:normal;border:1px solid rgba(0,0,0,.55);box-shadow:inset 0 1px 1px rgba(255,255,255,.55)}
+  /* 🃏 UNO — طاولة دائرية مضيئة + مروحة أوراق حقيقية + زرّ UNO! */
+  .uno-wrap{display:flex;flex-direction:column;gap:10px;width:100%;max-width:430px;margin:0 auto}
+  .uno-table{position:relative;width:100%;max-width:352px;aspect-ratio:1/1;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 50% 40%,#3f8ee6,#17509c 62%,#0a2f66);box-shadow:0 18px 46px rgba(0,0,0,.6),inset 0 0 70px rgba(120,200,255,.35)}
+  .uno-arrows{position:absolute;inset:9%;border-radius:50%;border:2px dashed rgba(198,238,255,.5);animation:unoSpin 9s linear infinite}
+  @keyframes unoSpin{to{transform:rotate(360deg)}}
+  .uno-pseat{position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;z-index:3}
+  .uno-pseat.top{top:6px}
+  .uno-pseat.bot{bottom:6px}
+  .uno-pseat b{font-size:11px;font-weight:800;color:#eaf4ff;max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+  .uno-pseat .av{width:46px;height:46px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;border:2.5px solid rgba(212,175,55,.85);background:#0f1714;font-size:22px;box-shadow:0 5px 14px rgba(0,0,0,.5)}
+  .uno-pseat .av img{width:100%;height:100%;object-fit:cover}
+  .uno-count{position:absolute;font-weight:900;font-size:12px;color:#fff;background:linear-gradient(135deg,#e23b3b,#8f1b1b);border:2px solid #fff;border-radius:999px;min-width:26px;text-align:center;padding:2px 6px;z-index:4;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+  .uno-count.top{top:52px;right:20%}
+  .uno-count.bot{bottom:52px;left:20%}
+  .uno-center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  .uno-discard{width:74px;height:106px;border-radius:13px;display:flex;align-items:center;justify-content:center;border:4px solid #fff;box-shadow:0 10px 26px rgba(0,0,0,.55)}
+  .uno-discard .uv{font-size:30px;font-weight:900;line-height:1;display:flex;align-items:center;justify-content:center}
+  .uno-discard .uv svg{width:38px;height:38px;display:block}
+  .uno-discard .uv .pv{font-size:30px}
+  .uno-colorchip{position:absolute;bottom:15%;left:50%;transform:translateX(-50%);width:58px;height:15px;border-radius:999px;box-shadow:0 0 16px rgba(255,255,255,.55);border:2px solid rgba(255,255,255,.9)}
+  .uno-dir{position:absolute;top:12%;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:#dff1ff;background:rgba(0,0,0,.38);border-radius:999px;padding:3px 10px;z-index:3}
+  .uno-fan{display:flex;justify-content:center;align-items:flex-end;min-height:110px;padding-top:6px}
+  .uno-fan .ucard{margin:0 -6px}
+  .ucard{width:66px;height:96px;border-radius:11px;border:3px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 18px rgba(0,0,0,.5);transition:transform .13s;font-weight:900;padding:0}
+  .ucard:active{transform:translateY(-9px)}
+  .ucard .uv{font-size:26px;font-weight:900;line-height:1;display:flex;align-items:center;justify-content:center}
+  .ucard .uv svg{width:34px;height:34px;display:block}
+  .ucard .uv .pv{font-size:26px}
+  .ucard.wild{border-color:#fff;box-shadow:0 0 0 3px rgba(212,175,55,.75),0 8px 18px rgba(0,0,0,.5)}
+  .ucard.dim{opacity:.42;filter:grayscale(.4)}
+  .uno-call{border:0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:900;font-size:14px;cursor:pointer;background:linear-gradient(135deg,#ffd257,#e0a712);color:#2b1000;box-shadow:0 0 18px rgba(255,210,80,.8);animation:socVsPulse 1.1s infinite}
+  .uno-pick{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .uno-pick button{height:66px;border-radius:14px;border:3px solid rgba(255,255,255,.85);cursor:pointer}
+  /* 👑 جاكارو مجنونة — طاولة خشبية دائرية بحفر + حلقة وسطى ملوّنة + كرات زجاجية 3D + مروحة أوراق */
+  .jack-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%}
+  .jack-cv{display:block;margin:0 auto;border-radius:20px;touch-action:none;box-shadow:0 16px 42px rgba(0,0,0,.62)}
+  .jack-hand{display:flex;justify-content:center;align-items:flex-end;min-height:116px;padding-top:2px}
+  .jack-hand .jcard{margin:0 -7px}
+  .jcard{position:relative;width:62px;height:92px;border-radius:10px;background:linear-gradient(160deg,#ffffff,#eae6dd);border:1px solid #c9c3b6;box-shadow:0 8px 18px rgba(0,0,0,.5);cursor:pointer;transition:transform .13s;overflow:hidden;padding:0;font:inherit}
+  .jcard:active{transform:translateY(-9px)}
+  .jcard.sel{transform:translateY(-15px);box-shadow:0 0 0 3px #f5d76e,0 12px 22px rgba(0,0,0,.6)}
+  .jcard .rk{position:absolute;top:3px;right:5px;font-size:14px;font-weight:900;color:#1b1e24;line-height:1}
+  .jcard .suit{position:absolute;top:20px;right:5px;width:14px;height:14px}
+  .jcard .big{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:24px;font-weight:900;color:#14171c;letter-spacing:-1px;line-height:1}
+  .jcard .tag{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:8.5px;font-weight:800;color:#8a8f98;letter-spacing:.4px}
+  .jcard.red .rk,.jcard.red .big{color:#d32029}
+  .jcard.dim{opacity:.45;filter:grayscale(.4)}
+  .jcard.jk{background:linear-gradient(160deg,#2a2140,#15111f);border-color:#f5d76e}
+  .jcard.jk .rk,.jcard.jk .big{color:#f5d76e;font-size:19px}
   .soc-live-badge{display:inline-flex;align-items:center;gap:2px;margin-right:4px;font-size:10px;font-weight:900;color:#04120d;background:linear-gradient(135deg,#22c55e,#15803d);border-radius:999px;padding:1px 7px;vertical-align:middle}
   .soc-spect-note{text-align:center;font-size:12px;color:#f5d76e;background:rgba(212,175,55,.1);border:1px dashed rgba(212,175,55,.5);border-radius:12px;padding:8px;margin-top:6px}
   .soc-prof-card{border:1px solid rgba(212,175,55,.35);border-radius:14px;background:rgba(212,175,55,.06);padding:12px;margin-top:10px}
@@ -671,6 +742,74 @@
   .soc-float-emoji{position:absolute;bottom:96px;font-size:38px;animation:socFloatUp 2.4s ease-out forwards;text-align:center}
   @keyframes socFloatUp{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-46vh) scale(1.35);opacity:0}}
   .soc-float-name{display:block;font-size:11px;color:#f5d76e;font-weight:800}
+  /* 🎮 صالة الألعاب 2.0 — أيقونات 3D SVG + أزرار فخمة + لوبي VS + بطاقة اللاعب السريعة */
+  .g-ico{display:inline-block;vertical-align:-4px;filter:drop-shadow(0 1.5px 1.5px rgba(0,0,0,.55))}
+  .soc-game-top{background:linear-gradient(180deg,rgba(24,22,16,.95),rgba(10,12,15,.8));border:1px solid rgba(212,175,55,.3);border-radius:16px;padding:8px 10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .soc-game-top::-webkit-scrollbar{display:none}
+  .soc-game-top b{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:0 0 auto}
+  .soc-gbtn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:0 0 auto;border:1px solid rgba(212,175,55,.55);background:linear-gradient(180deg,#3a3218,#241d0b);color:#ffe8a3;border-radius:12px;padding:8px 11px;font:inherit;font-weight:800;font-size:12px;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2),inset 0 -2px 4px rgba(0,0,0,.4)}
+  .soc-gbtn:active{transform:translateY(1px)}
+  .soc-gbtn.c{border-color:rgba(34,211,238,.6);background:linear-gradient(180deg,#0e3440,#08222b);color:#bdf3ff}
+  .soc-gbtn.g{border-color:rgba(34,197,94,.6);background:linear-gradient(180deg,#123a22,#0a2415);color:#c9ffd8}
+  .soc-gbtn.no{border-color:rgba(239,68,68,.6);background:linear-gradient(180deg,#3d1414,#250a0a);color:#ffd0d0}
+  .soc-game-body{position:relative}
+  /* 🥊 شاشة المواجهة والانتظار (Pre-Game Lobby & VS) */
+  .soc-lobby{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(700px 420px at 50% 18%,rgba(28,44,92,.9),rgba(4,8,14,.97));border-radius:18px;padding:16px;text-align:center;overflow:auto}
+  .soc-lobby .logo{filter:drop-shadow(0 10px 26px rgba(212,175,55,.5));animation:socLobbyFloat 3s ease-in-out infinite}
+  @keyframes socLobbyFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+  .soc-lobby h3{margin:2px 0;color:#ffe8a3;font-weight:900;font-size:20px}
+  .soc-lobby .sub{color:#9aa8a0;font-size:12.5px}
+  .soc-lobby .seats{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+  .soc-seat{width:74px;display:flex;flex-direction:column;align-items:center;gap:5px}
+  .soc-seat .av{width:56px;height:56px;border-radius:50%;border:2.5px solid rgba(212,175,55,.75);background:#0f1714;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:25px;cursor:pointer;position:relative}
+  .soc-seat .av img{width:100%;height:100%;object-fit:cover}
+  .soc-seat.empty .av{border-style:dashed;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.05);cursor:default}
+  .soc-seat .nm{font-size:10.5px;font-weight:800;color:#e7efe9;max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .soc-seat .lv{font-size:9.5px;font-weight:900;color:#04120d;background:linear-gradient(135deg,#22c55e,#15803d);border-radius:999px;padding:1px 7px}
+  .soc-seat .bot{font-size:9.5px;font-weight:900;color:#08222b;background:linear-gradient(135deg,#22d3ee,#0e7490);border-radius:999px;padding:1px 7px}
+  .soc-vs{font-size:32px;font-weight:900;color:#ffd970;text-shadow:0 0 18px rgba(212,175,55,.9),0 3px 0 #7a5d12;animation:socVsPulse 1.6s infinite}
+  @keyframes socVsPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+  .soc-lobby .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+  .soc-lobby .acts button{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:14px;padding:13px 22px;font:inherit;font-weight:900;font-size:15px;cursor:pointer}
+  .soc-lobby .acts .go{background:linear-gradient(135deg,#ffd257,#e0a712);color:#241d0b;box-shadow:0 4px 0 #8a6b17}
+  .soc-lobby .acts .inv{background:linear-gradient(135deg,#5be07a,#1a9d43);color:#04160b;box-shadow:0 4px 0 #0d5c26}
+  .soc-lobby .acts button:active{transform:translateY(2px);box-shadow:none}
+  .soc-lobby .rdy{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#9aa8a0;background:rgba(255,255,255,.06);border-radius:999px;padding:5px 12px}
+  /* ⭐ بطاقة اللاعب السريعة داخل غرفة اللعب */
+  .soc-qp{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}
+  .soc-qp .av{width:88px;height:88px;border-radius:50%;border:3px solid rgba(212,175,55,.8);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:38px;background:#0f1714;box-shadow:0 8px 26px rgba(0,0,0,.5)}
+  .soc-qp .av img{width:100%;height:100%;object-fit:cover}
+  .soc-qp .nm{font-weight:900;font-size:17px;color:#f4f4f0}
+  .soc-qp .lv{font-size:12px;font-weight:900;color:#241d0b;background:linear-gradient(135deg,#ffd257,#e0a712);border-radius:999px;padding:2px 12px}
+  .soc-qp .acts{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:100%;margin-top:4px}
+  .soc-qp .acts button{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(212,175,55,.5);background:rgba(212,175,55,.1);color:#ffe8a3;border-radius:13px;padding:13px 8px;font:inherit;font-weight:800;font-size:12.5px;cursor:pointer}
+  .soc-qp .acts button.full{grid-column:1/-1}
+  .soc-qp .acts button.g{border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.14);color:#c9ffd8}
+  .soc-qp .acts button.c{border-color:rgba(34,211,238,.55);background:rgba(34,211,238,.12);color:#bdf3ff}
+  /* 🧑‍🤝‍🧑 شريط اللاعبين حول الطاولة */
+  .soc-gplayers{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:2px}
+  .soc-gpl{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+  .soc-gpl .av{width:42px;height:42px;border-radius:50%;border:2px solid rgba(212,175,55,.6);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:20px;background:#0f1714}
+  .soc-gpl .av img{width:100%;height:100%;object-fit:cover}
+  .soc-gpl.turn .av{border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.35)}
+  .soc-gpl .nm{font-size:10px;font-weight:800;color:#e7efe9;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .soc-gpl .bd{font-size:9px;font-weight:900;color:#04160b;background:linear-gradient(135deg,#22c55e,#15803d);border-radius:999px;padding:0 6px}
+  .soc-gpl .bd.bot{color:#08222b;background:linear-gradient(135deg,#22d3ee,#0e7490)}
+  /* 🃏 بطاقة ترحيبية أنيقة داخل دردشة الغرفة (صورة + مستوى + إضافة صديق) */
+  .soc-welcome{display:flex;align-items:center;gap:9px;background:linear-gradient(160deg,rgba(212,175,55,.14),rgba(212,175,55,.03));border:1px solid rgba(212,175,55,.45);border-radius:14px;padding:9px 10px;margin:6px 0}
+  .soc-welcome .av{width:42px;height:42px;border-radius:50%;overflow:hidden;flex:0 0 auto;border:2px solid rgba(212,175,55,.7);display:flex;align-items:center;justify-content:center;font-size:20px;background:#0f1714}
+  .soc-welcome .av img{width:100%;height:100%;object-fit:cover}
+  .soc-welcome .tx{flex:1;min-width:0}
+  .soc-welcome .tx b{font-size:13px;color:#fff}
+  .soc-welcome .tx small{display:block;font-size:11px;color:#9aa8a0;margin-top:2px}
+  .soc-welcome .lv{font-size:9.5px;font-weight:900;color:#04120d;background:linear-gradient(135deg,#22c55e,#15803d);border-radius:999px;padding:1px 7px}
+  .soc-welcome .add{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;border:0;border-radius:11px;padding:7px 10px;font:inherit;font-weight:900;font-size:11.5px;cursor:pointer;background:linear-gradient(135deg,#5be07a,#1a9d43);color:#04160b}
+  /* ✉️ أزرار قبول الصداقة وردّ الشكر داخل صندوق الرسائل */
+  .soc-inbox-acts{display:flex;gap:7px;margin-top:8px;flex-wrap:wrap}
+  .soc-inbox-acts button{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:11px;padding:8px 12px;font:inherit;font-weight:900;font-size:12px;cursor:pointer}
+  .soc-inbox-acts .acc{background:linear-gradient(135deg,#5be07a,#1a9d43);color:#04160b}
+  .soc-inbox-acts .thx{background:linear-gradient(135deg,#ffd257,#e0a712);color:#241d0b}
+  .soc-inbox-gift{border:1px solid rgba(212,175,55,.45)!important;background:linear-gradient(160deg,rgba(212,175,55,.14),rgba(212,175,55,.04))!important;border-radius:14px!important}
   /* 🎁 صندوق الهدايا الـ7 + المؤثّرات (بتوقيع matene) */
   .soc-gift-bal{text-align:center;font-weight:800;color:#f5d76e;margin-bottom:8px}
   .soc-gift-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
@@ -1648,7 +1787,7 @@
       const liveHTML = playFr.length ? `<div style="font-weight:800;color:#f5d76e;font-size:13px;margin:8px 0 2px">🎮 أصدقاؤك يلعبون الآن</div>
         <div class="soc-live-row">` + playFr.map(f => {
         const g = GAMES[f.playing] || { icon: '🎮', name: 'لعبة' };
-        return `<div class="soc-live-badge">🎮 <b>${esc(f.name || 'صديق')}</b> · ${g.icon} ${esc(g.name)}<button type="button" data-watch="${esc(f.phone)}" data-wgame="${esc(f.playing)}" data-wroom="${num0(f.room_no)}">👁️ شاهد اللعب</button></div>`;
+        return `<div class="soc-live-badge">${gicon('hall', 13)} <b>${esc(f.name || 'صديق')}</b> · ${gameIco(f.playing, 15)} ${esc(g.name)}<button type="button" data-watch="${esc(f.phone)}" data-wgame="${esc(f.playing)}" data-wroom="${num0(f.room_no)}">${gicon('eye', 12)} شاهد اللعب</button></div>`;
       }).join('') + `</div>` : '';
       // 3) 📥 الواردة + 📤 المرسلة
       const incHTML = inc.length ? inc.map(r => `<div class="soc-req">
@@ -1684,7 +1823,7 @@
           <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:8px 0 4px">👥 أصدقاؤك</div>
           <div>${fr.length ? fr.map(f => `<div class="soc-u" data-fphone="${esc(f.phone)}" style="cursor:pointer"><div class="soc-u-av">${userAvatarHTML(f.avatar_fid, '👤')}</div><div class="soc-u-main"><div class="soc-u-nm">${esc(f.name || 'صديق')} ${f.online ? '<span style="color:#22c55e;font-size:11px">🟢</span>' : ''}</div><div class="soc-u-sub">${f.unread ? (f.unread + ' رسالة جديدة') : 'اضغط للمحادثة'}</div></div></div>`).join('') : '<div class="soc-empty" style="padding:8px">لا أصدقاء بعد.</div>'}</div>
         </div>
-        <button type="button" class="soc-hall-btn" id="frHall">🎮 صالة الألعاب — لودو · 8 بول · أونو 🌐</button>
+        <button type="button" class="soc-hall-btn" id="frHall">${gicon('hall', 18)} صالة الألعاب — لودو · 8 بول · أونو · جاكارو</button>
         <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:14px 0 2px">💬 سجل المحادثات (خاصة وجماعية) — الأحدث أولاً</div>
         <div>${convoHTML || '<div class="soc-empty" style="padding:8px">لا محادثات بعد — ابدأ مع صديق 💬</div>'}</div>
         <details style="margin-top:14px"><summary style="cursor:pointer;color:#9aa8a0;font-size:12.5px;font-weight:700">🔍 البحث بالاسم · 📤 المرسلة · 🚫 المحظورون</summary>
@@ -1944,7 +2083,7 @@
     ov.querySelector('#chBlock').onclick = () => { close(); SOC.confirmBlock(other, (head && head.name) || 'المستخدم'); };
     ov.querySelector('#chReport').onclick = () => SOC.openReport(other, (head && head.name) || 'المستخدم');
     ov.querySelector('#chCall').onclick = () => SOC.startCall(other, { name: (head && head.name) || 'مستخدم', avatar_fid: head && head.avatar_fid });
-    ov.querySelector('#chVideo').onclick = () => SOC.startCall(other, { name: (head && head.name) || 'مستخدم', avatar_fid: head && head.avatar_fid });
+    ov.querySelector('#chVideo').onclick = () => SOC.startCall(other, { name: (head && head.name) || 'مستخدم', avatar_fid: head && head.avatar_fid, kind: 'video' });
     ov.querySelector('#chInfo').onclick = () => SOC.openUserFile(other);
     if (isOfficialPhone(other)) { ov.querySelector('#chCall').style.display = 'none'; ov.querySelector('#chVideo').style.display = 'none'; }
     // ➕ قائمة الإضافة · 😊 الرموز التعبيرية
@@ -1956,19 +2095,18 @@
       if (!e.target.closest('#chPlusPop') && !e.target.closest('#chPlus')) plusPop.classList.add('hide');
       if (!e.target.closest('#chEmojiPop') && !e.target.closest('#chSmile')) emoPop.classList.add('hide');
     });
-    // 🖼️ إرسال صورة: اختيار الملف → ضغط داخل المتصفح → رفع multipart
+    // 🖼️ إرسال صورة: اختيار الملف → ضغط داخل المتصفح (Canvas) → حفظ مباشر في قاعدة البيانات (Data URL)
     const chImg = ov.querySelector('#chImg');
     chImg.onclick = () => {
       const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*';
       fi.onchange = async () => {
         const f = fi.files && fi.files[0]; if (!f) return;
-        chImg.disabled = true; toast('🖼️ جارٍ إرسال الصورة…');
+        chImg.disabled = true; toast('🖼️ جارٍ ضغط الصورة وإرسالها…');
         try {
-          const blob = await vrCompressImg(f, 1000, 0.72);
-          const fd = new FormData();
-          fd.append('from_phone', me); fd.append('to_phone', other); fd.append('from_name', SOC.name() || '');
-          fd.append('kind', 'image'); fd.append('media', blob, 'chat.jpg');
-          await api('friends/chat/send', { body: fd });
+          // 🗜️ ضغط تلقائي: أقصى بعد 550px · JPEG · جودة 0.68 → حجم أقل من 55KB يمرّ في D1 بسرعة
+          const blob = await vrCompressImg(f, 550, 0.68);
+          const dataUrl = await vrToDataURL(blob);
+          await api('friends/chat/send', { json: { from_phone: me, to_phone: other, from_name: SOC.name() || '', kind: 'image', media_type: 'image/jpeg', media_data: dataUrl } });
           await load(true);
         } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إرسال الصورة')); }
         finally { chImg.disabled = false; }
@@ -1996,7 +2134,8 @@
         vmStream = await micGetUserMedia();
         vmChunks = [];
         const mime = vmMime();
-        vmRec = new MediaRecorder(vmStream, mime ? { mimeType: mime } : undefined);
+        // 🎙️ تسجيل خفيف: audio/webm بمعدّل بت منخفض 16000 bps → حجم أقل من 60KB
+        vmRec = new MediaRecorder(vmStream, mime ? { mimeType: mime, audioBitsPerSecond: 16000 } : { audioBitsPerSecond: 16000 });
         vmRec.ondataavailable = e => { if (e.data && e.data.size) vmChunks.push(e.data); };
         vmRec.onstop = async () => {
           const blob = new Blob(vmChunks, { type: (vmRec && vmRec.mimeType) || 'audio/webm' });
@@ -2005,11 +2144,9 @@
           if (blob.size < 800 || dur < 1) { toast('🎙️ التسجيل قصير جداً'); return; }
           toast('🎙️ جارٍ إرسال الرسالة الصوتية…');
           try {
-            const fd = new FormData();
-            const ext = /webm/i.test(blob.type) ? 'webm' : (/mp4|m4a/i.test(blob.type) ? 'm4a' : 'ogg');
-            fd.append('from_phone', me); fd.append('to_phone', other); fd.append('from_name', SOC.name() || '');
-            fd.append('kind', 'voice'); fd.append('media', blob, 'voice.' + ext);
-            await api('friends/chat/send', { body: fd });
+            // 📥 حفظ مباشر في قاعدة البيانات (Data URL) — بلا أي مسار رفع خارجي
+            const dataUrl = await vrToDataURL(blob);
+            await api('friends/chat/send', { json: { from_phone: me, to_phone: other, from_name: SOC.name() || '', kind: 'voice', media_type: blob.type || 'audio/webm', media_data: dataUrl } });
             await load(true);
           } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إرسال الرسالة الصوتية')); }
         };
@@ -2047,9 +2184,15 @@
       if (!list.length) { body.innerHTML = card + '<div class="soc-empty">💬 لا رسائل بعد — ابدأ المحادثة!</div>'; bindCard(); return; }
       const who = m => m.mine ? 'أنا' : esc((head && head.name) || 'صديق');
       body.innerHTML = card + list.map(m => {
-        // 🖼️🎙️ رسالة وسائط (صورة / تسجيل صوتي) — تُعرض مباشرة من مُمرّر الوسائط
-        if (m.media_fid && (m.kind === 'image' || m.kind === 'voice')) {
-          const url = '/api/friends/chat/media?fid=' + encodeURIComponent(m.media_fid);
+        // 🎁👥 رسالة تعارف من غرفة اللعب (هدية + طلب صداقة) — تبقى في صندوق الرسائل حتى لو غادر المُرسل الغرفة
+        if (m.kind === 'game_social') {
+          const acts = m.mine ? '' : `<div class="soc-inbox-acts"><button type="button" class="acc" data-acc="${esc(other)}">${gicon('check', 15)} قبول الصداقة</button><button type="button" class="thx" data-thx="${esc(other)}">${gicon('clap', 15)} ردّ الشكر</button></div>`;
+          return `<div class="soc-msg ${m.mine ? 'me' : 'you'} soc-inbox-gift">${esc(m.body)}${acts}<small>${who(m)} · ${relTime(m.created_at)}</small></div>`;
+        }
+        // 🖼️🎙️ رسالة وسائط (صورة / تسجيل صوتي) — تُعرض مباشرة من مُمرّر الوسائط المخزَّن في D1
+        const murl = m.media || (m.media_fid ? ('/api/friends/chat/media?fid=' + encodeURIComponent(m.media_fid)) : '');
+        if (murl && (m.kind === 'image' || m.kind === 'voice')) {
+          const url = murl;
           const cap = m.body ? `<div class="soc-cap">${esc(m.body)}</div>` : '';
           const inner = m.kind === 'image'
             ? `<a class="soc-img" href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="صورة" loading="lazy"></a>`
@@ -2068,6 +2211,17 @@
         return `<div class="soc-msg ${m.mine ? 'me' : 'you'}">${esc(m.body)}<small>${who(m)} · ${relTime(m.created_at)}</small></div>`;
       }).join('');
       body.querySelectorAll('[data-gplay]').forEach(b => b.onclick = () => SOC.openGame(b.dataset.gplay));
+      // 👥✅ قبول الصداقة و🙏 ردّ الشكر مباشرة من داخل صندوق الرسائل (لا تضيع أي هدية أو تواصل)
+      body.querySelectorAll('[data-acc]').forEach(b => b.onclick = async () => {
+        b.disabled = true;
+        try { await api('friends/respond', { json: { phone: me, from_phone: b.dataset.acc, action: 'accept' } }); toast('✅ تم قبول طلب الصداقة'); await load(true); }
+        catch (e) { toast('⚠️ ' + (e.message || 'تعذّر القبول')); b.disabled = false; }
+      });
+      body.querySelectorAll('[data-thx]').forEach(b => b.onclick = async () => {
+        b.disabled = true;
+        try { await api('friends/chat/send', { json: { from_phone: me, to_phone: b.dataset.thx || other, from_name: SOC.name(), text: '🙏 شكراً على هديتك! 🎁' } }); toast('💬 أُرسل ردّ الشكر'); await load(true); }
+        catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإرسال')); b.disabled = false; }
+      });
       bindCard();
       fillGiftCards(body);
       body.scrollTop = body.scrollHeight;
@@ -2076,7 +2230,8 @@
       try {
         const d = await api('friends/chat/messages?phone=' + encodeURIComponent(me) + '&with=' + encodeURIComponent(other));
         head = d.other || head;
-        if (d.rel !== 'friends') { body.innerHTML = '<div class="soc-empty">🔒 المحادثة متاحة بين الأصدقاء المقبولين فقط.</div>'; return; }
+        // 🎮 رسائل التعارف من غرفة اللعب (هدية + طلب صداقة) تبقى مرئية حتى قبل قبول الصداقة
+        if (d.rel !== 'friends' && d.rel !== 'game_social') { body.innerHTML = '<div class="soc-empty">🔒 المحادثة متاحة بين الأصدقاء المقبولين فقط.</div>'; return; }
         paintHead();
         const list = d.messages || [];
         const newest = list.length ? list[list.length - 1].id : 0;
@@ -2222,15 +2377,81 @@
   };
 
   // ===============================================================
+  //  🎨 أيقونات صالة الألعاب Custom 3D SVG (Glossy Metallic & Neon)
+  //   ⚠️ يُمنع منعاً باتاً استخدام إيموجي الكيبورد في أي زرّ أو شارة داخل صالة الألعاب
+  // ===============================================================
+  const GICO = {
+    hall: '<path d="M4 10.6 12 4l8 6.6V20a1 1 0 0 1-1 1h-4.6v-5.4H9.6V21H5a1 1 0 0 1-1-1z" fill="url(#gGold)"/>',
+    room: '<path d="M6.4 3.2h9a1 1 0 0 1 1 1v15.6a1 1 0 0 1-1 1h-9z" fill="url(#gGold)"/><circle cx="13.5" cy="12" r="1.15" fill="#6b5210"/><path d="M2.6 4.4h3.6v15.2H2.6z" fill="url(#gGold2)"/>',
+    switch: '<path d="M3.4 8h11.8l-2.5-2.5 1.5-1.5 4.4 4.4-4.4 4.4-1.5-1.5L15.2 8H3.4z" fill="url(#gCyan)"/><path d="M20.6 16H8.8l2.5-2.5-1.5-1.5-4.4 4.4 4.4 4.4 1.5-1.5L8.8 18h11.8z" fill="url(#gCyan)"/>',
+    invite: '<circle cx="10" cy="7.8" r="3.5" fill="url(#gGreen)"/><path d="M3.6 20.2c0-3.5 2.9-6.3 6.4-6.3s6.4 2.8 6.4 6.3z" fill="url(#gGreen)"/><path d="M18.6 4v6M21.6 7h-6" stroke="url(#gGreen)" stroke-width="2.2" stroke-linecap="round" fill="none"/>',
+    friend: '<circle cx="10" cy="7.8" r="3.5" fill="url(#gCyan)"/><path d="M3.6 20.2c0-3.5 2.9-6.3 6.4-6.3s6.4 2.8 6.4 6.3z" fill="url(#gCyan)"/><path d="M18.6 4v6M21.6 7h-6" stroke="url(#gCyan)" stroke-width="2.2" stroke-linecap="round" fill="none"/>',
+    gift: '<rect x="3" y="9.2" width="18" height="10.8" rx="1.6" fill="url(#gGold)"/><rect x="2" y="6.4" width="20" height="3.6" rx="1.2" fill="url(#gGold2)"/><rect x="10.6" y="6.4" width="2.8" height="13.6" fill="#8a6b17"/><path d="M12 6.6C11 3.6 8.4 3 7.4 4.3s1.4 2.3 4.6 2.3zm0 0c1-3 3.6-3.6 4.6-2.3S15.2 6.6 12 6.6z" fill="url(#gPink)"/>',
+    topup: '<circle cx="12" cy="12" r="8.6" fill="url(#gGold)"/><circle cx="12" cy="12" r="6.1" fill="none" stroke="#7a5d12" stroke-width=".9"/><path d="M12 8.2v7.6M8.2 12h7.6" stroke="#6b5210" stroke-width="2.1" stroke-linecap="round"/>',
+    mic: '<rect x="9" y="2.8" width="6" height="11" rx="3" fill="url(#gCyan)"/><path d="M6 11.4a6 6 0 0 0 12 0" fill="none" stroke="url(#gCyan)" stroke-width="2" stroke-linecap="round"/><path d="M12 17.4V21M9 21h6" stroke="url(#gCyan)" stroke-width="2" stroke-linecap="round"/>',
+    micOff: '<rect x="9" y="2.8" width="6" height="11" rx="3" fill="url(#gRed)"/><path d="M6 11.4a6 6 0 0 0 12 0" fill="none" stroke="url(#gRed)" stroke-width="2" stroke-linecap="round"/><path d="M12 17.4V21M9 21h6" stroke="url(#gRed)" stroke-width="2" stroke-linecap="round"/><path d="M3.6 3.6 20.4 20.4" stroke="#ff5a5a" stroke-width="2.2" stroke-linecap="round"/>',
+    spk: '<path d="M4 9.4h3.4L12 5.2v13.6L7.4 14.6H4z" fill="url(#gCyan)"/><path d="M15.4 8.6a5 5 0 0 1 0 6.8M17.8 6.2a8.4 8.4 0 0 1 0 11.6" fill="none" stroke="url(#gCyan)" stroke-width="2" stroke-linecap="round"/>',
+    spkOff: '<path d="M4 9.4h3.4L12 5.2v13.6L7.4 14.6H4z" fill="url(#gRed)"/><path d="M15.4 8.6a5 5 0 0 1 0 6.8M17.8 6.2a8.4 8.4 0 0 1 0 11.6" fill="none" stroke="url(#gRed)" stroke-width="2" stroke-linecap="round"/><path d="M3.6 3.6 20.4 20.4" stroke="#ff5a5a" stroke-width="2.2" stroke-linecap="round"/>',
+    send: '<path d="M3.2 11.2 20.8 3.4l-7.6 17.4-2.7-7.4z" fill="url(#gCyan)"/><path d="M10.5 13.4 20.8 3.4" stroke="#0a2a33" stroke-width="1.1"/>',
+    report: '<path d="M12 3 4.6 6v6c0 4.6 3.2 7.7 7.4 9 4.2-1.3 7.4-4.4 7.4-9V6z" fill="url(#gRed)"/><path d="M12 7.4v5.6M12 16.2h.01" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/>',
+    exit: '<path d="M14.4 3H18a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3.6v-2H18V5h-3.6z" fill="url(#gRed)"/><path d="M3.4 12h10.4M10.4 8.6 14 12l-3.6 3.4" fill="none" stroke="url(#gRed)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
+    share: '<circle cx="18" cy="5" r="3" fill="url(#gCyan)"/><circle cx="6" cy="12" r="3" fill="url(#gCyan)"/><circle cx="18" cy="19" r="3" fill="url(#gCyan)"/><path d="M8.6 13.5 15.4 17M15.4 7 8.6 10.5" stroke="url(#gCyan)" stroke-width="1.9" stroke-linecap="round"/>',
+    play: '<path d="M8 5.2v13.6L19 12z" fill="url(#gGreen)"/>',
+    trophy: '<path d="M7 3.6h10v4.8a5 5 0 0 1-10 0z" fill="url(#gGold)"/><path d="M7 4.6H4.4V6a3 3 0 0 0 3 3M17 4.6h2.6V6a3 3 0 0 1-3 3" fill="none" stroke="url(#gGold)" stroke-width="1.5"/><path d="M11 13h2v4h3.2v2.4H7.8V17H11z" fill="url(#gGold2)"/>',
+    crown: '<path d="M4 8.2l3.7 3L12 4.2l4.3 7L20 8.2v8.6H4z" fill="url(#gGold)"/><rect x="4" y="17.2" width="16" height="2.6" rx="1" fill="url(#gGold2)"/>',
+    dice: '<rect x="4" y="4" width="16" height="16" rx="3.6" fill="url(#gSilver)"/><circle cx="8.6" cy="8.6" r="1.5" fill="#2b2f33"/><circle cx="15.4" cy="15.4" r="1.5" fill="#2b2f33"/><circle cx="12" cy="12" r="1.5" fill="#2b2f33"/>',
+    pool: '<circle cx="12" cy="12" r="8.6" fill="#0c0c0c"/><circle cx="12" cy="12" r="4.1" fill="#fff"/><circle cx="12" cy="12" r="2.1" fill="#0c0c0c"/>',
+    uno: '<rect x="2.6" y="6.6" width="8.6" height="12.4" rx="1.6" transform="rotate(-13 6.9 12.8)" fill="url(#gPurple)"/><rect x="12" y="5.2" width="9" height="13" rx="1.7" transform="rotate(11 16.5 11.7)" fill="url(#gPink)"/><ellipse cx="16.6" cy="11.6" rx="3.1" ry="4.3" transform="rotate(11 16.6 11.6)" fill="#fff" opacity=".85"/>',
+    ludo: '<rect x="3" y="3" width="18" height="18" rx="3.2" fill="url(#gBlue)"/><rect x="3.6" y="3.6" width="6.8" height="6.8" rx="1.6" fill="#ef4444"/><rect x="13.6" y="3.6" width="6.8" height="6.8" rx="1.6" fill="#22c55e"/><rect x="3.6" y="13.6" width="6.8" height="6.8" rx="1.6" fill="#3b82f6"/><rect x="13.6" y="13.6" width="6.8" height="6.8" rx="1.6" fill="#eab308"/><rect x="9.2" y="9.2" width="5.6" height="5.6" fill="#fff"/>',
+    jack: '<rect x="5.4" y="3.4" width="11" height="15.4" rx="2" transform="rotate(-9 11 11)" fill="#fff"/><path d="M11 7.4v8M7.4 11.4h7.2" stroke="#d4af37" stroke-width="1.5" stroke-linecap="round"/><circle cx="17.4" cy="17.2" r="4.4" fill="url(#gGreen)"/>',
+    user: '<circle cx="12" cy="8.2" r="3.9" fill="url(#gCyan)"/><path d="M4.4 20.6c0-4 3.4-7.2 7.6-7.2s7.6 3.2 7.6 7.2z" fill="url(#gCyan)"/>',
+    chat: '<path d="M4 5.2h16a1.4 1.4 0 0 1 1.4 1.4v8.2A1.4 1.4 0 0 1 20 16.2H9.6L5 20v-3.8H4A1.4 1.4 0 0 1 2.6 14.8V6.6A1.4 1.4 0 0 1 4 5.2z" fill="url(#gGreen)"/>',
+    close: '<path d="M6 6 18 18M18 6 6 18" stroke="url(#gRed)" stroke-width="2.7" stroke-linecap="round" fill="none"/>',
+    check: '<path d="M4.6 12.6 9.8 17.8 19.4 6.4" fill="none" stroke="url(#gGreen)" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>',
+    bell: '<path d="M12 2.8a5.5 5.5 0 0 0-5.5 5.5c0 5-2 6.1-2 6.1h15s-2-1.1-2-6.1A5.5 5.5 0 0 0 12 2.8z" fill="url(#gGold)"/><path d="M9.9 18.4a2.1 2.1 0 0 0 4.2 0z" fill="url(#gGold2)"/>',
+    eye: '<path d="M2.4 12S5.9 5.6 12 5.6 21.6 12 21.6 12 18.1 18.4 12 18.4 2.4 12 2.4 12z" fill="url(#gCyan)"/><circle cx="12" cy="12" r="2.9" fill="#0b1b20"/>',
+    robot: '<rect x="4.8" y="8" width="14.4" height="10" rx="2.8" fill="url(#gCyan)"/><circle cx="9.4" cy="12.8" r="1.5" fill="#0b1b20"/><circle cx="14.6" cy="12.8" r="1.5" fill="#0b1b20"/><path d="M12 8V5.2M9.2 18v2M14.8 18v2" stroke="url(#gCyan)" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="4.4" r="1.5" fill="url(#gCyan)"/>',
+    star: '<path d="M12 3.2 14.8 9l6.3.7-4.7 4.3 1.3 6.2L12 17.2l-5.7 3 1.3-6.2L2.9 9.7 9.2 9z" fill="url(#gGold)"/>',
+    lock: '<rect x="5" y="10" width="14" height="10.2" rx="2.2" fill="url(#gGold)"/><path d="M8.4 10V7.6a3.6 3.6 0 0 1 7.2 0V10" fill="none" stroke="url(#gGold)" stroke-width="2"/>',
+    vs: '<path d="M13.4 2 4 14.2h5.6L8.2 22 20 9.4h-6z" fill="url(#gGold)"/>',
+    react: '<circle cx="12" cy="12" r="9" fill="url(#gGold)"/><circle cx="8.8" cy="10.2" r="1.3" fill="#3a2d05"/><circle cx="15.2" cy="10.2" r="1.3" fill="#3a2d05"/><path d="M7.6 14.2c1 2 2.6 3.1 4.4 3.1s3.4-1.1 4.4-3.1z" fill="#3a2d05"/>',
+    clap: '<path d="M7.4 11.2V20H4.2v-8.8zM9.8 20.2h6.4a2 2 0 0 0 1.9-1.6l1.2-6a2 2 0 0 0-1.9-2.4H13l.7-3.4a2 2 0 0 0-3.9-1z" fill="url(#gCyan)"/>',
+    fire: '<path d="M12.6 2.4c.4 3.1-2.6 4.2-2.6 7.2a3.1 3.1 0 0 0 6.2 0c0-1.3-.7-2.1-.7-2.1 2.3 1.3 3.3 3.5 3.3 5.6A6.9 6.9 0 1 1 8 9.6c1.7-2.9 4.4-4 4.6-7.2z" fill="url(#gPink)"/>',
+    cool: '<circle cx="12" cy="12" r="9" fill="url(#gGold)"/><path d="M4.3 10.4h15.4l-.7 2.8a2.7 2.7 0 0 1-2.7 2.2h-1a2.7 2.7 0 0 1-2.7-2.7h-1.2a2.7 2.7 0 0 1-2.7 2.7h-1a2.7 2.7 0 0 1-2.7-2.2z" fill="#1b1b1b"/>'
+  };
+  const GICONS = ['gGold:#fff3c4:#d4af37:#8a6b17', 'gGold2:#ffe9a8:#c9a230:#7a5d12', 'gCyan:#c8f6ff:#22d3ee:#0e7490', 'gGreen:#c9ffd8:#22c55e:#14532d', 'gRed:#ffd0d0:#ef4444:#7f1d1d', 'gPurple:#e9d5ff:#a855f7:#581c87', 'gBlue:#cfe0ff:#3b82f6:#1e3a8a', 'gSilver:#ffffff:#c3cbd1:#7c858c', 'gPink:#ffd9f0:#f472b6:#9d174d'];
+  let _gDefs = false;
+  function gDefs() {
+    if (_gDefs || !document.body) return; _gDefs = true;
+    const d = document.createElement('div');
+    d.setAttribute('aria-hidden', 'true'); d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    d.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"><defs>' +
+      GICONS.map(s => { const a = s.split(':'); return '<linearGradient id="' + a[0] + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + a[1] + '"/><stop offset=".5" stop-color="' + a[2] + '"/><stop offset="1" stop-color="' + a[3] + '"/></linearGradient>'; }).join('') +
+      '</defs></svg>';
+    document.body.appendChild(d);
+  }
+  // 🖼️ يعيد أيقونة SVG مفردة (يستعمل تعريفات متدرجات لامعة مشتركة — لمعان ثلاثي الأبعاد)
+  function gicon(name, size) {
+    gDefs();
+    const p = GICO[name] || GICO.dice;
+    return '<svg class="g-ico" viewBox="0 0 24 24" width="' + (size || 20) + '" height="' + (size || 20) + '" aria-hidden="true">' + p + '</svg>';
+  }
+  SOC.gicon = gicon; SOC.GICO = GICO; window.gicon = gicon;
+
+  // ===============================================================
   //  🎮 العب مع صديقك: قائمة الألعاب + بطاقة الدعوة + نافذة اللعب داخل التطبيق
   // ===============================================================
   const GAME_TAG = '🎮GAME|';
   const GAMES = {
-    ludo: { icon: '🎲', name: 'لودو', note: 'سباق الزهر — من يصل أولاً يفوز' },
-    pool: { icon: '🎱', name: '8 بول بلياردو', note: 'أسقط أكبر عدد من الكرات' },
-    uno:  { icon: '🃏', name: 'أونو', note: 'تخلّص من أوراقك قبل صديقك' },
-    jackaroo: { icon: '👑', name: 'جاكارو مجنونة', note: 'سباق التاج — أعِد قطعك الأربع إلى البيت أولاً' }
+    ludo: { gi: 'ludo', icon: '🎲', name: 'لودو', note: 'سباق الزهر — من يصل أولاً يفوز' },
+    pool: { gi: 'pool', icon: '🎱', name: '8 بول بلياردو', note: 'أسقط أكبر عدد من الكرات' },
+    uno:  { gi: 'uno', icon: '🃏', name: 'أونو', note: 'تخلّص من أوراقك قبل صديقك' },
+    jackaroo: { gi: 'jack', icon: '👑', name: 'جاكارو مجنونة', note: 'سباق التاج — أعِد قطعك الأربع إلى البيت أولاً' }
   };
+  const gameIco = (gid, size) => gicon((GAMES[gid] && GAMES[gid].gi) || 'dice', size || 20);
+  // 🎭 تفاعلات الغرفة بأيقونات SVG (بديل إيموجي الكيبورد) — تُرسل بمفاتيح نصّية وتُعرض كأيقونة
+  const REACT_ICON = { react: 'react', clap: 'clap', fire: 'fire', cool: 'cool' };
+  const reactHTML = (k, size) => (REACT_ICON[k] ? gicon(REACT_ICON[k], size || 34) : esc(String(k || '')));
   function gameTag(kind, gid, text) { return GAME_TAG + kind + '|' + gid + '|' + String(text || '').replace(/\|/g, '/').slice(0, 700); }
   function parseGame(body) {
     const s = String(body || '');
@@ -2481,19 +2702,19 @@
   // ---------------------------------------------------------------
   function hallCanInvite() { const c = SOC._gameCtx; return !!(c && c.send && !c.raw); }
   SOC.openHall = function () {
-    const s = sheet('🎮 صالة الألعاب', `<div class="soc-gpick">` +
-      Object.keys(GAMES).map(k => `<button type="button" data-g="${k}"><b>${GAMES[k].icon}</b> ${GAMES[k].name}<small>${GAMES[k].note}</small></button>`).join('') +
-      `</div><div style="font-size:11.5px;color:#9aa8a0;margin-top:10px">اختر لعبة: 🌐 ادخل غرفة عامة للعب مع لاعبين أونلاين متاحين الآن، أو 📩 أرسل دعوة لصديقك داخل المحادثة. 🎉</div>`);
+    const s = sheet('صالة الألعاب', `<div class="soc-gpick">` +
+      Object.keys(GAMES).map(k => `<button type="button" data-g="${k}"><b>${gameIco(k, 26)}</b> ${GAMES[k].name}<small>${GAMES[k].note}</small></button>`).join('') +
+      `</div><div style="font-size:11.5px;color:#9aa8a0;margin-top:10px">اختر لعبة: ادخل غرفة عامة للعب مع المتواجدين الآن، أو أرسل دعوة لصديقك، ويمكنك الانتقال فوراً إلى غرفة أخرى من زرّ تبديل الغرفة في الأعلى.</div>`);
     s.body.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const gid = b.dataset.g; s.close(); SOC.gameModePick(gid); });
   };
   SOC.gamePick = SOC.openHall;   // 🔁 توافق مع أي نداء قديم للصالة
-  // خياران واضحان لكل لعبة: 👥 غرفة خاصة (مع صديقك فقط) · 🌐 غرفة عامة (لاعبون أونلاين + 🤖 روبوت تلقائي)
+  // خياران واضحان لكل لعبة: غرفة خاصة (مع صديقك فقط) · غرفة عامة (لاعبون أونلاين + روبوت تلقائي)
   SOC.gameModePick = function (gid) {
     const G = GAMES[gid]; if (!G) return;
-    const s = sheet(G.icon + ' ' + G.name, `<div class="soc-hall-pick">
-      <button type="button" data-m="priv"><b>👥</b><span><strong>العب مع صديقك فقط (غرفة خاصة)</strong><small>أرسل دعوة مباشرة لصديقك داخل المحادثة لتلعبا معاً وحدكما 🔒</small></span></button>
-      <button type="button" class="inv" data-m="pub"><b>🌐</b><span><strong>دخول غرفة عامة (لعب عام)</strong><small>انضمّ فوراً للاعبين الأونلاين — وإن لم يوجد أحد يلعب معك 🤖 روبوت تلقائياً</small></span></button>
-    </div><div style="font-size:11.5px;color:#9aa8a0;margin-top:10px">يمكنك تبديل الغرفة في أي وقت بزرّ 🔄 تبديل الغرفة في الأعلى. 🎉</div>`);
+    const s = sheet(G.name, `<div class="soc-hall-pick">
+      <button type="button" data-m="priv"><b>${gicon('lock', 26)}</b><span><strong>العب مع صديقك فقط (غرفة خاصة)</strong><small>أرسل دعوة مباشرة لصديقك داخل المحادثة لتلعبا معاً وحدكما</small></span></button>
+      <button type="button" class="inv" data-m="pub"><b>${gicon('room', 26)}</b><span><strong>دخول غرفة عامة (لعب عام)</strong><small>انضمّ فوراً للاعبين المتواجدين — وإن لم يوجد أحد يلعب معك روبوت تلقائياً</small></span></button>
+    </div><div style="font-size:11.5px;color:#9aa8a0;margin-top:10px">يمكنك تبديل الغرفة في أي وقت بزرّ تبديل الغرفة في الأعلى.</div>`);
     s.body.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
       const m = b.dataset.m; s.close();
       if (m === 'priv') SOC.enterPrivateRoom(gid);
@@ -2532,6 +2753,42 @@
     try { d = await gameNetSpectate(gid, roomNo); }
     catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الدخول للمشاهدة')); return; }
     SOC.openGame(gid, { mode: 'room', spectate: true, room_no: d.room_no, seat: -1, rev: d.rev, turn: d.turn, state: d.state, players: d.players });
+  };
+  // ⭐🎮 بطاقة التعارف السريعة: تظهر عند الضغط على أي لاعب داخل غرفة اللعب (صورة + مستوى + 3 أزرار SVG)
+  SOC.gameQuickProfile = function (phone, name, avatar_fid) {
+    const me = SOC.phone();
+    if (!phone || phone === me) return;
+    const s = sheet('بطاقة اللاعب', `<div class="soc-qp">
+      <div class="av">${userAvatarHTML(avatar_fid, '👤')}</div>
+      <div class="nm">${esc(name || 'لاعب')}</div>
+      <div class="lv" id="qpLv">LV …</div>
+      <div style="font-size:11.5px;color:#9aa8a0">تعارف سريع داخل غرفة اللعب · هدايا بتوقيع matene hamza</div>
+      <div class="acts">
+        <button type="button" class="g" id="qpFriend">${gicon('friend', 18)} إضافة صديق</button>
+        <button type="button" class="c" id="qpGift">${gicon('gift', 18)} إرسال هدية</button>
+        <button type="button" class="full" id="qpProfile">${gicon('user', 18)} عرض البروفيل الكامل</button>
+      </div></div>`);
+    // ⭐ المستوى الحقيقي (النيفو) للاعب من ملفه
+    fetchGameProfile(phone).then(gp => {
+      const el = s.body.querySelector('#qpLv'); if (!el) return;
+      if (gp && gp.enabled) el.textContent = 'LV ' + (num0(gp.level) || 1) + ' · ' + num0(gp.wins) + ' فوز';
+      else el.textContent = 'LV —';
+    }).catch(() => { });
+    // 👥 إضافة صديق + حفظ الطلب في صندوق الرسائل وإشعار المُستلِم (حتى لو غادر الغرفة أو بدّلها)
+    s.body.querySelector('#qpFriend').onclick = async () => {
+      try { await api('games/social', { json: { from_phone: me, to_phone: phone, from_name: SOC.name(), friend: true } }); toast('📨 أُرسل طلب الصداقة إلى ' + (name || 'اللاعب')); }
+      catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإرسال')); }
+    };
+    // 🎁 إرسال هدية + حفظها في صندوق الرسائل مع طلب الصداقة تلقائياً
+    s.body.querySelector('#qpGift').onclick = () => {
+      s.close();
+      SOC.openGiftBox({
+        to_phone: phone, to_name: name || '', context: 'game',
+        onSent: (k, g) => { api('games/social', { json: { from_phone: me, to_phone: phone, from_name: SOC.name(), gift: true, gift_name: (g && g.name) || '', friend: true } }).catch(() => { }); }
+      });
+    };
+    // 👤 عرض البروفيل الكامل (النيفو + الداعمون + سجل الهدايا)
+    s.body.querySelector('#qpProfile').onclick = () => { s.close(); SOC.openUserFile(phone); };
   };
   SOC.sendGameInvite = function (gid, roomNo) {
     const G = GAMES[gid]; if (!G) return;
@@ -2575,25 +2832,26 @@
     const ov = document.createElement('div'); ov.className = 'soc-game';
     ov.innerHTML = `<div class="soc-game-wrap">
       <div class="soc-game-top">
-        <b>${G.icon} ${G.name}</b><span id="gmRoom"></span>
+        <b>${gameIco(gid, 20)} ${G.name}</b><span id="gmRoom"></span>
         <span style="flex:1"></span>
-        <button type="button" class="soc-gbtn" id="gmSwitch" title="🔄 الانتقال فوراً إلى غرفة عامة أخرى مختلفة">🔄 تبديل الغرفة</button>
-        <button type="button" class="soc-gbtn" id="gmShare" title="🏆 إرسال نتيجة الفوز في المحادثة">🏆 مشاركة النتيجة</button>
-        <button type="button" class="soc-gbtn" id="gmInvite" title="📤 شارك / ادعُ أصدقاءك للعب هذه اللعبة"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#06B6D4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg> دعوة</button>
-        <button type="button" class="soc-gbtn" id="gmGift" title="🎁 صندوق الهدايا">🎁 هدية</button>
-        <button type="button" class="soc-gbtn" id="gmTopup" title="💳 رواق الشحن والرصيد">💳 شحن</button>
-        <button type="button" class="soc-gbtn" id="gmReport" title="🛡️ تبليغ مع لقطة شاشة">🛡️ تبليغ</button>
-        <button type="button" class="soc-gbtn no" id="gmExit" title="❌ العودة إلى المحادثة">❌ خروج</button>
+        <button type="button" class="soc-gbtn c" id="gmSwitch" title="الانتقال فوراً إلى غرفة/طاولة أخرى">${gicon('switch', 16)} تبديل الغرفة</button>
+        <button type="button" class="soc-gbtn" id="gmShare" title="إرسال نتيجة الفوز في المحادثة">${gicon('trophy', 16)} النتيجة</button>
+        <button type="button" class="soc-gbtn g" id="gmInvite" title="ادعُ أصدقاءك للعب في نفس الغرفة">${gicon('invite', 16)} دعوة</button>
+        <button type="button" class="soc-gbtn" id="gmGift" title="صندوق الهدايا الفخمة">${gicon('gift', 16)} هدية</button>
+        <button type="button" class="soc-gbtn" id="gmTopup" title="رواق الشحن والرصيد">${gicon('topup', 16)} شحن</button>
+        <button type="button" class="soc-gbtn no" id="gmReport" title="تبليغ مع لقطة شاشة">${gicon('report', 16)} تبليغ</button>
+        <button type="button" class="soc-gbtn no" id="gmExit" title="العودة إلى المحادثة">${gicon('exit', 16)} خروج</button>
       </div>
+      <div class="soc-gplayers" id="gmPlayers"></div>
       <div class="soc-game-body" id="gmBody"></div>
       <div class="soc-game-foot" id="gmFoot"></div>
       <div class="soc-game-chat hide" id="gmChat">
         <div class="soc-gchat-log" id="gmLog"></div>
-        <div class="soc-emojis" id="gmEmoji"><button type="button" data-e="😂">😂</button><button type="button" data-e="👏">👏</button><button type="button" data-e="🔥">🔥</button><button type="button" data-e="😎">😎</button></div>
+        <div class="soc-emojis" id="gmEmoji"><button type="button" data-e="react" title="ضحك">${gicon('react', 22)}</button><button type="button" data-e="clap" title="تصفيق">${gicon('clap', 22)}</button><button type="button" data-e="fire" title="حماس">${gicon('fire', 22)}</button><button type="button" data-e="cool" title="رائع">${gicon('cool', 22)}</button></div>
         <div class="soc-gchat-row">
-          <button type="button" id="gmMic" class="soc-mic-btn" title="🎙️ فتح / كتم المايك للتحدث مع لاعبي الغرفة">🎙️ فتح المايك</button>
-          <input id="gmIn" maxlength="200" placeholder="💬 اكتب رسالة للاعبين...">
-          <button type="button" id="gmSend">➤</button>
+          <button type="button" id="gmMic" class="soc-mic-btn" title="فتح / كتم المايك للتحدث مع لاعبي الغرفة">${gicon('micOff', 16)} فتح المايك</button>
+          <input id="gmIn" maxlength="200" placeholder="اكتب رسالة للاعبين...">
+          <button type="button" id="gmSend" title="إرسال">${gicon('send', 18)}</button>
         </div>
       </div>
     </div>`;
@@ -2624,8 +2882,8 @@
     // 👁️ زرّ الانضمام للّعب من وضع المشاهدة (يفتح لك مقعداً في الجولة القادمة)
     if (spectate) {
       const jb = document.createElement('button');
-      jb.type = 'button'; jb.className = 'soc-gbtn'; jb.id = 'gmJoinPlay'; jb.title = '🎮 اترك المشاهدة وانضمّ للّعب في الجولة القادمة';
-      jb.textContent = '🎮 انضم للعب';
+      jb.type = 'button'; jb.className = 'soc-gbtn g'; jb.id = 'gmJoinPlay'; jb.title = 'اترك المشاهدة وانضمّ للّعب في الجولة القادمة';
+      jb.innerHTML = gicon('play', 16) + ' انضم للعب';
       jb.onclick = () => { close(); SOC.enterPublicRoom(gid, 0); };
       ov.querySelector('#gmSwitch').parentNode.insertBefore(jb, ov.querySelector('#gmSwitch'));
     }
@@ -2637,26 +2895,81 @@
     const paintRoom = () => {
       if (mode !== 'room') { roomEl.textContent = ''; return; }
       const opp = (net.players || []).filter(p => !p.me)[0];
-      const tag = spectate ? '👁️ مشاهد' : (isPrivate ? '🔒 غرفة خاصة' : '🌐 غرفة');
-      roomEl.innerHTML = `<span class="soc-room-st">${tag} #${net.room_no}${opp ? ' · ' + esc(opp.name || 'لاعب') + (opp.bot ? ' 🤖' : (opp.fresh ? ' 🟢' : ' ⚪')) : ' · ⏳ بانتظار خصم…'}</span>`;
+      const tag = spectate ? (gicon('eye', 13) + ' مشاهد') : (isPrivate ? (gicon('lock', 13) + ' غرفة خاصة') : (gicon('room', 13) + ' غرفة'));
+      const opTxt = opp ? (' · ' + esc(opp.name || 'لاعب') + (opp.bot ? ' ' + gicon('robot', 12) : (opp.fresh ? ' ' + gicon('check', 12) : ''))) : ' · بانتظار خصم…';
+      roomEl.innerHTML = `<span class="soc-room-st">${tag} #${net.room_no}${opTxt}</span>`;
+    };
+    // 🧑‍🤝‍🧑 شريط اللاعبين حول الطاولة: صورة + اسم + شارة الحالة — النقر على لاعب يفتح بطاقة التعارف السريعة
+    const playersEl = ov.querySelector('#gmPlayers');
+    const paintPlayers = () => {
+      const list = (net.players || []).slice().sort((a, b) => num0(a.seat) - num0(b.seat));
+      if (mode !== 'room' || !list.length) { playersEl.innerHTML = ''; return; }
+      playersEl.innerHTML = list.map(p => {
+        const seat = num0(p.seat);
+        const isTurn = !spectate && num0(net.turn) === seat;
+        const bd = p.bot ? '<span class="bd bot">روبوت</span>' : (p.me ? '<span class="bd">أنا</span>' : (p.fresh ? '<span class="bd">متصل</span>' : ''));
+        const ph = p.phone && !/•/.test(p.phone) ? p.phone : '';
+        return `<div class="soc-gpl${isTurn ? ' turn' : ''}" data-p="${esc(ph)}" data-n="${esc(p.name || '')}" data-a="${esc(p.avatar_fid || '')}" data-me="${p.me ? '1' : '0'}" data-bot="${p.bot ? '1' : '0'}"><div class="av">${userAvatarHTML(p.avatar_fid, '👤')}</div><div class="nm">${esc(p.name || 'لاعب')}</div>${bd}</div>`;
+      }).join('');
+      playersEl.querySelectorAll('.soc-gpl').forEach(el => el.onclick = () => {
+        if (el.dataset.me === '1' || el.dataset.bot === '1' || !el.dataset.p) return;
+        SOC.gameQuickProfile(el.dataset.p, el.dataset.n, el.dataset.a);
+      });
     };
 
     // 💬 شريط الدردشة السفلي + 🎙️ المايك (يظهر في وضع الغرفة فقط)
     const chatEl = ov.querySelector('#gmChat'), logEl = ov.querySelector('#gmLog');
     const logAdd = html => { const d = document.createElement('div'); d.innerHTML = html; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; while (logEl.childElementCount > 60) logEl.removeChild(logEl.firstChild); };
+    // 🃏 بطاقة ترحيبية أنيقة لكل لاعب يدخل الغرفة: صورته + مستواه (LV) + زرّ إضافة صديق فوري
+    const welcomed = {};
+    function addWelcome(p) {
+      const ph = p.phone && !/•/.test(p.phone) ? p.phone : null;
+      if (!ph || welcomed[ph]) return; welcomed[ph] = 1;
+      const w = document.createElement('div'); w.className = 'soc-welcome';
+      w.innerHTML = `<div class="av">${userAvatarHTML(p.avatar_fid, '👤')}</div>
+        <div class="tx"><b>${esc(p.name || 'لاعب')}</b> <span class="lv">LV …</span><small>مرحباً بك في غرفة ${esc(G.name)} — أضفه كصديق وتنافسا في التصنيف!</small></div>
+        <button type="button" class="add">${gicon('friend', 15)} إضافة صديق</button>`;
+      w.querySelector('.add').onclick = async () => {
+        const b = w.querySelector('.add'); b.disabled = true;
+        try { await api('games/social', { json: { from_phone: SOC.phone(), to_phone: ph, from_name: SOC.name(), friend: true } }); toast('📨 أُرسل طلب الصداقة إلى ' + (p.name || 'اللاعب')); }
+        catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإرسال')); b.disabled = false; }
+      };
+      fetchGameProfile(ph).then(gp => { if (gp && gp.enabled) { const lv = w.querySelector('.lv'); if (lv) lv.textContent = 'LV ' + (num0(gp.level) || 1); } }).catch(() => { });
+      logEl.appendChild(w); logEl.scrollTop = logEl.scrollHeight;
+    }
     function floatEmoji(emo, name) {
       let layer = document.querySelector('.soc-float-layer');
       if (!layer) { layer = document.createElement('div'); layer.className = 'soc-float-layer'; document.body.appendChild(layer); }
       const el = document.createElement('div'); el.className = 'soc-float-emoji';
       el.style.left = (10 + Math.random() * 74) + '%';
-      el.innerHTML = emo + '<span class="soc-float-name">' + esc(name || '') + '</span>';
+      el.innerHTML = reactHTML(emo, 40) + '<span class="soc-float-name">' + esc(name || '') + '</span>';
       layer.appendChild(el); setTimeout(() => el.remove(), 2500);
     }
     const postEv = (kind, payload) => api('games/event', { json: { game: gid, phone: SOC.phone(), name: SOC.name(), room_no: net.room_no, kind: kind, payload: payload || '' } }).catch(() => { });
 
-    // 🎙️ صوت الغرفة عبر WebRTC (يُطلب إذن الميكروفون عند الضغط فقط)
+    // 🎙️ صوت الغرفة: 🚀 ZegoCloud الفوري (الأساسي) + WebRTC المحلي (بديل تلقائي) — يُطلب إذن الميكروفون عند الضغط فقط
     let micStream = null, micPC = null, micOn = false, botTimer = null;
+    let zgOk = false; const zgUids = {}, zgAudio = {};
+    const zgRid = 'g:' + gid + ':' + num0(net.room_no);
     const micBtn = ov.querySelector('#gmMic');
+    // 🎬 استقبال صوت اللاعبين فوراً عبر ZegoCloud (عند انضمام أي لاعب للغرفة)
+    const zgPlay = function (sid, ms, uid) {
+      try { zgUids[uid] = 1; } catch (e) { }
+      try {
+        if (zgAudio[uid]) { try { zgAudio[uid].pause(); } catch (e) { } }
+        const a = new Audio(); a.autoplay = true; try { a.playsInline = true; a.setAttribute('playsinline', ''); } catch (er) { }
+        a.srcObject = ms; a.play().catch(() => { }); zgAudio[uid] = a;
+      } catch (e) { }
+    };
+    const zgStop = function (sid, uid) {
+      try { delete zgUids[uid]; } catch (e) { }
+      try { if (zgAudio[uid]) { zgAudio[uid].pause(); delete zgAudio[uid]; } } catch (e) { }
+    };
+    if (mode === 'room' && SOC.phone()) {
+      SOC.zego.join(zgRid, SOC.phone(), SOC.name(), { onStream: zgPlay, offStream: zgStop })
+        .then(ok => { zgOk = !!ok; })
+        .catch(() => { zgOk = false; });
+    }
     function newMicPC(withOffer) {
       return new Promise(async resolve => {
         const pc = new RTCPeerConnection(CALL_ICE);
@@ -2671,20 +2984,27 @@
     async function micEnable() {
       try { micStream = await micGetUserMedia(); }
       catch (e) { toast('⚠️ تعذّر الوصول للميكروفون — اسمح بالإذن من المتصفح'); return; }
-      micOn = true; micBtn.classList.add('on'); micBtn.classList.add('live'); micBtn.textContent = '🔇 كتم المايك';
-      postEv('mic', 'on'); logAdd('<div class="sys">🎙️ فتحت المايك — تحدّث الآن مع اللاعبين</div>');
-      await newMicPC(true);
+      micOn = true; micBtn.classList.add('on'); micBtn.classList.add('live'); micBtn.innerHTML = gicon('mic', 16) + ' كتم المايك';
+      postEv('mic', 'on'); logAdd('<div class="sys">' + gicon('mic', 14) + ' فتحت المايك — تحدّث الآن مع اللاعبين</div>');
+      // ☁️ أولاً: البثّ الفوري عبر ZegoCloud (جودة عالية وزمن شبه معدوم)
+      if (zgOk) {
+        try { const zok = await SOC.zego.publish('gm_' + zgRid + '_' + (SOC.phone() || ''), micStream, false); if (zok) return; zgOk = false; }
+        catch (e) { zgOk = false; }
+      }
+      await newMicPC(true);   // 🔁 البديل التلقائي: WebRTC المحلي
     }
     function micDisable() {
-      micOn = false; micBtn.classList.remove('on'); micBtn.classList.remove('live'); micBtn.textContent = '🎙️ فتح المايك';
-      postEv('mic', 'off'); logAdd('<div class="sys">🔇 كتمت المايك</div>');
+      micOn = false; micBtn.classList.remove('on'); micBtn.classList.remove('live'); micBtn.innerHTML = gicon('micOff', 16) + ' فتح المايك';
+      postEv('mic', 'off'); logAdd('<div class="sys">' + gicon('micOff', 14) + ' كتمت المايك</div>');
+      try { SOC.zego.unpublish(); } catch (e) { }   // ☁️ إيقاف بثّ Zego فوراً
       try { if (micStream) micStream.getTracks().forEach(t => t.stop()); } catch (e) { }
       try { if (micPC) micPC.close(); } catch (e) { }
       micStream = null; micPC = null;
     }
-    async function handleRtc(payload) {
+    async function handleRtc(payload, fromPhone) {
       let m; try { m = JSON.parse(payload); } catch (e) { return; }
       if (!m || !m.t) return;
+      if (zgOk && fromPhone && SOC.zego.heard(fromPhone)) return;   // 🚫 صوته يصل فوراً عبر Zego — لا نكرّره
       if (m.t === 'offer') {
         if (!micOn) return;                                  // نستقبل الصوت فقط إن فتحنا المايك بأنفسنا
         const pc = micPC || await newMicPC(false);
@@ -2702,7 +3022,7 @@
         else if (e.kind === 'react') { lastChatter = { name: e.name, phone: e.phone || (lastChatter && lastChatter.phone) }; floatEmoji(e.payload, e.name); }
         else if (e.kind === 'gift') { const gk = String(e.payload || '').split('|')[0]; SOC.playGiftFx(gk, e.name); logAdd(`<div class="sys">🎁 ${esc(e.name)} أهدى هدية</div>`); }
         else if (e.kind === 'mic') { logAdd(`<div class="sys">🎙️ ${esc(e.name)} ${e.payload === 'on' ? 'فتح المايك' : 'كتم المايك'}</div>`); }
-        else if (e.kind === 'rtc') { handleRtc(e.payload); }
+        else if (e.kind === 'rtc') { handleRtc(e.payload, e.phone); }
       }
     }
     const startEvPoll = () => {
@@ -2722,10 +3042,48 @@
       stopPoll(); stopEvPoll(); clearTimeout(botTimer);
       try { SOC.stopGameMsgWatch(); } catch (e) { }
       try { micDisable(); } catch (e) { }
+      try { SOC.zego.leave(); } catch (e) { }   // ☁️ مغادرة غرفة Zego عند الخروج
       try { if (net._cleanup) net._cleanup(); } catch (e) { }
       try { if (GAMES._cleanup) { GAMES._cleanup(); GAMES._cleanup = null; } } catch (e) { }
       ov.remove();
     };
+
+    // 🥊 شاشة المواجهة والانتظار (Pre-Game Lobby & VS Matchmaking): شعار اللعبة 3D + مقاعد دائرية + VS ذهبية
+    const bodyEl = ov.querySelector('#gmBody');
+    let lobbyLayer = null;
+    const lvFetched = {};
+    const seatHTML = p => p
+      ? `<div class="soc-seat" data-p="${esc(p.phone && !/•/.test(p.phone) ? p.phone : '')}" data-n="${esc(p.name || '')}" data-a="${esc(p.avatar_fid || '')}" data-me="${p.me ? '1' : '0'}" data-bot="${p.bot ? '1' : '0'}"><div class="av">${userAvatarHTML(p.avatar_fid, '👤')}</div><div class="nm">${esc(p.name || 'لاعب')}</div>${p.bot ? '<div class="bot">روبوت</div>' : '<div class="lv">LV</div>'}</div>`
+      : `<div class="soc-seat empty"><div class="av">${gicon('user', 22)}</div><div class="nm">مقعد شاغر</div></div>`;
+    function paintLobby() {
+      if (!lobbyLayer || !document.body.contains(lobbyLayer)) return;
+      const ps = (net.players || []).slice(0, 4);
+      const seats = [ps[0] || null, ps[1] || null];
+      lobbyLayer.innerHTML = `<div class="logo">${gameIco(gid, 84)}</div>
+        <h3>${G.name}</h3>
+        <div class="sub">${mode === 'room' ? ('غرفة #' + net.room_no + ' — بانتظار بدء اللعبة') : 'لعبة سريعة — استعد للانطلاق'}</div>
+        <div class="seats">${seats.map(seatHTML).join('<span class="soc-vs">VS</span>')}</div>
+        <div class="rdy">${gicon('check', 12)} ${seats.filter(Boolean).length}/2 لاعب · تُكمل المقاعد الشاغرة تلقائياً بروبوت ذكي فوري</div>
+        <div class="acts">
+          <button type="button" class="go" id="lbGo">${gicon('play', 18)} استعد</button>
+          ${mode === 'room' ? '' : `<button type="button" class="inv" id="lbPub">${gicon('room', 18)} مطابقة عامة</button>`}
+          <button type="button" class="inv" id="lbInv">${gicon('invite', 18)} دعوة أصدقاء</button>
+        </div>`;
+      lobbyLayer.querySelector('#lbGo').onclick = () => { lobbyLayer.remove(); lobbyLayer = null; };
+      const lbPub = lobbyLayer.querySelector('#lbPub'); if (lbPub) lbPub.onclick = () => { close(); SOC.enterPublicRoom(gid); };
+      lobbyLayer.querySelector('#lbInv').onclick = () => { if (SOC.voiceInviteMenu) SOC.voiceInviteMenu('game', gid, ''); };
+      lobbyLayer.querySelectorAll('.soc-seat').forEach(el => el.onclick = () => { if (el.dataset.me === '1' || el.dataset.bot === '1' || !el.dataset.p) return; SOC.gameQuickProfile(el.dataset.p, el.dataset.n, el.dataset.a); });
+      seats.forEach((p, i) => {
+        if (!p) return; const ph = p.phone && !/•/.test(p.phone) ? p.phone : null; if (!ph || lvFetched[ph]) return;
+        lvFetched[ph] = 1;
+        fetchGameProfile(ph).then(gp => { if (!gp || !gp.enabled || !lobbyLayer) return; const el = lobbyLayer.querySelectorAll('.soc-seat')[i]; const lv = el && el.querySelector('.lv'); if (lv) lv.textContent = 'LV ' + (num0(gp.level) || 1); }).catch(() => { });
+      });
+    }
+    function showLobby() {
+      lobbyLayer = document.createElement('div'); lobbyLayer.className = 'soc-lobby';
+      bodyEl.appendChild(lobbyLayer);
+      paintLobby();
+    }
 
     if (mode === 'room') {
       chatEl.classList.remove('hide');
@@ -2743,7 +3101,9 @@
           try {
             const d = await gameNetRoom(gid, net.room_no);
             if (!d || d.gone) { stopPoll(); toast('⚠️ انتهت الغرفة'); close(); return; }
-            net.players = d.players || []; paintRoom();
+            net.players = d.players || []; paintRoom(); paintPlayers();
+            if (lobbyLayer) paintLobby();
+            (net.players || []).forEach(p => { if (!p.me && !p.bot) addWelcome(p); });
             if (typeof d.rev === 'number' && d.rev !== net.rev) {
               net.rev = d.rev; net.turn = num0(d.turn);
               if (net.onUpdate) net.onUpdate(d.state, net.seat, net.players);
@@ -2763,13 +3123,14 @@
           const d = await gameNetSwitch(gid, net.room_no);
           net.room_no = d.room_no; net.seat = d.seat; net.rev = num0(d.rev); net.turn = num0(d.turn);
           net.state = d.state; net.players = d.players || [];
-          paintRoom();
+          paintRoom(); paintPlayers();
           if (net.onUpdate) net.onUpdate(d.state, net.seat, net.players);
           startPoll(); startEvPoll();
           toast('🔄 انتقلت إلى غرفة رقم ' + d.room_no + ' 🌐');
         } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر تبديل الغرفة')); startPoll(); startEvPoll(); }
       };
-      paintRoom(); startPoll(); startEvPoll();
+      paintRoom(); paintPlayers(); startPoll(); startEvPoll();
+      (net.players || []).forEach(p => { if (!p.me && !p.bot) addWelcome(p); });
       // إرسال نص/تفاعل إلى لاعبي نفس الغرفة
       const inp = ov.querySelector('#gmIn');
       const sendChat = () => { const txt = (inp.value || '').trim(); if (!txt) return; inp.value = ''; logAdd(`<div class="me"><b>أنا</b>: ${esc(txt)}</div>`); postEv('chat', txt); };
@@ -2806,6 +3167,7 @@
 
     GAMES._result = null; GAMES._cleanup = null; GAMES._over = null;
     G.mount(ov.querySelector('#gmBody'), ov.querySelector('#gmFoot'), net);
+    showLobby();   // 🥊 تظهر شاشة المواجهة والانتظار فوق الطاولة حتى يضغط اللاعب «استعد»
   };
 
   // ---------------------------------------------------------------
@@ -2834,21 +3196,97 @@
     return g;
   }
 
-  // 🎲 لودو — سباق الزهر (فردي: تمرير الجهاز · غرفة عامة: مزامنة دور اللاعب والنقاط عبر الشبكة)
+  // 🎲 لودو كلاسيكي حقيقي على رقعة 15×15 (4 بيوت + 16 قطعة زجاجية + نرد) — فردي/غرفة + مزامنة + 🤖 + ⏱️15ث
   function mountLudo(body, foot, net) {
-    const LEN = 29;                       // مسار من 30 خانة (0 → 29 النهاية 🏁)
     const local = net.mode !== 'room';
     const meSeat = num0(net.seat);
-    const blank = { pos: [0, 0], turn: 0, last: 0, over: false };
-    let S = (net.state && net.state.pos) ? Object.assign({}, blank, net.state) : blank;
-    let botTimer = null;                  // 🤖 مؤقّت دور الروبوت التلقائي
-    const guard = gameTurnGuard(net);     // ⏱️ 15ث + 🤖 الروبوت البديل عند الغفلة (وضع الغرفة)
+    const START = [0, 26];                        // خانتا الانطلاق على الحلقة (52 خانة)
+    const SAFE = { 0: 1, 8: 1, 13: 1, 21: 1, 26: 1, 34: 1, 39: 1, 47: 1 };   // خانات آمنة (نجمة)
+    const RING = [[1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 5], [6, 4], [6, 3], [6, 2], [6, 1], [6, 0], [7, 0], [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [9, 6], [10, 6], [11, 6], [12, 6], [13, 6], [14, 6], [14, 7], [14, 8], [13, 8], [12, 8], [11, 8], [10, 8], [9, 8], [8, 9], [8, 10], [8, 11], [8, 12], [8, 13], [8, 14], [7, 14], [6, 14], [6, 13], [6, 12], [6, 11], [6, 10], [6, 9], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8], [0, 7], [0, 6]];
+    const HOME = [[[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [7, 7]], [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [7, 7]]];
+    const HCOL = ['#ef4444', '#22c55e'];          // لون القطع لكل مقعد
+    const HOUSES = [{ x: 0, y: 9, c: '#ef4444' }, { x: 9, y: 0, c: '#22c55e' }, { x: 0, y: 0, c: '#3b82f6' }, { x: 9, y: 9, c: '#eab308' }];
+    const fresh = () => ({ tok: [[-1, -1, -1, -1], [-1, -1, -1, -1]], turn: 0, last: 0, over: false });
+    const blank = fresh();
+    let S = (net.state && net.state.tok) ? Object.assign(fresh(), net.state) : blank;
+    let legal = [];                               // القطع القابلة للحركة بعد الرمي (تنتظر اختيار اللاعب)
+    let botTimer = null;
+    const guard = gameTurnGuard(net);             // ⏱️ 15ث + 🤖 الروبوت البديل عند الغفلة (وضع الغرفة)
     const baseIsBot = net.isBot;
     net.isBot = function (s) { return baseIsBot(s) || (!local && num0(s) === meSeat && guard.auto); };
-    body.innerHTML = `<div class="soc-track" id="luTrack"></div><div style="text-align:center;margin-top:10px"><span class="soc-die" id="luDie">🎲</span></div>`;
-    const track = body.querySelector('#luTrack'), die = body.querySelector('#luDie');
+    // ---- لوحة الرسم (HiDPI) ----
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'display:block;margin:0 auto;border-radius:16px;touch-action:none;box-shadow:0 10px 30px rgba(0,0,0,.5)';
+    body.innerHTML = ''; body.appendChild(canvas);
+    body.insertAdjacentHTML('beforeend', '<div style="text-align:center;margin-top:8px"><span class="soc-die" id="luDie">🎲</span></div>');
+    const die = body.querySelector('#luDie');
+    const ctx = canvas.getContext('2d');
+    let X = 360, CS = 24, DPR = 1;
+    const px = (c, r) => ({ x: c * CS + CS / 2, y: r * CS + CS / 2 });
+    const cellAt = a => RING[((a % 52) + 52) % 52];
+    const absCell = (seat, t) => (START[seat] + t) % 52;
+    const baseXY = (seat, k) => { const hh = seat === 0 ? { x: 0, y: 9 } : { x: 9, y: 0 }; const cc = k % 2, rr = Math.floor(k / 2); return { x: (hh.x + 1.35 + cc * 1.9) * CS, y: (hh.y + 1.35 + rr * 1.9) * CS }; };
+    const cellXY = (seat, t) => { if (t < 0 || t > 57) return null; if (t <= 51) { const c = cellAt(absCell(seat, t)); return px(c[0], c[1]); } const h = HOME[seat][t - 52]; return px(h[0], h[1]); };
+    function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+    function marble(cx, cy, rad, col) {
+      const g = ctx.createRadialGradient(cx - rad * 0.35, cy - rad * 0.4, rad * 0.15, cx, cy, rad);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, col); g.addColorStop(1, 'rgba(0,0,0,.55)');
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, 7); ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = Math.max(1, rad * 0.14); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx - rad * 0.3, cy - rad * 0.35, rad * 0.3, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fill();
+    }
+    function render() {
+      ctx.clearRect(0, 0, X, X);
+      ctx.fillStyle = '#f4ecd6'; rrect(0, 0, X, X, 16); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,90,30,.5)'; ctx.lineWidth = 2; ctx.stroke();
+      // البيوت الأربعة في الزوايا (أحمر/أخضر/أزرق/أصفر)
+      HOUSES.forEach(hh => {
+        ctx.fillStyle = hh.c; rrect(hh.x * CS + CS * 0.35, hh.y * CS + CS * 0.35, CS * 5.3, CS * 5.3, 12); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.9)'; rrect((hh.x + 0.9) * CS, (hh.y + 0.9) * CS, CS * 3.4, CS * 3.4, 10); ctx.fill();
+        for (let k = 0; k < 4; k++) { const cc = k % 2, rr = Math.floor(k / 2), cx = (hh.x + 1.35 + cc * 1.9) * CS, cy = (hh.y + 1.35 + rr * 1.9) * CS; ctx.beginPath(); ctx.arc(cx, cy, CS * 0.42, 0, 7); ctx.fillStyle = hh.c; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.4; ctx.stroke(); }
+      });
+      // مسار الحلقة (52 خانة) + خانات النجمة الآمنة
+      for (let i = 0; i < 52; i++) { const p = px(RING[i][0], RING[i][1]); ctx.beginPath(); ctx.arc(p.x, p.y, CS * 0.42, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = 'rgba(140,110,60,.5)'; ctx.lineWidth = 1.2; ctx.stroke(); if (SAFE[i]) { ctx.beginPath(); ctx.arc(p.x, p.y, CS * 0.30, 0, 7); ctx.fillStyle = 'rgba(212,175,55,.4)'; ctx.fill(); } }
+      // ممرّات البيت الملوّنة
+      HCOL.forEach((col, seat) => { HOME[seat].forEach((h, idx) => { if (idx === HOME[seat].length - 1) return; const p = px(h[0], h[1]); ctx.beginPath(); ctx.arc(p.x, p.y, CS * 0.42, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1.1; ctx.stroke(); }); });
+      // المركز المقسّم بأربعة ألوان
+      const cc0 = px(7, 7);
+      ['#3b82f6', '#22c55e', '#eab308', '#ef4444'].forEach((col, i) => { ctx.beginPath(); ctx.moveTo(cc0.x, cc0.y); ctx.arc(cc0.x, cc0.y, CS * 1.5, i * Math.PI / 2, i * Math.PI / 2 + Math.PI / 2); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); });
+      ctx.beginPath(); ctx.arc(cc0.x, cc0.y, CS * 1.5, 0, 7); ctx.strokeStyle = 'rgba(120,90,30,.5)'; ctx.lineWidth = 2; ctx.stroke();
+      // القطع (16 قطعة زجاجية لامعة) — القطع القابلة للحركة تتوهّج
+      for (let seat = 0; seat < 2; seat++) {
+        for (let k = 0; k < 4; k++) {
+          const t = S.tok[seat][k];
+          const p = t < 0 ? baseXY(seat, k) : cellXY(seat, Math.min(t, 57));
+          if (!p) continue;
+          if (canAct() && legal.indexOf(k) >= 0) { ctx.beginPath(); ctx.arc(p.x, p.y, CS * 0.55, 0, 7); ctx.fillStyle = 'rgba(255,215,0,.5)'; ctx.fill(); }
+          marble(p.x, p.y, CS * 0.36, HCOL[seat]);
+        }
+      }
+    }
+    function fit() {
+      const avail = Math.min(body.clientWidth || 360, 380);
+      X = Math.max(260, Math.min(avail, 380)); CS = X / 15;
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(X * DPR); canvas.height = Math.round(X * DPR);
+      canvas.style.width = X + 'px'; canvas.style.height = X + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      render();
+    }
     const canAct = () => !S.over && (local || (S.turn === meSeat && !guard.auto));
-    const who = s => local ? (s === 0 ? '🔴 أنت' : '🔵 صديقك') : (s === meSeat ? '🔴 أنت' : '🔵 الخصم');
+    const who = s => local ? (s === 0 ? 'أنت' : 'صديقك') : (s === meSeat ? 'أنت' : 'الخصم');
+    function legalMoves(seat, d) { const out = []; for (let k = 0; k < 4; k++) { const t = S.tok[seat][k]; if (t === 57) continue; if (t < 0) { if (d === 6) out.push(k); continue; } if (t + d <= 57) out.push(k); } return out; }
+    function applyMove(seat, k, d) {
+      const tok = S.tok.map(a => a.slice());
+      tok[seat][k] = tok[seat][k] < 0 ? 0 : Math.min(57, tok[seat][k] + d);
+      let captured = false;
+      const nt = tok[seat][k];
+      if (nt <= 51) {
+        const cell = absCell(seat, nt);
+        if (!SAFE[cell]) { const opp = 1 - seat; for (let j = 0; j < 4; j++) { const ot = tok[opp][j]; if (ot >= 0 && ot <= 51 && absCell(opp, ot) === cell) { tok[opp][j] = -1; captured = true; } } }
+      }
+      return { tok: tok, captured: captured, done: tok[seat].every(x => x === 57) };
+    }
     function paintTurnTimer() {
       const el = foot.querySelector('.soc-turn-timer'); if (!el) return;
       if (local || S.over) { el.style.display = 'none'; return; }
@@ -2857,96 +3295,116 @@
       else if (S.turn === meSeat) el.textContent = '⏱️ ' + (guard.left || 15) + ' ث';
       else el.textContent = '⏳ دور الخصم…';
     }
-    function armGuard() {
-      if (local || S.over || guard.auto || S.turn !== meSeat) return;
-      guard.arm(foot, 15, () => { guard.auto = true; paintTurnTimer(); autoNow(); });
-    }
-    function autoNow() { if (!local && S && !S.over && S.turn === meSeat) doRoll(); }
+    function armGuard() { if (local || S.over || S.turn !== meSeat) { guard.stop(); return; } if (guard.auto) return; guard.arm(foot, 15, () => { guard.auto = true; paintTurnTimer(); autoNow(); }); }
+    function autoNow() { if (!local && S && !S.over && S.turn === meSeat) { if (legal.length) movePiece(meSeat, legal[0], S.last); else doRoll(); } }
     const onBack = () => { if (guard.auto) { guard.userActed(); paintTurnTimer(); armGuard(); } };
     body.addEventListener('pointerdown', onBack); foot.addEventListener('pointerdown', onBack);
-    function draw() {
-      track.innerHTML = Array.from({ length: 30 }, (_, i) => {
-        const tok = S.pos[0] === i ? '🔴' : (S.pos[1] === i ? '🔵' : (i === 29 ? '🏁' : i));
-        return `<div class="soc-cell${i === 29 ? ' fin' : ''}">${tok}</div>`;
-      }).join('');
-    }
-    function paint() {
-      if (S.over) {
-        const w = local ? (S.pos[0] >= LEN ? '🔴 فزت أنت! 🎉' : '🔵 فاز صديقك! 🎉') : (S.turn === meSeat ? '🏆 فزت أنت! 🎉' : '😅 فاز الخصم!');
-        foot.innerHTML = `<b style="color:#f5d76e;font-size:16px">${w}</b>` + (local ? '<button type="button" id="luAgain">🔁 لعبة جديدة</button>' : '') + '<span class="soc-turn-timer" style="display:none"></span>';
-      } else {
-        foot.innerHTML = `<span>الدور: <b>${who(S.turn)}</b>${S.last ? ' · الزهر: ' + S.last : ''}</span><button type="button" id="luRoll"${canAct() ? '' : ' disabled style="opacity:.45"'}>🎲 ارمِ الزهر</button><span class="soc-turn-timer"></span>`;
-      }
-      const rb = foot.querySelector('#luRoll'); if (rb) rb.onclick = roll;
-      const ab = foot.querySelector('#luAgain'); if (ab) ab.onclick = () => { S = { pos: [0, 0], turn: 0, last: 0, over: false }; die.textContent = '🎲'; draw(); paint(); net.push(S, S.turn); };
-      paintTurnTimer(); armGuard();
+    function movePiece(seat, k, d) {
+      const r = applyMove(seat, k, d);
+      legal = [];
+      const extra = (d === 6 || r.captured);
+      const over = r.done;
+      S = { tok: r.tok, turn: over ? seat : (extra ? seat : 1 - seat), last: d, over: over };
+      if (r.captured) toast('🔥 أصبت قطعة الخصم وأعدتها إلى بيته!');
+      if (extra && !over) toast('🎲 حصلت على دور إضافي!');
+      paint(); net.push(S, S.turn);
+      if (over && net.onEnd) net.onEnd(seat === (local ? 0 : meSeat));
       botTurn();
     }
     function doRoll() {
-      const d = 1 + Math.floor(Math.random() * 6);
-      const pos = S.pos.slice(); pos[S.turn] = Math.min(LEN, pos[S.turn] + d);
-      const over = pos[S.turn] >= LEN;
-      const seat = S.turn;
-      S = { pos: pos, turn: over ? S.turn : 1 - S.turn, last: d, over: over };
-      die.textContent = '🎲 ' + d; draw(); paint(); net.push(S, S.turn);
-      if (over && net.onEnd) net.onEnd(seat === meSeat);
+      if (S.over) return;
+      const d = 1 + Math.floor(Math.random() * 6); const seat = S.turn;
+      die.textContent = '🎲 ' + d;
+      const moves = legalMoves(seat, d);
+      if (!moves.length) { S = Object.assign({}, S, { last: d, turn: 1 - seat }); legal = []; paint(); net.push(S, S.turn); botTurn(); return; }
+      legal = moves;
+      if (moves.length === 1) { movePiece(seat, moves[0], d); return; }
+      S = Object.assign({}, S, { last: d }); paint(); botTurn();   // انتظر اختيار اللاعب
     }
     function roll() {
       if (!canAct()) { toast(local ? 'انتهت اللعبة' : (guard.auto ? '🤖 الروبوت يلعب عنك الآن — المس الشاشة للعودة' : '⏳ ليس دورك')); return; }
       if (guard.auto) guard.userActed();
+      if (legal.length) { toast('اختر قطعة متوهّجة للتحرّك'); return; }
       doRoll();
     }
-    // 🤖 الروبوت: يلعب دور الخصم الأونلاين، ويتولّى أيضاً مكانك إن غفلت 15 ثانية
+    function paint() {
+      render();
+      if (S.over) {
+        const w = local ? (S.turn === 0 ? 'فزت أنت! 🎉' : 'فاز صديقك! 🎉') : (S.turn === meSeat ? 'فزت أنت! 🎉' : 'فاز الخصم!');
+        foot.innerHTML = `<b style="color:#f5d76e;font-size:16px">${w}</b>` + (local ? `<button type="button" id="luAgain" class="ghost">${gicon('switch', 15)} لعبة جديدة</button>` : '') + '<span class="soc-turn-timer" style="display:none"></span>';
+      } else {
+        const awaiting = legal.length > 0;
+        foot.innerHTML = `<span>الدور: <b>${who(S.turn)}</b>${S.last ? ' · الزهر: ' + S.last : ''}</span>` +
+          (awaiting ? '<span style="font-size:12px;color:#f5d76e">اختر قطعة متوهّجة</span>' : `<button type="button" id="luRoll"${canAct() ? '' : ' disabled style="opacity:.45"'}>${gicon('dice', 16)} ارمِ الزهر</button>`) +
+          '<span class="soc-turn-timer"></span>';
+      }
+      const rb = foot.querySelector('#luRoll'); if (rb) rb.onclick = roll;
+      const ab = foot.querySelector('#luAgain'); if (ab) ab.onclick = () => { S = fresh(); legal = []; die.textContent = '🎲'; paint(); net.push(S, S.turn); };
+      paintTurnTimer(); armGuard();
+    }
     function botTurn() {
       if (local || S.over || net.spectate) return;
       if (!net.isBot || !net.isBot(S.turn)) return;
       clearTimeout(botTimer);
       botTimer = setTimeout(() => {
         if (!document.body.contains(body) || !S || S.over || !net.isBot(S.turn)) return;
-        const d = 1 + Math.floor(Math.random() * 6);
-        const pos = S.pos.slice(); pos[S.turn] = Math.min(LEN, pos[S.turn] + d);
-        const over = pos[S.turn] >= LEN; const seat = S.turn;
-        S = { pos: pos, turn: over ? S.turn : 1 - S.turn, last: d, over: over };
-        die.textContent = '🎲 ' + d; draw(); paint(); net.push(S, S.turn);
-        if (over && net.onEnd) net.onEnd(seat === meSeat);
-      }, 1100);
+        if (legal.length) movePiece(S.turn, legal[Math.floor(Math.random() * legal.length)], S.last);
+        else doRoll();
+      }, 950);
     }
-    GAMES._result = () => S.over ? (local ? (S.pos[0] >= LEN ? '🔴 فزت في لودو! 🎉' : '🔵 فاز صديقك في لودو') : (S.turn === meSeat ? '🏆 فزت في لودو! 🎉' : '😅 خسرت في لودو')) : 'لعبة لودو جارية…';
+    canvas.addEventListener('pointerdown', e => {
+      if (!canAct() || !legal.length) return;
+      const r = canvas.getBoundingClientRect();
+      const x = (e.clientX - r.left) * X / r.width, y = (e.clientY - r.top) * X / r.height;
+      for (const k of legal) {
+        const t = S.tok[S.turn][k];
+        const p = t < 0 ? baseXY(S.turn, k) : cellXY(S.turn, Math.min(t, 57));
+        if (p && Math.hypot(p.x - x, p.y - y) < CS * 0.85) { movePiece(S.turn, k, S.last); return; }
+      }
+    });
+    const onRe = () => fit(); window.addEventListener('resize', onRe);
+    GAMES._result = () => S.over ? (local ? (S.turn === 0 ? 'فزت في لودو! 🎉' : 'فاز صديقك في لودو') : (S.turn === meSeat ? 'فزت في لودو! 🎉' : 'خسرت في لودو')) : 'لعبة لودو جارية…';
     GAMES._over = () => !!S.over;
-    GAMES._cleanup = () => { clearTimeout(botTimer); botTimer = null; guard.clear(); };
-    net.onUpdate = st => { if (st && st.pos) { S = Object.assign({}, blank, st); draw(); paint(); } };
+    GAMES._cleanup = () => { clearTimeout(botTimer); botTimer = null; guard.clear(); window.removeEventListener('resize', onRe); };
+    net.onUpdate = st => { if (st && st.tok) { S = Object.assign(fresh(), st); legal = []; paint(); } };
     if (!local && meSeat === 0 && !net.state) net.push(S, S.turn);   // مهيّئ الحالة لخصمي
-    draw(); paint();
+    fit(); paint();
   }
 
-  // 🎱 8 بول بلياردو — فيزياء مبسّطة ودور لكل لاعب (فردي: تمرير الجهاز · غرفة عامة: مزامنة الكرات والدور)
+  // 🎱 8 بول بلياردو — طاولة زرقاء فاخرة بإطار أسود وزوايا ذهبية + 6 حفر + 16 كرة مرقّمة 3D + عصا خشبية + خط تصويب ليزري
   function mountPool(body, foot, net) {
-    const W = 320, H = 470, R = 10, PR = 18, MAXV = 17, FRICTION = 0.986;
     const local = net.mode !== 'room';
     const meSeat = num0(net.seat);
     const guard = gameTurnGuard(net);     // ⏱️ 15ث + 🤖 الروبوت البديل عند الغفلة (وضع الغرفة)
     const baseIsBot = net.isBot;
     net.isBot = function (s) { return baseIsBot(s) || (!local && num0(s) === meSeat && guard.auto); };
-    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
-    canvas.style.width = '100%'; canvas.style.maxWidth = '320px'; canvas.style.borderRadius = '14px'; canvas.style.background = '#0b3d2e'; canvas.style.touchAction = 'none';
+    // ---- أبعاد الطاولة (منطقة اللعب الداخلية + الإطار الأسود المذهّب) ----
+    const TW = 300, TH = 520, R = 11.5, FR = 20, POCK = 15, BR = 0.86;
+    const W = TW + FR * 2, H = TH + FR * 2, L = FR, TP = FR;
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'display:block;margin:0 auto;border-radius:18px;touch-action:none;box-shadow:0 14px 36px rgba(0,0,0,.6)';
     body.innerHTML = ''; body.appendChild(canvas);
     const ctx = canvas.getContext('2d');
-    const pockets = [[PR, PR], [W / 2, 6], [W - PR, PR], [PR, H - PR], [W / 2, H - 6], [W - PR, H - PR]];
-    const COLS = ['#f5d76e', '#ef4444', '#3b82f6', '#22c55e', '#a855f7', '#f97316'];
-    function initial() {
-      const cue = { x: W / 2, y: H - 70, vx: 0, vy: 0, cue: true, in: false, c: '#f8f8f8' };
-      const balls = [];
-      for (let i = 0; i < 6; i++) {
-        const ang = -Math.PI / 2 + (i - 2.5) * 0.30, dist = 10 + i * 20;
-        balls.push({ x: W / 2 + Math.cos(ang) * dist * 1.35, y: H * 0.34 + Math.sin(ang) * dist * 0.5, vx: 0, vy: 0, cue: false, in: false, c: COLS[i] });
-      }
-      return { balls: [cue].concat(balls), potted: [0, 0], turn: 0, over: false };
+    const pockets = [[L + 5, TP + 5], [L + TW / 2, TP - 3], [L + TW - 5, TP + 5], [L + 5, TP + TH - 5], [L + TW / 2, TP + TH + 3], [L + TW - 5, TP + TH - 5]];
+    const BCOL = { 1: '#f5c518', 2: '#2b6cff', 3: '#e23b3b', 4: '#7b3fbf', 5: '#e8801f', 6: '#1f9d55', 7: '#8b2635', 8: '#14171c', 9: '#f5c518', 10: '#2b6cff', 11: '#e23b3b', 12: '#7b3fbf', 13: '#e8801f', 14: '#1f9d55', 15: '#8b2635' };
+    const isStripe = n => n > 8;
+    const groupOf = n => n === 8 ? 8 : (n < 8 ? 's' : 't');
+    let ac = null, DPR = 1, cuePotted = false;
+    function sfx(f, d, vol, type) { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'triangle'; o.frequency.value = f; g.gain.value = vol; g.connect(ac.destination); o.connect(g); const t = ac.currentTime; g.gain.exponentialRampToValueAtTime(0.0001, t + (d || 0.07)); o.start(t); o.stop(t + (d || 0.07)); } catch (e) { } }
+    function rack() {
+      const cx = L + TW / 2, top = TP + 66, rowh = R * 1.76;
+      const order = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15];   // مثلث البداية (8 في المنتصف)
+      const balls = [{ x: cx, y: TP + TH - 92, vx: 0, vy: 0, n: 0, in: false, cue: true }];
+      let k = 0;
+      for (let r = 0; r < 5; r++) { const n = r + 1, y = top + (4 - r) * rowh; for (let i = 0; i < n; i++) balls.push({ x: cx + (i - (n - 1) / 2) * (R * 2.04), y: y, vx: 0, vy: 0, n: order[k++], in: false }); }
+      return { balls: balls, groups: [null, null], potted: [[], []], turn: 0, over: false, win: -1, msg: '' };
     }
-    let S = (net.state && net.state.balls) ? net.state : ((local || meSeat === 0) ? initial() : null);
-    let aim = null, raf = null, shotBefore = 0, botT = null;
+    let S = (net.state && net.state.balls) ? net.state : ((local || meSeat === 0) ? rack() : null);
+    let aim = null, raf = null, potBefore = null, botT = null, onMsg = '';
     const all = () => (S ? S.balls : []);
+    const cueBall = () => all().filter(b => b.cue)[0];
     const canAct = () => !!S && !S.over && (local || (S.turn === meSeat && !guard.auto));
-    const who = s => local ? (s === 0 ? '🔴 أنت' : '🔵 صديقك') : (s === meSeat ? '🔴 أنت' : '🔵 الخصم');
+    const seatName = s => local ? (s === 0 ? 'أنت' : 'صديقك') : (s === meSeat ? 'أنت' : 'الخصم');
     function paintTurnTimer() {
       const el = foot.querySelector('.soc-turn-timer'); if (!el) return;
       if (local || !S || S.over) { el.style.display = 'none'; return; }
@@ -2955,127 +3413,235 @@
       else if (S.turn === meSeat) el.textContent = '⏱️ ' + (guard.left || 15) + ' ث';
       else el.textContent = '⏳ دور الخصم…';
     }
-    function armGuard() {
-      if (local || !S || S.over || guard.auto || S.turn !== meSeat) return;
-      guard.arm(foot, 15, () => { guard.auto = true; paintTurnTimer(); autoNow(); });
-    }
+    function armGuard() { if (local || !S || S.over || S.turn !== meSeat) { guard.stop(); return; } if (guard.auto) return; guard.arm(foot, 15, () => { guard.auto = true; paintTurnTimer(); autoNow(); }); }
     function autoNow() { if (!local && S && !S.over && S.turn === meSeat) botShot(true); }
     const onBack = () => { if (guard.auto) { guard.userActed(); paintTurnTimer(); armGuard(); } };
     body.addEventListener('pointerdown', onBack); foot.addEventListener('pointerdown', onBack);
+    // ---- فيزياء التصادم والارتداد ودخول الحفر ----
     function step() {
       let moving = false;
       for (const b of all()) {
         if (b.in) continue;
-        b.x += b.vx; b.y += b.vy; b.vx *= FRICTION; b.vy *= FRICTION;
-        if (Math.abs(b.vx) < 0.04) b.vx = 0; if (Math.abs(b.vy) < 0.04) b.vy = 0;
-        if (b.x < R) { b.x = R; b.vx = -b.vx; } if (b.x > W - R) { b.x = W - R; b.vx = -b.vx; }
-        if (b.y < R) { b.y = R; b.vy = -b.vy; } if (b.y > H - R) { b.y = H - R; b.vy = -b.vy; }
-        for (const p of pockets) { if (Math.hypot(b.x - p[0], b.y - p[1]) < PR) { if (b.cue) { b.x = W / 2; b.y = H - 70; b.vx = b.vy = 0; } else if (!b.in) { b.in = true; b.vx = b.vy = 0; } } }
+        b.x += b.vx; b.y += b.vy; b.vx *= 0.994; b.vy *= 0.994;
+        if (Math.abs(b.vx) < 0.05) b.vx = 0; if (Math.abs(b.vy) < 0.05) b.vy = 0;
+        const x0 = L + R, x1 = L + TW - R, y0 = TP + R, y1 = TP + TH - R;
+        if (b.x < x0) { b.x = x0; b.vx = Math.abs(b.vx) * BR; sfx(170, 0.05, 0.04, 'square'); }
+        if (b.x > x1) { b.x = x1; b.vx = -Math.abs(b.vx) * BR; sfx(170, 0.05, 0.04, 'square'); }
+        if (b.y < y0) { b.y = y0; b.vy = Math.abs(b.vy) * BR; sfx(170, 0.05, 0.04, 'square'); }
+        if (b.y > y1) { b.y = y1; b.vy = -Math.abs(b.vy) * BR; sfx(170, 0.05, 0.04, 'square'); }
+        for (const p of pockets) if (Math.hypot(b.x - p[0], b.y - p[1]) < POCK) {
+          if (b.cue) { cuePotted = true; b.x = L + TW / 2; b.y = TP + TH - 92; b.vx = b.vy = 0; sfx(90, 0.18, 0.06, 'sine'); }
+          else if (!b.in) { b.in = true; b.vx = b.vy = 0; sfx(130, 0.22, 0.07, 'sine'); }
+        }
         if (b.vx || b.vy) moving = true;
       }
       const act = all().filter(b => !b.in);
       for (let i = 0; i < act.length; i++) for (let j = i + 1; j < act.length; j++) {
-        const a = act[i], b = act[j]; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+        const a = act[i], b = act[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
         if (d > 0 && d < 2 * R) {
           const nx = dx / d, ny = dy / d, ov = 2 * R - d;
           a.x -= nx * ov / 2; a.y -= ny * ov / 2; b.x += nx * ov / 2; b.y += ny * ov / 2;
           const p = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-          if (p > 0) { a.vx -= p * nx; a.vy -= p * ny; b.vx += p * nx; b.vy += p * ny; moving = true; }
+          if (p > 0) { a.vx -= p * nx * 0.97; a.vy -= p * ny * 0.97; b.vx += p * nx * 0.97; b.vy += p * ny * 0.97; moving = true; if (p > 1.6) sfx(420 + Math.random() * 180, 0.05, 0.05, 'square'); }
         }
       }
       return moving;
     }
+    function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+    function drawCue(x, y, ang, pull) {
+      const back = R + 6 + pull;
+      const bx = x - Math.cos(ang) * back, by = y - Math.sin(ang) * back;
+      const tx = bx - Math.cos(ang) * 150, ty = by - Math.sin(ang) * 150;
+      const g = ctx.createLinearGradient(bx, by, tx, ty);
+      g.addColorStop(0, '#f2e0b4'); g.addColorStop(0.18, '#c9a86a'); g.addColorStop(1, '#6b4a24');
+      ctx.strokeStyle = g; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - Math.cos(ang) * 7, by - Math.sin(ang) * 7); ctx.stroke();
+    }
+    function ball3D(b) {
+      if (b.in) return;
+      const col = b.cue ? '#f8f8f4' : BCOL[b.n];
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(b.x + 1.4, b.y + 2.6, R * 0.95, R * 0.72, 0, 0, 7); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
+      const g = ctx.createRadialGradient(b.x - R * 0.35, b.y - R * 0.4, R * 0.12, b.x, b.y, R);
+      if (b.cue) { g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#f2f2ee'); g.addColorStop(1, '#c9c9c2'); }
+      else if (isStripe(b.n)) { g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#ffffff'); g.addColorStop(0.64, col); g.addColorStop(1, col); }
+      else { g.addColorStop(0, '#ffffff'); g.addColorStop(0.34, col); g.addColorStop(1, col); }
+      ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+      if (!b.cue) {
+        ctx.beginPath(); ctx.arc(b.x, b.y, R * 0.52, 0, 7); ctx.fillStyle = '#f8f8f4'; ctx.fill();
+        ctx.fillStyle = '#16181c'; ctx.font = '900 ' + (R * 0.78) + 'px Cairo,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(b.n), b.x, b.y + 0.5);
+      }
+      ctx.beginPath(); ctx.arc(b.x - R * 0.32, b.y - R * 0.36, R * 0.26, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fill();
+      ctx.restore();
+    }
     function render() {
       ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = '#0b3d2e'; ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = 'rgba(245,215,110,.35)'; ctx.lineWidth = 2; ctx.strokeRect(4, 4, W - 8, H - 8);
-      for (const p of pockets) { ctx.beginPath(); ctx.arc(p[0], p[1], PR, 0, 7); ctx.fillStyle = '#04120d'; ctx.fill(); }
-      const cue = all()[0];
-      if (aim && cue && !aim.over) {
-        ctx.strokeStyle = 'rgba(245,215,110,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cue.x, cue.y); ctx.lineTo(aim.x, aim.y); ctx.stroke();
-        ctx.beginPath(); ctx.arc(aim.x, aim.y, 5, 0, 7); ctx.fillStyle = '#f5d76e'; ctx.fill();
+      const fg = ctx.createLinearGradient(0, 0, W, H); fg.addColorStop(0, '#22262e'); fg.addColorStop(0.5, '#0c0f12'); fg.addColorStop(1, '#22262e');
+      ctx.fillStyle = fg; roundRect(0, 0, W, H, 18); ctx.fill();
+      ctx.strokeStyle = 'rgba(212,175,55,.75)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = 'rgba(212,175,55,.5)'; ctx.lineWidth = 3; ctx.strokeRect(L - 4, TP - 4, TW + 8, TH + 8);
+      const fh = ctx.createLinearGradient(L, TP, L + TW, TP + TH);
+      fh.addColorStop(0, '#2073d6'); fh.addColorStop(0.5, '#1a63bd'); fh.addColorStop(1, '#155099');
+      ctx.fillStyle = fh; ctx.fillRect(L, TP, TW, TH);
+      ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(L, TP + TH / 2); ctx.lineTo(L + TW, TP + TH / 2); ctx.stroke();
+      for (const p of pockets) { const g = ctx.createRadialGradient(p[0], p[1], 2, p[0], p[1], POCK); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,.5)'); ctx.beginPath(); ctx.arc(p[0], p[1], POCK, 0, 7); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(212,175,55,.5)'; ctx.lineWidth = 2; ctx.stroke(); }
+      const cue = cueBall();
+      if (aim && cue && !cue.in && !S.over) {
+        const ang = Math.atan2(aim.y - cue.y, aim.x - cue.x);
+        ctx.save(); ctx.setLineDash([7, 6]); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(cue.x, cue.y); ctx.lineTo(cue.x + Math.cos(ang) * 340, cue.y + Math.sin(ang) * 340); ctx.stroke(); ctx.restore();
+        ctx.beginPath(); ctx.arc(aim.x, aim.y, 5, 0, 7); ctx.fillStyle = 'rgba(245,215,110,.95)'; ctx.fill();
+        drawCue(cue.x, cue.y, ang, aim.p * 26);
       }
-      for (const b of all()) { if (b.in) continue; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fillStyle = b.c; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 2; ctx.stroke(); }
+      for (const b of all()) ball3D(b);
     }
-    const sunk = () => all().filter(b => !b.cue && b.in).length;
-    function again() { S = initial(); aim = null; shotBefore = 0; paintFoot(); render(); net.push(S, S.turn); }
+    function fit() {
+      const avail = Math.min(body.clientWidth || 330, 360);
+      const k = Math.min(avail / W, 1.4);
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * k * DPR); canvas.height = Math.round(H * k * DPR);
+      canvas.style.width = Math.round(W * k) + 'px'; canvas.style.height = Math.round(H * k) + 'px';
+      ctx.setTransform(k * DPR, 0, 0, k * DPR, 0, 0);
+      render();
+    }
+    function counterHTML(seat) {
+      const arr = (S.potted && S.potted[seat]) || [];
+      return '<span class="soc-pk">' + arr.map(n => {
+        const c = BCOL[n], st = isStripe(n);
+        const bg = st ? 'linear-gradient(180deg,#fff 40%,' + c + ' 42%,' + c + ' 100%)' : c;
+        return `<i style="background:${bg}">${n}</i>`;
+      }).join('') + '</span>';
+    }
     function paintFoot() {
       if (!S) { foot.innerHTML = '<span>⏳ بانتظار بدء اللعبة…</span>'; return; }
       if (S.over) {
-        const w = local ? (S.potted[0] >= S.potted[1] ? '🔴 فزت أنت! 🎉' : '🔵 فاز صديقك! 🎉') : (S.potted[meSeat] >= S.potted[1 - meSeat] ? '🏆 فزت أنت! 🎉' : '😅 فاز الخصم!');
-        foot.innerHTML = `<b style="color:#f5d76e;font-size:16px">${w}</b>` + (local ? '<button type="button" id="plAgain" class="ghost">🔁 من جديد</button>' : '') + '<span class="soc-turn-timer" style="display:none"></span>';
+        const iWin = (S.win === (local ? 0 : meSeat));
+        foot.innerHTML = `<b style="color:#f5d76e;font-size:15px">${gicon(iWin ? 'trophy' : 'dice', 16)} ${iWin ? 'فزت في 8 بول!' : 'فاز الخصم — حظ أوفر!'}</b>` + (local ? `<button type="button" id="plAgain" class="ghost">${gicon('switch', 15)} من جديد</button>` : '') + '<span class="soc-turn-timer" style="display:none"></span>';
       } else {
-        const pTxt = local ? ('أسقطت: <b style="color:#f5d76e">' + S.potted[0] + '</b> · الخصم: ' + S.potted[1]) : ('أسقطت: <b style="color:#f5d76e">' + S.potted[meSeat] + '</b> · الخصم: ' + S.potted[1 - meSeat]);
-        foot.innerHTML = `<span>الدور: <b>${who(S.turn)}</b> · ${pTxt}</span>` + (local ? '<button type="button" id="plAgain" class="ghost">🔁 من جديد</button>' : '') + '<span class="soc-turn-timer" style="display:none"></span>';
+        foot.innerHTML = `<span>الدور: ${gicon('user', 13)} <b>${seatName(S.turn)}</b>${onMsg ? ' · ' + esc(onMsg) : ''}</span>` + counterHTML(meSeat) + (local ? `<button type="button" id="plAgain" class="ghost">${gicon('switch', 15)} من جديد</button>` : '') + '<span class="soc-turn-timer" style="display:none"></span>';
       }
       const ab = foot.querySelector('#plAgain'); if (ab) ab.onclick = again;
       paintTurnTimer(); armGuard();
     }
+    function again() { S = rack(); aim = null; potBefore = []; onMsg = ''; cuePotted = false; paintFoot(); render(); net.push(S, S.turn); }
     function settle() {
-      const after = sunk();
-      const potted = S.potted.slice(); potted[S.turn] += Math.max(0, after - shotBefore);
-      const over = after >= 6; const seat = S.turn;
+      const inNums = all().filter(b => !b.cue && b.in).map(b => b.n);
+      const prev = potBefore || [];
+      const just = inNums.filter(n => prev.indexOf(n) < 0);
+      potBefore = inNums.slice();
+      const seat = S.turn, opp = 1 - seat;
+      const groups = S.groups.slice(), potted = S.potted.map(a => a.slice());
+      let over = false, win = -1, pass = cuePotted, msg = '';
+      const eightIn = just.indexOf(8) >= 0;
+      if (eightIn) {
+        const g = groups[seat];
+        const cleared = g && potted[seat].filter(n => groupOf(n) === g).length >= 7;
+        win = cleared ? seat : opp; over = true;
+        msg = cleared ? (seatName(seat) + ' أدخل الكرة 8 وحسم المباراة!') : (seatName(seat) + ' أدخل الكرة 8 مبكراً — خسر الجولة!');
+      } else {
+        const nonEight = just.filter(n => n !== 8);
+        if (!groups[seat] && nonEight.length) { const g0 = groupOf(nonEight[0]); groups[seat] = g0; groups[opp] = g0 === 's' ? 't' : 's'; msg = seatName(seat) + ' اختار ' + (g0 === 's' ? 'الممتلئة' : 'المخطّطة'); }
+        const mine = nonEight.filter(n => groupOf(n) === groups[seat]).length;
+        const theirs = nonEight.filter(n => groupOf(n) === groups[opp]).length;
+        pass = !(mine && !theirs && !cuePotted);
+        if (just.length) msg = just.map(n => '#' + n).join(' ') + ' في الحفرة' + (pass ? ' — دور ' + seatName(opp) : ' — أكمل!');
+        if (cuePotted) msg = 'الكرة البيضاء في الحفرة — دور ' + seatName(opp);
+      }
+      just.forEach(n => potted[seat].push(n));
       all().forEach(b => { b.vx = 0; b.vy = 0; });
-      S = { balls: S.balls, potted: potted, turn: over ? S.turn : 1 - S.turn, over: over };
+      S = { balls: S.balls, groups: groups, potted: potted, turn: over ? seat : (pass ? opp : seat), over: over, win: win, msg: msg };
+      cuePotted = false; onMsg = msg;
       paintFoot(); net.push(S, S.turn);
-      if (over && net.onEnd) net.onEnd(seat === (local ? 0 : meSeat));
+      if (over && net.onEnd) net.onEnd(win === (local ? 0 : meSeat));
       botShot();
     }
-    // 🤖 ضربة الروبوت التلقائية: يصوّب نحو إحدى الكرات (وتتولّى مكانك أيضاً عند الغفلة)
+    // 🤖 ضربة الروبوت التلقائية: يصوّب نحو كرة من مجموعته (وتتولّى مكانك أيضاً عند الغفلة)
     function botShot(immediate) {
       if (local || net.spectate || !S || S.over || !net.isBot || !net.isBot(S.turn)) return;
       clearTimeout(botT);
       botT = setTimeout(() => {
         if (!document.body.contains(body) || !S || S.over || !net.isBot(S.turn) || raf) return;
-        const cue = all()[0]; if (!cue) return;
-        const targets = all().filter(b => !b.in && !b.cue && !b.bot);
-        const pool0 = targets.length ? targets : all().filter(b => !b.in && !b.cue);
-        const tgt = pool0[Math.floor(Math.random() * Math.min(pool0.length, 3))];
-        let ang = tgt ? Math.atan2(tgt.y - cue.y, tgt.x - cue.x) : -Math.PI / 2;
-        ang += (Math.random() - 0.5) * 0.34;
-        const pw = MAXV * (0.72 + Math.random() * 0.28);
-        shotBefore = sunk();
+        const cue = cueBall(); if (!cue || cue.in) return;
+        const g = S.groups[S.turn];
+        let targets = all().filter(b => !b.in && !b.cue && b.n !== 8 && (!g || groupOf(b.n) === g));
+        if (!targets.length) targets = all().filter(b => !b.in && !b.cue && b.n !== 8);
+        if (!targets.length) targets = all().filter(b => !b.in && !b.cue);
+        const tg = targets.length ? targets[Math.floor(Math.random() * Math.min(targets.length, 3))] : null;
+        let ang = tg ? Math.atan2(tg.y - cue.y, tg.x - cue.x) : -Math.PI / 2;
+        ang += (Math.random() - 0.5) * 0.16;
+        const pw = 15 * (0.72 + Math.random() * 0.28);
         cue.vx = Math.cos(ang) * pw; cue.vy = Math.sin(ang) * pw;
         raf = requestAnimationFrame(loop);
-      }, immediate ? 350 : 1300);
+      }, immediate ? 320 : 1200);
     }
     function loop() { const m = step(); render(); if (m) raf = requestAnimationFrame(loop); else { raf = null; settle(); } }
     const pos = e => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
-    canvas.addEventListener('pointerdown', e => { if (raf || !canAct()) return; const cue = all()[0]; if (!cue) return; const p = pos(e); aim = { x: p.x, y: p.y, over: false }; render(); });
-    canvas.addEventListener('pointermove', e => { if (!aim || aim.over || raf) return; const p = pos(e); aim.x = p.x; aim.y = p.y; render(); });
-    canvas.addEventListener('pointerup', e => {
-      const cue = all()[0];
-      if (!aim || raf || !cue) { aim = null; render(); return; }
-      const dx = cue.x - aim.x, dy = cue.y - aim.y, d = Math.hypot(dx, dy);
-      if (d > 8) { const pw = Math.min(1, d / 150) * MAXV; cue.vx = dx / d * pw; cue.vy = dy / d * pw; shotBefore = sunk(); raf = requestAnimationFrame(loop); }
-      aim = null; render();
+    let dragging = false;
+    canvas.addEventListener('pointerdown', e => {
+      if (raf || !canAct() || !S) return;
+      const cue = cueBall(); if (!cue || cue.in) return;
+      const p = pos(e), d = Math.hypot(p.x - cue.x, p.y - cue.y);
+      aim = { x: p.x, y: p.y, p: Math.max(0.15, Math.min(1, d / 210)) }; dragging = true; render();
     });
-    GAMES._result = () => { if (!S) return 'لعبة 8 بول'; const p0 = S.potted[0], p1 = S.potted[1]; return S.over ? (local ? ((p0 >= p1 ? '🔴 فزت' : '🔵 فاز صديقك') + ' في 8 بول: ' + p0 + ' - ' + p1 + ' 🎱') : ((S.potted[meSeat] >= S.potted[1 - meSeat] ? '🏆 فزت' : '😅 خسرت') + ' في 8 بول: ' + S.potted[meSeat] + ' - ' + S.potted[1 - meSeat] + ' 🎱')) : 'لعبة 8 بول جارية…'; };
+    canvas.addEventListener('pointermove', e => {
+      if (!dragging || raf || !aim) return;
+      const cue = cueBall(); if (!cue) return;
+      const p = pos(e), d = Math.hypot(p.x - cue.x, p.y - cue.y);
+      aim.x = p.x; aim.y = p.y; aim.p = Math.max(0.15, Math.min(1, d / 210)); render();
+    });
+    canvas.addEventListener('pointerup', () => {
+      if (!dragging || !aim || raf) { dragging = false; aim = null; render(); return; }
+      const cue = cueBall();
+      if (!cue || cue.in || !canAct()) { dragging = false; aim = null; render(); return; }
+      const ang = Math.atan2(aim.y - cue.y, aim.x - cue.x), pw = 6 + aim.p * 15;
+      cue.vx = Math.cos(ang) * pw; cue.vy = Math.sin(ang) * pw;
+      sfx(220, 0.08, 0.05, 'square');
+      dragging = false; aim = null; raf = requestAnimationFrame(loop);
+    });
+    GAMES._result = () => {
+      if (!S) return 'لعبة 8 بول';
+      const iWin = (S.win === (local ? 0 : meSeat));
+      const sc = (S.potted[meSeat] || []).length + ' - ' + (S.potted[1 - meSeat] || []).length;
+      return S.over ? (iWin ? 'فزت في 8 بول (' + sc + ')' : 'خسرت في 8 بول (' + sc + ')') : 'لعبة 8 بول جارية…';
+    };
     GAMES._over = () => !!(S && S.over);
-    GAMES._cleanup = () => { if (raf) cancelAnimationFrame(raf); raf = null; clearTimeout(botT); guard.clear(); };
-    net.onUpdate = st => { if (st && st.balls) { S = st; aim = null; paintFoot(); render(); } };
+    GAMES._cleanup = () => { if (raf) cancelAnimationFrame(raf); raf = null; clearTimeout(botT); guard.clear(); window.removeEventListener('resize', onRe); };
+    net.onUpdate = st => { if (st && st.balls) { S = st; aim = null; potBefore = all().filter(b => !b.cue && b.in).map(b => b.n); paintFoot(); render(); } };
     if (!local && meSeat === 0 && !net.state) net.push(S, S.turn);   // مهيّئ الحالة لخصمي
-    paintFoot(); render();
+    const onRe = () => fit(); window.addEventListener('resize', onRe);
+    fit(); paintFoot();
   }
 
-  // 🃏 أونو — نسخة مبسّطة (فردي: تمرير الجهاز · غرفة عامة: مزامنة الأوراق والدور عبر الشبكة)
+  // 🃏 أونو — طاولة دائرية مضيئة بأسهم دوّارة + مروحة أوراق حقيقية (+4 +2 Skip Reverse Wild) + زرّ UNO! المتوهّج
   function mountUno(body, foot, net) {
-    const CMAP = { r: '#ef4444', y: '#eab308', g: '#22c55e', b: '#3b82f6', w: '#111827' };
-    const NAME = { r: 'أحمر', y: 'أصفر', g: 'أخضر', b: 'أزرق', w: 'ملوّن' };
     const local = net.mode !== 'room';
     const meSeat = num0(net.seat);
     const guard = gameTurnGuard(net);     // ⏱️ 15ث + 🤖 الروبوت البديل عند الغفلة (وضع الغرفة)
     const baseIsBot = net.isBot;
     net.isBot = function (s) { return baseIsBot(s) || (!local && num0(s) === meSeat && guard.auto); };
-    function deck() { const d = []; for (const c of ['r', 'y', 'g', 'b']) for (let n = 0; n <= 9; n++) d.push({ c, n }); d.push({ c: 'w', n: null }, { c: 'w', n: null }, { c: 'w', n: null }, { c: 'w', n: null }); return d; }
-    function sh(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-    function initGame() { const d = sh(deck()); const hands = [[], []]; for (let i = 0; i < 7; i++) { hands[0].push(d.pop()); hands[1].push(d.pop()); } let top = d.pop(); if (top.c === 'w') top = d.pop(); return { hands: hands, top: top, turn: 0, over: false }; }
+    const CC = { r: '#d92b2b', y: '#e6b800', g: '#22a44a', b: '#2b6cff', w: '#171b22' };
+    const CNAME = { r: 'أحمر', y: 'أصفر', g: 'أخضر', b: 'أزرق' };
+    const unoSym = v => v === 'skip' ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="2.6"/><line x1="6.4" y1="17.6" x2="17.6" y2="6.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>'
+      : v === 'rev' ? '<svg viewBox="0 0 24 24"><path d="M7 9h8a4 4 0 1 1 0 8h-2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M10 6 7 9l3 3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        : v === 'w4' ? '<b class="pv">+4</b>' : v === 'd2' ? '<b class="pv">+2</b>'
+          : v === 'wild' ? '<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="5.2" fill="#ef4444"/><circle cx="15" cy="9" r="5.2" fill="#3b82f6"/><circle cx="9" cy="15" r="5.2" fill="#22c55e"/><circle cx="15" cy="15" r="5.2" fill="#eab308"/></svg>'
+            : esc(String(v));
+    function deck() { const d = []; for (const c of ['r', 'y', 'g', 'b']) { d.push({ c: c, v: '0' }); for (let n = 1; n <= 9; n++) { d.push({ c: c, v: '' + n }); d.push({ c: c, v: '' + n }); } ['skip', 'rev', 'd2'].forEach(v => { d.push({ c: c, v: v }); d.push({ c: c, v: v }); }); } for (let i = 0; i < 4; i++) { d.push({ c: 'w', v: 'wild' }); d.push({ c: 'w', v: 'w4' }); } return d; }
+    function sh(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+    function drawFrom(pile) { if (!pile.length) { const nd = sh(deck()); for (const x of nd) pile.push(x); } return pile.pop(); }
+    function initGame() { const pile = sh(deck()); const hands = [[], []]; for (let i = 0; i < 7; i++) { hands[0].push(pile.pop()); hands[1].push(pile.pop()); } let top = pile.pop(); while (top.c === 'w') { pile.unshift(top); top = pile.pop(); } return { hands: hands, pile: pile, top: top, color: top.c, turn: 0, over: false, called: [false, false], winner: -1, msg: '' }; }
     let S = (net.state && net.state.hands) ? net.state : null;
-    let botT = null;                      // 🤖 مؤقّت دور الروبوت التلقائي
+    let botT = null;
     const handSeat = () => local ? S.turn : meSeat;
     const canAct = () => !!S && !S.over && (local || (S.turn === meSeat && !guard.auto));
-    const who = s => local ? (s === 0 ? '🔴 أنت' : '🔵 صديقك') : (s === meSeat ? '🔴 أنت' : '🔵 الخصم');
-    const ok = c => c.c === 'w' || c.c === S.top.c || c.n === S.top.n;
+    const seatName = s => local ? (s === 0 ? 'أنت' : 'صديقك') : (s === meSeat ? 'أنت' : 'الخصم');
+    const playable = cd => !!S && (cd.c === 'w' || cd.c === S.color || cd.v === S.top.v);
+    const avBox = fid => { const u = userAvatarUrl(fid); return u ? `<span class="av"><img src="${esc(u)}" alt=""></span>` : `<span class="av">${gicon('user', 20)}</span>`; };
     function paintTurnTimer() {
       const el = foot.querySelector('.soc-turn-timer'); if (!el) return;
       if (local || !S || S.over) { el.style.display = 'none'; return; }
@@ -3084,58 +3650,96 @@
       else if (S.turn === meSeat) el.textContent = '⏱️ ' + (guard.left || 15) + ' ث';
       else el.textContent = '⏳ دور الخصم…';
     }
-    function armGuard() {
-      if (local || !S || S.over || guard.auto || S.turn !== meSeat) return;
-      guard.arm(foot, 15, () => { guard.auto = true; paintTurnTimer(); autoNow(); });
-    }
+    function armGuard() { if (local || !S || S.over || S.turn !== meSeat) { guard.stop(); return; } if (guard.auto) return; guard.arm(foot, 15, () => { guard.auto = true; paintTurnTimer(); autoNow(); }); }
     function autoNow() { if (!local && S && !S.over && S.turn === meSeat) botMove(true); }
     const onBack = () => { if (guard.auto) { guard.userActed(); paintTurnTimer(); armGuard(); } };
     body.addEventListener('pointerdown', onBack); foot.addEventListener('pointerdown', onBack);
-    function card(c, dim) { return `<button type="button" class="${dim ? 'dim' : ''}" style="background:${CMAP[c.c]}" data-k="${c.c}|${c.n}">${c.c === 'w' ? '🌈' : c.n}</button>`; }
+    function cardHTML(cd, dim) {
+      const bg = cd.c === 'w' ? 'linear-gradient(135deg,#232833,#141821)' : CC[cd.c];
+      return `<button type="button" class="ucard${dim ? ' dim' : ''}${cd.c === 'w' ? ' wild' : ''}" style="background:${bg};color:${cd.c === 'y' ? '#2b2100' : '#fff'}" data-k="${cd.c}|${cd.v}"><span class="uv">${unoSym(cd.v)}</span></button>`;
+    }
     function paint() {
-      if (!S) { body.innerHTML = '<div class="soc-empty">⏳ بانتظار بدء اللعبة…</div>'; foot.innerHTML = ''; return; }
-      const hs = handSeat(), me = S.hands[hs] || [];
-      const disc = `<div class="discard" style="background:${CMAP[S.top.c]}">${S.top.c === 'w' ? '🌈' : S.top.n}</div>`;
-      const oppInfo = local ? '' : `<div style="text-align:center;font-size:12px;color:#9aa8a0">أوراق الخصم: ${(S.hands[1 - meSeat] || []).length} 🂠</div>`;
-      const locked = !canAct();
-      body.innerHTML = `<div class="soc-uno">${disc}<div style="text-align:center;font-size:12.5px;color:#9aa8a0">البطاقة المطروحة: ${NAME[S.top.c]}${S.top.n != null ? ' ' + S.top.n : ''}</div>${oppInfo}<div class="hand" id="unoHand">${me.map(c => card(c, locked || !ok(c))).join('')}</div></div>`;
+      if (!S) { body.innerHTML = '<div class="soc-empty">' + gicon('uno', 40) + '<br>بانتظار بدء اللعبة…</div>'; foot.innerHTML = ''; return; }
+      const hs = handSeat(), me = S.hands[hs] || [], oppSeat = 1 - hs;
+      const oppP = (net.players || []).filter(p => num0(p.seat) === (local ? oppSeat : 1 - meSeat))[0] || {};
+      const meP = (net.players || []).filter(p => num0(p.seat) === meSeat)[0] || {};
+      const oppN = (S.hands[oppSeat] || []).length;
+      const discBg = S.top.c === 'w' ? CC[S.color] : CC[S.top.c];
+      body.innerHTML = `<div class="uno-wrap">
+        <div class="uno-table" style="--dir:${S.turn === 0 ? 'normal' : 'reverse'}">
+          <div class="uno-arrows"></div>
+          <div class="uno-pseat top">${avBox(oppP.avatar_fid)}<b>${esc(oppP.name || seatName(oppSeat))}</b></div>
+          <div class="uno-pseat bot">${avBox(meP.avatar_fid)}<b>${esc(meP.name || seatName(meSeat))}</b></div>
+          <span class="uno-count top">${oppN}</span>
+          <span class="uno-count bot">${me.length}</span>
+          <div class="uno-center">
+            <div class="uno-discard" style="background:${discBg};color:${S.top.c === 'y' ? '#2b2100' : '#fff'}"><span class="uv">${unoSym(S.top.v)}</span></div>
+            <div class="uno-colorchip" style="background:${CC[S.color]}"></div>
+            <div class="uno-dir">${gicon('switch', 14)} ${CNAME[S.color] || ''}</div>
+          </div>
+        </div>
+        <div class="uno-fan" id="unoHand">${me.map(c => cardHTML(c, !canAct() || !playable(c))).join('')}</div>
+      </div>`;
       body.querySelectorAll('#unoHand [data-k]').forEach(b => b.onclick = () => playCard(b));
-      let footHTML = `<span>الدور: <b>${who(S.turn)}</b></span>`;
-      if (S.over) footHTML = `<b style="color:#f5d76e;font-size:16px">${local ? (S.turn === 0 ? '🔴 فزت أنت! 🎉' : '🔵 فاز صديقك! 🎉') : (S.turn === meSeat ? '🏆 فزت أنت! 🎉' : '😅 فاز الخصم!')}</b>` + (local ? '<button type="button" id="unoAgain" class="ghost">🔁 لعبة جديدة</button>' : '');
-      else { if (canAct()) footHTML += '<button type="button" id="unoDraw" class="ghost">🃏 اسحب بطاقة</button>'; if (local && S.turn === 1) footHTML += '<button type="button" id="unoP2">👀 أظهر أوراق 🔵</button>'; }
-      foot.innerHTML = footHTML + '<span class="soc-turn-timer" style="display:none"></span>';
+      let fh = `<span>الدور: ${gicon('user', 13)} <b>${seatName(S.turn)}</b>${S.msg ? ' · ' + esc(S.msg) : ''}</span>`;
+      if (S.over) {
+        const iWin = S.winner === (local ? 0 : meSeat);
+        fh = `<b style="color:#f5d76e;font-size:15px">${gicon(iWin ? 'trophy' : 'dice', 16)} ${iWin ? 'فزت في أونو!' : 'فاز ' + seatName(S.winner) + '!'}</b>` + (local ? `<button type="button" id="unoAgain" class="ghost">${gicon('switch', 15)} لعبة جديدة</button>` : '');
+      } else {
+        if (me.length === 1 && !S.called[hs]) fh += `<button type="button" id="unoCall" class="uno-call">UNO!</button>`;
+        if (canAct()) fh += `<button type="button" id="unoDraw" class="ghost">${gicon('uno', 15)} اسحب</button>`;
+        if (local && S.turn === 1) fh += `<button type="button" id="unoP2" class="ghost">${gicon('eye', 15)} أوراق الخصم</button>`;
+      }
+      foot.innerHTML = fh + '<span class="soc-turn-timer" style="display:none"></span>';
       const db = foot.querySelector('#unoDraw'); if (db) db.onclick = drawNew;
       const ab = foot.querySelector('#unoAgain'); if (ab) ab.onclick = () => { S = initGame(); paint(); net.push(S, S.turn); };
-      const p2 = foot.querySelector('#unoP2'); if (p2) p2.onclick = () => { toast('🔵 أوراق صديقك: ' + (S.hands[1] || []).map(c => c.c === 'w' ? '🌈' : NAME[c.c] + ' ' + c.n).join(' ، ')); };
-      paintTurnTimer(); armGuard();
-      botMove();
+      const cb = foot.querySelector('#unoCall'); if (cb) cb.onclick = callUno;
+      const p2 = foot.querySelector('#unoP2'); if (p2) p2.onclick = () => { toast('أوراق الخصم: ' + (S.hands[1] || []).map(c => c.c === 'w' ? 'ملوّن' : CNAME[c.c] + ' ' + c.v).join(' ، ')); };
+      paintTurnTimer(); armGuard(); botMove();
     }
-    function playCard(b) {
+    function applyPlay(cd, color) {
+      if (!S || S.over) return;
+      const hands = S.hands.map(h => h.slice());
+      const seat = S.turn, opp = 1 - seat;
+      const idx = hands[seat].findIndex(x => x.c === cd.c && x.v === cd.v); if (idx < 0) return;
+      hands[seat].splice(idx, 1);
+      const pile = S.pile.slice();
+      let skip = false, msg = '';
+      if (cd.v === 'skip') { skip = true; msg = 'تم تخطّي ' + seatName(opp) + '!'; }
+      else if (cd.v === 'rev') { skip = true; msg = 'عكس الاتجاه!'; }
+      else if (cd.v === 'd2') { for (let i = 0; i < 2; i++) hands[opp].push(drawFrom(pile)); skip = true; msg = seatName(opp) + ' سحب ورقتين!'; }
+      else if (cd.v === 'w4') { for (let i = 0; i < 4; i++) hands[opp].push(drawFrom(pile)); skip = true; msg = seatName(opp) + ' سحب 4 أوراق!'; }
+      const over = !hands[seat].length;
+      const called = S.called.slice(); if (hands[seat].length > 1) called[seat] = false;
+      S = { hands: hands, pile: pile, top: cd, color: cd.c === 'w' ? (color || 'r') : cd.c, turn: over ? seat : (skip ? seat : opp), over: over, called: called, winner: over ? seat : -1, msg: msg };
+      if (over && net.onEnd) net.onEnd(seat === (local ? 0 : meSeat));
+      paint(); net.push(S, S.turn);
+    }
+    function chooseColor() {
+      return new Promise(res => {
+        const s = sheet('اختر اللون', `<div class="uno-pick">${['r', 'y', 'g', 'b'].map(c => `<button type="button" data-c="${c}" style="background:${CC[c]}"></button>`).join('')}</div>`);
+        s.body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { s.close(); res(b.dataset.c); });
+      });
+    }
+    async function playCard(b) {
       if (!S || S.over) return;
       if (!canAct()) { toast('⏳ ليس دورك'); return; }
-      const kv = b.dataset.k.split('|'); const cd = { c: kv[0], n: (kv[1] === '' || kv[1] === 'null') ? null : Number(kv[1]) };
-      if (!ok(cd)) { toast('🔒 هذه البطاقة لا تطابق اللون أو الرقم'); return; }
-      doPlay(cd);
+      const kv = b.dataset.k.split('|'), cd = { c: kv[0], v: kv[1] };
+      if (!playable(cd)) { toast('هذه الورقة لا تطابق اللون أو الرقم'); return; }
+      if (cd.c === 'w') { const col = await chooseColor(); applyPlay(cd, col); }
+      else applyPlay(cd, null);
     }
-    function doPlay(cd) {
-      if (!S || S.over) return;
-      const hands = S.hands.map(h => h.slice());
-      const idx = hands[S.turn].findIndex(x => x.c === cd.c && x.n === cd.n); if (idx < 0) return;
-      hands[S.turn].splice(idx, 1);
-      const over = !hands[S.turn].length; const seat = S.turn;
-      S = { hands: hands, top: cd, turn: over ? S.turn : 1 - S.turn, over: over };
-      paint(); net.push(S, S.turn);
-      if (over && net.onEnd) net.onEnd(seat === (local ? 0 : meSeat));
-    }
-    function drawNew() {
-      if (!S || S.over || !canAct()) { toast(local ? 'انتهت اللعبة' : '⏳ ليس دورك'); return; }
-      doDraw();
-    }
+    function drawNew() { if (!S || S.over) { toast('انتهت اللعبة'); return; } if (!canAct()) { toast('⏳ ليس دورك'); return; } doDraw(); }
     function doDraw() {
-      const hands = S.hands.map(h => h.slice());
-      hands[S.turn].push({ c: ['r', 'y', 'g', 'b'][Math.floor(Math.random() * 4)], n: Math.floor(Math.random() * 10) });
-      S = { hands: hands, top: S.top, turn: S.turn, over: false };
+      const hands = S.hands.map(h => h.slice()), seat = S.turn, pile = S.pile.slice();
+      hands[seat].push(drawFrom(pile));
+      S = Object.assign({}, S, { hands: hands, pile: pile, turn: 1 - seat, msg: seatName(seat) + ' سحب ورقة' });
       paint(); net.push(S, S.turn);
+    }
+    function callUno() {
+      const seat = S.turn, called = S.called.slice(); called[seat] = true;
+      S = Object.assign({}, S, { called: called, msg: seatName(seat) + ': UNO!' });
+      toast('UNO! بقي ورقة واحدة'); paint(); net.push(S, S.turn);
     }
     // 🤖 الروبوت: يطابق بطاقة إن أمكن وإلا يسحب (ويتولّى مكانك أيضاً عند الغفلة)
     function botMove(immediate) {
@@ -3144,11 +3748,16 @@
       botT = setTimeout(() => {
         if (!document.body.contains(body) || !S || S.over || !net.isBot(S.turn)) return;
         const hand = S.hands[S.turn] || [];
-        const cd = hand.filter(c => ok(c))[0];
-        if (cd) doPlay(cd); else doDraw();
-      }, immediate ? 350 : 1100);
+        const cand = hand.filter(c => playable(c));
+        if (cand.length) {
+          const cd = cand[0];
+          let color = null;
+          if (cd.c === 'w') { const cnt = { r: 0, y: 0, g: 0, b: 0 }; hand.forEach(x => { if (cnt[x.c] != null) cnt[x.c]++; }); color = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; }
+          applyPlay(cd, color);
+        } else doDraw();
+      }, immediate ? 300 : 1000);
     }
-    GAMES._result = () => { if (!S) return 'لعبة أونو'; return S.over ? (local ? (S.turn === 0 ? '🔴 فزت في أونو! 🃏' : '🔵 فاز صديقك في أونو!') : (S.turn === meSeat ? '🏆 فزت في أونو! 🃏' : '😅 خسرت في أونو')) : 'لعبة أونو جارية…'; };
+    GAMES._result = () => { if (!S) return 'لعبة أونو'; const iWin = (S.winner === (local ? 0 : meSeat)); return S.over ? (iWin ? 'فزت في أونو!' : 'خسرت في أونو') : 'لعبة أونو جارية…'; };
     GAMES._over = () => !!(S && S.over);
     GAMES._cleanup = () => { clearTimeout(botT); botT = null; guard.clear(); };
     net.onUpdate = st => { if (st && st.hands) { S = st; paint(); } };
@@ -3156,98 +3765,372 @@
     paint();
   }
 
-  // 👑 جاكارو مجنونة — سباق التاج: أعِد قطعك الأربع إلى البيت أولاً (فردي/غرفة + 🤖 + ⏱️15ث)
+  // 👑 جاكارو مجنونة — طاولة خشبية دائرية بحفر + حلقة وسطى ملوّنة + كرات زجاجية 3D + أوراق لعب حقيقية
   function mountJackaroo(body, foot, net) {
-    const FIN = 20, PIECES = 4;
     const local = net.mode !== 'room';
     const meSeat = num0(net.seat);
-    const fresh = () => ({ p: [new Array(PIECES).fill(0), new Array(PIECES).fill(0)], turn: 0, last: 0, over: false });
-    const blank = fresh();
-    let S = (net.state && net.state.p) ? Object.assign(fresh(), net.state) : blank;
-    let botT = null;
     const guard = gameTurnGuard(net);     // ⏱️ 15ث + 🤖 الروبوت البديل عند الغفلة (وضع الغرفة)
     const baseIsBot = net.isBot;
     net.isBot = function (s) { return baseIsBot(s) || (!local && num0(s) === meSeat && guard.auto); };
-    body.innerHTML = `<div class="soc-jack" id="jkWrap"></div><div style="text-align:center;margin-top:8px"><span class="soc-die" id="jkDie">🎲</span></div>`;
-    const wrap = body.querySelector('#jkWrap'), die = body.querySelector('#jkDie');
-    const canAct = () => !S.over && (local || (S.turn === meSeat && !guard.auto));
-    const who = s => local ? (s === 0 ? '🔴 أنت' : '🔵 صديقك') : (s === meSeat ? '🔴 أنت' : '🔵 الخصم');
-    const laneName = s => who(s) + ' 👑';
-    const done = s => S.p[s].every(x => x >= FIN);
+
+    const N = 40;          // عدد حفر الحلقة (مسار لفّة كاملة)
+    const TR = 40;         // عدد الخطوات لإيصال الكرة إلى البيت
+    const PIECES = 4;      // عدد الكرات لكل لاعب
+    const HAND = 5;        // عدد الأوراق في اليد
+    const SEATS = [0, 1];  // مقعدان (فردي/غرفة)
+    const SCOL = ['#e23b3b', '#22c55e'];      // أحمر · أخضر
+    const START = [25, 5];                    // حفرة البداية لكل مقعد على الحلقة
+    const SAFE = new Set([5, 15, 25, 35]);    // حفر آمنة (لا تُؤكل فيها الكرات)
+
+    // ---- مجموعة الأوراق 52 + جوكران ----
+    const SUITS = ['s', 'c', 'h', 'd'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const DECK = [];
+    SUITS.forEach(su => RANKS.forEach(r => DECK.push({ s: r, suit: su })));
+    DECK.push({ s: 'JK', suit: 'j' }, { s: 'JK', suit: 'j' });
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+    const moveVal = c => c.s === 'A' ? 11 : c.s === 'JK' ? 7 : c.s === 'K' ? 13 : c.s === 'Q' ? 12 : c.s === 'J' ? 11 : num0(c.s);
+    const suitSVG = (su, sz) => {
+      const c = su === 'h' || su === 'd' ? '#d32029' : su === 'j' ? '#c9a227' : '#1b1e24';
+      const path = su === 'h' ? 'M12 21s-7.2-4.7-9.4-8.5C.9 9.3 3 5.6 6.6 5.6c2.1 0 3.6 1.1 5.4 3.2 1.8-2.1 3.3-3.2 5.4-3.2 3.6 0 5.7 3.7 4 6.9C19.2 16.3 12 21 12 21z'
+        : su === 'd' ? 'M12 2.6l8 9.4-8 9.4-8-9.4z'
+          : su === 's' ? 'M12 2.6C8.4 7 3.4 10.2 3.4 13.9c0 2.2 1.7 3.6 3.6 3.6 1 0 1.9-.4 2.6-1.1-.3 2.4-1.4 4-2.9 5.1h10.6c-1.5-1.1-2.6-2.7-2.9-5.1.7.7 1.6 1.1 2.6 1.1 1.9 0 3.6-1.4 3.6-3.6C20.6 10.2 15.6 7 12 2.6z'
+            : su === 'c' ? 'M12 3.2a3.5 3.5 0 0 1 2.6 5.9c.4-.2.9-.3 1.4-.3a3.5 3.5 0 1 1-3 5.3c.2 2 .9 3.6 2 4.7H9c1.1-1.1 1.8-2.7 2-4.7a3.5 3.5 0 1 1-3-5.3c.5 0 1 .1 1.4.3A3.5 3.5 0 0 1 12 3.2z'
+              : 'M12 2.4l2.7 6.2 6.7.6-5 4.4 1.5 6.6L12 16.8 6.1 20.2l1.5-6.6-5-4.4 6.7-.6z';
+      return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="${c}"><path d="${path}"/></svg>`;
+    };
+
+    const fresh = () => {
+      const deck = shuffle(DECK.slice()), hands = [[], []];
+      for (let i = 0; i < HAND; i++) { hands[0].push(deck.pop()); hands[1].push(deck.pop()); }
+      return { p: [[0, 0, 0, 0], [0, 0, 0, 0]], hands: hands, deck: deck, turn: 0, over: false, winner: -1, msg: '' };
+    };
+    let S = (net.state && net.state.p) ? Object.assign(fresh(), net.state) : ((local || meSeat === 0) ? fresh() : null);
+    let sel = null, botT = null, DPR = 1;
+
+    // ---- هندسة اللوحة ----
+    const BS = 360, CX = 180, CY = 180, rTrack = 118, rBase = 147, rMar = 10;
+    const BASE = SEATS.map((s, i) => { const a = (i === 0 ? 135 : 315) * Math.PI / 180; return { x: CX + rBase * Math.cos(a), y: CY + rBase * Math.sin(a) }; });
+    const ringPos = k => { const a = (-90 + k * 360 / N) * Math.PI / 180; return { x: CX + rTrack * Math.cos(a), y: CY + rTrack * Math.sin(a) }; };
+    const basePos = (si, i) => ({ x: BASE[si].x + (i % 2 ? 1 : -1) * 13, y: BASE[si].y + (i < 2 ? -1 : 1) * 13 });
+    const homePos = (si, i) => { const a = (-90 + si * 180 + i * 26) * Math.PI / 180, r = 20 + (i % 2) * 9; return { x: CX + Math.cos(a) * r, y: CY + Math.sin(a) * r }; };
+    const holesFor = (seat, step) => step <= 0 ? -1 : (step >= TR ? -2 : (START[seat] + step - 1) % N);
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'jack-cv';
+    canvas.style.touchAction = 'none';
+    body.innerHTML = '';
+    body.appendChild(canvas);
+    const handEl = document.createElement('div'); handEl.className = 'jack-hand';
+    body.appendChild(handEl);
+    const ctx = canvas.getContext('2d');
+
+    const canAct = () => !!S && !S.over && (local || (S.turn === meSeat && !guard.auto));
+    const handSeat = () => local ? (S ? S.turn : 0) : meSeat;
+    const seatName = s => local ? (s === 0 ? 'أنت' : 'صديقك') : (s === meSeat ? 'أنت' : 'الخصم');
     function paintTurnTimer() {
       const el = foot.querySelector('.soc-turn-timer'); if (!el) return;
-      if (local || S.over) { el.style.display = 'none'; return; }
+      if (local || !S || S.over) { el.style.display = 'none'; return; }
       el.style.display = '';
       if (guard.auto) el.textContent = '🤖 الروبوت يلعب مكانك…';
       else if (S.turn === meSeat) el.textContent = '⏱️ ' + (guard.left || 15) + ' ث';
       else el.textContent = '⏳ دور الخصم…';
     }
-    function armGuard() {
-      if (local || S.over || guard.auto || S.turn !== meSeat) return;
-      guard.arm(foot, 15, () => { guard.auto = true; paintTurnTimer(); autoNow(); });
-    }
-    function autoNow() { if (!local && S && !S.over && S.turn === meSeat) doRoll(); }
+    function armGuard() { if (local || !S || S.over || S.turn !== meSeat) { guard.stop(); return; } if (guard.auto) return; guard.arm(foot, 15, () => { guard.auto = true; paintTurnTimer(); autoNow(); }); }
+    function autoNow() { if (!local && S && !S.over && S.turn === meSeat) botAct(); }
     const onBack = () => { if (guard.auto) { guard.userActed(); paintTurnTimer(); armGuard(); } };
     body.addEventListener('pointerdown', onBack); foot.addEventListener('pointerdown', onBack);
-    function draw() {
-      wrap.innerHTML = [0, 1].map(s => {
-        const cells = Array.from({ length: FIN + 1 }, (_, i) => {
-          let n = 0; for (const pp of S.p[s]) if (Math.min(pp, FIN) === i) n++;
-          const tok = !n ? '' : ((s === 0 ? '🔴' : '🔵') + (n > 1 ? n : ''));
-          return `<div class="jc${i === FIN ? ' fin' : ''}">${tok}</div>`;
-        }).join('');
-        return `<div class="lane"><b>${laneName(s)}${done(s) ? ' ✅' : ''}</b><div class="cells">${cells}</div></div>`;
-      }).join('');
-    }
-    function paint() {
-      if (S.over) {
-        const w = local ? (S.turn === 0 ? '🔴 فزت أنت! 🎉' : '🔵 فاز صديقك! 🎉') : (S.turn === meSeat ? '🏆 فزت أنت! 🎉' : '😅 فاز الخصم!');
-        foot.innerHTML = `<b style="color:#f5d76e;font-size:16px">${w}</b>` + (local ? '<button type="button" id="jkAgain">🔁 لعبة جديدة</button>' : '') + '<span class="soc-turn-timer" style="display:none"></span>';
-      } else {
-        foot.innerHTML = `<span>الدور: <b>${who(S.turn)}</b>${S.last ? ' · الزهر: ' + S.last : ''}</span><button type="button" id="jkRoll"${canAct() ? '' : ' disabled style="opacity:.45"'}>🎲 ارمِ الزهر</button><span class="soc-turn-timer"></span>`;
+
+    function canExit(seat) { return S.p[seat].some(x => x === 0) && S.p[seat].filter(x => x === 1).length < 2; }
+    function playableCard(cd, seat) {
+      const P = S.p[seat], ring = P.some(x => x > 0 && x < TR), s = cd.s;
+      if ((s === 'A' || s === 'K' || s === 'JK') && canExit(seat)) return true;
+      if (s === 'J') {
+        const mine = P.some(x => x > 0 && x < TR);
+        const oppRing = SEATS.filter(o => o !== seat).some(o => S.p[o].some(x => x > 0 && x < TR));
+        if (mine && oppRing) return true;
       }
-      const rb = foot.querySelector('#jkRoll'); if (rb) rb.onclick = roll;
-      const ab = foot.querySelector('#jkAgain'); if (ab) ab.onclick = () => { S = fresh(); die.textContent = '🎲'; draw(); paint(); net.push(S, S.turn); };
+      if (s === '4') return ring;
+      const v = moveVal(cd);
+      return P.some(x => x > 0 && x < TR && x + v <= TR);
+    }
+    function marbleMovable(seat, idx) {
+      if (!sel || seat !== S.turn) return false;
+      const cur = S.p[seat][idx], s = sel.card.s;
+      if (s === 'J') {
+        if (sel.swapFrom !== null) return false;
+        const oppRing = SEATS.filter(o => o !== seat).some(o => S.p[o].some(x => x > 0 && x < TR));
+        return oppRing ? (cur > 0 && cur < TR) : (cur > 0 && cur < TR && cur + 11 <= TR);
+      }
+      if ((s === 'A' || s === 'K' || s === 'JK') && cur === 0) return canExit(seat);
+      if (cur <= 0 || cur >= TR) return false;
+      if (s === '4') return true;
+      return cur + moveVal(sel.card) <= TR;
+    }
+    function consume(seat) {
+      const hands = S.hands.map(h => h.slice()), deck = S.deck.slice();
+      hands[seat].splice(sel.i, 1);
+      if (!deck.length) deck.push.apply(deck, shuffle(DECK.slice()));
+      hands[seat].push(deck.pop());
+      return { hands: hands, deck: deck };
+    }
+    function doMove(seat, idx, amount, dir, isExit) {
+      const p = S.p.map(a => a.slice()), cur = p[seat][idx];
+      const nv = isExit ? 1 : Math.max(1, Math.min(TR, cur + dir * amount));
+      p[seat][idx] = nv;
+      let eat = false, eater = '';
+      if (!isExit) {
+        const h = holesFor(seat, nv);
+        if (h >= 0 && !SAFE.has(h)) SEATS.forEach(o => { if (o !== seat) p[o] = p[o].map(x => { if (x > 0 && x < TR && holesFor(o, x) === h) { eat = true; return 0; } return x; }); });
+      }
+      const home = nv === TR, over = p[seat].every(x => x >= TR);
+      const c = consume(seat);
+      const again = eat || sel.card.s === '10';     // أكل كرة أو ورقة 10 تحرق دور التالي
+      const msg = eat ? (seatName(seat) + ' أكل كرة الخصم!') : (home ? (seatName(seat) + ' أوصل كرة إلى البيت!') : (sel.card.s === '10' ? 'ورقة 10 — حرق دور التالي' : ''));
+      S = { p: p, hands: c.hands, deck: c.deck, turn: over ? seat : (again ? seat : 1 - seat), over: over, winner: over ? seat : -1, msg: msg };
+      sel = null;
+      paintFoot(); paintHand(); render();
+      net.push(S, S.turn);
+      if (over && net.onEnd) net.onEnd(seat === (local ? 0 : meSeat));
+      botTurn();
+    }
+    function doSwap(seat, i, tgt) {
+      const p = S.p.map(a => a.slice()), t = p[seat][i];
+      p[seat][i] = p[tgt.seat][tgt.idx]; p[tgt.seat][tgt.idx] = t;
+      const c = consume(seat);
+      S = { p: p, hands: c.hands, deck: c.deck, turn: 1 - seat, over: false, winner: -1, msg: seatName(seat) + ' بدّل كرته مع الخصم!' };
+      sel = null;
+      paintFoot(); paintHand(); render();
+      net.push(S, S.turn);
+      botTurn();
+    }
+    function skipSwap() {
+      if (!S || S.over) return;
+      const seat = S.turn, hands = S.hands.map(h => h.slice()), deck = S.deck.slice();
+      hands[seat] = [];
+      for (let i = 0; i < HAND; i++) { if (!deck.length) deck.push.apply(deck, shuffle(DECK.slice())); hands[seat].push(deck.pop()); }
+      sel = null;
+      S = { p: S.p, hands: hands, deck: deck, turn: 1 - seat, over: false, winner: -1, msg: seatName(seat) + ' بدّل أوراقه' };
+      paintFoot(); paintHand(); render();
+      net.push(S, S.turn);
+      botTurn();
+    }
+    function pickCard(i) {
+      if (!canAct()) { toast(local ? 'انتهت اللعبة' : (guard.auto ? '🤖 الروبوت يلعب عنك الآن — المس الشاشة للعودة' : '⏳ ليس دورك')); return; }
+      if (!S.hands[handSeat()][i]) return;
+      const cd = S.hands[handSeat()][i];
+      if (!playableCard(cd, S.turn)) { toast('لا يمكن اللعب بهذه الورقة الآن'); return; }
+      sel = { i: i, card: cd, swapFrom: null };
+      paintFoot(); paintHand(); render();
+    }
+    // ---- النقر على اللوحة لتحريك الكرات ----
+    function hitMarble(seat, pt, onlyBase) {
+      for (let i = 0; i < PIECES; i++) {
+        const st = S.p[seat][i];
+        let pos = null;
+        if (st <= 0) { if (onlyBase === false) continue; pos = basePos(seat, i); }
+        else if (st >= TR) { if (onlyBase) continue; pos = homePos(seat, i); }
+        else { if (onlyBase) continue; pos = ringPos(holesFor(seat, st)); }
+        if (Math.hypot(pt.x - pos.x, pt.y - pos.y) <= rMar + 7) return i;
+      }
+      return -1;
+    }
+    function hitOppMarble(seat, pt) {
+      for (const o of SEATS) {
+        if (o === seat) continue;
+        for (let i = 0; i < PIECES; i++) { const st = S.p[o][i]; if (st <= 0 || st >= TR) continue; const pos = ringPos(holesFor(o, st)); if (Math.hypot(pt.x - pos.x, pt.y - pos.y) <= rMar + 8) return { seat: o, idx: i }; }
+      }
+      return null;
+    }
+    function onCanvasClick(pt) {
+      if (!canAct()) return;
+      if (!sel) { toast('اختر ورقة من يدك أولاً'); return; }
+      const seat = S.turn, s = sel.card.s;
+      if (s === 'J') {
+        if (sel.swapFrom === null) {
+          const oppRing = SEATS.filter(o => o !== seat).some(o => S.p[o].some(x => x > 0 && x < TR));
+          if (oppRing) {
+            const i = hitMarble(seat, pt, false);
+            if (i < 0 || S.p[seat][i] <= 0 || S.p[seat][i] >= TR) { toast('اختر إحدى كراتك على المسار'); return; }
+            sel.swapFrom = i; paintFoot(); render(); toast('الآن اختر كرة الخصم للتبديل'); return;
+          }
+        } else {
+          const tgt = hitOppMarble(seat, pt);
+          if (!tgt) { toast('اختر كرة الخصم للتبديل'); return; }
+          doSwap(seat, sel.swapFrom, tgt); return;
+        }
+      }
+      const idx = hitMarble(seat, pt, false);
+      if (idx < 0) { toast('اختر كرة'); return; }
+      const cur = S.p[seat][idx];
+      if ((s === 'A' || s === 'K' || s === 'JK') && cur === 0) {
+        if (!canExit(seat)) { toast('لا يمكن الإخراج الآن — الحفرة مشغولة'); return; }
+        doMove(seat, idx, 1, 1, true); return;
+      }
+      if (cur <= 0) { toast('اختر كرة على المسار'); return; }
+      if (cur >= TR) { toast('هذه الكرة وصلت البيت'); return; }
+      if (s === '4') { doMove(seat, idx, 4, (cur - 4 >= 1 ? -1 : 1)); return; }
+      const v = moveVal(sel.card);
+      if (cur + v > TR) { toast('لا تكفي الخطوات — اختر كرة أقرب'); return; }
+      doMove(seat, idx, v, 1);
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!S || S.over) return;
+      const r = canvas.getBoundingClientRect();
+      onCanvasClick({ x: (e.clientX - r.left) * BS / r.width, y: (e.clientY - r.top) * BS / r.height });
+    });
+
+    // ---- أدوات الرسم ----
+    function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+    const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
+    const darken = (hex, f) => { const n = parseInt(hex.slice(1), 16); const r = Math.round(((n >> 16) & 255) * f), g = Math.round(((n >> 8) & 255) * f), b = Math.round((n & 255) * f); return `rgb(${r},${g},${b})`; };
+    function hole(p, safe) {
+      const g = ctx.createRadialGradient(p.x, p.y - 1.4, 0.8, p.x, p.y, 7);
+      g.addColorStop(0, 'rgba(48,28,8,.9)'); g.addColorStop(0.75, 'rgba(96,64,28,.75)'); g.addColorStop(1, 'rgba(150,112,62,.35)');
+      ctx.beginPath(); ctx.arc(p.x, p.y, 6.4, 0, 7); ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(84,56,22,.65)'; ctx.stroke();
+      if (safe) { ctx.beginPath(); ctx.arc(p.x, p.y, 9.6, 0, 7); ctx.strokeStyle = 'rgba(245,215,110,.75)'; ctx.lineWidth = 1.6; ctx.stroke(); }
+    }
+    function marble(x, y, col, hi) {
+      ctx.beginPath(); ctx.ellipse(x + 1, y + 2.4, rMar * .95, rMar * .7, 0, 0, 7); ctx.fillStyle = 'rgba(40,22,4,.35)'; ctx.fill();
+      const g = ctx.createRadialGradient(x - rMar * .34, y - rMar * .4, rMar * .1, x, y, rMar);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, col); g.addColorStop(1, darken(col, 0.62));
+      ctx.beginPath(); ctx.arc(x, y, rMar, 0, 7); ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x - rMar * .34, y - rMar * .38, rMar * .27, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fill();
+      if (hi) { ctx.beginPath(); ctx.arc(x, y, rMar + 3.6, 0, 7); ctx.strokeStyle = 'rgba(245,215,110,.95)'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, rMar + 6.6, 0, 7); ctx.strokeStyle = 'rgba(245,215,110,.3)'; ctx.lineWidth = 2; ctx.stroke(); }
+    }
+    function drawCenterRing() {
+      const cols = ['#22c55e', '#2b6cff', '#f5c518', '#e23b3b'], rr = 48, w = 14;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(CX, CY, rr, 0, 7); ctx.lineWidth = w + 2; ctx.strokeStyle = 'rgba(60,38,16,.35)'; ctx.stroke();
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(CX, CY, rr, (-90 + i * 90) * Math.PI / 180, (-90 + (i + 1) * 90) * Math.PI / 180); ctx.lineWidth = w; ctx.strokeStyle = cols[i]; ctx.stroke(); }
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(CX, CY, rr - w / 2 - 3, 0, 7); ctx.fillStyle = '#f3e3c4'; ctx.fill();
+      ctx.beginPath(); ctx.arc(CX, CY, rr - w / 2 - 3, 0, 7); ctx.strokeStyle = 'rgba(120,84,38,.5)'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = '#7a5a20'; ctx.font = '900 15px Cairo,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('JACK', CX, CY - 6);
+      ctx.fillStyle = '#a5822f'; ctx.font = '900 10px Cairo,system-ui,sans-serif';
+      ctx.fillText('مجنونة', CX, CY + 10);
+    }
+    function render() {
+      if (!S) { ctx.clearRect(0, 0, BS, BS); return; }
+      ctx.clearRect(0, 0, BS, BS);
+      const bg = ctx.createLinearGradient(0, 0, BS, BS);
+      bg.addColorStop(0, '#ecd4a8'); bg.addColorStop(0.5, '#dcbc88'); bg.addColorStop(1, '#c39a5e');
+      ctx.fillStyle = bg; roundRect(0, 0, BS, BS, 22); ctx.fill();
+      ctx.strokeStyle = 'rgba(88,58,22,.8)'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.save(); ctx.globalAlpha = 0.32; ctx.strokeStyle = '#6b4a24'; ctx.setLineDash([3, 9]); ctx.lineWidth = 1.4;
+      [rTrack + 30, rTrack - 30, 74].forEach(rr => { ctx.beginPath(); ctx.arc(CX, CY, rr, 0, 7); ctx.stroke(); });
+      ctx.restore();
+      // قواعد اللاعبين في الزوايا
+      SEATS.forEach((s, i) => {
+        const b = BASE[i], col = SCOL[i];
+        ctx.save(); ctx.translate(b.x, b.y);
+        ctx.beginPath(); roundRect(-31, -31, 62, 62, 15); ctx.fillStyle = hexA(col, 0.22); ctx.fill();
+        ctx.strokeStyle = hexA(col, 0.85); ctx.lineWidth = 2.6; ctx.stroke();
+        ctx.restore();
+        for (let j = 0; j < PIECES; j++) hole(basePos(i, j), false);
+      });
+      drawCenterRing();
+      for (let k = 0; k < N; k++) hole(ringPos(k), SAFE.has(k));
+      // الكرات (مع إزاحة عند التراكم)
+      const cnt = {}, seen = {};
+      SEATS.forEach(si => S.p[si].forEach(st => { if (st > 0 && st < TR) { const h = holesFor(si, st); cnt[h] = (cnt[h] || 0) + 1; } }));
+      SEATS.forEach((s, si) => {
+        const col = SCOL[si];
+        S.p[si].forEach((st, pi) => {
+          let pos;
+          if (st <= 0) pos = basePos(si, pi);
+          else if (st >= TR) pos = homePos(si, pi);
+          else {
+            const h = holesFor(si, st), n = cnt[h] || 1, t = seen[h] = (seen[h] || 0);
+            seen[h] = t + 1;
+            pos = ringPos(h);
+            if (n > 1) { const a = Math.atan2(pos.y - CY, pos.x - CX); pos = { x: pos.x + Math.cos(a + Math.PI / 2) * (t - (n - 1) / 2) * 11, y: pos.y + Math.sin(a + Math.PI / 2) * (t - (n - 1) / 2) * 11 }; }
+          }
+          marble(pos.x, pos.y, col, marbleMovable(si, pi));
+        });
+      });
+    }
+    function fit() {
+      const avail = Math.min(body.clientWidth || 330, 396);
+      const k = Math.min(avail / BS, 1.3);
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(BS * k * DPR); canvas.height = Math.round(BS * k * DPR);
+      canvas.style.width = Math.round(BS * k) + 'px'; canvas.style.height = Math.round(BS * k) + 'px';
+      ctx.setTransform(k * DPR, 0, 0, k * DPR, 0, 0);
+      render();
+    }
+    // ---- مروحة الأوراق ----
+    function cardHTML(cd, isSel, ok) {
+      const red = cd.suit === 'h' || cd.suit === 'd', jk = cd.suit === 'j';
+      const big = cd.s === 'A' ? '+1/+11' : cd.s === '4' ? '−4' : cd.s === 'JK' ? 'أي حركة' : cd.s === 'J' ? 'تبديل' : ('+' + moveVal(cd));
+      const fs = (cd.s === 'A') ? 15 : (cd.s === 'JK' || cd.s === 'J') ? 12 : (big.length > 3 ? 17 : 24);
+      return `<button type="button" class="jcard${red ? ' red' : ''}${jk ? ' jk' : ''}${isSel ? ' sel' : ''}${ok ? '' : ' dim'}" data-ci="${cd.i}"><span class="rk">${cd.s === 'JK' ? '★' : esc(cd.s)}</span><span class="suit">${suitSVG(cd.suit, 14)}</span><span class="big" style="font-size:${fs}px">${esc(big)}</span></button>`;
+    }
+    function paintHand() {
+      if (!S) { handEl.innerHTML = ''; return; }
+      const hs = handSeat(), hand = S.hands[hs] || [], act = canAct();
+      handEl.innerHTML = hand.map((c, i) => cardHTML(Object.assign({ i: i }, c), !!(sel && sel.i === i), act && playableCard(c, hs))).join('');
+      handEl.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => pickCard(num0(b.dataset.ci)));
+    }
+    function paintFoot() {
+      if (!S) { foot.innerHTML = '<span>بانتظار بدء اللعبة…</span>'; return; }
+      if (S.over) {
+        const iWin = S.winner === (local ? 0 : meSeat);
+        foot.innerHTML = `<b style="color:#f5d76e;font-size:15px">${gicon(iWin ? 'trophy' : 'dice', 16)} ${iWin ? 'فزت في جاكارو مجنونة!' : 'فاز ' + seatName(S.winner) + ' — حظ أوفر!'}</b>` + (local ? `<button type="button" id="jkAgain" class="ghost">${gicon('switch', 15)} لعبة جديدة</button>` : '') + '<span class="soc-turn-timer" style="display:none"></span>';
+      } else {
+        const hint = sel ? ('اضغط كرة للّعب بورقة ' + esc(sel.card.s === 'JK' ? 'الجوكر' : sel.card.s)) : 'اختر ورقة من مروحتك';
+        foot.innerHTML = `<span>الدور: ${gicon('user', 13)} <b>${seatName(S.turn)}</b>${S.msg ? ' · ' + esc(S.msg) : ''} · <span style="color:#f5d76e">${hint}</span></span><button type="button" id="jkSwap" class="ghost"${canAct() ? '' : ' disabled style="opacity:.45"'}>${gicon('switch', 15)} تبديل الأوراق</button><span class="soc-turn-timer" style="display:none"></span>`;
+      }
+      const ab = foot.querySelector('#jkAgain'); if (ab) ab.onclick = () => { S = fresh(); sel = null; paintFoot(); paintHand(); render(); net.push(S, S.turn); };
+      const sb = foot.querySelector('#jkSwap'); if (sb) sb.onclick = () => { if (!canAct()) { toast('⏳ ليس دورك'); return; } if (guard.auto) guard.userActed(); skipSwap(); };
       paintTurnTimer(); armGuard(); botTurn();
     }
-    function advance(seat, d) {
-      const ps = S.p[seat].slice();
-      let idx = ps.findIndex(x => x < FIN); if (idx < 0) idx = 0;
-      ps[idx] = Math.min(FIN, ps[idx] + d);
-      const np = [S.p[0].slice(), S.p[1].slice()]; np[seat] = ps;
-      const over = np[seat].every(x => x >= FIN);
-      S = { p: np, turn: over ? seat : 1 - seat, last: d, over: over };
-      return over;
+    // ---- الروبوت الذكي ----
+    function botAct() {
+      if (!S || S.over) { return; }
+      const seat = S.turn, hand = S.hands[seat] || [];
+      const cands = hand.map((c, i) => ({ c: c, i: i })).filter(x => playableCard(x.c, seat));
+      if (!cands.length) { sel = { i: 0, card: hand[0] || { s: '2', suit: 's' } }; skipSwap(); return; }
+      const rank = c => c.s === 'JK' ? 100 : c.s === 'A' ? 92 : c.s === 'K' ? 88 : c.s === '10' ? 84 : c.s === 'J' ? 80 : moveVal(c);
+      cands.sort((a, b) => rank(b.c) - rank(a.c));
+      const pick = cands[0];
+      sel = { i: pick.i, card: pick.c, swapFrom: null };
+      const s = pick.c.s, p = S.p[seat];
+      if (s === 'J') {
+        const mine = p.map((x, i) => ({ x: x, i: i })).filter(o => o.x > 0 && o.x < TR);
+        const opps = [];
+        SEATS.forEach(o => { if (o !== seat) S.p[o].forEach((x, i) => { if (x > 0 && x < TR) opps.push({ seat: o, idx: i, x: x }); }); });
+        if (mine.length && opps.length) { mine.sort((a, b) => b.x - a.x); opps.sort((a, b) => b.x - a.x); doSwap(seat, mine[0].i, { seat: opps[0].seat, idx: opps[0].idx }); return; }
+      }
+      if ((s === 'A' || s === 'K' || s === 'JK') && canExit(seat)) { const bi = p.indexOf(0); if (bi >= 0) { doMove(seat, bi, 1, 1, true); return; } }
+      const v = moveVal(pick.c), opts = p.map((x, i) => ({ x: x, i: i })).filter(o => o.x > 0 && o.x < TR);
+      if (s === '4') { const t = opts.filter(o => o.x - 4 >= 1)[0] || opts[0]; if (t) doMove(seat, t.i, 4, (t.x - 4 >= 1 ? -1 : 1)); else skipSwap(); return; }
+      let best = null;
+      for (const o of opts) if (o.x + v <= TR && (!best || o.x > best.x)) best = o;
+      if (!best) best = opts[0];
+      if (best) doMove(seat, best.i, v, 1); else skipSwap();
     }
-    function doRoll() {
-      const d = 1 + Math.floor(Math.random() * 6); const seat = S.turn;
-      const over = advance(seat, d);
-      die.textContent = '🎲 ' + d; draw(); paint(); net.push(S, S.turn);
-      if (over && net.onEnd) net.onEnd(seat === (local ? 0 : meSeat));
-    }
-    function roll() {
-      if (!canAct()) { toast(local ? 'انتهت اللعبة' : (guard.auto ? '🤖 الروبوت يلعب عنك الآن — المس الشاشة للعودة' : '⏳ ليس دورك')); return; }
-      if (guard.auto) guard.userActed();
-      doRoll();
-    }
-    function botTurn() {
-      if (local || S.over || net.spectate) return;
+    function botTurn(immediate) {
+      if (local || net.spectate || !S || S.over) return;
       if (!net.isBot || !net.isBot(S.turn)) return;
       clearTimeout(botT);
-      botT = setTimeout(() => {
-        if (!document.body.contains(body) || !S || S.over || !net.isBot(S.turn)) return;
-        const d = 1 + Math.floor(Math.random() * 6); const seat = S.turn;
-        const over = advance(seat, d);
-        die.textContent = '🎲 ' + d; draw(); paint(); net.push(S, S.turn);
-        if (over && net.onEnd) net.onEnd(seat === (local ? 0 : meSeat));
-      }, 1100);
+      botT = setTimeout(() => { if (!document.body.contains(body) || !S || S.over || !net.isBot(S.turn)) return; botAct(); }, immediate ? 350 : 1050);
     }
-    GAMES._result = () => S.over ? (local ? (S.turn === 0 ? '🔴 فزت في جاكارو مجنونة! 👑' : '🔵 فاز صديقك في جاكارو') : (S.turn === meSeat ? '🏆 فزت في جاكارو مجنونة! 👑' : '😅 خسرت في جاكارو')) : 'لعبة جاكارو جارية…';
-    GAMES._over = () => !!S.over;
-    GAMES._cleanup = () => { clearTimeout(botT); botT = null; guard.clear(); };
-    net.onUpdate = st => { if (st && st.p) { S = Object.assign(fresh(), st); draw(); paint(); } };
-    if (!local && meSeat === 0 && !net.state) net.push(S, S.turn);   // مهيّئ الحالة لخصمي
-    draw(); paint();
+    GAMES._result = () => {
+      if (!S) return 'لعبة جاكارو مجنونة';
+      const home = si => S.p[si].filter(x => x >= TR).length;
+      const iWin = S.winner === (local ? 0 : meSeat);
+      return S.over ? (iWin ? 'فزت في جاكارو مجنونة! (' + home(meSeat) + '/4)' : 'خسرت في جاكارو مجنونة') : ('جاكارو مجنونة جارية… ' + home(meSeat) + '/4 في البيت');
+    };
+    GAMES._over = () => !!(S && S.over);
+    GAMES._cleanup = () => { clearTimeout(botT); botT = null; guard.clear(); window.removeEventListener('resize', onRe); };
+    net.onUpdate = st => { if (st && st.p) { S = st; sel = null; paintFoot(); paintHand(); render(); } };
+    if (!local && meSeat === 0 && !net.state && S) net.push(S, S.turn);   // مهيّئ الحالة لخصمي
+    const onRe = () => fit();
+    window.addEventListener('resize', onRe);
+    fit(); paintFoot(); paintHand();
   }
 
   Object.assign(GAMES.ludo, { mount: mountLudo });
@@ -4157,6 +5040,26 @@
     // 🎙️ تصفير محرك الصوت العالمي عند دخول غرفة جديدة (ضمانة بداية نظيفة — لا يمسّه الاقتراع أبداً)
     try { vrEngineReset(); } catch (e) { }
     window.myUserId = st.meId = null;
+    // ☁️ ZegoCloud — محاولة تشغيل الصوت الفوري أولاً (Auto-Fallback تلقائي إلى WebRTC عند أي تعذّر)
+    st.zgOk = false; st.zgUids = {};
+    try {
+      SOC.zego.join(st.roomId, st.me, SOC.name(), {
+        onStream: function (sid, ms, uid) {
+          try { st.zgUids[uid] = 1; } catch (e) { }
+          try { vrClosePeer(uid); } catch (e) { }        // 🚫 إيقاف WebRTC لهذا المتحدث (منع الصوت المزدوج)
+          try { vrAnaBind(uid, ms); } catch (e) { }
+          if (!st.anaRAF) { try { st.anaRAF = requestAnimationFrame(vrAnaTick); } catch (e) { } }
+        },
+        offStream: function (sid, uid) {
+          try { delete st.zgUids[uid]; } catch (e) { }
+          try { vrAnaUnbind(uid); } catch (e) { }
+          try { vrSync(); } catch (e) { }
+        }
+      }).then(function (ok) {
+        st.zgOk = !!ok;
+        if (ok) { try { vrSync(); } catch (e) { } }
+      }).catch(function () { st.zgOk = false; });
+    } catch (e) { st.zgOk = false; }
     // 🙈 إخفاء زرّ «العودة إلى خدمات ثنية الحد» داخل الغرفة الصوتية (يُعاد عند الخروج)
     try { document.body.classList.add('vr-active'); } catch (e) { }
 
@@ -4306,7 +5209,8 @@
     }
     function vrSync() {
       const occ = {};
-      (st.seats || []).forEach(s => { if (s.phone && !isMe(s.phone)) occ[s.phone] = !!num0(s.mic_on); });
+      // ☁️ المتحدثون الذين يصل صوتهم فوراً عبر ZegoCloud لا نبني لهم WebRTC (منع الصوت المزدوج)
+      (st.seats || []).forEach(s => { if (s.phone && !isMe(s.phone) && !(st.zgUids && st.zgUids[s.phone])) occ[s.phone] = !!num0(s.mic_on); });
       Object.keys(occ).forEach(p => {
         if (window.myMicEnabled || occ[p]) { if (!window.rtcPeers[p]) vrNewPc(p); }
         else if (window.rtcPeers[p]) vrClosePeer(p);
@@ -4437,12 +5341,18 @@
       window.myMicEnabled = true; paintMic(); vrSync(); vrPollOnce();
       vrAnaBind('me', window.myMicStream);
       if (!st.anaRAF) st.anaRAF = requestAnimationFrame(vrAnaTick);
+      // ☁️ بثّ صوتي فوري عالي الجودة عبر ZegoCloud (وبديل تلقائي إلى WebRTC/Relay عند التعذّر)
+      if (st.zgOk) {
+        try { const zok = await SOC.zego.publish('zr_' + st.roomId + '_' + st.me, window.myMicStream, false); if (!zok) st.zgOk = false; }
+        catch (e) { st.zgOk = false; }
+      }
       try { vrRelayStart(); } catch (e) { }   // 🎧 بدء بثّ الصوت المتدفق المضمون نحو المستمعين
       SOC.voiceMsgSend(st.roomId, 'sys', { payload: (SOC.name() || 'مستخدم') + ' فتح المايك 🎙️' }).catch(() => { });
     }
     function vrMicDisable() {
       if (!window.myMicEnabled) return;
       window.myMicEnabled = false; paintMic(); vrSync();
+      try { SOC.zego.unpublish(); } catch (e) { }   // ☁️ إيقاف بثّ Zego فوراً عند الكتم
       try { api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mic', mic_on: 0 } }).catch(() => { }); } catch (e) { }
       try { vrRelayStop(); } catch (e) { }
       try { if (window.myMicStream) window.myMicStream.getTracks().forEach(t => t.stop()); } catch (e) { }
@@ -4468,6 +5378,7 @@
       Object.keys(window.rtcPeers).forEach(p => vrClosePeer(p));
       // 🧹 تصفير محرك الصوت العالمي بالكامل عند الخروج (الطريق الوحيد لإيقاف المايك غير زرّ الكتم)
       try { vrEngineReset(); } catch (e) { }
+      try { SOC.zego.leave(); } catch (e) { }   // ☁️ مغادرة غرفة Zego عند الخروج
       try { api('voice/leave', { json: { room_id: st.roomId, phone: st.me } }); } catch (e) { }
       try { document.body.classList.remove('vr-active'); } catch (e) { }
       ov.remove();
@@ -5548,7 +6459,7 @@
           <button type="button" data-mtab="req">${UI_ICO.plus} طلبات الصداقة${inc.length ? ' <span class="c" style="background:#ef4444;color:#fff">' + inc.length + '</span>' : ''}</button>
         </div>
         <div data-mpane="chats">
-          <button type="button" class="soc-hall-btn" id="msgHall">🎮 صالة الألعاب — لودو · 8 بول · أونو 🌐</button>
+          <button type="button" class="soc-hall-btn" id="msgHall">${gicon('hall', 18)} صالة الألعاب — لودو · 8 بول · أونو · جاكارو</button>
           <div class="soc-rows">${rows}</div>
         </div>
         <div data-mpane="users" class="hide"><input class="soc-field" id="msgUserQ" maxlength="60" placeholder="🔍 ابحث في زبائن ثنية الحد بالاسم…"><div id="msgUsers"><div class="soc-empty">⏳…</div></div></div>
@@ -5607,6 +6518,225 @@
     render();
   };
 
+  // =====================================================================
+  // ☁️ ZegoCloud — محرك الصوت/الفيديو الفوري فائق السرعة (Ultra-Low Latency)
+  //    · يُجرَّب أولاً في الغرف الصوتية وغرف الألعاب والمكالمات 1-على-1.
+  //    · عند أي تعذّر (انتهاء الدقائق التجريبية · ضعف الشبكة · حجب) يتحوّل
+  //      تلقائياً في الخلفية (Smart Auto-Fallback) إلى محرك WebRTC/Relay
+  //      المحلي الموجود — فلا تتوقّف أي غرفة أو مكالمة في التطبيق أبداً.
+  //    · لا يُكرّر صوت المتحدث لنفسه: SDK لا يُعيد بثّك إليك، ونحن نستبعده صراحةً.
+  // =====================================================================
+  const ZG_APP_ID = 728298478;                                   // 🆔 معرّف تطبيق ZegoCloud الرسمي
+  const ZG_SDK_CDNS = [
+    'https://cdn.jsdelivr.net/npm/zego-express-engine-webrtc@3.13.0/ZegoExpressWebRTC.js',
+    'https://cdn.jsdelivr.net/npm/zego-express-engine-webrtc/ZegoExpressWebRTC.js'
+  ];
+  let _zgNS = null, _zgSdkP = null, _zgEng = null, _zgRoom = null, _zgSeq = 0;
+  const ZG = SOC.zego = { ok: false, ready: false, engine: null, localStream: null };
+
+  // 📥 تحميل مكتبة ZegoExpressEngine الرسمية عبر CDN (تُحمَّل مرّة واحدة فقط عند الحاجة)
+  function zgGlobalNs() {
+    try {
+      const w = window;
+      if (w.ZegoExpressEngine) return w.ZegoExpressEngine;
+      if (w.ZG && w.ZG.ZegoExpressEngine) return w.ZG.ZegoExpressEngine;
+      if (w.ZG && typeof w.ZG === 'function') return w.ZG;
+    } catch (e) { }
+    return null;
+  }
+  function zgLoadSdk() {
+    if (_zgNS) return Promise.resolve(_zgNS);
+    if (_zgSdkP) return _zgSdkP;
+    _zgSdkP = new Promise(function (resolve, reject) {
+      const found = zgGlobalNs(); if (found) { _zgNS = found; return resolve(found); }
+      let i = 0;
+      const tryNext = function () {
+        if (i >= ZG_SDK_CDNS.length) return reject(new Error('zego sdk unavailable'));
+        const url = ZG_SDK_CDNS[i++];
+        let settled = false;
+        const s = document.createElement('script');
+        s.src = url; s.async = true; s.setAttribute('data-zego', '1');
+        const to = setTimeout(function () { if (settled) return; settled = true; tryNext(); }, 8000);
+        s.onload = function () { if (settled) return; settled = true; clearTimeout(to); const ns = zgGlobalNs(); if (ns) { _zgNS = ns; resolve(ns); } else tryNext(); };
+        s.onerror = function () { if (settled) return; settled = true; clearTimeout(to); tryNext(); };
+        (document.head || document.documentElement).appendChild(s);
+      };
+      tryNext();
+    });
+    _zgSdkP = _zgSdkP.catch(function (e) { _zgSdkP = null; throw e; });
+    return _zgSdkP;
+  }
+  // 🎫 جلب رمز الدخول الآمن من الخادم (Token04 يُولَّد في worker.js عبر Web Crypto)
+  async function zgFetchToken(uid, rid) {
+    const d = await api('zego/token?user_id=' + encodeURIComponent(String(uid)) + '&room_id=' + encodeURIComponent(String(rid)));
+    if (!d || !d.token) throw new Error('no zego token');
+    return d.token;
+  }
+  // ⚙️ إنشاء نسخة المحرك مرّة واحدة (Singleton) + ربط أحداث الغرفة
+  async function zgGetEngine() {
+    if (_zgEng) return _zgEng;
+    const NS = await zgLoadSdk();
+    let eng = null;
+    try { eng = new NS(ZG_APP_ID, ''); } catch (e) { eng = null; }
+    if (!eng && typeof NS.createEngine === 'function') { try { eng = NS.createEngine(ZG_APP_ID, ''); } catch (e) { } }
+    if (!eng) throw new Error('zego engine create failed');
+    try { eng.on('roomStreamUpdate', function (rid, type, list) { try { zgOnStreams(rid, type, list); } catch (e) { } }); } catch (e) { }
+    try { eng.on('tokenWillExpire', function (rid) { try { zgRenew(rid); } catch (e) { } }); } catch (e) { }
+    _zgEng = eng; ZG.engine = eng;
+    return eng;
+  }
+  function zgRenew(rid) {
+    try {
+      const R = _zgRoom; if (!R || String(R.id) !== String(rid)) return;
+      zgFetchToken(R.self, R.id).then(function (tk) { try { _zgEng.renewToken(tk); } catch (e) { } }).catch(function () { });
+    } catch (e) { }
+  }
+  // 🔇 استبعاد بثّ المتحدث لنفسه (حتى لا يسمع أحدٌ صوته هو)
+  function zgSelfSkip(R, sid, uid) {
+    if (!R) return true;
+    if (sid && R.selfStream && String(sid) === String(R.selfStream)) return true;
+    if (uid && String(uid) === String(R.self)) return true;
+    return false;
+  }
+  async function zgOnStreams(rid, type, list) {
+    const R = _zgRoom; if (!R || String(R.id) !== String(rid)) return;
+    const arr = list || [], up = String(type || '').toUpperCase();
+    for (let i = 0; i < arr.length; i++) {
+      const s0 = arr[i] || {}, sid = s0.streamID;
+      const uid = (s0.user && (s0.user.userID || s0.user.userId)) || null;
+      if (up === 'ADD' || up === 'ADDED' || up === '1') await zgPlayOne(R, sid, uid);
+      else zgStopOne(R, sid);
+    }
+  }
+  async function zgPlayOne(R, sid, uid) {
+    if (!sid || R.streams[sid] || zgSelfSkip(R, sid, uid)) return;
+    try {
+      const ms = await _zgEng.startPlayingStream(sid, { audio: true, video: !!R.opts.video });
+      if (!ms) return;
+      const key = uid || sid;
+      R.streams[sid] = ms; R.uidMap[key] = sid; R.uids[key] = 1;
+      if (R.opts.onStream) R.opts.onStream(sid, ms, key);
+    } catch (e) { }
+  }
+  function zgStopOne(R, sid) {
+    if (!R || !sid || !R.streams[sid]) return;
+    try { _zgEng.stopPlayingStream(sid); } catch (e) { }
+    let key = sid;
+    try { Object.keys(R.uidMap).forEach(function (k) { if (R.uidMap[k] === sid) { key = k; delete R.uidMap[k]; } }); } catch (e) { }
+    try { delete R.uids[key]; } catch (e) { }
+    try { if (R.opts.offStream) R.opts.offStream(sid, key); } catch (e) { }
+    try { delete R.streams[sid]; } catch (e) { }
+  }
+
+  // 🚪 دخول غرفة Zego (true = نجح، false = تعذّر → Auto-Fallback إلى WebRTC)
+  ZG.join = async function (roomId, userId, userName, opts) {
+    try {
+      opts = opts || {};
+      const eng = await zgGetEngine();
+      const rid = String(roomId), uid = String(userId || ('zg' + (++_zgSeq)));
+      if (_zgRoom && _zgRoom.id === rid && _zgRoom.self === uid) { ZG.ok = true; ZG.ready = true; return true; }
+      if (_zgRoom) { try { await ZG.leave(); } catch (e) { } }
+      const token = await zgFetchToken(uid, rid);
+      const res = await eng.loginRoom(rid, token, { userID: uid, userName: String(userName || uid) }, { userUpdate: true });
+      if (res !== true) throw new Error('zego login failed');
+      _zgRoom = { id: rid, self: uid, opts: opts, streams: {}, uidMap: {}, uids: {}, selfStream: null };
+      ZG.ok = true; ZG.ready = true;
+      return true;
+    } catch (e) { ZG.ok = false; ZG.ready = false; return false; }
+  };
+  // 🚪 مغادرة الغرفة وإيقاف كل بثّ/استقبال (يُستدعى عند الخروج فقط)
+  ZG.leave = async function () {
+    const R = _zgRoom; _zgRoom = null; ZG.ok = false; ZG.ready = false;
+    try { if (R) Object.keys(R.streams).forEach(function (sid) { try { _zgEng.stopPlayingStream(sid); } catch (e) { } }); } catch (e) { }
+    try { if (_zgEng) _zgEng.stopPublishingStream(); } catch (e) { }
+    try { if (_zgEng) _zgEng.stopPreview(); } catch (e) { }
+    try { if (R && _zgEng) await _zgEng.logoutRoom(R.id); } catch (e) { }
+  };
+  // 🎙️ بدء بثّ صوتي (أو صوتي+مرئي) عالي الجودة — يُنشئ تيار الالتقاط تلقائياً عند الحاجة
+  ZG.publish = async function (streamId, mediaStream, video) {
+    try {
+      const eng = _zgEng; if (!eng || !_zgRoom) return false;
+      const sid = String(streamId);
+      let ls = mediaStream || null;
+      if (ls) { try { await eng.startPublishingStream(sid, ls, { roomID: _zgRoom.id }); _zgRoom.selfStream = sid; return true; } catch (e) { ls = null; } }
+      ls = await eng.createZegoStream({ camera: { audio: true, video: !!video } });
+      if (!ls) return false;
+      await eng.startPublishingStream(sid, ls, { roomID: _zgRoom.id });
+      _zgRoom.selfStream = sid;
+      try { ZG.localStream = (typeof ls.getMediaStream === 'function') ? ls.getMediaStream() : null; } catch (e) { ZG.localStream = null; }
+      return true;
+    } catch (e) { return false; }
+  };
+  ZG.unpublish = function () { try { if (_zgEng) _zgEng.stopPublishingStream(); } catch (e) { } try { if (_zgRoom) _zgRoom.selfStream = null; } catch (e) { } };
+  ZG.muteMic = function (m) { try { if (_zgEng) _zgEng.muteMicrophone(!!m); } catch (e) { } };
+  ZG.muteCamera = function (m) { try { if (_zgEng) _zgEng.mutePublishStreamVideo(!!m); } catch (e) { } };
+  ZG.useFrontCamera = function (front) { try { if (_zgEng && typeof _zgEng.useFrontCamera === 'function') _zgEng.useFrontCamera(!!front); } catch (e) { } };
+  ZG.heard = function (uid) { try { return !!(_zgRoom && _zgRoom.uids && _zgRoom.uids[uid]); } catch (e) { return false; } };
+  ZG.active = function () { return !!(_zgRoom && ZG.ok); };
+
+  // 🎥 التقاط الميكروفون + الكاميرا معاً لمكالمات الفيديو (نفس قيود الصوت النقيّة)
+  const micGetUserMediaAV = () => navigator.mediaDevices.getUserMedia({
+    audio: MIC_AUDIO,
+    video: { facingMode: (window.__callFacing || 'user'), width: { ideal: 640 }, height: { ideal: 480 } }
+  });
+
+  // 🎬 وصول بثّ الطرف الآخر فوراً عبر ZegoCloud (فيديو يملأ الشاشة أو صوت فقط)
+  function callZgStream(sid, ms, uid) {
+    if (!CURCALL) return;
+    try {
+      if (CURCALL.video) {
+        const rv = CURCALL.ov && CURCALL.ov.querySelector('#socCallRvid');
+        if (rv) { rv.srcObject = ms; try { rv.play && rv.play().catch(() => { }); } catch (e) { } CURCALL.remoteEl = rv; }
+        try { const av = CURCALL.ov.querySelector('.soc-call-av'); if (av) av.style.display = 'none'; } catch (e) { }
+      } else {
+        const a = new Audio(); a.autoplay = true; try { a.playsInline = true; a.setAttribute('playsinline', ''); } catch (er) { }
+        a.srcObject = ms; a.play().catch(() => { }); _vrRemoteAudio.push(a);
+        CURCALL.audio = a; CURCALL.audioEl = a;
+      }
+    } catch (e) { }
+    try { callStatus('🟢 متصل — تكلم الآن', true); } catch (e) { }
+  }
+  function callZgOff(sid, uid) {
+    try { if (CURCALL && CURCALL.video) { const rv = CURCALL.ov.querySelector('#socCallRvid'); if (rv) rv.srcObject = null; } } catch (e) { }
+  }
+  // 🚀 محاولة تشغيل المكالمة عبر ZegoCloud (1-on-1): الانضمام للغرفة + نشر الصوت/الفيديو
+  //    true = نجح (المسار الأساسي) — false = تعذّر → Auto-Fallback إلى WebRTC المحلي
+  async function zegoStartCall(callId, me, name, video) {
+    try {
+      const rid = 'call:' + callId;
+      const ok = await SOC.zego.join(rid, me, SOC.name() || name || me, { video: !!video, onStream: callZgStream, offStream: callZgOff });
+      if (!ok) return false;
+      const stream = video ? await micGetUserMediaAV() : await micGetUserMedia();
+      if (CURCALL) { CURCALL.stream = stream; CURCALL.zgOk = true; }
+      if (video && CURCALL && CURCALL.ov) {
+        const lv = CURCALL.ov.querySelector('#socCallLvid');
+        if (lv) { lv.srcObject = stream; try { lv.play(); } catch (e) { } }
+        try { const av = CURCALL.ov.querySelector('.soc-call-av'); if (av) av.style.display = 'none'; } catch (e) { }
+      }
+      const pub = await SOC.zego.publish('zc_' + callId + '_' + me, stream, !!video);
+      if (!pub) { try { SOC.zego.leave(); } catch (e) { } if (CURCALL) CURCALL.zgOk = false; return false; }
+      return true;
+    } catch (e) { try { SOC.zego.leave(); } catch (er) { } if (CURCALL) CURCALL.zgOk = false; return false; }
+  }
+  // 🔄 قلب الكاميرا (أمامية/خلفية) أثناء مكالمة الفيديو — يعمل مع Zego و WebRTC
+  async function flipCamera() {
+    if (!CURCALL || !CURCALL.video) return;
+    window.__callFacing = (window.__callFacing === 'environment') ? 'user' : 'environment';
+    const front = window.__callFacing === 'user';
+    if (CURCALL.zgOk) { try { SOC.zego.useFrontCamera(front); } catch (e) { } }
+    if (!CURCALL.zgOk && CURCALL.pc && CURCALL.stream) {
+      try {
+        const ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: window.__callFacing }, audio: false });
+        const nt = ns.getVideoTracks()[0], old = CURCALL.stream.getVideoTracks()[0];
+        const sender = CURCALL.pc.getSenders().find(s => s.track && s.track.kind === 'video');
+        if (sender && nt) await sender.replaceTrack(nt);
+        if (old) { CURCALL.stream.removeTrack(old); try { old.stop(); } catch (e) { } }
+        if (nt) CURCALL.stream.addTrack(nt);
+        const lv = CURCALL.ov && CURCALL.ov.querySelector('#socCallLvid'); if (lv) lv.srcObject = CURCALL.stream;
+      } catch (e) { toast('⚠️ تعذّر قلب الكاميرا'); }
+    }
+  }
+
   // ===============================================================
   //  📞 المكالمات الصوتية المجانية داخل التطبيق (WebRTC عبر إشارات D1) — بلا كشف أرقام الهواتف
   // ===============================================================
@@ -5653,6 +6783,11 @@
       acts.insertAdjacentHTML('beforeend', `<button class="soc-call-btn end" id="ccEnd" title="إنهاء المكالمة">${UI_ICO.hangup}</button>`);
       acts.querySelector('#ccEnd').onclick = () => endCall(true);
     }
+    // 🔄 زرّ قلب الكاميرا (مكالمات الفيديو فقط)
+    if (CURCALL && CURCALL.video && !acts.querySelector('#ccCam')) {
+      acts.insertAdjacentHTML('beforeend', `<button class="soc-call-btn cam" id="ccCam" title="قلب الكاميرا">${UI_ICO.video}</button>`);
+      acts.querySelector('#ccCam').onclick = () => { try { flipCamera(); } catch (e) { } };
+    }
   }
   // ⏱️ عدّاد وقت المكالمة الحيّ (00:00 تصاعدي) — يُلغى في endCall
   function callTimerStart(ovArg) {
@@ -5675,9 +6810,10 @@
     ensureCallCtrls();
     callTimerStart();
   }
-  function callOverlay(name, avatarFid, statusText) {
+  function callOverlay(name, avatarFid, statusText, video) {
     const ov = document.createElement('div'); ov.className = 'soc-ov';
-    ov.innerHTML = `<div class="soc-call">
+    ov.innerHTML = `<div class="soc-call${video ? ' soc-call-video' : ''}">
+      ${video ? '<video class="soc-call-rvid" id="socCallRvid" autoplay playsinline></video><video class="soc-call-lvid" id="socCallLvid" autoplay playsinline muted></video>' : ''}
       <div class="soc-call-av">${avatarFid ? `<img src="${esc(userAvatarUrl(avatarFid))}" alt="">` : '👤'}</div>
       <div class="soc-call-nm">${esc(name || 'مستخدم')}</div>
       <div class="soc-call-st" id="socCallSt">${esc(statusText || '')}</div>
@@ -5689,6 +6825,9 @@
     if (!CURCALL) return;
     const c = CURCALL; CURCALL = null;
     try { if (signal) { const me = SOC.phone(); api('calls/signal', { json: { call_id: c.id, from_phone: me || c.me, type: 'end' } }).catch(() => { }); } } catch (e) { }
+    try { SOC.zego.leave(); } catch (e) { }   // ☁️ مغادرة غرفة Zego وإيقاف كل بثّ/استقبال
+    try { const lv = c.ov && c.ov.querySelector('#socCallLvid'); if (lv) lv.srcObject = null; } catch (e) { }
+    try { const rv = c.ov && c.ov.querySelector('#socCallRvid'); if (rv) rv.srcObject = null; } catch (e) { }
     try { if (c.audio) c.audio.pause(); } catch (e) { }
     try { if (c.audioEl) { const i = _vrRemoteAudio.indexOf(c.audioEl); if (i >= 0) _vrRemoteAudio.splice(i, 1); } } catch (e) { }
     try { if (c.stream) c.stream.getTracks().forEach(t => t.stop()); } catch (e) { }
@@ -5729,6 +6868,8 @@
   function onSignal(sig, me) {
     const cid = sig.call_id, type = sig.type;
     if (!CURCALL || CURCALL.id !== cid) { if (type === 'offer') PEND_OFFER[cid] = sig.payload; return; }
+    // ☁️ الصوت/الفيديو يمرّان عبر ZegoCloud — نتجاهل إشارات WebRTC فقط (مع إبقاء إشارات الرفض/الإنهاء)
+    if (CURCALL.zgOk && (type === 'offer' || type === 'answer' || type === 'ice')) return;
     if (type === 'answer') {
       try { if (CURCALL.pc && CURCALL.pc.signalingState === 'have-local-offer') { CURCALL.pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(sig.payload))); callStatus('🟢 متصل — تكلم الآن', true); } } catch (e) { }
     } else if (type === 'ice') {
@@ -5741,18 +6882,24 @@
   }
   function showIncoming(inc) {
     SEEN_RING[inc.id] = 1;
-    const ov = callOverlay(inc.caller_name || 'مستخدم', null, '📞 مكالمة صوتية واردة…');
+    const inVideo = (String(inc.kind || '').toLowerCase() === 'video');
+    const ov = callOverlay(inc.caller_name || 'مستخدم', null, inVideo ? '📹 مكالمة فيديو واردة…' : '📞 مكالمة صوتية واردة…', inVideo);
     const acts = ov.querySelector('#socCallActs');
     acts.innerHTML = `<button class="soc-call-btn acc" id="icAcc" title="ردّ">${UI_ICO.check}</button><button class="soc-call-btn end" id="icRej" title="رفض">${UI_ICO.hangup}</button>`;
     ov.querySelector('#icRej').onclick = () => { const me = SOC.phone(); api('calls/signal', { json: { call_id: inc.id, from_phone: me, type: 'reject' } }).catch(() => { }); try { ov.remove(); } catch (e) { } };
     ov.querySelector('#icAcc').onclick = async () => {
       const me = SOC.phone();
       acts.innerHTML = '<div class="soc-call-st">⏳ جارٍ الاتصال…</div>';
+      CURCALL = { id: inc.id, me, other: inc.caller_phone, ov, pc: null, stream: null, audio: null, iceInit: false, video: inVideo, zgOk: false };
+      // ☁️ المسار الأساسي: ZegoCloud (فوري فائق السرعة)
+      const zg = await zegoStartCall(inc.id, me, inc.caller_name, inVideo);
+      if (zg) { callStatus('⏳ جارٍ الاتصال…', true); startFastPoll(); return; }
+      // 🔁 البديل التلقائي: WebRTC المحلي
       try {
         const stream = await micGetUserMedia();
         const pc = buildPC(me, inc.id);
         stream.getTracks().forEach(t => pc.addTrack(t, stream));
-        CURCALL = { id: inc.id, me, other: inc.caller_phone, ov, pc, stream, audio: null, iceInit: false };
+        CURCALL.pc = pc; CURCALL.stream = stream;
         const off = PEND_OFFER[inc.id];
         if (off) {
           await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(off)));
@@ -5762,30 +6909,37 @@
         } else { callStatus('⏳ جارٍ الاتصال…', true); }
         startFastPoll();
         try { callRelayStart(); } catch (e) { }   // 🎧 بدء بثّ الصوت المتدفق المضمون (يعمل على 4G)
-      } catch (e) { toast('⚠️ تعذّر الرد على المكالمة'); try { ov.remove(); } catch (err) { } }
+      } catch (e) { toast('⚠️ تعذّر الرد على المكالمة'); endCall(false); }
     };
   }
   SOC.startCall = async function (toPhone, opts) {
     opts = opts || {};
+    const isVideo = String(opts.kind || '').toLowerCase() === 'video' || opts.video === true;
     const alias = opts.to_alias ? String(opts.to_alias).trim() : '';
     if (!alias && (!toPhone || isOfficialPhone(toPhone))) return;
-    if (!SOC.phone()) { await SOC.ensurePhone({ title: '📞 مكالمة صوتية', note: 'أدخل رقمك لبدء مكالمة صوتية داخل التطبيق بأمان — دون كشف أرقام الهواتف.' }); }
+    if (!SOC.phone()) { await SOC.ensurePhone({ title: isVideo ? '📹 مكالمة فيديو' : '📞 مكالمة صوتية', note: 'أدخل رقمك لبدء مكالمة داخل التطبيق بأمان — دون كشف أرقام الهواتف.' }); }
     const me = SOC.phone(); if (!me) return;
     if (CURCALL) { toast('⚠️ هناك مكالمة جارية بالفعل'); return; }
     // 📞 مكالمة عبر الأصدقاء (to_phone) أو مكالمة سياقية عبر معرّف رمزي (to_alias) دون كشف أي رقم
-    const payload = { from_phone: me, from_name: SOC.name(), context: opts.context || 'friend', ref_id: opts.ref_id || null };
+    const payload = { from_phone: me, from_name: SOC.name(), context: opts.context || 'friend', ref_id: opts.ref_id || null, kind: isVideo ? 'video' : 'voice' };
     if (alias) payload.to_alias = alias; else payload.to_phone = toPhone;
     let r; try { r = await api('calls/start', { json: payload }); }
     catch (e) { toast('⚠️ ' + (e.message || 'تعذّر بدء المكالمة')); return; }
     const callId = r.call_id;
-    const ov = callOverlay(opts.name || 'مستخدم', opts.avatar_fid, '📞 جارٍ الرنين…');
+    const callVideo = (r.kind === 'video' || isVideo);
+    const ov = callOverlay(opts.name || 'مستخدم', opts.avatar_fid, callVideo ? '📹 جارٍ الرنين…' : '📞 جارٍ الرنين…', callVideo);
     ov.querySelector('#socCallActs').innerHTML = `<button class="soc-call-btn end" id="ccEnd" title="إنهاء">${UI_ICO.hangup}</button>`;
+    CURCALL = { id: callId, me, other: r.to || toPhone || alias, ov, pc: null, stream: null, audio: null, iceInit: true, video: callVideo, zgOk: false };
+    ov.querySelector('#ccEnd').onclick = () => endCall(true);
+    // ☁️ المسار الأساسي: ZegoCloud (فوري فائق السرعة)
+    const zg = await zegoStartCall(callId, me, opts.name, callVideo);
+    if (zg) { startFastPoll(); return; }
+    // 🔁 البديل التلقائي: WebRTC المحلي (Offer/Answer + Relay)
     try {
       const stream = await micGetUserMedia();
       const pc = buildPC(me, callId);
       stream.getTracks().forEach(t => pc.addTrack(t, stream));
-      CURCALL = { id: callId, me, other: r.to || toPhone || alias, ov, pc, stream, audio: null, iceInit: true };
-      ov.querySelector('#ccEnd').onclick = () => endCall(true);
+      CURCALL.pc = pc; CURCALL.stream = stream; CURCALL.zgOk = false;
       const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
       await api('calls/signal', { json: { call_id: callId, from_phone: me, type: 'offer', payload: JSON.stringify(offer) } });
       startFastPoll();
