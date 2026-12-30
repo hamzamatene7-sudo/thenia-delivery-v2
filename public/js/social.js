@@ -692,7 +692,7 @@
   .uno-pick{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
   .uno-pick button{height:66px;border-radius:14px;border:3px solid rgba(255,255,255,.85);cursor:pointer}
   /* 👑 جاكارو مجنونة — طاولة خشبية دائرية بحفر + حلقة وسطى ملوّنة + كرات زجاجية 3D + مروحة أوراق */
-  .jack-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%}
+  .jack-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:430px;margin:0 auto}
   .jack-cv{display:block;margin:0 auto;border-radius:20px;touch-action:none;box-shadow:0 16px 42px rgba(0,0,0,.62)}
   .jack-hand{display:flex;justify-content:center;align-items:flex-end;min-height:116px;padding-top:2px}
   .jack-hand .jcard{margin:0 -7px}
@@ -744,9 +744,15 @@
   .soc-float-name{display:block;font-size:11px;color:#f5d76e;font-weight:800}
   /* 🎮 صالة الألعاب 2.0 — أيقونات 3D SVG + أزرار فخمة + لوبي VS + بطاقة اللاعب السريعة */
   .g-ico{display:inline-block;vertical-align:-4px;filter:drop-shadow(0 1.5px 1.5px rgba(0,0,0,.55))}
-  .soc-game-top{background:linear-gradient(180deg,rgba(24,22,16,.95),rgba(10,12,15,.8));border:1px solid rgba(212,175,55,.3);border-radius:16px;padding:8px 10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  .soc-game-top::-webkit-scrollbar{display:none}
-  .soc-game-top b{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:0 0 auto}
+  .soc-game-top{display:flex;align-items:center;gap:6px;background:linear-gradient(180deg,rgba(24,22,16,.95),rgba(10,12,15,.8));border:1px solid rgba(212,175,55,.3);border-radius:16px;padding:7px 9px;flex-wrap:nowrap;overflow:hidden}
+  .soc-game-top .gm-ttl{display:flex;align-items:center;gap:5px;min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:#f5d76e}
+  .soc-game-top #gmRoom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .soc-game-top .soc-gbtn{flex:0 0 auto;padding:7px 9px}
+  .soc-gviewers{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:900;color:#bdf3ff;background:rgba(34,211,238,.14);border:1px solid rgba(34,211,238,.4);border-radius:999px;padding:4px 9px}
+  /* 🧰 شريط الأزرار السفلية (النتيجة · دعوة · هدية · شحن · تبليغ) */
+  .soc-game-acts{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:1px;scrollbar-width:none}
+  .soc-game-acts::-webkit-scrollbar{display:none}
+  .soc-game-acts .soc-gbtn{flex:0 0 auto}
   .soc-gbtn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:0 0 auto;border:1px solid rgba(212,175,55,.55);background:linear-gradient(180deg,#3a3218,#241d0b);color:#ffe8a3;border-radius:12px;padding:8px 11px;font:inherit;font-weight:800;font-size:12px;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2),inset 0 -2px 4px rgba(0,0,0,.4)}
   .soc-gbtn:active{transform:translateY(1px)}
   .soc-gbtn.c{border-color:rgba(34,211,238,.6);background:linear-gradient(180deg,#0e3440,#08222b);color:#bdf3ff}
@@ -755,6 +761,7 @@
   .soc-game-body{position:relative}
   /* 🥊 شاشة المواجهة والانتظار (Pre-Game Lobby & VS) */
   .soc-lobby{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(700px 420px at 50% 18%,rgba(28,44,92,.9),rgba(4,8,14,.97));border-radius:18px;padding:16px;text-align:center;overflow:auto}
+  .soc-lobby.gone{display:none!important}   /* 🧹 إخفاء شاشة VS نهائياً بمجرد بدء اللعب حتى لا تغطّي اللوح */
   .soc-lobby .logo{filter:drop-shadow(0 10px 26px rgba(212,175,55,.5));animation:socLobbyFloat 3s ease-in-out infinite}
   @keyframes socLobbyFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
   .soc-lobby h3{margin:2px 0;color:#ffe8a3;font-weight:900;font-size:20px}
@@ -775,6 +782,14 @@
   .soc-lobby .acts .inv{background:linear-gradient(135deg,#5be07a,#1a9d43);color:#04160b;box-shadow:0 4px 0 #0d5c26}
   .soc-lobby .acts button:active{transform:translateY(2px);box-shadow:none}
   .soc-lobby .rdy{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#9aa8a0;background:rgba(255,255,255,.06);border-radius:999px;padding:5px 12px}
+  /* 🎲 صندوق النرد التفاعلي 3D (يظهر بجانب اللاعب صاحب الدور) */
+  .lu-dice{position:absolute;width:58px;height:58px;border-radius:15px;background:linear-gradient(155deg,#ffffff,#f1e7cd);border:2.5px solid #d4af37;box-shadow:0 9px 20px rgba(0,0,0,.5),inset 0 2px 5px rgba(255,255,255,.95),inset 0 -3px 6px rgba(150,120,40,.28);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:2px;padding:8px;cursor:pointer;z-index:4;transition:transform .16s;touch-action:manipulation}
+  .lu-dice:active{transform:scale(.94)}
+  .lu-dice.p0{top:4%;left:4%}
+  .lu-dice.p1{bottom:4%;right:4%}
+  .lu-dice .pip{width:9px;height:9px;border-radius:50%;align-self:center;justify-self:center;background:radial-gradient(circle at 34% 28%,#5a5a5a,#111);box-shadow:0 1px 1px rgba(255,255,255,.7);visibility:hidden}
+  .lu-dice.roll{animation:luRoll .62s cubic-bezier(.32,1.5,.5,1)}
+  @keyframes luRoll{0%{transform:rotate(0) scale(1)}45%{transform:rotate(320deg) scale(1.2)}100%{transform:rotate(720deg) scale(1)}}
   /* ⭐ بطاقة اللاعب السريعة داخل غرفة اللعب */
   .soc-qp{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}
   .soc-qp .av{width:88px;height:88px;border-radius:50%;border:3px solid rgba(212,175,55,.8);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:38px;background:#0f1714;box-shadow:0 8px 26px rgba(0,0,0,.5)}
@@ -2832,19 +2847,21 @@
     const ov = document.createElement('div'); ov.className = 'soc-game';
     ov.innerHTML = `<div class="soc-game-wrap">
       <div class="soc-game-top">
-        <b>${gameIco(gid, 20)} ${G.name}</b><span id="gmRoom"></span>
-        <span style="flex:1"></span>
-        <button type="button" class="soc-gbtn c" id="gmSwitch" title="الانتقال فوراً إلى غرفة/طاولة أخرى">${gicon('switch', 16)} تبديل الغرفة</button>
+        <button type="button" class="soc-gbtn no" id="gmExit" title="العودة إلى المحادثة">${gicon('exit', 16)} خروج</button>
+        <b class="gm-ttl">${gameIco(gid, 20)} ${esc(G.name)} <span id="gmRoom"></span></b>
+        <span class="soc-gviewers hide" id="gmViewers" title="عدد المشاهدين">${gicon('eye', 14)} <b id="gmViewersN">0</b></span>
+        <button type="button" class="soc-gbtn c" id="gmSwitch" title="الانتقال فوراً إلى غرفة/طاولة أخرى">${gicon('switch', 16)}</button>
+      </div>
+      <div class="soc-gplayers" id="gmPlayers"></div>
+      <div class="soc-game-body" id="gmBody"></div>
+      <div class="soc-game-foot" id="gmFoot"></div>
+      <div class="soc-game-acts" id="gmActs">
         <button type="button" class="soc-gbtn" id="gmShare" title="إرسال نتيجة الفوز في المحادثة">${gicon('trophy', 16)} النتيجة</button>
         <button type="button" class="soc-gbtn g" id="gmInvite" title="ادعُ أصدقاءك للعب في نفس الغرفة">${gicon('invite', 16)} دعوة</button>
         <button type="button" class="soc-gbtn" id="gmGift" title="صندوق الهدايا الفخمة">${gicon('gift', 16)} هدية</button>
         <button type="button" class="soc-gbtn" id="gmTopup" title="رواق الشحن والرصيد">${gicon('topup', 16)} شحن</button>
         <button type="button" class="soc-gbtn no" id="gmReport" title="تبليغ مع لقطة شاشة">${gicon('report', 16)} تبليغ</button>
-        <button type="button" class="soc-gbtn no" id="gmExit" title="العودة إلى المحادثة">${gicon('exit', 16)} خروج</button>
       </div>
-      <div class="soc-gplayers" id="gmPlayers"></div>
-      <div class="soc-game-body" id="gmBody"></div>
-      <div class="soc-game-foot" id="gmFoot"></div>
       <div class="soc-game-chat hide" id="gmChat">
         <div class="soc-gchat-log" id="gmLog"></div>
         <div class="soc-emojis" id="gmEmoji"><button type="button" data-e="react" title="ضحك">${gicon('react', 22)}</button><button type="button" data-e="clap" title="تصفيق">${gicon('clap', 22)}</button><button type="button" data-e="fire" title="حماس">${gicon('fire', 22)}</button><button type="button" data-e="cool" title="رائع">${gicon('cool', 22)}</button></div>
@@ -2895,9 +2912,9 @@
     const paintRoom = () => {
       if (mode !== 'room') { roomEl.textContent = ''; return; }
       const opp = (net.players || []).filter(p => !p.me)[0];
-      const tag = spectate ? (gicon('eye', 13) + ' مشاهد') : (isPrivate ? (gicon('lock', 13) + ' غرفة خاصة') : (gicon('room', 13) + ' غرفة'));
-      const opTxt = opp ? (' · ' + esc(opp.name || 'لاعب') + (opp.bot ? ' ' + gicon('robot', 12) : (opp.fresh ? ' ' + gicon('check', 12) : ''))) : ' · بانتظار خصم…';
-      roomEl.innerHTML = `<span class="soc-room-st">${tag} #${net.room_no}${opTxt}</span>`;
+      const tag = spectate ? 'مشاهد' : (isPrivate ? 'خاصة' : 'غرفة');
+      const opTxt = opp ? (' · ' + (opp.name || 'لاعب') + (opp.bot ? ' 🤖' : '')) : ' · بانتظار خصم…';
+      roomEl.textContent = '· ' + tag + ' #' + net.room_no + opTxt;   // 🧹 سطر واحد نظيف داخل رأس الغرفة
     };
     // 🧑‍🤝‍🧑 شريط اللاعبين حول الطاولة: صورة + اسم + شارة الحالة — النقر على لاعب يفتح بطاقة التعارف السريعة
     const playersEl = ov.querySelector('#gmPlayers');
@@ -2954,12 +2971,8 @@
     const micBtn = ov.querySelector('#gmMic');
     // 🎬 استقبال صوت اللاعبين فوراً عبر ZegoCloud (عند انضمام أي لاعب للغرفة)
     const zgPlay = function (sid, ms, uid) {
-      try { zgUids[uid] = 1; } catch (e) { }
-      try {
-        if (zgAudio[uid]) { try { zgAudio[uid].pause(); } catch (e) { } }
-        const a = new Audio(); a.autoplay = true; try { a.playsInline = true; a.setAttribute('playsinline', ''); } catch (er) { }
-        a.srcObject = ms; a.play().catch(() => { }); zgAudio[uid] = a;
-      } catch (e) { }
+      try { zgUids[uid] = 1; if (uid) zgUids[String(uid).replace(/[^0-9A-Za-z_-]/g, '')] = 1; } catch (e) { }
+      // التشغيل يتم داخل المحرك مرة واحدة حتى لا يتكرر صوت المتحدث
     };
     const zgStop = function (sid, uid) {
       try { delete zgUids[uid]; } catch (e) { }
@@ -3069,7 +3082,7 @@
           ${mode === 'room' ? '' : `<button type="button" class="inv" id="lbPub">${gicon('room', 18)} مطابقة عامة</button>`}
           <button type="button" class="inv" id="lbInv">${gicon('invite', 18)} دعوة أصدقاء</button>
         </div>`;
-      lobbyLayer.querySelector('#lbGo').onclick = () => { lobbyLayer.remove(); lobbyLayer = null; };
+      lobbyLayer.querySelector('#lbGo').onclick = () => { hideLobby(); };
       const lbPub = lobbyLayer.querySelector('#lbPub'); if (lbPub) lbPub.onclick = () => { close(); SOC.enterPublicRoom(gid); };
       lobbyLayer.querySelector('#lbInv').onclick = () => { if (SOC.voiceInviteMenu) SOC.voiceInviteMenu('game', gid, ''); };
       lobbyLayer.querySelectorAll('.soc-seat').forEach(el => el.onclick = () => { if (el.dataset.me === '1' || el.dataset.bot === '1' || !el.dataset.p) return; SOC.gameQuickProfile(el.dataset.p, el.dataset.n, el.dataset.a); });
@@ -3080,10 +3093,30 @@
       });
     }
     function showLobby() {
+      if (lobbyLayer) return;
       lobbyLayer = document.createElement('div'); lobbyLayer.className = 'soc-lobby';
       bodyEl.appendChild(lobbyLayer);
       paintLobby();
     }
+    // 🧹 إخفاء شاشة «بانتظار بدء اللعبة VS» نهائياً — تُستدعى بمجرد بدء اللعب حتى لا تغطّي اللوح
+    function hideLobby() {
+      try {
+        (ov.querySelectorAll ? ov.querySelectorAll('.soc-lobby') : []).forEach(el => {
+          el.classList.add('gone');
+          el.style.setProperty('display', 'none', 'important');
+          el.remove();
+        });
+      } catch (e) { }
+      lobbyLayer = null;
+      try { const b = ov.querySelector('#gmBody'); if (b) b.classList.add('gm-live'); } catch (e) { }
+    }
+    net.dismissLobby = hideLobby;
+    // 🖐️ أي لمسة على اللوح (خارج أزرار اللوبي) تُزيل شاشة VS فوراً ويكون اللعب ظاهراً باللمس
+    bodyEl.addEventListener('pointerdown', e => {
+      if (!lobbyLayer) return;
+      if (e.target && e.target.closest && e.target.closest('button')) return;
+      hideLobby();
+    });
 
     if (mode === 'room') {
       chatEl.classList.remove('hide');
@@ -3102,6 +3135,9 @@
             const d = await gameNetRoom(gid, net.room_no);
             if (!d || d.gone) { stopPoll(); toast('⚠️ انتهت الغرفة'); close(); return; }
             net.players = d.players || []; paintRoom(); paintPlayers();
+            const vEl = ov.querySelector('#gmViewers');
+            if (vEl) { const vn = num0(d.viewers); const n2 = ov.querySelector('#gmViewersN'); if (n2) n2.textContent = vn; vEl.classList.toggle('hide', vn <= 0); }   // 👁️ عدّاد المشاهدين الحيّ
+            if (lobbyLayer && ((net.players || []).filter(p => !p.me).length >= 1 || net.state)) hideLobby();   // 🧹 بدء اللعب أو وصول الخصم ⇒ إخفاء VS نهائياً
             if (lobbyLayer) paintLobby();
             (net.players || []).forEach(p => { if (!p.me && !p.bot) addWelcome(p); });
             if (typeof d.rev === 'number' && d.rev !== net.rev) {
@@ -3114,7 +3150,7 @@
               close(); SOC.enterPublicRoom(gid, 0);
             }
           } catch (e) { /* تجاهل أخطاء الشبكة المؤقتة */ }
-        }, 1800);
+        }, 450);
       };
       ov.querySelector('#gmSwitch').onclick = async () => {
         if (spectate) { close(); SOC.enterPublicRoom(gid, 0); return; }   // 👁️ المشاهد يترك المشاهدة ويلعب
@@ -3167,7 +3203,9 @@
 
     GAMES._result = null; GAMES._cleanup = null; GAMES._over = null;
     G.mount(ov.querySelector('#gmBody'), ov.querySelector('#gmFoot'), net);
-    showLobby();   // 🥊 تظهر شاشة المواجهة والانتظار فوق الطاولة حتى يضغط اللاعب «استعد»
+    const boardReady = () => ((net.players || []).filter(p => !p.me).length >= 1) || !!net.state;
+    if (mode === 'room' && !boardReady()) showLobby();
+    else hideLobby();
   };
 
   // ---------------------------------------------------------------
@@ -3204,8 +3242,14 @@
     const SAFE = { 0: 1, 8: 1, 13: 1, 21: 1, 26: 1, 34: 1, 39: 1, 47: 1 };   // خانات آمنة (نجمة)
     const RING = [[1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 5], [6, 4], [6, 3], [6, 2], [6, 1], [6, 0], [7, 0], [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [9, 6], [10, 6], [11, 6], [12, 6], [13, 6], [14, 6], [14, 7], [14, 8], [13, 8], [12, 8], [11, 8], [10, 8], [9, 8], [8, 9], [8, 10], [8, 11], [8, 12], [8, 13], [8, 14], [7, 14], [6, 14], [6, 13], [6, 12], [6, 11], [6, 10], [6, 9], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8], [0, 7], [0, 6]];
     const HOME = [[[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [7, 7]], [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [7, 7]]];
-    const HCOL = ['#ef4444', '#22c55e'];          // لون القطع لكل مقعد
-    const HOUSES = [{ x: 0, y: 9, c: '#ef4444' }, { x: 9, y: 0, c: '#22c55e' }, { x: 0, y: 0, c: '#3b82f6' }, { x: 9, y: 9, c: '#eab308' }];
+    const HCOL = ['#ef4444', '#eab308'];          // المقعدان النشطان: 🔴 أحمر (أعلى-يسار) · 🟡 أصفر (أسفل-يمين)
+    // 🏠 البيوت الأربعة كلاسيكية Ludo King في الزوايا: أحمر أعلى-يسار · أخضر أعلى-يمين · أصفر أسفل-يمين · أزرق أسفل-يسار
+    const HOUSES = [
+      { x: 0, y: 0, c: '#ef4444' },   // 🔴 أعلى يسار (مقعد 0)
+      { x: 9, y: 0, c: '#22c55e' },   // 🟢 أعلى يمين
+      { x: 9, y: 9, c: '#eab308' },   // 🟡 أسفل يمين (مقعد 1)
+      { x: 0, y: 9, c: '#3b82f6' }    // 🔵 أسفل يسار
+    ];
     const fresh = () => ({ tok: [[-1, -1, -1, -1], [-1, -1, -1, -1]], turn: 0, last: 0, over: false });
     const blank = fresh();
     let S = (net.state && net.state.tok) ? Object.assign(fresh(), net.state) : blank;
@@ -3214,62 +3258,128 @@
     const guard = gameTurnGuard(net);             // ⏱️ 15ث + 🤖 الروبوت البديل عند الغفلة (وضع الغرفة)
     const baseIsBot = net.isBot;
     net.isBot = function (s) { return baseIsBot(s) || (!local && num0(s) === meSeat && guard.auto); };
-    // ---- لوحة الرسم (HiDPI) ----
+    // ---- 🎯 رقعة HiDPI Retina مربّعة كاملة + 🎲 صندوق النرد التفاعلي 3D ----
+    const stage = document.createElement('div');
+    stage.style.cssText = 'position:relative;display:block;width:100%;max-width:420px;margin:0 auto';
     const canvas = document.createElement('canvas');
-    canvas.style.cssText = 'display:block;margin:0 auto;border-radius:16px;touch-action:none;box-shadow:0 10px 30px rgba(0,0,0,.5)';
-    body.innerHTML = ''; body.appendChild(canvas);
-    body.insertAdjacentHTML('beforeend', '<div style="text-align:center;margin-top:8px"><span class="soc-die" id="luDie">🎲</span></div>');
-    const die = body.querySelector('#luDie');
+    canvas.style.cssText = 'display:block;width:100%;aspect-ratio:1/1;border-radius:18px;touch-action:none;box-shadow:0 12px 34px rgba(0,0,0,.55)';
+    const diceEl = document.createElement('div');
+    diceEl.className = 'lu-dice p0';
+    diceEl.title = 'ارمِ النرد';
+    diceEl.innerHTML = '<i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i>';
+    stage.appendChild(canvas); stage.appendChild(diceEl);
+    body.innerHTML = ''; body.appendChild(stage);
+    const DIE_PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+    const paintDie = v => { const on = DIE_PIPS[v] || []; for (let i = 0; i < 9; i++) { const p = diceEl.children[i]; if (p) p.style.visibility = on.indexOf(i) >= 0 ? 'visible' : 'hidden'; } };
+    paintDie(0);
     const ctx = canvas.getContext('2d');
     let X = 360, CS = 24, DPR = 1;
     const px = (c, r) => ({ x: c * CS + CS / 2, y: r * CS + CS / 2 });
     const cellAt = a => RING[((a % 52) + 52) % 52];
     const absCell = (seat, t) => (START[seat] + t) % 52;
-    const baseXY = (seat, k) => { const hh = seat === 0 ? { x: 0, y: 9 } : { x: 9, y: 0 }; const cc = k % 2, rr = Math.floor(k / 2); return { x: (hh.x + 1.35 + cc * 1.9) * CS, y: (hh.y + 1.35 + rr * 1.9) * CS }; };
+    const baseXY = (seat, k) => { const h = seat === 0 ? { x: 0, y: 0 } : { x: 9, y: 9 }; const cc = k % 2, rr = Math.floor(k / 2); return { x: (h.x + 1.55 + cc * 2) * CS, y: (h.y + 1.55 + rr * 2) * CS }; };
     const cellXY = (seat, t) => { if (t < 0 || t > 57) return null; if (t <= 51) { const c = cellAt(absCell(seat, t)); return px(c[0], c[1]); } const h = HOME[seat][t - 52]; return px(h[0], h[1]); };
     function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
-    function marble(cx, cy, rad, col) {
-      const g = ctx.createRadialGradient(cx - rad * 0.35, cy - rad * 0.4, rad * 0.15, cx, cy, rad);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, col); g.addColorStop(1, 'rgba(0,0,0,.55)');
+    // 🔊 أصوات واقعية مولّدة داخلياً (WebAudio) — بلا أي ملفات خارجية
+    let ac = null;
+    function sfx(f, d, vol, type) { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'triangle'; o.frequency.value = f; g.gain.value = vol; g.connect(ac.destination); o.connect(g); const t = ac.currentTime; g.gain.exponentialRampToValueAtTime(0.0001, t + (d || 0.07)); o.start(t); o.stop(t + (d || 0.07)); } catch (e) { } }
+    // 🎯 دبوس لودو لامع ثلاثي الأبعاد (3D Glossy Pin)
+    function pin(cx, cy, rad, col) {
+      ctx.beginPath(); ctx.ellipse(cx, cy + rad * 0.85, rad * 0.95, rad * 0.42, 0, 0, 7); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fill();
+      const g = ctx.createRadialGradient(cx - rad * 0.4, cy - rad * 0.5, rad * 0.08, cx, cy, rad);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.36, col); g.addColorStop(1, 'rgba(0,0,0,.55)');
       ctx.beginPath(); ctx.arc(cx, cy, rad, 0, 7); ctx.fillStyle = g; ctx.fill();
-      ctx.lineWidth = Math.max(1, rad * 0.14); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx - rad * 0.3, cy - rad * 0.35, rad * 0.3, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fill();
+      ctx.lineWidth = Math.max(1, rad * 0.18); ctx.strokeStyle = 'rgba(255,231,150,.9)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx - rad * 0.32, cy - rad * 0.38, rad * 0.34, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx - rad * 0.16, cy - rad * 0.16, rad * 0.13, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fill();
     }
+    // ⭐ نجمة ذهبية (الخانات الآمنة)
+    function star(cx, cy, r, col) {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const ang = -Math.PI / 2 + i * Math.PI / 5, rr = (i % 2) ? r * 0.46 : r, sx = cx + Math.cos(ang) * rr, sy = cy + Math.sin(ang) * rr; if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); }
+      ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    // ➡️ سهم خانة الانطلاق
+    function arrow(c, r, col) {
+      const p = px(c, r);
+      ctx.beginPath();
+      ctx.moveTo(p.x - CS * 0.22, p.y - CS * 0.07); ctx.lineTo(p.x + CS * 0.14, p.y - CS * 0.07); ctx.lineTo(p.x + CS * 0.14, p.y - CS * 0.24); ctx.lineTo(p.x + CS * 0.36, p.y); ctx.lineTo(p.x + CS * 0.14, p.y + CS * 0.24); ctx.lineTo(p.x + CS * 0.14, p.y + CS * 0.07); ctx.lineTo(p.x - CS * 0.22, p.y + CS * 0.07); ctx.closePath();
+      ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.1; ctx.stroke();
+    }
+    // ⬜ خانة مسار مرسومة بدقّة (مربّع مستدير الحواف)
+    function cellSq(c, r, fill, stroke) {
+      const x = c * CS + CS * 0.05, y = r * CS + CS * 0.05, s = CS * 0.9;
+      rrect(x, y, s, s, CS * 0.18); ctx.fillStyle = fill; ctx.fill();
+      ctx.strokeStyle = stroke || 'rgba(120,110,90,.42)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    let anim = null, burst = null, raf = null;
+    function animPos() { if (!anim) return null; const pts = anim.pts; if (anim.i >= pts.length - 1) return pts[pts.length - 1]; const a = pts[anim.i], b = pts[anim.i + 1]; return { x: a.x + (b.x - a.x) * anim.t, y: a.y + (b.y - a.y) * anim.t }; }
     function render() {
       ctx.clearRect(0, 0, X, X);
-      ctx.fillStyle = '#f4ecd6'; rrect(0, 0, X, X, 16); ctx.fill();
-      ctx.strokeStyle = 'rgba(120,90,30,.5)'; ctx.lineWidth = 2; ctx.stroke();
-      // البيوت الأربعة في الزوايا (أحمر/أخضر/أزرق/أصفر)
+      // 🟦 خلفية ملكية زرقاء داكنة محيطة بالرقعة
+      const bg = ctx.createLinearGradient(0, 0, X, X);
+      bg.addColorStop(0, '#1c2f78'); bg.addColorStop(0.5, '#0e1a4d'); bg.addColorStop(1, '#1c2f78');
+      ctx.fillStyle = bg; rrect(0, 0, X, X, 18); ctx.fill();
+      ctx.strokeStyle = 'rgba(212,175,55,.75)'; ctx.lineWidth = 2.4; ctx.stroke();
+      ctx.fillStyle = '#f7f4ea'; rrect(1.5, 1.5, X - 3, X - 3, 16); ctx.fill();
+      // 🏠 البيوت الأربعة الكبيرة في الزوايا + 4 دوائر بيضاء بداخل كل بيت
       HOUSES.forEach(hh => {
-        ctx.fillStyle = hh.c; rrect(hh.x * CS + CS * 0.35, hh.y * CS + CS * 0.35, CS * 5.3, CS * 5.3, 12); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,.9)'; rrect((hh.x + 0.9) * CS, (hh.y + 0.9) * CS, CS * 3.4, CS * 3.4, 10); ctx.fill();
-        for (let k = 0; k < 4; k++) { const cc = k % 2, rr = Math.floor(k / 2), cx = (hh.x + 1.35 + cc * 1.9) * CS, cy = (hh.y + 1.35 + rr * 1.9) * CS; ctx.beginPath(); ctx.arc(cx, cy, CS * 0.42, 0, 7); ctx.fillStyle = hh.c; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.4; ctx.stroke(); }
+        ctx.fillStyle = hh.c; rrect(hh.x * CS + CS * 0.28, hh.y * CS + CS * 0.28, CS * 5.44, CS * 5.44, 14); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.94)'; rrect((hh.x + 0.9) * CS, (hh.y + 0.9) * CS, CS * 4.2, CS * 4.2, 12); ctx.fill();
+        for (let k = 0; k < 4; k++) { const cc = k % 2, rr = Math.floor(k / 2), cx = (hh.x + 1.55 + cc * 2) * CS, cy = (hh.y + 1.55 + rr * 2) * CS; ctx.beginPath(); ctx.arc(cx, cy, CS * 0.62, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1.4; ctx.stroke(); }
       });
-      // مسار الحلقة (52 خانة) + خانات النجمة الآمنة
-      for (let i = 0; i < 52; i++) { const p = px(RING[i][0], RING[i][1]); ctx.beginPath(); ctx.arc(p.x, p.y, CS * 0.42, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = 'rgba(140,110,60,.5)'; ctx.lineWidth = 1.2; ctx.stroke(); if (SAFE[i]) { ctx.beginPath(); ctx.arc(p.x, p.y, CS * 0.30, 0, 7); ctx.fillStyle = 'rgba(212,175,55,.4)'; ctx.fill(); } }
-      // ممرّات البيت الملوّنة
-      HCOL.forEach((col, seat) => { HOME[seat].forEach((h, idx) => { if (idx === HOME[seat].length - 1) return; const p = px(h[0], h[1]); ctx.beginPath(); ctx.arc(p.x, p.y, CS * 0.42, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1.1; ctx.stroke(); }); });
-      // المركز المقسّم بأربعة ألوان
-      const cc0 = px(7, 7);
-      ['#3b82f6', '#22c55e', '#eab308', '#ef4444'].forEach((col, i) => { ctx.beginPath(); ctx.moveTo(cc0.x, cc0.y); ctx.arc(cc0.x, cc0.y, CS * 1.5, i * Math.PI / 2, i * Math.PI / 2 + Math.PI / 2); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); });
-      ctx.beginPath(); ctx.arc(cc0.x, cc0.y, CS * 1.5, 0, 7); ctx.strokeStyle = 'rgba(120,90,30,.5)'; ctx.lineWidth = 2; ctx.stroke();
-      // القطع (16 قطعة زجاجية لامعة) — القطع القابلة للحركة تتوهّج
-      for (let seat = 0; seat < 2; seat++) {
-        for (let k = 0; k < 4; k++) {
-          const t = S.tok[seat][k];
-          const p = t < 0 ? baseXY(seat, k) : cellXY(seat, Math.min(t, 57));
-          if (!p) continue;
-          if (canAct() && legal.indexOf(k) >= 0) { ctx.beginPath(); ctx.arc(p.x, p.y, CS * 0.55, 0, 7); ctx.fillStyle = 'rgba(255,215,0,.5)'; ctx.fill(); }
-          marble(p.x, p.y, CS * 0.36, HCOL[seat]);
-        }
+      // ⬜ مسار الحلقة الأبيض الناصع (52 خانة مقسّمة بدقّة)
+      for (let i = 0; i < 52; i++) cellSq(RING[i][0], RING[i][1], '#ffffff');
+      // 🔴🟡 خانتا الانطلاق الملوّنتان + الأسهم
+      cellSq(RING[START[0]][0], RING[START[0]][1], HCOL[0]);
+      cellSq(RING[START[1]][0], RING[START[1]][1], HCOL[1]);
+      arrow(RING[START[0]][0], RING[START[0]][1], HCOL[0]);
+      arrow(RING[START[1]][0], RING[START[1]][1], HCOL[1]);
+      // 🎨 ممرّات البيت الملوّنة
+      HCOL.forEach((col, seat) => { HOME[seat].forEach((h, idx) => { if (idx === HOME[seat].length - 1) return; cellSq(h[0], h[1], col, 'rgba(0,0,0,.22)'); }); });
+      // ⭐ النجمة الذهبية الآمنة (خانات النجمة)
+      for (const key in SAFE) { const ki = num0(key); if (ki === START[0] || ki === START[1]) continue; const c = RING[ki]; if (!c) continue; const p = px(c[0], c[1]); star(p.x, p.y, CS * 0.34, '#f3c64b'); }
+      // 🏆 المثلث المركزي الرباعي الملوّن للفوز
+      const ctr = px(7, 7), hs = CS * 1.5, qL = ctr.x - hs, qR = ctr.x + hs, qT = ctr.y - hs, qB = ctr.y + hs;
+      const tri = (ax, ay, bx, by, cx2, cy2, col) => { ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cx2, cy2); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); };
+      tri(qL, qT, qR, qT, ctr.x, ctr.y, '#22c55e');   // 🟢 أعلى
+      tri(qR, qT, qR, qB, ctr.x, ctr.y, HCOL[1]);      // 🟡 يمين
+      tri(qR, qB, qL, qB, ctr.x, ctr.y, '#3b82f6');   // 🔵 أسفل
+      tri(qL, qB, qL, qT, ctr.x, ctr.y, HCOL[0]);      // 🔴 يسار
+      ctx.beginPath(); ctx.rect(qL, qT, hs * 2, hs * 2); ctx.strokeStyle = 'rgba(120,90,30,.55)'; ctx.lineWidth = 2; ctx.stroke();
+      // 🎯 القطع الـ16 اللامعة (المسموح نقلها تنبض ذهبياً) + القطعة المتحرّكة + انفجار الأكل
+      const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 220);
+      for (let seat = 0; seat < 2; seat++) for (let k = 0; k < 4; k++) {
+        if (anim && anim.seat === seat && anim.k === k) continue;
+        const t = S.tok[seat][k];
+        const p = t < 0 ? baseXY(seat, k) : cellXY(seat, Math.min(t, 57));
+        if (!p) continue;
+        if (canAct() && seat === S.turn && legal.indexOf(k) >= 0) { ctx.beginPath(); ctx.arc(p.x, p.y, CS * (0.5 + 0.16 * pulse), 0, 7); ctx.fillStyle = 'rgba(255,214,64,' + (0.3 + 0.4 * pulse) + ')'; ctx.fill(); }
+        pin(p.x, p.y, CS * 0.36, HCOL[seat]);
       }
+      if (anim) { const ap = animPos(); if (ap) pin(ap.x, ap.y, CS * 0.4, HCOL[anim.seat]); }
+      if (burst) { const kk = Math.min(1, (Date.now() - burst.t0) / 520); ctx.beginPath(); ctx.arc(burst.x, burst.y, CS * (0.35 + kk * 1.5), 0, 7); ctx.strokeStyle = 'rgba(255,232,120,' + (1 - kk) + ')'; ctx.lineWidth = 5 * (1 - kk) + 1; ctx.stroke(); }
     }
+    // 🔁 حلقة الرسم: تنبض القطع المسموح بها + تُحرّك القطعة خطوة بخطوة + تُظهر الانفجار
+    function loop() {
+      let more = false;
+      if (anim) {
+        anim.t += 0.26;
+        if (anim.t >= 1) { anim.t = 0; anim.i++; try { sfx(540 + Math.random() * 140, 0.04, 0.05, 'square'); } catch (e) { } if (anim.i >= anim.pts.length - 1) { const cb = anim.end; anim = null; if (cb) cb(); } }
+        if (anim) more = true;
+      }
+      if (burst) { if (Date.now() - burst.t0 < 560) more = true; else burst = null; }
+      if (legal.length && !anim) more = true;
+      render();
+      raf = more ? requestAnimationFrame(loop) : null;
+    }
+    function kick() { if (!raf) raf = requestAnimationFrame(loop); }
     function fit() {
-      const avail = Math.min(body.clientWidth || 360, 380);
-      X = Math.max(260, Math.min(avail, 380)); CS = X / 15;
+      const avail = Math.max(240, Math.min(stage.clientWidth || body.clientWidth || 360, 420));
+      X = avail; CS = X / 15;
       DPR = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(X * DPR); canvas.height = Math.round(X * DPR);
-      canvas.style.width = X + 'px'; canvas.style.height = X + 'px';
+      canvas.style.width = '100%'; canvas.style.height = 'auto';
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       render();
     }
@@ -3300,23 +3410,47 @@
     const onBack = () => { if (guard.auto) { guard.userActed(); paintTurnTimer(); armGuard(); } };
     body.addEventListener('pointerdown', onBack); foot.addEventListener('pointerdown', onBack);
     function movePiece(seat, k, d) {
+      if (anim) return;
+      if (!guard.auto) guard.stop();
+      const from = S.tok[seat][k];
       const r = applyMove(seat, k, d);
       legal = [];
       const extra = (d === 6 || r.captured);
       const over = r.done;
-      S = { tok: r.tok, turn: over ? seat : (extra ? seat : 1 - seat), last: d, over: over };
-      if (r.captured) toast('🔥 أصبت قطعة الخصم وأعدتها إلى بيته!');
-      if (extra && !over) toast('🎲 حصلت على دور إضافي!');
-      paint(); net.push(S, S.turn);
-      if (over && net.onEnd) net.onEnd(seat === (local ? 0 : meSeat));
-      botTurn();
+      const finish = () => {
+        S = { tok: r.tok, turn: over ? seat : (extra ? seat : 1 - seat), last: d, over: over };
+        if (r.captured) toast('🔥 أصبت قطعة الخصم وأعدتها إلى بيته!');
+        if (extra && !over) toast('🎲 حصلت على دور إضافي!');
+        paint(); net.push(S, S.turn);            // ⚡ انتقال الدور في نفس اللحظة
+        if (over && net.onEnd) net.onEnd(seat === (local ? 0 : meSeat));
+        botTurn();
+      };
+      // 🚶 بناء مسار الحركة خطوة بخطوة (خانة بخانة)
+      const pts = [];
+      if (from < 0) { const b = baseXY(seat, k), c = cellXY(seat, 0); if (b) pts.push(b); if (c) pts.push(c); }
+      else { for (let t = from; t <= Math.min(57, from + d); t++) { const p = cellXY(seat, t); if (p) pts.push(p); } }
+      if (pts.length >= 2) {
+        anim = {
+          seat: seat, k: k, pts: pts, i: 0, t: 0,
+          end: () => {
+            if (r.captured) { const lp = pts[pts.length - 1]; burst = { x: lp.x, y: lp.y, t0: Date.now() }; try { sfx(110, 0.32, 0.1, 'sawtooth'); } catch (e) { } }
+            finish();
+          }
+        };
+        try { sfx(320, 0.06, 0.045, 'triangle'); } catch (e) { }
+        kick();
+      } else finish();
     }
     function doRoll() {
-      if (S.over) return;
+      if (S.over || anim) return;
       const d = 1 + Math.floor(Math.random() * 6); const seat = S.turn;
-      die.textContent = '🎲 ' + d;
+      paintDie(d);
+      diceEl.classList.remove('roll'); void diceEl.offsetWidth; diceEl.classList.add('roll');
+      try { sfx(190, 0.14, 0.06, 'square'); } catch (e) { }
+      if (!guard.auto) guard.stop();
       const moves = legalMoves(seat, d);
       if (!moves.length) { S = Object.assign({}, S, { last: d, turn: 1 - seat }); legal = []; paint(); net.push(S, S.turn); botTurn(); return; }
+      if (moves.length === 1) { legal = moves; movePiece(seat, moves[0], d); return; }
       legal = moves;
       if (moves.length === 1) { movePiece(seat, moves[0], d); return; }
       S = Object.assign({}, S, { last: d }); paint(); botTurn();   // انتظر اختيار اللاعب
@@ -3324,36 +3458,43 @@
     function roll() {
       if (!canAct()) { toast(local ? 'انتهت اللعبة' : (guard.auto ? '🤖 الروبوت يلعب عنك الآن — المس الشاشة للعودة' : '⏳ ليس دورك')); return; }
       if (guard.auto) guard.userActed();
+      if (anim) { toast('⏳ القطعة تتحرّك…'); return; }
       if (legal.length) { toast('اختر قطعة متوهّجة للتحرّك'); return; }
       doRoll();
     }
+    diceEl.addEventListener('click', () => roll());
     function paint() {
       render();
       if (S.over) {
+        diceEl.style.display = 'none';
         const w = local ? (S.turn === 0 ? 'فزت أنت! 🎉' : 'فاز صديقك! 🎉') : (S.turn === meSeat ? 'فزت أنت! 🎉' : 'فاز الخصم!');
         foot.innerHTML = `<b style="color:#f5d76e;font-size:16px">${w}</b>` + (local ? `<button type="button" id="luAgain" class="ghost">${gicon('switch', 15)} لعبة جديدة</button>` : '') + '<span class="soc-turn-timer" style="display:none"></span>';
       } else {
         const awaiting = legal.length > 0;
+        diceEl.style.display = awaiting ? 'none' : '';
+        diceEl.classList.toggle('p0', S.turn !== 1);
+        diceEl.classList.toggle('p1', S.turn === 1);
         foot.innerHTML = `<span>الدور: <b>${who(S.turn)}</b>${S.last ? ' · الزهر: ' + S.last : ''}</span>` +
           (awaiting ? '<span style="font-size:12px;color:#f5d76e">اختر قطعة متوهّجة</span>' : `<button type="button" id="luRoll"${canAct() ? '' : ' disabled style="opacity:.45"'}>${gicon('dice', 16)} ارمِ الزهر</button>`) +
           '<span class="soc-turn-timer"></span>';
       }
       const rb = foot.querySelector('#luRoll'); if (rb) rb.onclick = roll;
-      const ab = foot.querySelector('#luAgain'); if (ab) ab.onclick = () => { S = fresh(); legal = []; die.textContent = '🎲'; paint(); net.push(S, S.turn); };
+      const ab = foot.querySelector('#luAgain'); if (ab) ab.onclick = () => { S = fresh(); legal = []; anim = null; burst = null; paintDie(0); paint(); net.push(S, S.turn); };
       paintTurnTimer(); armGuard();
+      if (legal.length || burst) kick();
     }
     function botTurn() {
       if (local || S.over || net.spectate) return;
       if (!net.isBot || !net.isBot(S.turn)) return;
       clearTimeout(botTimer);
       botTimer = setTimeout(() => {
-        if (!document.body.contains(body) || !S || S.over || !net.isBot(S.turn)) return;
+        if (!document.body.contains(body) || !S || S.over || anim || !net.isBot(S.turn)) return;
         if (legal.length) movePiece(S.turn, legal[Math.floor(Math.random() * legal.length)], S.last);
         else doRoll();
-      }, 950);
+      }, 700);
     }
     canvas.addEventListener('pointerdown', e => {
-      if (!canAct() || !legal.length) return;
+      if (anim || !canAct() || !legal.length) return;
       const r = canvas.getBoundingClientRect();
       const x = (e.clientX - r.left) * X / r.width, y = (e.clientY - r.top) * X / r.height;
       for (const k of legal) {
@@ -3365,7 +3506,7 @@
     const onRe = () => fit(); window.addEventListener('resize', onRe);
     GAMES._result = () => S.over ? (local ? (S.turn === 0 ? 'فزت في لودو! 🎉' : 'فاز صديقك في لودو') : (S.turn === meSeat ? 'فزت في لودو! 🎉' : 'خسرت في لودو')) : 'لعبة لودو جارية…';
     GAMES._over = () => !!S.over;
-    GAMES._cleanup = () => { clearTimeout(botTimer); botTimer = null; guard.clear(); window.removeEventListener('resize', onRe); };
+    GAMES._cleanup = () => { clearTimeout(botTimer); botTimer = null; guard.clear(); window.removeEventListener('resize', onRe); if (raf) { cancelAnimationFrame(raf); raf = null; } anim = null; burst = null; };
     net.onUpdate = st => { if (st && st.tok) { S = Object.assign(fresh(), st); legal = []; paint(); } };
     if (!local && meSeat === 0 && !net.state) net.push(S, S.turn);   // مهيّئ الحالة لخصمي
     fit(); paint();
@@ -3422,8 +3563,8 @@
       let moving = false;
       for (const b of all()) {
         if (b.in) continue;
-        b.x += b.vx; b.y += b.vy; b.vx *= 0.994; b.vy *= 0.994;
-        if (Math.abs(b.vx) < 0.05) b.vx = 0; if (Math.abs(b.vy) < 0.05) b.vy = 0;
+        b.x += b.vx; b.y += b.vy; b.vx *= 0.992; b.vy *= 0.992;
+        if (Math.hypot(b.vx, b.vy) < 0.07) { b.vx = 0; b.vy = 0; }
         const x0 = L + R, x1 = L + TW - R, y0 = TP + R, y1 = TP + TH - R;
         if (b.x < x0) { b.x = x0; b.vx = Math.abs(b.vx) * BR; sfx(170, 0.05, 0.04, 'square'); }
         if (b.x > x1) { b.x = x1; b.vx = -Math.abs(b.vx) * BR; sfx(170, 0.05, 0.04, 'square'); }
@@ -3493,8 +3634,8 @@
       const cue = cueBall();
       if (aim && cue && !cue.in && !S.over) {
         const ang = Math.atan2(aim.y - cue.y, aim.x - cue.x);
-        ctx.save(); ctx.setLineDash([7, 6]); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(cue.x, cue.y); ctx.lineTo(cue.x + Math.cos(ang) * 340, cue.y + Math.sin(ang) * 340); ctx.stroke(); ctx.restore();
+        ctx.save(); ctx.shadowColor = '#5ef2ff'; ctx.shadowBlur = 14; ctx.strokeStyle = '#7af6ff'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(cue.x, cue.y); ctx.lineTo(cue.x + Math.cos(ang) * 460, cue.y + Math.sin(ang) * 460); ctx.stroke(); ctx.restore();
         ctx.beginPath(); ctx.arc(aim.x, aim.y, 5, 0, 7); ctx.fillStyle = 'rgba(245,215,110,.95)'; ctx.fill();
         drawCue(cue.x, cue.y, ang, aim.p * 26);
       }
@@ -3818,10 +3959,12 @@
     const canvas = document.createElement('canvas');
     canvas.className = 'jack-cv';
     canvas.style.touchAction = 'none';
-    body.innerHTML = '';
-    body.appendChild(canvas);
     const handEl = document.createElement('div'); handEl.className = 'jack-hand';
-    body.appendChild(handEl);
+    // 🧱 غلاف عمودي يضمن ظهور الطاولة الخشبية كاملة في الوسط والمروحة أسفلها (بلا تصادم أفقي)
+    const wrap = document.createElement('div'); wrap.className = 'jack-wrap';
+    wrap.appendChild(canvas); wrap.appendChild(handEl);
+    body.innerHTML = '';
+    body.appendChild(wrap);
     const ctx = canvas.getContext('2d');
 
     const canAct = () => !!S && !S.over && (local || (S.turn === meSeat && !guard.auto));
@@ -6577,7 +6720,8 @@
     if (_zgEng) return _zgEng;
     const NS = await zgLoadSdk();
     let eng = null;
-    try { eng = new NS(ZG_APP_ID, ''); } catch (e) { eng = null; }
+    try { eng = new NS(ZG_APP_ID, 'wss://webliveroom' + ZG_APP_ID + '-api.zego.im/ws'); } catch (e) { eng = null; }
+    if (!eng) { try { eng = new NS(ZG_APP_ID, ''); } catch (e) { eng = null; } }
     if (!eng && typeof NS.createEngine === 'function') { try { eng = NS.createEngine(ZG_APP_ID, ''); } catch (e) { } }
     if (!eng) throw new Error('zego engine create failed');
     try { eng.on('roomStreamUpdate', function (rid, type, list) { try { zgOnStreams(rid, type, list); } catch (e) { } }); } catch (e) { }
@@ -6591,11 +6735,56 @@
       zgFetchToken(R.self, R.id).then(function (tk) { try { _zgEng.renewToken(tk); } catch (e) { } }).catch(function () { });
     } catch (e) { }
   }
+  function zgSafe(s, max) {
+    const x = String(s == null ? '' : s).replace(/[^0-9A-Za-z_-]/g, '');
+    return (x || 'u').slice(0, max || 64);
+  }
+  function zgAsMedia(stream) {
+    try {
+      if (!stream) return null;
+      if (typeof MediaStream !== 'undefined' && stream instanceof MediaStream) return stream;
+      if (typeof stream.getMediaStream === 'function') { const m = stream.getMediaStream(); if (m) return m; }
+      if (stream.mediaStream) return stream.mediaStream;
+      if (typeof stream.getTracks === 'function') return new MediaStream(stream.getTracks());
+    } catch (e) { }
+    return null;
+  }
+  function zgAttachRemote(R, sid, raw) {
+    const ms = zgAsMedia(raw) || raw;
+    let el = null;
+    try {
+      if (!R.opts.video && _zgEng && typeof _zgEng.createRemoteStreamView === 'function' && raw) {
+        const view = _zgEng.createRemoteStreamView(raw);
+        el = document.createElement('audio');
+        el.autoplay = true; el.playsInline = true; el.muted = false; el.volume = 1;
+        el.setAttribute('playsinline', '');
+        el.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0';
+        document.body.appendChild(el);
+        view.play(el, { enableAutoplayDialog: false });
+        R.views[sid] = view;
+      }
+    } catch (e) { el = null; }
+    if (!el && !R.opts.video) {
+      try {
+        el = document.createElement('audio');
+        el.autoplay = true; el.playsInline = true; el.muted = false; el.volume = 1;
+        el.setAttribute('playsinline', '');
+        el.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0';
+        if (ms && typeof MediaStream !== 'undefined' && ms instanceof MediaStream) el.srcObject = ms;
+        document.body.appendChild(el);
+        const p = el.play(); if (p && p.catch) p.catch(function () { });
+      } catch (e) { el = null; }
+    }
+    if (el) R.els[sid] = el;
+    return ms;
+  }
   // 🔇 استبعاد بثّ المتحدث لنفسه (حتى لا يسمع أحدٌ صوته هو)
   function zgSelfSkip(R, sid, uid) {
     if (!R) return true;
     if (sid && R.selfStream && String(sid) === String(R.selfStream)) return true;
+    if (sid && R.pubSid && String(sid) === String(R.pubSid)) return true;
     if (uid && String(uid) === String(R.self)) return true;
+    if (sid && R.self && (String(sid) === String(R.self) || String(sid).slice(-String(R.self).length - 1) === ('_' + R.self))) return true;
     return false;
   }
   async function zgOnStreams(rid, type, list) {
@@ -6610,17 +6799,23 @@
   }
   async function zgPlayOne(R, sid, uid) {
     if (!sid || R.streams[sid] || zgSelfSkip(R, sid, uid)) return;
-    try {
-      const ms = await _zgEng.startPlayingStream(sid, { audio: true, video: !!R.opts.video });
-      if (!ms) return;
-      const key = uid || sid;
-      R.streams[sid] = ms; R.uidMap[key] = sid; R.uids[key] = 1;
-      if (R.opts.onStream) R.opts.onStream(sid, ms, key);
-    } catch (e) { }
+    let raw = null;
+    try { raw = await _zgEng.startPlayingStream(sid); }
+    catch (e1) {
+      try { raw = await _zgEng.startPlayingStream(sid, { audio: true, video: !!R.opts.video }); } catch (e2) { return; }
+    }
+    if (!raw) return;
+    const ms = zgAttachRemote(R, sid, raw) || raw;
+    const key = uid || sid;
+    R.streams[sid] = raw; R.uidMap[key] = sid; R.uids[key] = 1;
+    try { if (R.opts.onStream) R.opts.onStream(sid, ms, key); } catch (e) { }
   }
   function zgStopOne(R, sid) {
     if (!R || !sid || !R.streams[sid]) return;
     try { _zgEng.stopPlayingStream(sid); } catch (e) { }
+    try { if (R.views && R.views[sid] && R.views[sid].stop) R.views[sid].stop(); } catch (e) { }
+    try { if (R.els && R.els[sid]) { R.els[sid].srcObject = null; R.els[sid].remove(); delete R.els[sid]; } } catch (e) { }
+    try { if (R.views) delete R.views[sid]; } catch (e) { }
     let key = sid;
     try { Object.keys(R.uidMap).forEach(function (k) { if (R.uidMap[k] === sid) { key = k; delete R.uidMap[k]; } }); } catch (e) { }
     try { delete R.uids[key]; } catch (e) { }
@@ -6633,22 +6828,31 @@
     try {
       opts = opts || {};
       const eng = await zgGetEngine();
-      const rid = String(roomId), uid = String(userId || ('zg' + (++_zgSeq)));
-      if (_zgRoom && _zgRoom.id === rid && _zgRoom.self === uid) { ZG.ok = true; ZG.ready = true; return true; }
+      const rid = zgSafe(roomId, 128), uid = zgSafe(userId || ('zg' + (++_zgSeq)), 64);
+      if (_zgRoom && _zgRoom.id === rid && _zgRoom.self === uid) { _zgRoom.opts = opts; ZG.ok = true; ZG.ready = true; return true; }
       if (_zgRoom) { try { await ZG.leave(); } catch (e) { } }
       const token = await zgFetchToken(uid, rid);
-      const res = await eng.loginRoom(rid, token, { userID: uid, userName: String(userName || uid) }, { userUpdate: true });
-      if (res !== true) throw new Error('zego login failed');
-      _zgRoom = { id: rid, self: uid, opts: opts, streams: {}, uidMap: {}, uids: {}, selfStream: null };
+      _zgRoom = { id: rid, self: uid, opts: opts, streams: {}, uidMap: {}, uids: {}, selfStream: null, pubSid: null, els: {}, views: {} };
+      const res = await eng.loginRoom(rid, token, { userID: uid, userName: String(userName || uid).slice(0, 64) }, { userUpdate: true });
+      const bad = res === false || (res && typeof res === 'object' && Number(res.errorCode) > 0);
+      if (bad) { _zgRoom = null; throw new Error('zego login failed'); }
       ZG.ok = true; ZG.ready = true;
       return true;
-    } catch (e) { ZG.ok = false; ZG.ready = false; return false; }
+    } catch (e) {
+      try { if (_zgEng && _zgRoom) _zgEng.logoutRoom(_zgRoom.id); } catch (e2) { }
+      _zgRoom = null; ZG.ok = false; ZG.ready = false; return false;
+    }
   };
   // 🚪 مغادرة الغرفة وإيقاف كل بثّ/استقبال (يُستدعى عند الخروج فقط)
   ZG.leave = async function () {
     const R = _zgRoom; _zgRoom = null; ZG.ok = false; ZG.ready = false;
-    try { if (R) Object.keys(R.streams).forEach(function (sid) { try { _zgEng.stopPlayingStream(sid); } catch (e) { } }); } catch (e) { }
-    try { if (_zgEng) _zgEng.stopPublishingStream(); } catch (e) { }
+    try {
+      if (R) Object.keys(R.streams).forEach(function (sid) {
+        try { _zgEng.stopPlayingStream(sid); } catch (e) { }
+        try { if (R.els && R.els[sid]) { R.els[sid].srcObject = null; R.els[sid].remove(); } } catch (e) { }
+      });
+    } catch (e) { }
+    try { if (_zgEng && R && R.pubSid) _zgEng.stopPublishingStream(R.pubSid); else if (_zgEng) _zgEng.stopPublishingStream(); } catch (e) { }
     try { if (_zgEng) _zgEng.stopPreview(); } catch (e) { }
     try { if (R && _zgEng) await _zgEng.logoutRoom(R.id); } catch (e) { }
   };
@@ -6656,22 +6860,31 @@
   ZG.publish = async function (streamId, mediaStream, video) {
     try {
       const eng = _zgEng; if (!eng || !_zgRoom) return false;
-      const sid = String(streamId);
-      let ls = mediaStream || null;
-      if (ls) { try { await eng.startPublishingStream(sid, ls, { roomID: _zgRoom.id }); _zgRoom.selfStream = sid; return true; } catch (e) { ls = null; } }
-      ls = await eng.createZegoStream({ camera: { audio: true, video: !!video } });
-      if (!ls) return false;
-      await eng.startPublishingStream(sid, ls, { roomID: _zgRoom.id });
+      const sid = zgSafe(streamId, 128);
       _zgRoom.selfStream = sid;
+      _zgRoom.pubSid = sid;
+      let ls = mediaStream || null;
+      if (ls) { try { await eng.startPublishingStream(sid, ls, { roomID: _zgRoom.id }); return true; } catch (e) { ls = null; } }
+      ls = await eng.createZegoStream({ camera: { audio: true, video: !!video, facingMode: (window.__callFacing || 'user') } });
+      if (!ls) return false;
+      _zgRoom.zegoStream = ls;
+      await eng.startPublishingStream(sid, ls, { roomID: _zgRoom.id });
       try { ZG.localStream = (typeof ls.getMediaStream === 'function') ? ls.getMediaStream() : null; } catch (e) { ZG.localStream = null; }
       return true;
-    } catch (e) { return false; }
+    } catch (e) {
+      try { if (_zgRoom && _zgRoom.pubSid === sid) { _zgRoom.selfStream = null; _zgRoom.pubSid = null; } } catch (e2) { }
+      return false;
+    }
   };
-  ZG.unpublish = function () { try { if (_zgEng) _zgEng.stopPublishingStream(); } catch (e) { } try { if (_zgRoom) _zgRoom.selfStream = null; } catch (e) { } };
+  ZG.unpublish = function () {
+    try { if (_zgEng && _zgRoom && _zgRoom.pubSid) _zgEng.stopPublishingStream(_zgRoom.pubSid); else if (_zgEng) _zgEng.stopPublishingStream(); } catch (e) { }
+    try { if (_zgRoom && _zgRoom.zegoStream && typeof _zgRoom.zegoStream.destroy === 'function') _zgRoom.zegoStream.destroy(); } catch (e) { }
+    try { if (_zgRoom) { _zgRoom.selfStream = null; _zgRoom.pubSid = null; _zgRoom.zegoStream = null; } } catch (e) { }
+  };
   ZG.muteMic = function (m) { try { if (_zgEng) _zgEng.muteMicrophone(!!m); } catch (e) { } };
   ZG.muteCamera = function (m) { try { if (_zgEng) _zgEng.mutePublishStreamVideo(!!m); } catch (e) { } };
   ZG.useFrontCamera = function (front) { try { if (_zgEng && typeof _zgEng.useFrontCamera === 'function') _zgEng.useFrontCamera(!!front); } catch (e) { } };
-  ZG.heard = function (uid) { try { return !!(_zgRoom && _zgRoom.uids && _zgRoom.uids[uid]); } catch (e) { return false; } };
+  ZG.heard = function (uid) { try { return !!(_zgRoom && _zgRoom.uids && (_zgRoom.uids[uid] || _zgRoom.uids[zgSafe(uid)])); } catch (e) { return false; } };
   ZG.active = function () { return !!(_zgRoom && ZG.ok); };
 
   // 🎥 التقاط الميكروفون + الكاميرا معاً لمكالمات الفيديو (نفس قيود الصوت النقيّة)
@@ -6689,9 +6902,7 @@
         if (rv) { rv.srcObject = ms; try { rv.play && rv.play().catch(() => { }); } catch (e) { } CURCALL.remoteEl = rv; }
         try { const av = CURCALL.ov.querySelector('.soc-call-av'); if (av) av.style.display = 'none'; } catch (e) { }
       } else {
-        const a = new Audio(); a.autoplay = true; try { a.playsInline = true; a.setAttribute('playsinline', ''); } catch (er) { }
-        a.srcObject = ms; a.play().catch(() => { }); _vrRemoteAudio.push(a);
-        CURCALL.audio = a; CURCALL.audioEl = a;
+        try { callStatus('🟢 متصل — تكلم الآن', true); } catch (e) { }
       }
     } catch (e) { }
     try { callStatus('🟢 متصل — تكلم الآن', true); } catch (e) { }
