@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>🎮 Theniet Games — صالة الألعاب الجماعية | Theniet Go</title>
+<title>Theniet Games — صالة الألعاب الجماعية | Theniet Go</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0a0f0d">
 <link rel="icon" type="image/png" href="/icon-192.png">
@@ -18,90 +18,105 @@
   * { box-sizing: border-box; }
   body { font-family: 'Cairo', system-ui, sans-serif; margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #14231c 0%, var(--bg) 55%); color: var(--txt); min-height: 100vh; }
   header.top { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px); background: rgba(10,15,13,.82); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
-  header.top b { color: var(--gold2); }
-  header.top a { color: var(--txt); text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  header.top b { color: var(--gold2); display: inline-flex; align-items: center; gap: 8px; font-size: 16px; }
+  header.top a { color: var(--txt); text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; display: inline-flex; align-items: center; gap: 6px; }
   main { max-width: 640px; margin: 0 auto; padding: 16px 14px 44px; }
   .page-head { text-align: center; margin: 16px 0 6px; }
-  .page-head .ico { font-size: 46px; }
+  .page-head .ico { display: flex; justify-content: center; }
+  .page-head .ico .g-ico { width: 64px; height: 64px; filter: drop-shadow(0 10px 24px rgba(212,175,55,.5)); }
   h1.brand { margin: 6px 0 2px; font-size: 24px; font-weight: 900; }
   .brand-sub { color: var(--mut); font-size: 13.5px; }
-  .charter { border: 1px dashed rgba(212,175,55,.5); background: rgba(212,175,55,.08); border-radius: 14px; padding: 10px 12px; font-size: 12.5px; color: #f5d76e; margin: 12px 0; line-height: 1.7; }
+  .charter { border: 1px dashed rgba(212,175,55,.5); background: rgba(212,175,55,.08); border-radius: 14px; padding: 10px 12px; font-size: 12.5px; color: #f5d76e; margin: 12px 0; line-height: 1.7; display: flex; gap: 8px; align-items: flex-start; }
+  .charter .g-ico { flex: 0 0 auto; margin-top: 2px; }
   .g-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
   @media (max-width: 460px) { .g-grid { grid-template-columns: 1fr; } }
   .g-card { border: 1px solid var(--line); border-radius: 18px; background: var(--card); backdrop-filter: blur(10px); padding: 14px; text-align: center; }
-  .g-card .gi { font-size: 40px; }
-  .g-card .g-live { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 11.5px; font-weight: 800; color: #7dd3fc; background: rgba(6,182,212,.12); border: 1px solid rgba(6,182,212,.45); border-radius: 999px; padding: 3px 10px; }
+  .g-card .gi { display: flex; justify-content: center; }
+  .g-card .gi .g-ico { width: 56px; height: 56px; filter: drop-shadow(0 8px 18px rgba(0,0,0,.55)); }
+  .g-card .g-live { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; font-size: 11.5px; font-weight: 800; color: #7dd3fc; background: rgba(6,182,212,.12); border: 1px solid rgba(6,182,212,.45); border-radius: 999px; padding: 3px 10px; }
   .g-card .g-live svg { width: 14px; height: 14px; }
   .g-card .g-live b { color: #6ee7b7; }
   .g-card b { display: block; margin-top: 6px; color: var(--gold2); font-size: 16px; }
   .g-card small { display: block; color: var(--mut); font-size: 11.5px; margin-top: 3px; line-height: 1.6; min-height: 30px; }
   .g-acts { display: flex; gap: 8px; margin-top: 10px; }
-  .g-acts button { flex: 1; font-family: inherit; font-size: 13px; font-weight: 800; border-radius: 12px; padding: 10px 6px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--txt); }
+  .g-acts button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit; font-size: 13px; font-weight: 800; border-radius: 12px; padding: 10px 6px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--txt); }
   .g-acts button.pub { border: 0; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
-  .g-acts .g-share { flex: 0 0 auto; padding: 10px 12px; display: flex; align-items: center; justify-content: center; border-color: rgba(6,182,212,.5); }
+  .g-acts .g-share { flex: 0 0 auto; padding: 10px 12px; border-color: rgba(6,182,212,.5); }
   .g-acts .g-share:hover { border-color: rgba(6,182,212,.85); background: rgba(6,182,212,.12); }
-  .g-acts .g-share svg { width: 18px; height: 18px; }
-  .btn-g { width: 100%; margin-top: 14px; padding: 14px; border: 0; border-radius: 14px; font-weight: 900; font-size: 16px; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; font-family: inherit; }
-  .btn-o { width: 100%; margin-top: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; font-weight: 800; cursor: pointer; background: transparent; color: var(--txt); font-family: inherit; }
+  .btn-g { width: 100%; margin-top: 14px; padding: 14px; border: 0; border-radius: 14px; font-weight: 900; font-size: 16px; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
+  .btn-o { width: 100%; margin-top: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; font-weight: 800; cursor: pointer; background: transparent; color: var(--txt); font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
   .feat { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-  .feat span { font-size: 11.5px; border: 1px solid rgba(212,175,55,.35); border-radius: 999px; padding: 5px 10px; background: rgba(212,175,55,.08); color: #cfe6dc; }
-  .sec-title { font-weight: 800; color: var(--gold2); font-size: 14px; margin: 18px 0 6px; }
+  .feat > span { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; border: 1px solid rgba(212,175,55,.35); border-radius: 999px; padding: 5px 10px; background: rgba(212,175,55,.08); color: #cfe6dc; }
+  .feat > span .g-ico { flex: 0 0 auto; }
+  .sec-title { font-weight: 800; color: var(--gold2); font-size: 14px; margin: 18px 0 6px; display: inline-flex; align-items: center; gap: 7px; }
+  header.top b .g-ico, header.top a .g-ico, .btn-g .g-ico, .btn-o .g-ico { flex: 0 0 auto; }
 </style>
 </head>
 <body>
 <header class="top">
-  <b>🎮 Theniet Games</b>
-  <a href="/">🏠 الرئيسية</a>
+  <b><span class="gi-slot" data-ico="hall" data-sz="20"></span> Theniet Games</b>
+  <a href="/"><span class="gi-slot" data-ico="exit" data-sz="15"></span> الرئيسية</a>
 </header>
 <main>
   <div class="page-head">
-    <div class="ico">🎮</div>
+    <div class="ico"><span class="gi-slot" data-ico="hall" data-sz="64"></span></div>
     <h1 class="brand">Theniet Games</h1>
-    <div class="brand-sub">صالة الألعاب الجماعية — العب مع صديقك في غرفة خاصة أو انضمّ لغرفة عامة 🎉</div>
+    <div class="brand-sub">صالة الألعاب الجماعية — العب مع صديقك في غرفة خاصة أو انضمّ لغرفة عامة</div>
   </div>
 
-  <div class="charter">🤝 قانون اللعب والاحترام: الاحترام المتبادل واجب بين الجميع. يُمنع السب أو الإزعاج، وأي مخالفة تؤدي للحظر النهائي. 🛡️ يمكنك التبليغ مع لقطة شاشة من داخل الغرفة 📸.</div>
+  <div class="charter"><span class="gi-slot" data-ico="lock" data-sz="20"></span><span>قانون اللعب والاحترام: الاحترام المتبادل واجب بين الجميع. يُمنع السب أو الإزعاج، وأي مخالفة تؤدي للحظر النهائي. يمكنك التبليغ مع لقطة شاشة من داخل الغرفة.</span></div>
 
-  <button class="btn-g" id="gHall" type="button">🚪 ادخل صالة الألعاب</button>
+  <button class="btn-g" id="gHall" type="button"><span class="gi-slot" data-ico="hall" data-sz="20"></span> ادخل صالة الألعاب</button>
 
-  <div class="sec-title">🎲 الألعاب الأربع</div>
+  <div class="sec-title"><span class="gi-slot" data-ico="dice" data-sz="18"></span> الألعاب الأربع</div>
   <div class="g-grid" id="gGrid"></div>
 
-  <div class="sec-title">✨ مزايا صالة Theniet Games</div>
-  <div class="feat">
-    <span>⭐ النيفو يرتفع مع كل انتصار</span>
-    <span>🏆 عدد مرات الربح</span>
-    <span>❌ عدد مرات الخسارة</span>
-    <span>👑 أفضل 3 داعمين بالهدايا</span>
-    <span>⏱️ مؤقّت 15 ثانية + 🤖 روبوت بديل عند الغفلة</span>
-    <span>👁️ مشاهدة الأصدقاء مباشرة والانضمام للجولة القادمة</span>
-    <span>💬 دردشة + 🎙️ مايك + 🎁 هدايا</span>
-    <span>🔄 تبديل الغرفة</span>
+  <div class="sec-title"><span class="gi-slot" data-ico="star" data-sz="18"></span> مزايا صالة Theniet Games</div>
+  <div class="feat" id="gFeat">
+    <span><span class="gi-slot" data-ico="star" data-sz="15"></span> النيفو يرتفع مع كل انتصار</span>
+    <span><span class="gi-slot" data-ico="trophy" data-sz="15"></span> عدد مرات الربح</span>
+    <span><span class="gi-slot" data-ico="close" data-sz="15"></span> عدد مرات الخسارة</span>
+    <span><span class="gi-slot" data-ico="crown" data-sz="15"></span> أفضل 3 داعمين بالهدايا</span>
+    <span><span class="gi-slot" data-ico="robot" data-sz="15"></span> مؤقّت 15 ثانية وروبوت بديل عند الغفلة</span>
+    <span><span class="gi-slot" data-ico="eye" data-sz="15"></span> مشاهدة الأصدقاء مباشرة والانضمام للجولة القادمة</span>
+    <span><span class="gi-slot" data-ico="chat" data-sz="15"></span> دردشة ومايك وهدايا فخمة</span>
+    <span><span class="gi-slot" data-ico="switch" data-sz="15"></span> تبديل الغرفة</span>
   </div>
 
-  <button class="btn-o" id="gFriends" type="button">👥 تواصل الأصدقاء — شاهد من يلعب الآن 🎮</button>
-  <button class="btn-o" id="gProfile" type="button">👤 حسابي — النيفو وهداياي وداعميّ</button>
+  <button class="btn-o" id="gFriends" type="button"><span class="gi-slot" data-ico="friend" data-sz="20"></span> تواصل الأصدقاء — شاهد من يلعب الآن</button>
+  <button class="btn-o" id="gProfile" type="button"><span class="gi-slot" data-ico="user" data-sz="20"></span> حسابي — النيفو وهداياي وداعميّ</button>
 </main>
 
 <script src="/js/common.js?v=20261229f"></script>
-<script src="/js/social.js?v=20261230c" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/zego-express-engine-webrtc@3.13.0/ZegoExpressWebRTC.js" defer></script>
+<script src="/js/social.js?v=20261230f" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 <script>
-  // 🎲 الألعاب الأربع — نفس معرّفات صالة social.js
+  // 🎲 الألعاب الأربع — نفس معرّفات صالة social.js (أيقونات Custom 3D SVG بلا إيموجي كيبورد)
   const IG = [
-    { gid: 'ludo',     icon: '🎲', name: 'لودو (Ludo)',            note: 'سباق الزهر — من يصل أولاً يفوز' },
-    { gid: 'pool',     icon: '🎱', name: '8 بول بلياردو',           note: 'أسقط أكبر عدد من الكرات' },
-    { gid: 'uno',      icon: '🃏', name: 'أونو (UNO)',              note: 'تخلّص من أوراقك قبل خصمك' },
-    { gid: 'jackaroo', icon: '👑', name: 'جاكارو مجنونة',           note: 'سباق التاج — أعِد قطعك الأربع إلى البيت أولاً' }
+    { gid: 'ludo',     gi: 'ludo',  name: 'لودو (Ludo)',            note: 'سباق الزهر — من يصل أولاً يفوز' },
+    { gid: 'pool',     gi: 'pool',  name: '8 بول بلياردو',           note: 'أسقط أكبر عدد من الكرات' },
+    { gid: 'uno',      gi: 'uno',   name: 'أونو (UNO)',              note: 'تخلّص من أوراقك قبل خصمك' },
+    { gid: 'jackaroo', gi: 'jack',  name: 'جاكارو مجنونة',           note: 'سباق التاج — أعِد قطعك الأربع إلى البيت أولاً' }
   ];
+  // 🖼️ يعيد أيقونة SVG فخمة (لمعان ثلاثي الأبعاد) من منظومة social.js — وبديلاً خفيفاً قبل تحميلها
+  function ico(name, size) {
+    size = size || 20;
+    if (typeof window.gicon === 'function') return window.gicon(name, size);
+    return '<svg class="g-ico" viewBox="0 0 24 24" width="' + size + '" height="' + size + '" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#d4af37" stroke-width="2"/></svg>';
+  }
+  // 🩹 يملأ كل أماكن الأيقونات (data-ico) داخل الصفحة الثابتة
+  function paintIcons() {
+    document.querySelectorAll('.gi-slot[data-ico]').forEach(el => { el.innerHTML = ico(el.dataset.ico, Number(el.dataset.sz) || 20); });
+  }
   function renderGrid() {
     const g = document.getElementById('gGrid');
     g.innerHTML = IG.map(x => `<div class="g-card">
-        <div class="gi">${x.icon}</div><b>${x.name}</b><small>${x.note}</small>
+        <div class="gi">${ico(x.gi, 56)}</div><b>${x.name}</b><small>${x.note}</small>
         <span class="g-live" data-live="${x.gid}" title="المتواجدون الحيّون الآن داخل غرف هذه اللعبة"><svg viewBox="0 0 24 24" fill="none" stroke="#06B6D4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3.1"/></svg> <b data-live-n="${x.gid}">0</b> يلعبون الآن</span>
         <div class="g-acts">
-          <button type="button" class="pub" data-pub="${x.gid}">🌐 غرفة عامة</button>
-          <button type="button" data-priv="${x.gid}">👥 مع صديق</button>
+          <button type="button" class="pub" data-pub="${x.gid}">${ico('room', 16)} غرفة عامة</button>
+          <button type="button" data-priv="${x.gid}">${ico('lock', 16)} مع صديق</button>
           <button type="button" class="g-share" data-share="${x.gid}" title="شارك / ادعُ أصدقاءك" aria-label="شارك / ادعُ أصدقاءك"><svg viewBox="0 0 24 24" fill="none" stroke="#06B6D4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
         </div>
       </div>`).join('');
@@ -126,7 +141,7 @@
   }
   async function ensure() {
     if (!window.SOC) { alert('جارٍ تحميل صالة الألعاب… أعد المحاولة بعد لحظة.'); return false; }
-    return !!(await SOC.ensurePhone({ title: '🎮 Theniet Games', note: 'أدخل رقمك واسمك للعب داخل صالة Theniet Games وحفظ نيفو إنجازاتك.' }));
+    return !!(await SOC.ensurePhone({ title: 'Theniet Games', note: 'أدخل رقمك واسمك للعب داخل صالة Theniet Games وحفظ نيفو إنجازاتك.' }));
   }
   async function play(gid, mode) {
     if (!(await ensure())) return;
@@ -135,14 +150,18 @@
   document.getElementById('gHall').onclick = async () => { if (await ensure()) SOC.openHall(); };
   document.getElementById('gFriends').onclick = async () => { if (await ensure()) SOC.openFriends(); };
   document.getElementById('gProfile').onclick = async () => { if (!(await ensure())) return; SOC.openProfile ? SOC.openProfile() : SOC.openUserFile(SOC.phone()); };
-  renderGrid();
-  // 👁️ تحديث حيّ لعدّاد المتواجدين كل 15 ثانية (ويسري فوراً عند العودة للتبويب)
-  refreshLive();
-  setInterval(refreshLive, 15000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLive(); });
   // 🎟️ معالجة روابط الدعوة الذكية (?invite_game=…) — يدخل اللاعب تلقائياً للعبة المدعوّ إليها
   function bootInvite(){ if (window.SOC && SOC.consumeVoiceInvite) { try { SOC.consumeVoiceInvite(); } catch (e) { } } }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootInvite); else bootInvite();
+  // 🚀 الإقلاع بعد تحميل social.js (defer) ليتوفّر gicon ومنظومة الأيقونات 3D
+  function boot(){
+    paintIcons();
+    renderGrid();
+    refreshLive();
+    setInterval(refreshLive, 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLive(); });
+    bootInvite();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 </script>
 </body>
 </html>
