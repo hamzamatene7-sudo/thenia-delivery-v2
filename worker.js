@@ -13050,7 +13050,7 @@ const GAME_KINDS = ['ludo', 'pool', 'uno', 'jackaroo'];
 const GAME_ROOM_TTL = 20;    // ⏱ ثانية: يُعتبر اللاعب حاضراً في الغرفة إن نبض خلالها
 const GAME_ROOM_MAX = 2;     // سعة الغرفة (مبارزة بين لاعبَين)
 const GAME_BOT_PREFIX = 'bot:';   // 🤖 بادئة رقم الروبوت التلقائي (لا يُكشف أبداً كلاعب حقيقي)
-const GAME_BOT_WAIT = 6;     // ⏱ ثانية يُمنحها اللاعبون الأونلاين للانضمام قبل دخول الروبوت
+const GAME_BOT_WAIT = 1;     // ⏱ ثانية يُمنحها اللاعبون الأونلاين للانضمام قبل دخول الروبوت (ثم تختفي شاشة VS فوراً)
 const GAME_BOT_NAME = '🤖 روبوت';
 const gameParse = s => { if (!s) return null; try { return JSON.parse(s); } catch { return null; } };
 
@@ -13116,10 +13116,17 @@ async function zegoTokenGet(req, env, url) {
     const ttl = Math.min(86400 * 24, Math.max(60, Math.floor(num(url.searchParams.get('ttl'), ZEGO_TOKEN_TTL)) || ZEGO_TOKEN_TTL));
     if (!userId) return json({ error: 'user_id مطلوب' }, 400);
     if (userId.length > 128 || roomId.length > 128) return json({ error: 'المعرّف طويل جداً' }, 400);
-    // الصلاحيات: 1 = دخول الغرفة · 2 = نشر (بثّ) الصوت/الفيديو
-    const payload = JSON.stringify({ room_id: roomId, privilege: { 1: 1, 2: 1 }, stream_id_list: null });
+    // صلاحيات Token04 الرسمية لكل مستخدم يطلب رمزاً (المتصل، المُجيب، وكل مقعد) — بلا حصر على صاحب الغرفة:
+    //   1 / login_room     = 1  دخول الغرفة
+    //   2 / publish_stream = 1  بثّ الصوت (Publish Stream)
+    // stream_id_list = null ⇒ يُسمح ببثّ أي معرّف تيار (مكالمة أو seat_…)
+    const privilege = { 1: 1, 2: 1 };
+    const payload = JSON.stringify({ room_id: roomId, privilege: privilege, stream_id_list: null });
     const token = await zegoGenerateToken04(ZEGO_APP_ID, userId, ZEGO_SERVER_SECRET, ttl, payload);
-    return json({ ok: true, appID: ZEGO_APP_ID, token: token, expire: ttl, room_id: roomId, user_id: userId });
+    return json({
+      ok: true, appID: ZEGO_APP_ID, token: token, expire: ttl, room_id: roomId, user_id: userId,
+      privilege: { 1: 1, 2: 1, login_room: 1, publish_stream: 1 }
+    });
   } catch (e) {
     return json({ error: 'تعذّر توليد رمز Zego', detail: String((e && e.message) || e) }, 500);
   }
