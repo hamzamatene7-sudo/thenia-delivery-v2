@@ -11489,26 +11489,65 @@ async function friendUnblock(req, env) {
   return json({ ok: true });
 }
 
-// 💬 إرسال رسالة خاصة بين صديقين مقبولين (مع إشعار فوري 🔔 للطرف الآخر)
+// 💬 إرسال رسالة خاصة بين صديقين مقبولين (نص · 🖼️ صورة · 🎙️ رسالة صوتية) + إشعار فوري 🔔 للطرف الآخر
 async function friendChatSend(req, env) {
   if (!(await limit(env, 'fch:' + ipOf(req), 60, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   if (!(await socialReady(env))) throw bad('المحادثة الخاصة غير مفعّلة بعد', 503);
-  const b = await req.json().catch(() => ({}));
+  // 📎 دعم الرفع المتعدّد الأجزاء (multipart) للمرفقات، أو JSON العادي للنصوص
+  const ct = req.headers.get('content-type') || '';
+  let b = {}, file = null;
+  if (ct.includes('multipart/form-data')) {
+    const fd = await req.formData();
+    for (const [k, v] of fd.entries()) {
+      if (typeof v === 'string') b[k] = v;
+      else if ((k === 'media' || k === 'image' || k === 'img' || k === 'voice' || k === 'audio') && v && v.size) file = v;
+    }
+  } else b = await req.json().catch(() => ({}));
   const from = officialId(normPhone(b.from_phone));
   const to = isOfficial(b.to_phone) ? OFFICIAL_PHONE : normPhone(b.to_phone);   // 👑 الحساب الرسمي مقبول كطرف
+  let kind = ['text', 'image', 'voice'].includes(String(b.kind)) ? String(b.kind) : 'text';
   const body = String(b.text || '').trim().slice(0, 1000);
   if (!from || !to) throw bad('رقم غير صالح');
-  if (!body) throw bad('اكتب رسالتك');
+  if (!body && !file) throw bad('اكتب رسالتك أو أضف مرفقاً');
   await blockGuard(env, from);
   if (await isBlockedPair(env, from, to)) throw bad('تعذّر إرسال الرسالة', 403);
   const rel = await friendRel(env, from, to);
   if (rel !== 'friends') throw bad('المحادثة متاحة بين الأصدقاء المقبولين فقط', 403);
   const thread = friendThread(from, to);
   const fromName = isOfficial(from) ? OFFICIAL_NAME : (String(b.from_name || '').trim().slice(0, 60) || await userDisplayName(env, from, maskPhone(from)));
-  const r = await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,is_read,created_at) VALUES(?,?,?,?,?,0,?)')
-    .bind(thread, from, fromName, to, body, now()).run();
-  try { await pushCustomer(env, to, 'friend_msg', '💬 رسالة جديدة من صديق', `${fromName || 'صديق'}: ${body.slice(0, 80)}`, '#friends', thread); } catch { }
-  return json({ ok: true, thread, id: r.meta.last_row_id }, 201);
+  // 🖼️/🎙️ رفع المرفق إلى مخزن الوسائط (تيليغرام) واسترجاع معرّفه — يُقدَّم عبر /api/friends/chat/media
+  let mediaFid = null;
+  if (file) {
+    if (kind === 'voice') { mediaFid = await uploadVoiceToTg(env, file, 'voice.ogg'); if (!mediaFid) mediaFid = await uploadFileToTg(env, file, 'voice.ogg'); }
+    else { mediaFid = await uploadToTg(env, file, 'chat.jpg'); kind = 'image'; }
+    if (!mediaFid) throw bad('تعذّر رفع المرفق، حاول مرة أخرى', 502);
+  }
+  const storeKind = mediaFid ? kind : 'text';
+  const r = await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,kind,media_fid,is_read,created_at) VALUES(?,?,?,?,?,?,?,0,?)')
+    .bind(thread, from, fromName, to, body, storeKind, mediaFid, now()).run();
+  const preview = body || (storeKind === 'voice' ? '🎙️ رسالة صوتية' : storeKind === 'image' ? '🖼️ صورة' : 'رسالة');
+  try { await pushCustomer(env, to, 'friend_msg', '💬 رسالة جديدة من صديق', `${fromName || 'صديق'}: ${preview.slice(0, 80)}`, '#friends', thread); } catch { }
+  return json({ ok: true, thread, id: r.meta.last_row_id, kind: storeKind }, 201);
+}
+
+// 🖼️🎙️ تقديم وسائط المحادثة الخاصة (صور · رسائل صوتية) من مخزن الوسائط مع نوع محتوى دقيق
+async function friendChatMedia(req, env, url) {
+  if (!(await limit(env, 'fcmed:' + ipOf(req), 900, 300))) throw bad('محاولات كثيرة', 429);
+  const fid = String(url.searchParams.get('fid') || '');
+  if (!fid || fid.length > 400) throw bad('لا توجد وسائط', 404);
+  const f = await tg(env, 'getFile', { file_id: fid });
+  const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+  if (!r.ok) throw bad('تعذّر جلب الوسائط', 502);
+  const p = String(f.file_path || '');
+  const ct = /\.(ogg|oga|opus)$/i.test(p) ? 'audio/ogg'
+    : /\.mp3$/i.test(p) ? 'audio/mpeg'
+    : /\.m4a$/i.test(p) ? 'audio/mp4'
+    : /\.webm$/i.test(p) ? 'audio/webm'
+    : /\.png$/i.test(p) ? 'image/png'
+    : /\.gif$/i.test(p) ? 'image/gif'
+    : /\.(mp4|mov)$/i.test(p) ? 'video/mp4'
+    : 'image/jpeg';
+  return new Response(r.body, { headers: { 'content-type': ct, 'cache-control': 'public, max-age=86400', ...CORS } });
 }
 
 // 📜 رسائل خيط محادثة صديقين (تُعرض لطرفي المحادثة فقط) + تعليم مقروء + حالة الطرف الآخر
@@ -11523,9 +11562,9 @@ async function friendChatMessages(req, env, url) {
   const head = { other: isOfficial(other) ? officialPublic() : publicUser(await userProfileRow(env, other), t), rel };
   if (rel !== 'friends') return json({ ok: true, ...head, messages: [] });
   const thread = friendThread(phone, other);
-  const rows = await safeAll(env, 'SELECT id,from_phone,from_name,body,is_read,created_at FROM friend_messages WHERE thread=? ORDER BY id ASC LIMIT 300', thread);
+  const rows = await safeAll(env, 'SELECT id,from_phone,from_name,body,kind,media_fid,is_read,created_at FROM friend_messages WHERE thread=? ORDER BY id ASC LIMIT 300', thread);
   try { await env.DB.prepare('UPDATE friend_messages SET is_read=1 WHERE thread=? AND from_phone<>? AND is_read=0').bind(thread, phone).run(); } catch { }
-  return json({ ok: true, ...head, thread, messages: rows.map(m => ({ id: m.id, mine: m.from_phone === phone, from_name: m.from_name, body: m.body, created_at: m.created_at })) });
+  return json({ ok: true, ...head, thread, messages: rows.map(m => ({ id: m.id, mine: m.from_phone === phone, from_name: m.from_name, body: m.body, kind: m.kind || 'text', media_fid: m.media_fid || null, created_at: m.created_at })) });
 }
 
 // 👥 مجموعات الأصدقاء — قائمة مجموعات العضو (مع آخر رسالة وعدد غير المقروء)
@@ -11703,13 +11742,14 @@ async function messagesThreads(req, env, url) {
     'SELECT thread, MAX(id) AS last_id FROM friend_messages WHERE from_phone=? OR to_phone=? GROUP BY thread ORDER BY last_id DESC LIMIT 100', phone, phone);
   const threads = [];
   for (const r of rows) {
-    const last = await safeFirst(env, 'SELECT from_phone,body,created_at FROM friend_messages WHERE id=?', r.last_id);
+    const last = await safeFirst(env, 'SELECT from_phone,body,kind,created_at FROM friend_messages WHERE id=?', r.last_id);
     if (!last) continue;
     const parts = String(r.thread).replace(/^F:/, '').split('~');
     const other = parts.find(x => x && x !== phone) || null;
     const otherInfo = isOfficial(other) ? officialPublic() : publicUser(await userProfileRow(env, other), t);
     const un = await safeFirst(env, 'SELECT COUNT(*) AS n FROM friend_messages WHERE thread=? AND from_phone<>? AND is_read=0', r.thread, phone);
-    threads.push({ thread: r.thread, other, other_info: otherInfo, last_body: last.body, last_at: last.created_at, last_mine: last.from_phone === phone, unread: un ? (un.n || 0) : 0 });
+    const lastBody = last.body || (last.kind === 'voice' ? '🎙️ رسالة صوتية' : last.kind === 'image' ? '🖼️ صورة' : '');
+    threads.push({ thread: r.thread, other, other_info: otherInfo, last_body: lastBody, last_kind: last.kind || 'text', last_at: last.created_at, last_mine: last.from_phone === phone, unread: un ? (un.n || 0) : 0 });
   }
   // 👑 الحساب الرسمي مثبّت في الأعلى للزبائن · أما الحساب الرسمي نفسه فيرى كل محادثات الزبائن أعلاه (بلا تكرار نفسه)
   if (!asOfficial) {
@@ -15735,7 +15775,7 @@ const ALL_DB_SQL = [
 "CREATE TABLE IF NOT EXISTS friend_requests ( id INTEGER PRIMARY KEY AUTOINCREMENT, from_phone TEXT NOT NULL, to_phone TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(from_phone, to_phone) )",
 // 🤝 جدول الصداقة الموحّد (Dual ID & Phone) — يضمن وصول الطلب للمستلم بالمعرّف أو بالرقم دون أن يضيع
 "CREATE TABLE IF NOT EXISTS friendships ( id INTEGER PRIMARY KEY AUTOINCREMENT, sender_id TEXT, sender_phone TEXT, sender_name TEXT, sender_avatar TEXT, receiver_id TEXT, receiver_phone TEXT, receiver_name TEXT, status TEXT DEFAULT 'pending', created_at DATETIME DEFAULT CURRENT_TIMESTAMP )",
-"CREATE TABLE IF NOT EXISTS friend_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, thread TEXT NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, to_phone TEXT NOT NULL, body TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
+"CREATE TABLE IF NOT EXISTS friend_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, thread TEXT NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, to_phone TEXT NOT NULL, body TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'text', media_fid TEXT, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS friend_groups ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, owner_phone TEXT NOT NULL, members TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS group_messages ( id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, body TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL )",
 "CREATE TABLE IF NOT EXISTS user_reports ( id INTEGER PRIMARY KEY AUTOINCREMENT, reporter_phone TEXT, reporter_name TEXT, reported_phone TEXT NOT NULL, reported_name TEXT, reason TEXT NOT NULL, context TEXT, status TEXT NOT NULL DEFAULT 'pending', admin_note TEXT, created_at INTEGER NOT NULL, decided_at INTEGER )",
@@ -15987,6 +16027,9 @@ const ALL_DB_SQL = [
 // 🖼️ حفظ دائم لصور البروفيل وأغلفة الغرف في قاعدة البيانات (نسخة مضمونة حتى لو تعذّر رفع تيليغرام) — آمن التكرار
 "ALTER TABLE user_profiles ADD COLUMN avatar TEXT",
 "ALTER TABLE voice_rooms ADD COLUMN cover_image TEXT",
+// 🖼️🎙️ إرسال الصور والرسائل الصوتية في المحادثة الخاصة بين الأصدقاء (نوع الرسالة + معرّف الوسيط) — آمن التكرار
+"ALTER TABLE friend_messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'",
+"ALTER TABLE friend_messages ADD COLUMN media_fid TEXT",
 ];
 let allDbReady = false;
 async function ensureAllDatabaseTables(target) {
@@ -16205,6 +16248,7 @@ export default {
         if (path === '/api/friends/unblock' && req.method === 'POST') return await friendUnblock(req, env);
         if (path === '/api/friends/chat/send' && req.method === 'POST') return await friendChatSend(req, env);
         if (path === '/api/friends/chat/messages' && req.method === 'GET') return await friendChatMessages(req, env, url);
+        if (path === '/api/friends/chat/media' && req.method === 'GET') return await friendChatMedia(req, env, url);
         if (path === '/api/friends/groups' && req.method === 'GET') return await friendGroupsList(req, env, url);          // 👥 مجموعاتي
         if (path === '/api/friends/groups/create' && req.method === 'POST') return await friendGroupCreate(req, env);      // 👥 إنشاء مجموعة
         if (path === '/api/friends/groups/send' && req.method === 'POST') return await friendGroupChatSend(req, env);      // 💬 إرسال داخل مجموعة
