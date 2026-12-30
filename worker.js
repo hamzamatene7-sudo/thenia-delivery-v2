@@ -13073,24 +13073,31 @@ function zegoBytesToB64(bytes) {
 }
 function zegoRandomIv() {
   const chars = '0123456789abcdefghijklmnopqrstuvwxyz';
+  const buf = new Uint8Array(16);
+  crypto.getRandomValues(buf);
   let iv = '';
-  for (let i = 0; i < 16; i++) iv += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < 16; i++) iv += chars[buf[i] % chars.length];
   return iv;
 }
 async function zegoGenerateToken04(appId, userId, secret, ttl, payloadStr) {
   const enc = new TextEncoder();
   const t = now();
+  const nb = new Uint32Array(1);
+  crypto.getRandomValues(nb);
+  const nonce = (nb[0] | 0); // int32 كما يتوقعه Token04
   const tokenInfo = {
     app_id: num(appId),
     user_id: String(userId),
-    nonce: Math.floor(Math.random() * 4294967295) - 2147483648,
+    nonce: nonce,
     ctime: t,
     expire: t + Math.max(60, num(ttl, ZEGO_TOKEN_TTL)),
     payload: payloadStr || ''
   };
   const plain = enc.encode(JSON.stringify(tokenInfo));
   const ivBytes = enc.encode(zegoRandomIv());
-  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'AES-CBC' }, false, ['encrypt']);
+  const keyBytes = enc.encode(String(secret || ''));
+  if (keyBytes.length !== 16 && keyBytes.length !== 24 && keyBytes.length !== 32) throw new Error('ZEGO_SERVER_SECRET length');
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-CBC' }, false, ['encrypt']);
   const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv: ivBytes }, key, plain));
   const out = new Uint8Array(8 + 2 + ivBytes.length + 2 + cipher.length);
   const dv = new DataView(out.buffer);
