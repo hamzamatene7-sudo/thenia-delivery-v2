@@ -11515,7 +11515,8 @@ async function friendChatSend(req, env) {
   await blockGuard(env, from);
   if (await isBlockedPair(env, from, to)) throw bad('تعذّر إرسال الرسالة', 403);
   const rel = await friendRel(env, from, to);
-  if (rel !== 'friends') throw bad('المحادثة متاحة بين الأصدقاء المقبولين فقط', 403);
+  const saleChat = rel !== 'friends' && await saleChatOpen(env, from, to);   // 🏷️ محادثة مشترٍ مع بائع
+  if (rel !== 'friends' && !saleChat) throw bad('المحادثة متاحة بين الأصدقاء المقبولين فقط', 403);
   // 🖼️🎙️ تجهيز الوسيط: Data URL جاهز من الواجهة، أو ملف multipart يُحوَّل إلى Data URL
   let mediaData = String(b.media_data || b.media_url || b.attachment || '').trim();
   let mediaType = String(b.media_type || '').trim().slice(0, 60);
@@ -11543,7 +11544,7 @@ async function friendChatSend(req, env) {
   const r = await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,kind,media_fid,media_type,media_data,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,?,0,?)')
     .bind(thread, from, fromName, to, body, storeData ? storeKind : 'text', null, storeType, storeData, st).run();
   const preview = body || (storeKind === 'voice' ? '🎙️ رسالة صوتية' : storeKind === 'image' ? '🖼️ صورة' : 'رسالة');
-  try { await pushCustomer(env, to, 'friend_msg', '💬 رسالة جديدة من صديق', `${fromName || 'صديق'}: ${preview.slice(0, 80)}`, '#friends', thread); } catch { }
+  try { await pushCustomer(env, to, 'friend_msg', saleChat ? '🏷️ رسالة جديدة بخصوص إعلان بيع' : '💬 رسالة جديدة من صديق', `${fromName || 'صديق'}: ${preview.slice(0, 80)}`, '#friends', thread); } catch { }
   return json({ ok: true, thread, id: r.meta.last_row_id, kind: storeData ? storeKind : 'text' }, 201);
 }
 
@@ -11592,7 +11593,8 @@ async function friendChatMessages(req, env, url) {
   const head = { other: isOfficial(other) ? officialPublic() : publicUser(await userProfileRow(env, other), t), rel };
   const thread = friendThread(phone, other);
   // 🎮 رسائل التعارف من غرفة اللعب (هدية/طلب صداقة) تبقى مرئية حتى قبل قبول الصداقة
-  if (rel !== 'friends') {
+  if (rel !== 'friends' && !(await isBlockedPair(env, phone, other)) && await saleChatOpen(env, phone, other)) head.sale_chat = 1;
+  else if (rel !== 'friends') {
     const gs = await safeFirst(env, "SELECT COUNT(*) AS n FROM friend_messages WHERE thread=? AND kind='game_social'", thread);
     if (!(gs && num(gs.n))) return json({ ok: true, ...head, messages: [] });
     head.rel = 'game_social';
@@ -12105,6 +12107,103 @@ async function userTransferBalance(req, env) {
   return json({ ok: true, amount: amt, to, to_masked: maskPhone(to), balance: after ? num(after.go_balance) : (bal - amt) }, 201);
 }
 
+// =====================================================================
+//  🏷️ منشورات التجار والبيع (Marketplace Posts) — حتى 4 صور + سعر اختياري + موقع التقاء GPS
+//   جدول المنشورات في المشروع هو user_posts
+// =====================================================================
+let salePostsReady = false;
+const SALE_POST_COLS = ['is_sale INTEGER DEFAULT 0', 'price TEXT', 'images_json TEXT', 'location_name TEXT', 'lat REAL', 'lng REAL', 'contact_phone TEXT', 'sale_src INTEGER'];
+const SALE_IMG_RE = /^data:image\/(jpeg|webp|png);base64,([A-Za-z0-9+/]+={0,2})$/;
+const SALE_IMG_MAX = 60 * 1024;
+
+async function salePostsSchema(env) {
+  if (salePostsReady) return true;
+  for (const c of SALE_POST_COLS) {
+    try { await env.DB.prepare('ALTER TABLE user_posts ADD COLUMN ' + c).run(); } catch { }
+  }
+  try { await env.DB.prepare('CREATE TABLE IF NOT EXISTS sale_chats (thread TEXT PRIMARY KEY, post_id INTEGER, buyer TEXT, seller TEXT, created_at INTEGER NOT NULL)').run(); } catch { }
+  try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_user_posts_sale ON user_posts(is_sale, is_deleted, id)').run(); } catch { }
+  salePostsReady = await colOk(env, 'user_posts', 'is_sale,price,images_json,location_name,lat,lng,contact_phone,sale_src');
+  return salePostsReady;
+}
+// أعمدة الجدار دون حمولة الصور (تُقدَّم الصور من مسار مستقل)
+async function salePostsCols(env) {
+  if (!(await salePostsSchema(env))) return '*';
+  let salePostsSelect = '*';
+  {
+    const info = await safeAll(env, 'PRAGMA table_info(user_posts)');
+    if (info.length) salePostsSelect = info.map(c => c.name).filter(n => n !== 'images_json').map(n => '"' + n + '"').join(',') + ", CASE WHEN images_json IS NOT NULL AND json_valid(images_json) THEN json_array_length(images_json) ELSE 0 END AS img_n";
+  }
+  return salePostsSelect;
+}
+function salePostsImages(raw) {
+  try { const a = JSON.parse(raw || '[]'); return Array.isArray(a) ? a.slice(0, 4) : []; } catch { return []; }
+}
+async function salePostsParse(env, b) {
+  if (!(num(b.is_sale) || b.is_sale === 'true')) return null;
+  if (!(await salePostsSchema(env))) throw bad('منشورات البيع غير مفعّلة بعد', 503);
+  if (num(b.is_charity) || num(b.is_missing) || num(b.shared_from_id)) throw bad('نوع المنشور غير صالح');
+  if (!String(b.body || b.text || '').trim()) throw bad('اكتب وصفاً للسلعة');
+  const imgs = Array.isArray(b.images) ? b.images : salePostsImages(b.images_json);
+  if (imgs.length < 1 || imgs.length > 4) throw bad('أضف من صورة واحدة إلى 4 صور للسلعة');
+  for (const im of imgs) {
+    const m = typeof im === 'string' && im.length < SALE_IMG_MAX * 1.4 ? SALE_IMG_RE.exec(im) : null;
+    if (!m || m[2].length * 3 / 4 > SALE_IMG_MAX) throw bad('إحدى الصور غير صالحة أو حجمها كبير، أعد اختيارها');
+  }
+  let price = String(b.price == null ? '' : b.price).replace(/[\s,،]/g, '').replace(/دج$/, '');
+  if (price) {
+    if (!/^\d{1,12}(\.\d{1,2})?$/.test(price) || !(Number(price) > 0)) throw bad('أدخل سعراً صحيحاً بالدينار أو اترك الحقل فارغاً');
+    price = String(Number(price));
+  }
+  const coord = v => (v == null || String(v).trim() === '') ? NaN : Number(v);
+  const lat = coord(b.lat), lng = coord(b.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) throw bad('حدّد موقع الالتقاء بالـ GPS أو أدخل إحداثيات صحيحة');
+  const rawTel = String(b.contact_phone || '').trim();
+  const tel = rawTel ? normPhone(rawTel) : null;
+  if (rawTel && !tel) throw bad('رقم هاتف التواصل غير صالح');
+  return { price: price || null, images: JSON.stringify(imgs), loc: String(b.location_name || '').trim().slice(0, 120) || null, lat: +lat.toFixed(6), lng: +lng.toFixed(6), tel };
+}
+async function salePostsView(env, p, me, prof) {
+  const out = { author_mod: prof && num(prof.is_moderator) ? 1 : 0, is_sale: 0 };
+  let s = p;
+  if (!num(p.is_sale)) {
+    if (!num(p.sale_src)) return out;
+    s = await safeFirst(env, 'SELECT ' + await salePostsCols(env) + ' FROM user_posts WHERE id=? AND is_deleted=0 AND is_sale=1', num(p.sale_src));
+    if (!s || !(await canSeePost(env, s, me))) return out;
+  }
+  const n = s.img_n != null ? num(s.img_n) : salePostsImages(s.images_json).length;
+  const images = [];
+  for (let i = 0; i < Math.min(4, n); i++) images.push(`/api/posts/sale-img?id=${s.id}&i=${i}`);
+  return { ...out, is_sale: 1, sale_id: s.id, sale_mine: me && s.phone === me ? 1 : 0, price: s.price || null, images, location_name: s.location_name || null, lat: s.lat, lng: s.lng, contact_phone: s.contact_phone || null };
+}
+async function salePostsImage(req, env, url) {
+  const id = Math.floor(num(url.searchParams.get('id'))), i = Math.floor(num(url.searchParams.get('i')));
+  const row = id && i >= 0 && i < 4 ? await safeFirst(env, `SELECT json_extract(images_json,'$[${i}]') AS d FROM user_posts WHERE id=? AND is_deleted=0 AND is_sale=1`, id) : null;
+  const m = row && SALE_IMG_RE.exec(String(row.d || ''));
+  if (!m) throw bad('الصورة غير موجودة', 404);
+  const bin = atob(m[2]), bytes = new Uint8Array(bin.length);
+  for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+  return new Response(bytes, { headers: { 'content-type': 'image/' + m[1], 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', ...CORS } });
+}
+// 💬 محادثة المشتري مع البائع دون اشتراط الصداقة (الحظر يبقى سارياً)
+async function saleChatOpen(env, a, b) {
+  return !!(await safeFirst(env, 'SELECT 1 AS x FROM sale_chats WHERE thread=?', friendThread(a, b)));
+}
+async function salePostsContact(req, env) {
+  if (!(await limit(env, 'slc:' + ipOf(req), 20, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  await salePostsSchema(env);
+  const b = await req.json().catch(() => ({}));
+  const me = officialId(normPhone(b.phone));
+  if (!me) throw bad('سجّل الدخول أولاً', 401);
+  await blockGuard(env, me);
+  const p = await safeFirst(env, 'SELECT ' + await salePostsCols(env) + ' FROM user_posts WHERE id=? AND is_deleted=0 AND is_sale=1', Math.floor(num(b.post_id)));
+  if (!p || !(await canSeePost(env, p, me))) throw bad('هذا الإعلان لم يعد متاحاً', 404);
+  if (p.phone === me) throw bad('هذا إعلانك');
+  if (await isBlockedPair(env, me, p.phone)) throw bad('تعذّر التواصل مع هذا البائع', 403);
+  await env.DB.prepare('INSERT OR IGNORE INTO sale_chats(thread,post_id,buyer,seller,created_at) VALUES(?,?,?,?,?)').bind(friendThread(me, p.phone), p.id, me, p.phone, now()).run();
+  return json({ ok: true, with: p.phone });
+}
+
 // 🧱 عرض منشور واحد (التفاعلات + عدّاد التعليقات + صلاحية التعليق + إمكانية الحذف)
 // 🎬 تنظيف/تحقق رابط الفيديو المُشارَك (نُخزّن فقط روابط http(s) نظيفة)
 function cleanVideoUrl(u) {
@@ -12180,7 +12279,8 @@ async function postView(env, p, me, t) {
     gifts,
     shared_from_id: p.shared_from_id || null, shared_from_name: p.shared_from_name || null,
     created_at: p.created_at, reactions: counts, my_reaction: my, comments,
-    can_comment: me ? (await canComment(env, p, me) ? 1 : 0) : 0
+    can_comment: me ? (await canComment(env, p, me) ? 1 : 0) : 0,
+    ...(await salePostsView(env, p, me, prof))   // 🏷️ حقول منشورات البيع
   };
 }
 // 🔒 هل يُسمح لهذا المستخدم بالتعليق على هذا المنشور؟
@@ -12215,11 +12315,18 @@ async function postsFeed(req, env, url) {
   const me = officialId(normPhone(url.searchParams.get('me')));
   const who = normPhone(url.searchParams.get('phone'));
   const t = now();
-  const rows = who
-    ? await safeAll(env, 'SELECT * FROM user_posts WHERE phone=? AND is_deleted=0 ORDER BY id DESC LIMIT 50', who)
+  const sel = 'SELECT ' + await salePostsCols(env) + ' FROM user_posts WHERE ';
+  const onlyId = Math.floor(num(url.searchParams.get('id')));
+  const saleOnly = url.searchParams.get('sale') === '1';
+  if (saleOnly && !salePostsReady) return json({ ok: true, posts: [] });
+  const saleW = saleOnly ? ' AND is_sale=1' : '';
+  const rows = onlyId
+    ? await safeAll(env, sel + 'id=? AND is_deleted=0', onlyId)
+    : who
+    ? await safeAll(env, sel + 'phone=? AND is_deleted=0' + saleW + ' ORDER BY id DESC LIMIT 50', who)
     : url.searchParams.get('charity') === '1'
-      ? await safeAll(env, 'SELECT * FROM user_posts WHERE is_deleted=0 AND is_charity=1 ORDER BY id DESC LIMIT 40')
-      : await safeAll(env, 'SELECT * FROM user_posts WHERE is_deleted=0 ORDER BY id DESC LIMIT 40');
+      ? await safeAll(env, sel + 'is_deleted=0 AND is_charity=1 ORDER BY id DESC LIMIT 40')
+      : await safeAll(env, sel + 'is_deleted=0' + saleW + ' ORDER BY id DESC LIMIT 40');
   const posts = [];
   for (const p of rows) {
     if (!(await canSeePost(env, p, me))) continue;   // 👥 إخفاء منشورات «الأصدقاء فقط» عن غير الأصدقاء
@@ -12250,16 +12357,18 @@ async function postCreate(req, env) {
   await blockGuard(env, phone);
   const isBoss = isOfficial(phone);                // 👑 الحساب الرسمي/المدير العام: منشوره يصل للجميع (Global Broadcast)
   const policy = ['all', 'friends', 'none'].includes(String(b.comment_policy)) ? String(b.comment_policy) : 'all';
-  const audience = isBoss ? 'public' : (String(b.audience || b.post_audience) === 'friends' ? 'friends' : 'public');   // 🌍 عام | 👥 للأصدقاء فقط
+  const sale = await salePostsParse(env, b);      // 🏷️ منشور بيع وتجارة
+  const audience = (isBoss || sale) ? 'public' : (String(b.audience || b.post_audience) === 'friends' ? 'friends' : 'public');   // 🌍 عام | 👥 للأصدقاء فقط
   let body = String(b.body || b.text || '').trim().slice(0, 2000);
   let photo = file ? await uploadToTg(env, file, 'post.jpg') : null;
   let video = cleanVideoUrl(b.video_url || b.video || b.url);     // 🎬 رابط فيديو مُشارَك (فيسبوك/ريلز · يوتيوب · MP4)
-  let sharedFromId = null, sharedFromName = null;
+  let sharedFromId = null, sharedFromName = null, saleSrc = null;
   const sfid = Math.floor(num(b.shared_from_id, 0));
   if (sfid) {
     const src = await safeFirst(env, 'SELECT * FROM user_posts WHERE id=? AND is_deleted=0', sfid);
     if (src) {
       sharedFromId = src.id;
+      saleSrc = num(src.is_sale) ? src.id : (num(src.sale_src) || null);
       sharedFromName = src.author_name || (await userDisplayName(env, src.phone, maskPhone(src.phone)));
       if (!body) body = src.body || '';
       if (!photo) photo = src.photo_fid || null;
@@ -12317,6 +12426,11 @@ async function postCreate(req, env) {
     }
   }
   if (f.postMissingPhone) { cols.push('missing_phone'); vals.push(isMissing ? missPhone : null); }
+  if (sale) {
+    cols.push('is_sale', 'price', 'images_json', 'location_name', 'lat', 'lng', 'contact_phone');
+    vals.push(1, sale.price, sale.images, sale.loc, sale.lat, sale.lng, sale.tel);
+  }
+  if (saleSrc) { cols.push('sale_src'); vals.push(saleSrc); }
   cols.push('shared_from_id', 'shared_from_name', 'is_deleted', 'created_at');
   vals.push(sharedFromId, sharedFromName, 0, t);
   const r = await env.DB.prepare(`INSERT INTO user_posts(${cols.join(',')}) VALUES(${cols.map(() => '?').join(',')})`).bind(...vals).run();
@@ -12342,7 +12456,7 @@ async function postCreate(req, env) {
   if (isBoss) {
     try { await notifyAllUsers(env, 'broadcast', '📣 إعلان رسمي من Theniet Go', (body || 'منشور رسمي جديد').slice(0, 120), '#wall', String(newId)); } catch { }
   }
-  return json({ ok: true, id: newId, is_charity: isCharity, is_missing: isMissing, charity_status: charityStatus, charity_docs: docs.length }, 201);
+  return json({ ok: true, id: newId, is_sale: sale ? 1 : 0, is_charity: isCharity, is_missing: isMissing, charity_status: charityStatus, charity_docs: docs.length }, 201);
 }
 
 // ❤️👍😂😢 تفاعل على منشور (قلب · إعجاب · ضحكة · بكاء) — ضغط ثانٍ على نفس التفاعل يلغيه
@@ -18273,6 +18387,8 @@ export default {
         // 🧱 جدار المنشورات الشخصية + ❤️👍😂😢 التفاعلات + 💬 التعليقات + 🔁 المشاركة
         if (path === '/api/posts' && req.method === 'GET') return await postsFeed(req, env, url);
         if (path === '/api/posts/create' && req.method === 'POST') return await postCreate(req, env);
+        if (path === '/api/posts/sale-img' && req.method === 'GET') return await salePostsImage(req, env, url);       // 🏷️ صور منشورات البيع
+        if (path === '/api/posts/sale-contact' && req.method === 'POST') return await salePostsContact(req, env);     // 💬 مراسلة البائع
         if (path === '/api/posts/react' && req.method === 'POST') return await postReact(req, env);
         if (path === '/api/posts/comment' && req.method === 'POST') return await postCommentCreate(req, env);
         if (path === '/api/posts/sighting' && req.method === 'POST') return await postCommentCreate(req, env);   // 📍 بلاغ رؤية المفقود على الخريطة (نفس منطق التعليق — بلا تكرار دالة)
