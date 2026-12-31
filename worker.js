@@ -13987,11 +13987,204 @@ async function voiceIsCoh(env, roomId, phone) {
   const s = await safeFirst(env, 'SELECT is_coh FROM voice_room_seats WHERE room_id=? AND phone=?', roomId, p);
   return !!(s && num(s.is_coh));
 }
+// =====================================================================
+//  ✨ ترقية الغرفة الصوتية: إذن التحكم في YouTube · تحدي 50/50 داخل الغرفة · هدايا فاخرة
+//   الجداول تُنشأ تلقائياً عند أول استعمال (لا حاجة لترحيل يدوي)
+// =====================================================================
+const VOICE_LUX_GIFTS = {
+  lux_heart: { price: 50, icon: '', name: 'قلب الياقوت' },
+  lux_bouquet: { price: 200, icon: '', name: 'باقة ورد ملكية' },
+  lux_ring: { price: 500, icon: '', name: 'خاتم الألماس' },
+  lux_treasure: { price: 1000, icon: '', name: 'كنز الذهب' },
+  lux_falcon: { price: 1500, icon: '', name: 'الصقر الملكي' },
+  lux_crown: { price: 2000, icon: '', name: 'التاج الذهبي' },
+  lux_car: { price: 3000, icon: '', name: 'سيارة رياضية فاخرة' },
+  lux_jet: { price: 4000, icon: '', name: 'الطائرة الخاصة' },
+  lux_ship: { price: 6000, icon: '', name: 'السفينة الذهبية' },
+  lux_palace: { price: 10000, icon: '', name: 'القصر الملكي' }
+};
+const VOICE_PK_CHEER = 10;             // نقاط القوة لكل مشجّع «أنا معكم»
+let voicePlusReady = false;
+async function ensureVoicePlus(env) {
+  if (voicePlusReady) return;
+  const sqls = [
+    'CREATE TABLE IF NOT EXISTS voice_room_roles ( room_id INTEGER NOT NULL, phone TEXT NOT NULL, yt_ctrl INTEGER NOT NULL DEFAULT 0, is_coh INTEGER NOT NULL DEFAULT 0, mic_locked INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (room_id, phone) )',
+    'CREATE TABLE IF NOT EXISTS voice_team_pk ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, started_by TEXT, started_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, blue_score INTEGER NOT NULL DEFAULT 0, red_score INTEGER NOT NULL DEFAULT 0, ended INTEGER NOT NULL DEFAULT 0 )',
+    'CREATE INDEX IF NOT EXISTS idx_voice_team_pk_room ON voice_team_pk(room_id, id)',
+    'CREATE TABLE IF NOT EXISTS voice_team_pk_fans ( pk_id INTEGER NOT NULL, phone TEXT NOT NULL, team TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (pk_id, phone) )'
+  ];
+  await env.DB.batch(sqls.map(s => env.DB.prepare(s)));
+  try { await env.DB.prepare('ALTER TABLE voice_room_seats ADD COLUMN mic_locked INTEGER NOT NULL DEFAULT 0').run(); } catch { }
+  voicePlusReady = true;
+}
+async function voiceRoleSet(env, roomId, phone, col, val) {
+  if (!['yt_ctrl', 'is_coh', 'mic_locked'].includes(col)) return;
+  await ensureVoicePlus(env);
+  await env.DB.prepare(`INSERT INTO voice_room_roles(room_id,phone,${col},updated_at) VALUES(?,?,?,?) ON CONFLICT(room_id,phone) DO UPDATE SET ${col}=excluded.${col}, updated_at=excluded.updated_at`)
+    .bind(roomId, phone, val ? 1 : 0, now()).run();
+}
+// 🎬 التحكم في YouTube: صاحب الغرفة فقط افتراضياً + من منحه الإذن صراحةً
+async function voiceCanYt(env, room, phone) {
+  if (!phone || !room) return false;
+  if (phone === officialId(room.owner_phone)) return true;
+  await ensureVoicePlus(env);
+  const r = await safeFirst(env, 'SELECT yt_ctrl FROM voice_room_roles WHERE room_id=? AND phone=?', room.id, phone);
+  return !!(r && num(r.yt_ctrl));
+}
+async function voiceSysMsg(env, roomId, phone, name, text) {
+  try { await env.DB.prepare('INSERT INTO voice_room_messages(room_id,from_phone,from_name,kind,payload,created_at) VALUES(?,?,?,?,?,?)').bind(roomId, phone || null, name || null, 'sys', text, now()).run(); } catch { }
+}
+const voiceTeamOf = seat => { const n = num(seat); return n >= 1 && n <= 4 ? 'blue' : (n >= 5 && n <= VROOM_SEATS ? 'red' : null); };
+const voiceTeamName = team => team === 'blue' ? 'الفريق الأزرق' : 'الفريق الأحمر';
+async function voiceTeamPkFans(env, pkId) {
+  const rows = await safeAll(env, 'SELECT team, COUNT(*) AS n FROM voice_team_pk_fans WHERE pk_id=? GROUP BY team', pkId);
+  const o = { blue: 0, red: 0 };
+  for (const r of rows) if (r.team in o) o[r.team] = num(r.n);
+  return o;
+}
+// ⚔️ آخر تحدٍّ في الغرفة، مع حسم النتيجة تلقائياً عند انتهاء المؤقت
+async function voiceTeamPkLatest(env, roomId) {
+  await ensureVoicePlus(env);
+  const pk = await safeFirst(env, 'SELECT * FROM voice_team_pk WHERE room_id=? ORDER BY id DESC LIMIT 1', roomId);
+  if (!pk) return null;
+  if (!num(pk.ended) && num(pk.ends_at) <= Date.now()) {
+    const r = await env.DB.prepare('UPDATE voice_team_pk SET ended=1 WHERE id=? AND ended=0').bind(pk.id).run();
+    pk.ended = 1;
+    if (r.meta && r.meta.changes) {
+      const fans = await voiceTeamPkFans(env, pk.id);
+      const bl = num(pk.blue_score) + fans.blue * VOICE_PK_CHEER, rd = num(pk.red_score) + fans.red * VOICE_PK_CHEER;
+      await voiceSysMsg(env, roomId, null, null, 'انتهى تحدي 50/50 — ' + (bl === rd ? 'تعادل' : 'فاز ' + voiceTeamName(bl > rd ? 'blue' : 'red')) + ` (الأزرق ${bl} · الأحمر ${rd})`);
+    }
+  }
+  return pk;
+}
+async function voiceTeamPkView(env, roomId, me) {
+  const pk = await voiceTeamPkLatest(env, roomId);
+  if (!pk) return null;
+  if (num(pk.ended) && Date.now() - num(pk.ends_at) > 20000) return null;   // تبقى النتيجة ظاهرة 20 ثانية
+  const fans = await voiceTeamPkFans(env, pk.id);
+  const mine = me ? await safeFirst(env, 'SELECT team FROM voice_team_pk_fans WHERE pk_id=? AND phone=?', pk.id, me) : null;
+  const blue = num(pk.blue_score) + fans.blue * VOICE_PK_CHEER, red = num(pk.red_score) + fans.red * VOICE_PK_CHEER;
+  return {
+    id: num(pk.id), live: num(pk.ended) ? 0 : 1, ends_at: num(pk.ends_at), left_ms: Math.max(0, num(pk.ends_at) - Date.now()),
+    blue, red, blue_fans: fans.blue, red_fans: fans.red, cheer_pts: VOICE_PK_CHEER, my_team: (mine && mine.team) || null,
+    winner: num(pk.ended) ? (blue === red ? 'draw' : (blue > red ? 'blue' : 'red')) : null
+  };
+}
+// ⚔️ بدء / إنهاء تحدي 50/50 + تشجيع «أنا معكم»
+async function voiceTeamPkPost(req, env) {
+  if (!(await voiceReady(env))) throw bad('غير مفعّل', 503);
+  if (!(await limit(env, 'vtpk:' + ipOf(req), 90, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  if (!roomId || !phone) throw bad('معطيات ناقصة');
+  const room = await safeFirst(env, 'SELECT id,owner_phone,is_closed FROM voice_rooms WHERE id=?', roomId);
+  if (!room || num(room.is_closed)) throw bad('الغرفة غير متاحة', 404);
+  const pk = await voiceTeamPkLatest(env, roomId);
+  const live = pk && !num(pk.ended);
+  const action = String(b.action || '');
+  if (action === 'cheer') {
+    if (!live) throw bad('لا يوجد تحدٍّ جارٍ الآن');
+    const team = String(b.team || '');
+    if (team !== 'blue' && team !== 'red') throw bad('فريق غير صالح');
+    const here = await safeFirst(env, 'SELECT seat FROM voice_room_seats WHERE room_id=? AND phone=?', roomId, phone);
+    if (!here) throw bad('ادخل الغرفة أولاً', 403);
+    await env.DB.prepare('INSERT INTO voice_team_pk_fans(pk_id,phone,team,created_at) VALUES(?,?,?,?) ON CONFLICT(pk_id,phone) DO UPDATE SET team=excluded.team').bind(pk.id, phone, team, now()).run();
+  } else if (action === 'start' || action === 'stop') {
+    const allowed = phone === officialId(room.owner_phone) || await voiceStaff(env, phone) || await voiceIsCoh(env, roomId, phone);
+    if (!allowed) throw bad('بدء التحدي وإنهاؤه لصاحب الغرفة والمشرفين فقط', 403);
+    if (action === 'start') {
+      if (live) throw bad('هناك تحدٍّ جارٍ بالفعل');
+      const mins = [1, 3, 5, 10, 15].includes(num(b.minutes)) ? num(b.minutes) : 5;
+      const ms = Date.now();
+      const r = await env.DB.prepare('INSERT INTO voice_team_pk(room_id,started_by,started_at,ends_at) SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM voice_team_pk WHERE room_id=? AND ended=0)')
+        .bind(roomId, phone, ms, ms + mins * 60000, roomId).run();
+      if (!(r.meta && r.meta.changes)) throw bad('هناك تحدٍّ جارٍ بالفعل');
+      await voiceSysMsg(env, roomId, phone, null, `بدأ تحدي 50/50 لمدة ${mins} د — الفريق الأزرق (المقاعد 1-4) ضد الفريق الأحمر (المقاعد 5-8)`);
+    } else {
+      if (!live) throw bad('لا يوجد تحدٍّ جارٍ الآن');
+      await env.DB.prepare('UPDATE voice_team_pk SET ends_at=? WHERE id=? AND ended=0').bind(Date.now(), pk.id).run();
+    }
+  } else throw bad('إجراء غير معروف');
+  return json({ ok: true, team_pk: await voiceTeamPkView(env, roomId, phone) });
+}
+// 💎 إهداء داخل الغرفة: خصم ذرّي من المُرسل + إيداع حصة المستلِم (أو تقسيمها بالتساوي على الفريق أثناء التحدي)
+async function voiceGiftApply(env, roomId, phone, name, b) {
+  const key = String(b.gift_key || '');
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const g = has(VOICE_LUX_GIFTS, key) ? VOICE_LUX_GIFTS[key] : (has(GIFT_CATALOG, key) ? GIFT_CATALOG[key] : null);
+  if (!g) throw bad('هدية غير معروفة');
+  if (!(await jewelsReady(env))) throw bad('منظومة الهدايا غير مفعّلة بعد', 503);
+  await blockGuard(env, phone);
+  const seats = await safeAll(env, 'SELECT seat,phone,name FROM voice_room_seats WHERE room_id=? AND last_seen>=? ORDER BY seat', roomId, now() - VROOM_TTL);
+  const seated = seats.filter(s => num(s.seat) <= VROOM_SEATS);
+  const pk = await voiceTeamPkLatest(env, roomId);
+  const live = !!(pk && !num(pk.ended));
+  let toPhone = officialId(normPhone(b.to_phone)) || null;
+  let team = (b.team === 'blue' || b.team === 'red') ? b.team : null;
+  let target = null;
+  if (team) {
+    if (!live) throw bad('انتهى التحدي — اختر مستلِماً آخر');
+    toPhone = null;
+  } else if (toPhone) {
+    target = seats.find(s => s.phone === toPhone) || null;
+    if (!target) throw bad('هذا العضو لم يعد في الغرفة');
+    if (live) team = voiceTeamOf(target.seat);
+  }
+  let recips, toName;
+  if (team) {
+    recips = seated.filter(s => voiceTeamOf(s.seat) === team);
+    if (!recips.length) throw bad('لا يوجد أعضاء في ' + voiceTeamName(team) + ' بعد');
+    toName = voiceTeamName(team);
+  } else if (target) {
+    recips = [target]; toName = target.name || 'مستخدم';
+  } else {
+    recips = seated; toName = 'كل الجالسين';
+  }
+  const isOff = isOfficial(phone);
+  let balance = Number.MAX_SAFE_INTEGER;
+  if (!isOff) {
+    await jewelEnsure(env, phone);
+    const r = await env.DB.prepare('UPDATE jewel_wallets SET jewels=jewels-?, updated_at=? WHERE phone=? AND jewels>=?').bind(g.price, now(), phone, g.price).run();
+    if (!(r.meta && r.meta.changes)) throw bad('رصيدك من المجوهرات لا يكفي لهذه الهدية 💎 (تحتاج ' + g.price + ')', 402);
+    try { await env.DB.prepare('INSERT INTO jewel_ledger(phone,amount,kind,note,ref,created_at) VALUES(?,?,?,?,?,?)').bind(phone, -g.price, 'gift_sent', '🎁 ' + g.name + ' (غرفة صوتية)', key, now()).run(); } catch { }
+    const w = await safeFirst(env, 'SELECT jewels FROM jewel_wallets WHERE phone=?', phone);
+    balance = num(w && w.jewels);
+  }
+  if (team) {
+    const col = team === 'blue' ? 'blue_score' : 'red_score';
+    await env.DB.prepare(`UPDATE voice_team_pk SET ${col}=${col}+? WHERE id=?`).bind(g.price, pk.id).run();
+  }
+  // حصة المستلِمين تخضع لنسبة منع التحايل المعتمدة في المنصة، ولا تعود للمُرسل نفسه
+  const earners = recips.filter(s => s.phone !== phone);
+  let share = 0, total = 0;
+  if (earners.length) {
+    total = await giftRecvAmount(env, g.price);
+    share = Math.floor(total / earners.length);
+    const extra = total - share * earners.length;
+    for (let i = 0; i < earners.length; i++) {
+      const amt = share + (i < extra ? 1 : 0);
+      if (amt <= 0) continue;
+      try { await jewelEnsure(env, earners[i].phone); await jewelAdd(env, earners[i].phone, amt, 'gift_recv', '🎁 ' + g.name + ' من ' + name, key); } catch { }
+    }
+  }
+  try {
+    const f = await flags(env);
+    if (f.giftsTable) await env.DB.prepare('INSERT INTO gifts(from_phone,from_name,to_phone,to_name,gift_key,price,context,game,room_no,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+      .bind(phone, name, team ? null : toPhone, toName, key, g.price, isOff ? 'official_unlimited' : 'voice', null, roomId, now()).run();
+  } catch { }
+  return {
+    balance, unlimited: isOff,
+    payload: JSON.stringify({ key, name: g.name, icon: g.icon, price: g.price, to: toPhone, to_name: toName, target_name: target ? target.name : null, team, share, shared: total, members: earners.length })
+  };
+}
+
 // 🎬 استخراج معرّف فيديو اليوتيوب من رابط أو معرّف مباشر
 function voiceYtId(v) {
   const s = String(v || '').trim();
   if (!s) return null;
-  const m = s.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/)([A-Za-z0-9_-]{6,20})/);
+  const m = s.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/|live\/)([A-Za-z0-9_-]{6,20})/);
   if (m) return m[1];
   return /^[A-Za-z0-9_-]{6,20}$/.test(s) ? s : null;
 }
@@ -14103,7 +14296,8 @@ async function voiceRoomJoin(req, env) {
     }
   }
   const t = now();
-  await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND phone=?').bind(roomId, phone).run();
+  const pkNow = await voiceTeamPkLatest(env, roomId);
+  await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND (phone=? OR last_seen<?)').bind(roomId, phone, t - VROOM_TTL).run();
   const all = await safeAll(env, 'SELECT seat,last_seen FROM voice_room_seats WHERE room_id=?', roomId);
   const taken = new Set(all.filter(s => num(s.last_seen) >= t - VROOM_TTL).map(s => num(s.seat)));
   const isHost = (phone === officialId(room.owner_phone)) ? 1 : 0;
@@ -14111,17 +14305,19 @@ async function voiceRoomJoin(req, env) {
   let seat = 0;
   if (isHost && !taken.has(1)) seat = 1;
   else if (want >= 1 && want <= VROOM_SEATS && !taken.has(want)) seat = want;
-  else { for (let i = 1; i <= VROOM_SEATS; i++) { if (!taken.has(i)) { seat = i; break; } } }
+  else if (isHost || !(pkNow && !num(pkNow.ended))) { for (let i = 1; i <= VROOM_SEATS; i++) { if (!taken.has(i)) { seat = i; break; } } }   // أثناء التحدي يختار القادم فريقه بنفسه
   if (!seat) { seat = VROOM_SEATS + 1; while (taken.has(seat)) seat++; }   // 🎧 مستمع (المقاعد ممتلئة)
   const prof = await userProfileRow(env, phone);
   const name = isOfficial(phone) ? OFFICIAL_NAME : ((prof && prof.display_name) || String(b.name || '').slice(0, 40) || maskPhone(phone));
-  await env.DB.prepare('INSERT INTO voice_room_seats(room_id,seat,phone,name,avatar_fid,is_host,is_coh,hand,mic_on,last_seen) VALUES(?,?,?,?,?,?,0,0,0,?)')
-    .bind(roomId, seat, phone, name, (prof && prof.avatar_fid) || null, isHost, t).run();
+  const role = (await safeFirst(env, 'SELECT is_coh,mic_locked FROM voice_room_roles WHERE room_id=? AND phone=?', roomId, phone)) || {};
+  await env.DB.prepare('INSERT INTO voice_room_seats(room_id,seat,phone,name,avatar_fid,is_host,is_coh,hand,mic_on,mic_locked,last_seen) VALUES(?,?,?,?,?,?,?,0,0,?,?)')
+    .bind(roomId, seat, phone, name, (prof && prof.avatar_fid) || null, isHost, num(role.is_coh) ? 1 : 0, num(role.mic_locked) ? 1 : 0, t).run();
   await env.DB.prepare('UPDATE voice_rooms SET updated_at=? WHERE id=?').bind(t, roomId).run();
   try { await env.DB.prepare('INSERT INTO voice_room_messages(room_id,from_phone,from_name,kind,payload,created_at) VALUES(?,?,?,?,?,?)').bind(roomId, phone, name, 'sys', name + ' دخل الغرفة', t).run(); } catch { }
   // 👁️ عدّاد المشاهدين الحيّ (+1 عند الدخول)
   try { await viewerPulse(env, 'voice', roomId, phone, name, (prof && prof.avatar_fid) || null, isHost ? 'host' : (seat > VROOM_SEATS ? 'viewer' : 'speaker'), null); } catch { }
-  return json({ ok: true, room_id: roomId, seat, is_host: isHost, is_staff: staff ? 1 : 0 });
+  const mx = await safeFirst(env, 'SELECT MAX(id) AS m FROM voice_room_messages WHERE room_id=?', roomId);
+  return json({ ok: true, room_id: roomId, seat, is_host: isHost, is_staff: staff ? 1 : 0, me: phone, rev: num(mx && mx.m) });
 }
 // 🚪 مغادرة الغرفة (حذف المقعد + رسالة نظام)
 async function voiceRoomLeave(req, env) {
@@ -14156,17 +14352,25 @@ async function voiceRoomState(req, env, url) {
   }
   const vcount = await viewersCount(env, 'voice', roomId);
   const mx = await safeFirst(env, 'SELECT MAX(id) AS m FROM voice_room_messages WHERE room_id=?', roomId);
-  const isCoh = (phone && !staff && phone !== officialId(room.owner_phone)) ? await voiceIsCoh(env, roomId, phone) : false;
+  const teamPk = await voiceTeamPkView(env, roomId, phone);
+  const grants = new Set((await safeAll(env, 'SELECT phone FROM voice_room_roles WHERE room_id=? AND yt_ctrl=1', roomId)).map(r => r.phone));
+  const isRoomOwner = !!phone && phone === officialId(room.owner_phone);
+  const card = voiceRoomCard(room, seats, vcount);
+  let mods = new Set();
+  if (isRoomOwner && card.seats.length && (await flags(env)).userModerator) {
+    mods = new Set((await safeAll(env, 'SELECT phone FROM user_profiles WHERE is_moderator=1 AND phone IN (SELECT phone FROM voice_room_seats WHERE room_id=?)', roomId)).map(r => r.phone));
+  }
+  for (const c of card.seats) { c.yt_ctrl = grants.has(c.phone) ? 1 : 0; c.is_mod = (mods.has(c.phone) || isOfficial(c.phone)) ? 1 : 0; }
   // 🎬 الوقت الفعلي الحالي للفيديو على السيرفر = yt_time + (yt_is_playing ? (Date.now()-yt_updated_at)/1000 : 0)
   const srvMs = Date.now();
   const ytPlaying = num(room.yt_is_playing) ? 1 : 0;
   const ytTarget = Number(room.yt_time || 0) + (ytPlaying ? Math.max(0, srvMs - num(room.yt_updated_at)) / 1000 : 0);
   return json({
-    ok: true, enabled: true, room: voiceRoomCard(room, seats, vcount), rev: num(mx && mx.m),
+    ok: true, enabled: true, room: card, rev: num(mx && mx.m), team_pk: teamPk, is_owner: isRoomOwner ? 1 : 0,
     viewers: vcount,
     me: phone || null,
     is_staff: staff ? 1 : 0, can_control: (phone && (phone === officialId(room.owner_phone) || staff)) ? 1 : 0,
-    can_player: (phone && (phone === officialId(room.owner_phone) || staff || isCoh)) ? 1 : 0,
+    can_player: (isRoomOwner || (phone && grants.has(phone))) ? 1 : 0,
     server_ms: srvMs, yt_video_id: room.yt_video_id || room.youtube_id || null, yt_is_playing: ytPlaying, yt_target: Math.round(ytTarget * 10) / 10, yt_volume: num(room.yt_volume, 100)
   });
 }
@@ -14187,11 +14391,21 @@ async function voiceSeatSet(req, env) {
   const action = String(b.action || '');
   const targetSeat = Math.floor(num(b.seat, my ? num(my.seat) : 0));
   const t = now();
-  const target = targetSeat ? await safeFirst(env, 'SELECT * FROM voice_room_seats WHERE room_id=? AND seat=?', roomId, targetSeat) : null;
+  await ensureVoicePlus(env);
+  const tPhone = b.target_phone ? officialId(normPhone(b.target_phone)) : null;
+  const target = tPhone ? await safeFirst(env, 'SELECT * FROM voice_room_seats WHERE room_id=? AND phone=?', roomId, tPhone)
+    : (targetSeat ? await safeFirst(env, 'SELECT * FROM voice_room_seats WHERE room_id=? AND seat=?', roomId, targetSeat) : null);
+  const guardTarget = async (what) => {
+    if (!host) throw bad('صلاحية غير كافية', 403);
+    if (!target) throw bad('لا أحد في هذا المقعد');
+    if (target.phone === officialId(room.owner_phone)) throw bad('لا يمكن ' + what + ' صاحب الغرفة');
+    if (isCoh && (num(target.is_coh) || await voiceStaff(env, target.phone))) throw bad('هذا الإجراء على المشرفين لصاحب الغرفة فقط', 403);
+  };
   if (action === 'mic') {
     if (!my) throw bad('اجلس في الغرفة أولاً');
+    if (num(b.mic_on) && num(my.seat) > VROOM_SEATS) throw bad('اصعد إلى أحد المقاعد أولاً لفتح المايك', 403);
     // 🎙️ صلاحية الكلام لكل من يصعد للمقعد — إلا إن كان مايكه مقفولاً من صاحب الغرفة/المشرفين
-    if (num(b.mic_on) && num(my.mic_locked) && !host) throw bad('🎙️ مايكك مقفول من قِبل صاحب الغرفة', 403);
+    if (num(b.mic_on) && num(my.mic_locked) && !isOwner && !staff) throw bad('🎙️ مايكك مقفول من قِبل صاحب الغرفة أو المشرفين', 403);
     await env.DB.prepare('UPDATE voice_room_seats SET mic_on=?, last_seen=? WHERE room_id=? AND phone=?').bind(num(b.mic_on) ? 1 : 0, t, roomId, phone).run();
   } else if (action === 'hand') {
     if (!my) throw bad('اجلس في الغرفة أولاً');
@@ -14200,35 +14414,41 @@ async function voiceSeatSet(req, env) {
     if (!my) throw bad('اجلس في الغرفة أولاً');
     const want = Math.floor(num(b.seat, 0));
     if (want < 1 || want > VROOM_SEATS) throw bad('مقعد غير صالح');
+    await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND seat=? AND last_seen<? AND phone<>?').bind(roomId, want, t - VROOM_TTL, phone).run();
     const occ = await safeFirst(env, 'SELECT phone FROM voice_room_seats WHERE room_id=? AND seat=?', roomId, want);
     if (occ && occ.phone !== phone) throw bad('المقعد محجوز');
-    await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND phone=?').bind(roomId, phone).run();
-    await env.DB.prepare('INSERT INTO voice_room_seats(room_id,seat,phone,name,avatar_fid,is_host,is_coh,hand,mic_on,last_seen) VALUES(?,?,?,?,?,0,0,?,?,?)')
-      .bind(roomId, want, phone, my.name, my.avatar_fid, num(my.hand), num(my.mic_on), t).run();
+    // تحديث مباشر يحفظ صلاحيات المشرف وقفل المايك عند تغيير المقعد
+    try { await env.DB.prepare('UPDATE voice_room_seats SET seat=?, hand=0, last_seen=? WHERE room_id=? AND phone=?').bind(want, t, roomId, phone).run(); }
+    catch { throw bad('المقعد محجوز'); }
+  } else if (action === 'yt') {
+    if (!isOwner) throw bad('منح إذن التحكم في YouTube لصاحب الغرفة فقط', 403);
+    if (!target) throw bad('هذا العضو لم يعد في الغرفة');
+    if (target.phone === phone) throw bad('أنت صاحب الغرفة وتملك التحكم بالفعل');
+    const on = num(b.grant) ? 1 : 0;
+    if (on && num(target.seat) > VROOM_SEATS && !num(target.is_coh) && !(await voiceStaff(env, target.phone))) throw bad('يُمنح الإذن لعضو جالس في مقعد أو لمشرف');
+    await voiceRoleSet(env, roomId, target.phone, 'yt_ctrl', on);
+    await voiceSysMsg(env, roomId, phone, room.owner_name, on ? 'مُنح ' + target.name + ' إذن التحكم في YouTube' : 'سُحب إذن التحكم في YouTube من ' + target.name);
   } else if (action === 'coh') {
-    if (!host) throw bad('صلاحية غير كافية', 403);
+    if (!(isOwner || staff)) throw bad('صلاحية غير كافية', 403);
     if (!target) throw bad('لا أحد في هذا المقعد');
-    await env.DB.prepare('UPDATE voice_room_seats SET is_coh=? WHERE room_id=? AND seat=?').bind(num(b.is_coh) ? 1 : 0, roomId, targetSeat).run();
+    await env.DB.prepare('UPDATE voice_room_seats SET is_coh=? WHERE room_id=? AND phone=?').bind(num(b.is_coh) ? 1 : 0, roomId, target.phone).run();
+    await voiceRoleSet(env, roomId, target.phone, 'is_coh', num(b.is_coh));
   } else if (action === 'kick') {
-    if (!host) throw bad('صلاحية غير كافية', 403);
-    if (!target) throw bad('لا أحد في هذا المقعد');
-    if (num(target.is_host)) throw bad('لا يمكن طرد صاحب الغرفة');
-    await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND seat=?').bind(roomId, targetSeat).run();
+    await guardTarget('طرد');
+    await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND phone=?').bind(roomId, target.phone).run();
+    await env.DB.prepare('UPDATE voice_room_roles SET yt_ctrl=0, is_coh=0 WHERE room_id=? AND phone=?').bind(roomId, target.phone).run();
     try { await pushCustomer(env, target.phone, 'voice_kick', '🎙️ أُخرجت من الغرفة الصوتية', 'قام صاحب الغرفة أو الإدارة بإخراجك.', '#voice', String(roomId)); } catch { }
   } else if (action === 'mute') {
     // 🎙️ كتم مايك العضو (Mute Seat) — لصاحب الغرفة والمشرفين (مع خيار قفل المايك لمنع إعادة فتحه)
-    if (!host) throw bad('صلاحية كافية', 403);
-    if (!target) throw bad('لا أحد في هذا المقعد');
-    if (num(target.is_host)) throw bad('لا يمكن كتم صاحب الغرفة');
+    await guardTarget('كتم');
     const lock = ('mic_locked' in b) ? (num(b.mic_locked) ? 1 : 0) : 1;
-    await env.DB.prepare('UPDATE voice_room_seats SET mic_on=0, mic_locked=? WHERE room_id=? AND seat=?').bind(lock, roomId, targetSeat).run();
+    await env.DB.prepare('UPDATE voice_room_seats SET mic_on=0, mic_locked=? WHERE room_id=? AND phone=?').bind(lock, roomId, target.phone).run();
+    await voiceRoleSet(env, roomId, target.phone, 'mic_locked', lock);
   } else if (action === 'unseat') {
-    // ⬇️ إنزال العضو من المقعد إلى صف المستمعين (بدون طرد كامل) — لصاحب الغرفة والمشرفين
-    if (!host) throw bad('صلاحية كافية', 403);
-    if (!target) throw bad('لا أحد في هذا المقعد');
-    if (num(target.is_host)) throw bad('لا يمكن إنزال صاحب الغرفة');
+    // ⬇️ إنزال العضو من المقعد إلى صف المستمعين (بدون طرد كامل) — لصاحب الغرفة والمشرفين، وللعضو نفسه
+    if (!(target && target.phone === phone)) await guardTarget('إنزال');
     let lseat = VROOM_SEATS + 1; const taken2 = new Set((await safeAll(env, 'SELECT seat FROM voice_room_seats WHERE room_id=?', roomId)).map(x => num(x.seat))); while (taken2.has(lseat)) lseat++;
-    await env.DB.prepare('UPDATE voice_room_seats SET seat=?, mic_on=0, hand=0 WHERE room_id=? AND seat=?').bind(lseat, roomId, targetSeat).run();
+    await env.DB.prepare('UPDATE voice_room_seats SET seat=?, mic_on=0, hand=0 WHERE room_id=? AND phone=?').bind(lseat, roomId, target.phone).run();
   } else throw bad('إجراء غير معروف');
   await env.DB.prepare('UPDATE voice_rooms SET updated_at=? WHERE id=?').bind(t, roomId).run();
   return json({ ok: true });
@@ -14245,15 +14465,19 @@ async function voiceStageSet(req, env) {
   const isOwner = phone === officialId(room.owner_phone);
   const isCoh = (!isOwner && !staff) ? await voiceIsCoh(env, roomId, phone) : false;
   const canHost = isOwner || staff;                 // 🛡️ صاحب الغرفة/الإدارة: كل الصلاحيات
-  const canStage = canHost || isCoh;                // 🎬 المشرف المساعد: تبديل المسرح/الفيديو/اللعبة فقط
+  const canYt = await voiceCanYt(env, room, phone);   // 🎬 YouTube: صاحب الغرفة ومن منحه الإذن فقط
+  const touchesYt = ('youtube_id' in b) || ('stage' in b && (String(b.stage) === 'youtube' || room.stage === 'youtube'));
+  if (touchesYt && !canYt) throw bad('🔒 التحكم في YouTube لصاحب الغرفة ومن منحه الإذن فقط', 403);
+  const canStage = canHost || isCoh || (touchesYt && canYt && !('game' in b));
   if (!canStage) throw bad('🔒 التبديل لصاحب الغرفة والمشرفين فقط', 403);
   const sets = [], vals = [];
   if ('stage' in b) { sets.push('stage=?'); vals.push(['none', 'youtube', 'games'].includes(String(b.stage)) ? String(b.stage) : 'none'); }
   if ('youtube_id' in b) {
     const newId = voiceYtId(b.youtube_id);
+    if (b.youtube_id && !newId) throw bad('رابط يوتيوب غير صالح');
     sets.push('youtube_id=?'); vals.push(newId);
     sets.push('yt_video_id=?'); vals.push(newId);
-    if (String(newId || '') !== String(room.youtube_id || '')) {   // 🎬 فيديو جديد → 🟢 تشغيل فوري تلقائي لجميع الحاضرين من الثانية صفر (بلا انتظار)
+    if (String(newId || '') !== String(room.youtube_id || '') || num(b.restart)) {   // 🎬 فيديو جديد → 🟢 تشغيل فوري تلقائي لجميع الحاضرين من الثانية صفر (بلا انتظار)
       const t0 = Date.now();
       sets.push('youtube_is_playing=?'); vals.push(1);
       sets.push('youtube_current_time=?'); vals.push(0);
@@ -14282,10 +14506,7 @@ async function voicePlayerSet(req, env) {
   if (!roomId || !phone) throw bad('معطيات ناقصة');
   const room = await safeFirst(env, 'SELECT * FROM voice_rooms WHERE id=?', roomId);
   if (!room) throw bad('الغرفة غير موجودة', 404);
-  const staff = await voiceStaff(env, phone);
-  const isOwner = phone === officialId(room.owner_phone);
-  const isCoh = (!isOwner && !staff) ? await voiceIsCoh(env, roomId, phone) : false;
-  if (!(isOwner || staff || isCoh)) throw bad('🔒 التحكم بالمشغّل لصاحب الغرفة والمشرفين فقط', 403);
+  if (!(await voiceCanYt(env, room, phone))) throw bad('🔒 التحكم في YouTube لصاحب الغرفة ومن منحه الإذن فقط', 403);
   const t = now();
   const ms = Date.now();
   const playing = num(b.is_playing) ? 1 : 0;
@@ -14299,13 +14520,13 @@ async function voicePlayerGet(req, env, url) {
   if (!(await voiceReady(env))) return json({ ok: true, enabled: false });
   const roomId = Math.floor(num(url.searchParams.get('room_id'), 0));
   if (!roomId) throw bad('معرّف الغرفة مطلوب');
-  const room = await safeFirst(env, 'SELECT youtube_id, yt_video_id, yt_is_playing, yt_time, yt_updated_at, yt_volume FROM voice_rooms WHERE id=?', roomId);
+  const room = await safeFirst(env, 'SELECT stage, youtube_id, yt_video_id, yt_is_playing, yt_time, yt_updated_at, yt_volume FROM voice_rooms WHERE id=?', roomId);
   if (!room) return json({ ok: true, gone: true });
   const t = Date.now();
   let cur = Number(room.yt_time) || 0;
   if (num(room.yt_is_playing) && num(room.yt_updated_at)) cur += Math.max(0, t - num(room.yt_updated_at)) / 1000;
   return json({
-    ok: true, enabled: true, youtube_id: room.yt_video_id || room.youtube_id || null,
+    ok: true, enabled: true, stage: room.stage || 'none', youtube_id: room.yt_video_id || room.youtube_id || null,
     is_playing: num(room.yt_is_playing) ? 1 : 0,
     current_time: Math.round(cur * 10) / 10,
     updated_at: num(room.yt_updated_at), server_ms: t, yt_volume: num(room.yt_volume, 100)
@@ -14321,10 +14542,7 @@ async function voiceYtSync(req, env) {
   if (!roomId || !phone) throw bad('معطيات ناقصة');
   const room = await safeFirst(env, 'SELECT * FROM voice_rooms WHERE id=?', roomId);
   if (!room) throw bad('الغرفة غير موجودة', 404);
-  const staff = await voiceStaff(env, phone);
-  const isOwner = phone === officialId(room.owner_phone);
-  const isCoh = (!isOwner && !staff) ? await voiceIsCoh(env, roomId, phone) : false;
-  if (!(isOwner || staff || isCoh)) throw bad('🔒 مزامنة المشغّل لصاحب الغرفة والمشرفين فقط', 403);
+  if (!(await voiceCanYt(env, room, phone))) throw bad('🔒 التحكم في YouTube لصاحب الغرفة ومن منحه الإذن فقط', 403);
   const playing = num(b.is_playing) ? 1 : 0;
   let cur = Number(b.current_time); if (!Number.isFinite(cur) || cur < 0) cur = 0; cur = Math.round(cur * 10) / 10;
   const vid = ('video_id' in b) ? voiceYtId(b.video_id) : (room.yt_video_id || room.youtube_id || null);
@@ -14349,18 +14567,10 @@ async function voiceMsgPost(req, env) {
   const prof = await userProfileRow(env, phone);
   const name = isOfficial(phone) ? OFFICIAL_NAME : ((prof && prof.display_name) || String(b.name || '').slice(0, 40) || maskPhone(phone));
   let payload = String(b.payload == null ? '' : b.payload).slice(0, 4000);
+  let giftRes = null;
   if (kind === 'gift') {
-    const g = GIFT_CATALOG[String(b.gift_key || '')];
-    if (!g) throw bad('هدية غير معروفة');
-    const isOff = isOfficial(phone);
-    if (!isOff) {
-      const bal = await jewelEnsure(env, phone);
-      if (bal < g.price) throw bad('رصيدك من المجوهرات لا يكفي لهذه الهدية 💎 (تحتاج ' + g.price + ')', 402);
-      await jewelAdd(env, phone, -g.price, 'gift_sent', '🎁 ' + g.name + ' (غرفة صوتية)', String(b.gift_key));
-    }
-    // 👤 المستلِم (اختياري): توزيع على كل الجالسين إن لم يُحدَّد رقم معيّن
-    const toPhone = officialId(normPhone(b.to_phone));
-    payload = JSON.stringify({ key: String(b.gift_key), name: g.name, icon: g.icon, price: g.price, to: toPhone || null, to_name: toPhone ? String(b.to_name || '').slice(0, 40) : '' });
+    giftRes = await voiceGiftApply(env, roomId, phone, name, b);
+    payload = giftRes.payload;
   } else if (kind === 'react' || kind === 'sound') {
     payload = payload.slice(0, 24);
   }
@@ -14368,7 +14578,7 @@ async function voiceMsgPost(req, env) {
   const r = await env.DB.prepare('INSERT INTO voice_room_messages(room_id,from_phone,from_name,kind,payload,created_at) VALUES(?,?,?,?,?,?)')
     .bind(roomId, phone, name, kind, payload, t).run();
   await env.DB.prepare('UPDATE voice_rooms SET updated_at=? WHERE id=?').bind(t, roomId).run();
-  return json({ ok: true, id: r.meta.last_row_id });
+  return json(giftRes ? { ok: true, id: r.meta.last_row_id, jewels: giftRes.balance, unlimited: giftRes.unlimited, payload } : { ok: true, id: r.meta.last_row_id });
 }
 // 📥 قراءة رسائل الغرفة الجديدة منذ آخر معرّف (إشارات WebRTC تُصفّى لصاحبها فقط)
 async function voiceMsgGet(req, env, url) {
@@ -14377,7 +14587,10 @@ async function voiceMsgGet(req, env, url) {
   const since = Math.floor(num(url.searchParams.get('since'), 0));
   const me = officialId(normPhone(url.searchParams.get('phone')) || '');
   if (!roomId) throw bad('معرّف الغرفة مطلوب');
-  const rows = await safeAll(env, 'SELECT id,from_phone,from_name,kind,payload,created_at FROM voice_room_messages WHERE room_id=? AND id>? ORDER BY id ASC LIMIT 200', roomId, since);
+  const tail = Math.min(100, Math.max(0, Math.floor(num(url.searchParams.get('tail'), 0))));
+  const rows = tail
+    ? (await safeAll(env, 'SELECT id,from_phone,from_name,kind,payload,created_at FROM voice_room_messages WHERE room_id=? AND id>? ORDER BY id DESC LIMIT ?', roomId, since, tail)).reverse()
+    : await safeAll(env, 'SELECT id,from_phone,from_name,kind,payload,created_at FROM voice_room_messages WHERE room_id=? AND id>? ORDER BY id ASC LIMIT 200', roomId, since);
   let cursor = since; const out = [];
   for (const m of rows) {
     cursor = Math.max(cursor, num(m.id));
@@ -14480,28 +14693,37 @@ async function ytSearch(req, env, url) {
   const q = String(url.searchParams.get('q') || '').trim().slice(0, 120);
   if (!q) return json({ ok: true, results: [] });
   if (!(await limit(env, 'yts:' + ipOf(req), 40, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
-  let html = '';
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+  const dec = x => { try { return JSON.parse('"' + x + '"'); } catch { return x; } };
+  const out = [], seen = {};
+  const parse = (txt) => {
+    const parts = String(txt || '').split('"videoRenderer":');
+    for (let i = 1; i < parts.length && out.length < 20; i++) {
+      const chunk = parts[i].slice(0, 12000);
+      const idm = chunk.match(/"videoId":"([A-Za-z0-9_-]{11})"/);
+      if (!idm || seen[idm[1]]) continue;
+      const vid = idm[1]; seen[vid] = 1;
+      const tm = chunk.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/) || chunk.match(/"title":\{"simpleText":"((?:[^"\\]|\\.)*)"/);
+      const lm = chunk.match(/"lengthText":\{.{0,200}?"simpleText":"([0-9:]+)"/);
+      const cm = chunk.match(/"ownerText":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/);
+      out.push({ videoId: vid, title: tm ? dec(tm[1]) : 'فيديو يوتيوب', thumbnail: 'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg',
+        duration: lm ? lm[1] : '', channel: cm ? dec(cm[1]) : '', live: /BADGE_STYLE_TYPE_LIVE_NOW|"style":"LIVE"/.test(chunk) ? 1 : 0 });
+    }
+  };
   try {
     const r = await fetch('https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '&hl=ar&gl=DZ', {
-      headers: {
-        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36',
-        'accept-language': 'ar,fr;q=0.8,en;q=0.6'
-      }
+      headers: { 'user-agent': ua, 'accept-language': 'ar,fr;q=0.8,en;q=0.6', cookie: 'SOCS=CAI; CONSENT=YES+1' }
     });
-    html = await r.text();
-  } catch (e) { return json({ ok: true, results: [] }); }
-  const out = [], seen = {};
-  const parts = html.split('"videoRenderer":');
-  for (let i = 1; i < parts.length && out.length < 20; i++) {
-    const chunk = parts[i].slice(0, 4000);
-    const idm = chunk.match(/"videoId":"([A-Za-z0-9_-]{11})"/);
-    if (!idm) continue;
-    const vid = idm[1];
-    if (seen[vid]) continue; seen[vid] = 1;
-    let title = '';
-    const tm = chunk.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/) || chunk.match(/"title":\{"simpleText":"((?:[^"\\]|\\.)*)"/);
-    if (tm) { try { title = JSON.parse('"' + tm[1] + '"'); } catch (e) { title = tm[1]; } }
-    out.push({ videoId: vid, title: title || 'فيديو يوتيوب', thumbnail: 'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg' });
+    parse(await r.text());
+  } catch (e) { }
+  if (!out.length) {
+    try {
+      const r = await fetch('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': ua },
+        body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: '2.20250312.04.00', hl: 'ar', gl: 'DZ' } }, query: q, params: 'EgIQAQ==' })
+      });
+      parse(await r.text());
+    } catch (e) { }
   }
   return json({ ok: true, results: out });
 }
@@ -17613,6 +17835,7 @@ export default {
         if (path === '/api/voice/player' && req.method === 'POST') return await voicePlayerSet(req, env);
         if (path === '/api/voice/player' && req.method === 'GET') return await voicePlayerGet(req, env, url);
         if (path === '/api/voice/youtube-sync' && req.method === 'POST') return await voiceYtSync(req, env);
+        if (path === '/api/voice/team-pk' && req.method === 'POST') return await voiceTeamPkPost(req, env);   // ⚔️ تحدي 50/50 داخل الغرفة
         if (path === '/api/voice/msg' && req.method === 'POST') return await voiceMsgPost(req, env);
         if (path === '/api/voice/msgs' && req.method === 'GET') return await voiceMsgGet(req, env, url);
         // 🔊 تبادل إشارات الصوت الفعلي بين الأعضاء (WebRTC Signaling) — غرف صوتية + مكالمات خاصة
