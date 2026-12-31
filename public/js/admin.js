@@ -2542,6 +2542,53 @@ async function loadSourcing() {
     if (!list.length) t.append(el('tr', {}, el('td', { colSpan: 7, textContent: 'لا طلبات توريد بعد.' })));
   } catch (e) { t.textContent = '❌ ' + e.message; }
 }
+async function loadSourcingSmart() {
+  const t = $('srcAdmTable'); if (!t) return;
+  try {
+    const d = await A('sourcing');
+    const list = d.requests || [], shops = d.shops || {};
+    const st = { pending: '⏳ لدى الإدارة', routed: '🏪 وُجّه للمحلات', approved: '✅ موافق عليه', rejected: '🚫 مرفوض' };
+    $('srcAdmCount').textContent = 'الطلبات: ' + list.length;
+    t.textContent = '';
+    t.append(el('tr', {}, ...['الزبون', 'الفئة', 'السلعة', 'الحالة', 'إجراءات'].map(x => el('th', { textContent: x }))));
+    list.forEach(q => {
+      const req = el('td');
+      req.append(el('b', { textContent: q.title }));
+      if (q.description) req.append(el('div', { className: 'msg', textContent: q.description }));
+      if (q.color || q.size) req.append(el('div', { className: 'msg', textContent: [q.color && ('لون: ' + q.color), q.size && ('مقاس/موديل: ' + q.size)].filter(Boolean).join(' · ') }));
+      if (q.image) req.append(el('a', { href: q.image, target: '_blank', rel: 'noopener' }, el('img', { className: 'lic-img', src: q.image })));
+      const acts = el('td');
+      if (q.status === 'pending' || q.status === 'routed') {
+        const date = el('input', { type: 'text', placeholder: 'موعد التوفير' });
+        const sel = el('select');
+        sel.append(el('option', { value: '', textContent: 'اختر المحل' }));
+        (shops[q.category] || []).forEach(s => sel.append(el('option', { value: s.key, textContent: (s.name || 'محل') + ' · ' + (s.phone || '') })));
+        acts.append(date, sel,
+          el('button', { type: 'button', className: 'btn sm green', textContent: '✅ موافقة', onclick: async () => {
+            try { await A('sourcing/' + q.id + '/decide', jbody('POST', { action: 'approve', delivery_date: date.value, shop_key: sel.value })); loadSourcing(); }
+            catch (e) { alert('❌ ' + e.message); }
+          } }), ' ',
+          el('button', { type: 'button', className: 'btn sm red', textContent: '🚫 رفض', onclick: async () => {
+            try { await A('sourcing/' + q.id + '/decide', jbody('POST', { action: 'reject' })); loadSourcing(); }
+            catch (e) { alert('❌ ' + e.message); }
+          } }));
+        if (q.status === 'pending') acts.append(' ', el('button', { type: 'button', className: 'btn sm blue', textContent: 'توجيه للمحلات الآن', onclick: async () => {
+          try { await A('sourcing/' + q.id + '/decide', jbody('POST', { action: 'route' })); loadSourcing(); }
+          catch (e) { alert('❌ ' + e.message); }
+        } }));
+      } else if (q.status === 'approved') acts.append(el('div', { className: 'msg', textContent: (q.shop_name || '') + ' · ' + (q.delivery_date || '') }));
+      t.append(el('tr', {},
+        el('td', {}, el('div', { textContent: q.user_name || '' }), el('a', { href: 'tel:' + q.user_phone, textContent: q.user_phone || '', style: 'direction:ltr' })),
+        el('td', { textContent: q.category_label || q.category }),
+        req,
+        el('td', { textContent: st[q.status] || q.status }),
+        acts));
+    });
+    if (!list.length) t.append(el('tr', {}, el('td', { colSpan: 5, textContent: 'لا طلبات بعد.' })));
+  } catch (e) { t.textContent = '❌ ' + e.message; }
+}
+const loadSourcingBase = loadSourcing;
+loadSourcing = async function () { await loadSourcingBase(); await loadSourcingSmart(); };
 window.SERVICE_LOADERS['sourcing'] = loadSourcing;
 $('srqCfgSave').onclick = async () => {
   const em = $('srqCfgErr');
@@ -3400,7 +3447,7 @@ async function chReview(id, action) {
 }
 window.SERVICE_LOADERS['charity'] = loadCharity;
 
-const PR_ST = { open: '🆕 بلاغ جديد', handled: '✅ تمّت التسوية', dismissed: '🗑 مرفوض' };
+const POST_REPORT_ST = { open: '🆕 بلاغ جديد', handled: '✅ تمّت التسوية', dismissed: '🗑 مرفوض' };
 async function loadPostReports() {
   const t = $('prTable'); if (!t) return;
   try {
@@ -3422,7 +3469,7 @@ async function loadPostReports() {
         el('td', {}, el('a', { href: '/social#post' + r.post_id, target: '_blank', rel: 'noopener', textContent: '👁️ منشور #' + r.post_id })),
         el('td', { textContent: r.reporter_name || (r.reporter_phone || '—') }),
         reason,
-        el('td', { textContent: PR_ST[r.status] || r.status }),
+        el('td', { textContent: POST_REPORT_ST[r.status] || r.status }),
         act));
     });
     if (!(d.reports || []).length) t.append(el('tr', {}, el('td', { colSpan: 6, textContent: 'لا بلاغات بعد.' })));

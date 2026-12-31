@@ -421,6 +421,31 @@
   .soc-cmt-in{display:flex;gap:7px;margin-top:7px}
   .soc-cmt-in input{flex:1;padding:9px 11px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:#f4f4f0;font-family:inherit;font-size:14px}
   .soc-cmt-in button{padding:0 14px;border:0;border-radius:11px;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206;font-weight:900;cursor:pointer;font-family:inherit}
+  .soc-cmt .row.reply{margin-inline-start:28px;padding-inline-start:12px;border-inline-start:2px solid rgba(212,175,55,.45)}
+  .soc-cmt .c-act{display:flex;gap:8px;margin-top:3px}
+  .soc-cmt .c-act button{border:0;background:none;color:#9aa8a0;font:800 11.5px Cairo,system-ui,sans-serif;cursor:pointer;padding:0}
+  .soc-cmt .priv{display:inline-block;margin-inline-start:6px;font-size:10.5px;color:#f5d76e}
+  .soc-cmt-lock{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;color:#cfe6dc;cursor:pointer}
+  .soc-prev{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+  .soc-prev figure{position:relative;margin:0;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#111}
+  .soc-prev img{width:100%;height:100%;object-fit:cover;display:block}
+  .soc-prev button{position:absolute;top:4px;left:4px;width:24px;height:24px;border:0;border-radius:50%;background:rgba(0,0,0,.72);color:#fff;cursor:pointer;font-size:13px}
+  .soc-av-ch{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#171922;color:#f5d76e;font-weight:900;font-size:18px;border:2px solid #0b0c10}
+  .soc-prof{text-align:center}
+  .soc-prof .av{width:108px;height:108px;margin:0 auto;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(145deg,#3a4656,#232b35);color:#fff;font-size:42px;font-weight:900;border:3px solid #d4af37;box-shadow:0 8px 24px rgba(212,175,55,.28)}
+  .soc-prof .av img{width:100%;height:100%;object-fit:cover}
+  .soc-prof h4{margin:10px 0 4px;font-size:20px;color:#f5d76e}
+  .soc-prof .badge{display:inline-block;margin:4px 4px 0;padding:3px 10px;border-radius:999px;background:rgba(212,175,55,.14);color:#f5d76e;font-size:12px;font-weight:800}
+  .soc-prof .seen{margin-top:6px;font-size:12.5px;color:#9aa8a0}
+  .soc-prof-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+  .soc-prof-stats div{padding:10px 6px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+  .soc-prof-stats b{display:block;color:#f5d76e;font-size:16px}
+  .soc-prof-stats small{color:#9aa8a0;font-size:11px}
+  .soc-prof-tabs{display:flex;gap:6px;margin:10px 0}
+  .soc-prof-tabs button{flex:1;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.25);color:#dfe9e4;border-radius:12px;padding:9px;font:800 13px Cairo,system-ui,sans-serif;cursor:pointer}
+  .soc-prof-tabs button.on{border-color:#d4af37;color:#f5d76e;background:rgba(212,175,55,.14)}
+  .soc-prof-post{text-align:right;padding:10px;margin-top:8px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.22)}
+  .soc-prof-post img{width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-top:6px}
   /* 🎁 هدايا المنشورات + 💝 التبرع برصيد Go + 🤝 المبادرة الخيرية */
   .soc-gift-strip{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px;padding:7px 8px;border-radius:12px;background:linear-gradient(135deg,rgba(212,175,55,.14),rgba(212,175,55,.05));border:1px solid rgba(212,175,55,.4)}
   .soc-gift-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(212,175,55,.5);background:rgba(0,0,0,.32);color:#f5e7b0;border-radius:999px;padding:4px 9px;font-size:17px;cursor:pointer;font-family:inherit;line-height:1}
@@ -1508,6 +1533,7 @@
         if (k === 'friend_req' || k === 'friend_accept' || u === '#friends') { SOC.openFriends(); return; }
         if (k === 'friend_msg') { const other = threadOther(ref); if (other) { SOC.openChat(other); return; } SOC.openFriends(); return; }
         if (u === '#wall') { SOC.openPosts(); return; }   // 📰 إشعارات المنشورات ⇒ نافذة المنشورات
+        if (k === 'sourcing' || k === 'sourcing_ok' || k === 'sourcing_shop' || (u && u.indexOf('sourcing') >= 0)) { location.href = u || '/shops.html#sourcing'; return; }
         location.href = u || '/shops.html';
       });
     }
@@ -1558,7 +1584,8 @@
     // 📌 نستعمل الصورة المخزّنة محلياً دائماً كاحتياطٍ ثابت حتى لو لم يُرجع السيرفر الصورة (لا تختفي أبداً عند التحديث)
     if (!fid) { try { fid = localStorage.getItem(LS_AV) || ''; } catch (e) { } }
     const off = !!(PROFILE && (PROFILE.official || PROFILE.verified));   // 👑 حساب المنصة الرسمي
-    b.innerHTML = fid ? userAvatarHTML(fid, '👤') : HDR_ICO[off ? 'crown' : 'user'];
+    const letter = esc(((PROFILE && PROFILE.name) || SOC.name() || '؟').trim()[0] || '؟');
+    b.innerHTML = fid ? userAvatarHTML(fid, letter) : (off ? HDR_ICO.crown : `<span class="soc-av-ch">${letter}</span>`);
     b.title = (PROFILE && PROFILE.name) ? ('👤 ' + PROFILE.name) : '👤 حسابي';
     const nm = $('socUserName');
     if (nm) {
@@ -1574,7 +1601,10 @@
     if (!el) return;
     el.innerHTML = `<button type="button" class="soc-ubtn" id="socUserBtn" title="حسابي — الملف الشخصي ومحفظة Go والمجوهرات">${HDR_ICO.user}</button>
       <span class="soc-uname hide" id="socUserName"></span>`;
-    $('socUserBtn').onclick = () => SOC.openProfile();
+    $('socUserBtn').onclick = async () => {
+      if (!SOC.phone()) { await SOC.ensurePhone({ title: '👤 حسابي', note: 'أدخل رقمك واسمك لفتح ملفك الشخصي.' }); }
+      if (SOC.phone()) SOC.openUserFile(SOC.phone());
+    };
     SOC.loadProfile();
     SOC.refreshFriends();
   };
@@ -1967,46 +1997,102 @@
     </div>`;
   }
 
-  // 👤 ملف مستخدم: صورة + حالة + أزرار الحماية (🚫 حظر · 🛡️ شكوى) + إضافة/محادثة
+  function memberBadge(card) {
+    if (!card || !card.created_at) return 'عضو في ثنية الحد';
+    if (card.is_new) return 'عضو جديد';
+    const d = Number(card.days) || 0;
+    if (d < 30) return 'عضو منذ ' + d + ' يوم';
+    const m = Math.floor(d / 30);
+    if (m < 12) return 'عضو منذ ' + m + (m === 1 ? ' شهر' : ' أشهر');
+    const y = Math.floor(m / 12);
+    return 'عضو منذ ' + y + (y === 1 ? ' سنة' : ' سنوات');
+  }
+  function lastSeenLabel(card) {
+    if (card && card.online) return '🟢 متصل الآن';
+    if (!card || !card.last_seen) return 'آخر ظهور غير معروف';
+    const m = Math.max(0, Math.floor(Date.now() / 1000 - card.last_seen));
+    if (m < 60) return 'آخر ظهور الآن';
+    if (m < 3600) return 'آخر ظهور منذ ' + Math.floor(m / 60) + ' دقيقة';
+    if (m < 86400) return 'آخر ظهور منذ ' + Math.floor(m / 3600) + ' ساعة';
+    return 'آخر ظهور منذ ' + Math.floor(m / 86400) + ' يوم';
+  }
+  function waLinkOf(phone) {
+    const d = String(phone || '').replace(/\D/g, '');
+    const intl = d.indexOf('0') === 0 ? '213' + d.slice(1) : d;
+    return 'https://wa.me/' + intl;
+  }
+
+  // 👤 ملف شخصي متطور: عضوية + آخر ظهور + إحصائيات + هاتف + غرفة + منشورات
   SOC.openUserFile = async function (phone) {
     if (!phone) return;
     const me = SOC.phone();
-    let u = null, rel = 'none';
+    const mine = !!(me && me === phone);
+    let u = null, rel = mine ? 'self' : 'none', card = null, gp = null;
     try { const d = await api('users/profile?phone=' + encodeURIComponent(phone) + '&me=' + encodeURIComponent(me || '')); u = d.profile || null; } catch (e) { }
-    if (me) { try { const d = await api('friends/chat/messages?phone=' + encodeURIComponent(me) + '&with=' + encodeURIComponent(phone)); if (d.other) { u = Object.assign({}, u, d.other); } rel = d.rel || 'none'; } catch (e) { } }
+    try { card = await api('users/card?phone=' + encodeURIComponent(phone) + '&me=' + encodeURIComponent(me || '')); if (card && card.rel) rel = card.rel; } catch (e) { }
+    if (me && !mine) { try { const d = await api('friends/chat/messages?phone=' + encodeURIComponent(me) + '&with=' + encodeURIComponent(phone)); if (d.other) { u = Object.assign({}, u, d.other); } if (d.rel) rel = d.rel; } catch (e) { } }
     const nm = (u && u.name) || 'مستخدم';
-    // 🔒 الخصوصية: الرقم/الميلاد يظهران فقط لحساب المدير العام Theniet Go 👑 أو لصاحب الحساب نفسه
-    const privileged = !!(u && u.admin) || !!(me && phone && me === phone);
+    const privileged = !!(u && u.admin) || mine;
     const realPhone = privileged ? ((u && u.phone) || phone) : ((u && u.phone_visible && u.phone) ? u.phone : '');
-    const phoneLine = realPhone ? ('📱 ' + esc(realPhone)) : ((u && u.masked) ? (esc(u.masked) + ' 🔒') : '🔒 الرقم مخفي');
-    const bdLine = (u && u.birthdate) ? ('<div style="font-size:12px;color:#cfe6dc;margin-top:4px">🎂 تاريخ الميلاد: ' + esc(u.birthdate) + '</div>') : '';
-    let gpHTML = '';                                     // ⭐🎮 بطاقة ملف اللاعب (نيفو + ربح/خسارة + 👑 أفضل 3 داعمين)
-    try { gpHTML = gameProfileHTML(await fetchGameProfile(phone), me === phone); } catch (e) { }
-    const s = sheet('👤 ملف المستخدم', `
-      <div style="text-align:center;margin-bottom:10px">
-        <div class="soc-u-av" style="width:80px;height:80px;font-size:38px;margin:0 auto">${userAvatarHTML(u && u.avatar_fid, '👤')}</div>
-        <div style="font-weight:900;font-size:16px;color:#f5d76e;margin-top:8px">${esc(nm)} ${(u && u.online) ? '<span style="color:#22c55e;font-size:12px">🟢 أونلاين</span>' : ''}</div>
-        <div style="font-size:12px;color:#9aa8a0;margin-top:2px">${phoneLine}</div>
-        ${bdLine}
+    try { gp = await fetchGameProfile(phone); } catch (e) { }
+    const lvl = gp && gp.enabled !== false ? (num0(gp.level) || 1) : '—';
+    const letter = esc((nm.trim()[0]) || '؟');
+    const av = (u && u.avatar_fid) ? userAvatarHTML(u.avatar_fid, letter) : letter;
+    const acts = mine
+      ? `<button class="soc-mini ok" type="button" id="ufEdit">✏️ تعديل الحساب</button>`
+      : `${rel === 'friends' ? `<button class="soc-mini ok" type="button" id="ufChat">✉️ مراسلة</button>` : rel === 'pending_out' ? '<span style="font-size:12px;color:#9aa8a0">⏳ طلب مُرسَل</span>' : rel === 'blocked' ? '<span style="font-size:12px;color:#fca5a5">🚫 محظور</span>' : `<button class="soc-mini" type="button" id="ufAdd">➕ إضافة صديق</button>`}
+        <button class="soc-mini gift" type="button" id="ufGift">🎁 إرسال هدية</button>`;
+    const phoneCard = realPhone ? `<div class="soc-prof-post" style="text-align:center">
+        <div style="font-weight:800;color:#f5d76e">📞 ${esc(realPhone)}</div>
+        <div class="soc-u-act" style="justify-content:center;margin-top:8px">
+          <a class="soc-mini ok" href="tel:${esc(realPhone)}">📞 اتصال</a>
+          <a class="soc-mini ok" href="${esc(waLinkOf(realPhone))}" target="_blank" rel="noopener">💬 واتساب</a>
+        </div></div>` : '';
+    const s = sheet(mine ? '👤 ملفي الشخصي' : '👤 ملف العضو', `
+      <div class="soc-prof">
+        <div class="av">${av}</div>
+        <h4>${esc(nm)}</h4>
+        <div><span class="badge">${esc(memberBadge(card))}</span></div>
+        <div class="seen">${esc(lastSeenLabel(card))}</div>
         ${u && u.bio ? `<div style="font-size:12.5px;color:#cfe6dc;margin-top:8px">${esc(u.bio)}</div>` : ''}
       </div>
-      <div class="soc-u-act" style="justify-content:center;margin-bottom:12px">
-        ${rel === 'friends' ? `<button class="soc-mini ok" type="button" id="ufChat">💬 محادثة</button><button class="soc-mini ok" type="button" id="ufCall">📞 مكالمة</button>` : rel === 'pending_out' ? '<span style="font-size:12px;color:#9aa8a0">⏳ طلب مُرسَل</span>' : rel === 'blocked' ? '<span style="font-size:12px;color:#fca5a5">🚫 محظور</span>' : `<button class="soc-mini" type="button" id="ufAdd">➕ إضافة صديق</button>`}
-        <button class="soc-mini gift" type="button" id="ufGift" title="🎁 أرسل هدية">🎁 هدية</button>
+      <div class="soc-prof-stats">
+        <div><b>${card ? (card.friends || 0) : 0}</b><small>الأصدقاء</small></div>
+        <div><b>${card ? (card.posts || 0) : 0}</b><small>المنشورات</small></div>
+        <div><b>⭐ ${esc(String(lvl))} · 🎁 ${card ? (card.gifts || 0) : 0}</b><small>المستوى والهدايا</small></div>
       </div>
-      <div style="font-weight:800;color:#f5d76e;font-size:13px;margin-bottom:6px">🛡️ الحماية الفورية</div>
-      ${gpHTML}
+      ${phoneCard}
+      <div class="soc-u-act" style="justify-content:center;margin:10px 0">${acts}</div>
+      <div class="soc-prof-tabs"><button type="button" class="on" data-pt="room">🎙️ غرفته الصوتية</button><button type="button" data-pt="posts">🧱 منشوراته</button></div>
+      <div id="ufRoom"></div>
+      <div id="ufPosts" class="hide"></div>
+      ${mine ? '' : `<div style="font-weight:800;color:#f5d76e;font-size:13px;margin:12px 0 6px">🛡️ الحماية الفورية</div>
       <div class="soc-u-act">
         <button class="soc-mini block" type="button" id="ufBlock">🚫 حظر المستخدم</button>
         <button class="soc-mini no" type="button" id="ufReport">🛡️ إرسال شكوى للإدارة</button>
-      </div>`);
-    bindGameProfile(s.ov, phone);
+      </div>`}`);
+    const roomBox = s.ov.querySelector('#ufRoom'), postsBox = s.ov.querySelector('#ufPosts');
+    if (card && card.room) {
+      roomBox.innerHTML = `<div class="soc-prof-post"><b style="color:#f5d76e">${esc(card.room.name || 'غرفة صوتية')}</b>
+        <div style="font-size:12px;color:#9aa8a0;margin-top:4px">${card.room.is_private ? '🔒 غرفة بكلمة سرّ' : '🌍 غرفة مفتوحة'}</div>
+        <button class="soc-prime" type="button" id="ufLive" style="margin-top:8px">🔴 دخول الغرفة الآن LIVE</button></div>`;
+      roomBox.querySelector('#ufLive').onclick = () => { s.close(); SOC.voiceEnter(card.room.id); };
+    } else roomBox.innerHTML = '<div class="soc-empty" style="padding:10px">لا توجد غرفة صوتية مفتوحة الآن.</div>';
+    postsBox.innerHTML = '<div class="soc-empty" style="padding:10px">⏳ جارٍ تحميل المنشورات…</div>';
+    loadPosts(me, phone, false, '').then(posts => {
+      postsBox.innerHTML = posts.length ? posts.map(p => { const src = (p.images && p.images[0]) ? fbSrc(p.images[0]) : (p.photo ? postMedia(p.photo) : ''); return `<div class="soc-prof-post"><div style="font-size:11px;color:#9aa8a0">${relTime(p.created_at)}${p.is_sale ? ' · 🏷️ إعلان بيع' : ''}</div><div>${esc(p.body || '')}</div>${src ? `<img src="${esc(src)}" alt="">` : ''}</div>`; }).join('') : '<div class="soc-empty" style="padding:10px">لا منشورات بعد.</div>';
+    }).catch(e => { postsBox.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; });
+    s.ov.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => {
+      s.ov.querySelectorAll('[data-pt]').forEach(x => x.classList.toggle('on', x === b));
+      roomBox.classList.toggle('hide', b.dataset.pt !== 'room');
+      postsBox.classList.toggle('hide', b.dataset.pt !== 'posts');
+    });
+    const ed = s.ov.querySelector('#ufEdit'); if (ed) ed.onclick = () => { s.close(); SOC.openProfile(); };
     const c = s.ov.querySelector('#ufChat'); if (c) c.onclick = () => { s.close(); SOC.openChat(phone); };
-    const cl = s.ov.querySelector('#ufCall'); if (cl) cl.onclick = () => { s.close(); SOC.startCall(phone, { name: nm, avatar_fid: u && u.avatar_fid }); };
     const gf = s.ov.querySelector('#ufGift'); if (gf) gf.onclick = () => { s.close(); SOC.giftToUser(phone, nm); };
     const a = s.ov.querySelector('#ufAdd'); if (a) a.onclick = async () => { try { const d = await api('friends/request', { json: { from_phone: me, to_phone: phone } }); toast(d.status === 'friends' ? '✅ أصبحتما صديقين' : '📨 أُرسل الطلب'); s.close(); } catch (e) { toast('⚠️ ' + e.message); } };
-    s.ov.querySelector('#ufBlock').onclick = () => { s.close(); SOC.confirmBlock(phone, nm); };
-    s.ov.querySelector('#ufReport').onclick = () => { s.close(); SOC.openReport(phone, nm); };
+    const blk = s.ov.querySelector('#ufBlock'); if (blk) blk.onclick = () => { s.close(); SOC.confirmBlock(phone, nm); };
+    const rp = s.ov.querySelector('#ufReport'); if (rp) rp.onclick = () => { s.close(); SOC.openReport(phone, nm); };
   };
 
   // 🚫 تأكيد الحظر الفوري
@@ -5208,7 +5294,7 @@
       </div>
       <input class="soc-field hide" id="vcPin" maxlength="6" inputmode="numeric" placeholder="🔑 كود سري (4 إلى 6 أرقام)" style="margin-top:8px">
       <button class="soc-prime" id="vcGo" style="margin-top:12px">🎙️ فتح الغرفة الآن</button>
-      <div style="font-size:11.5px;color:#9aa8a0;margin-top:8px">ستُنشأ لك غرفة واحدة في كل مرّة، وتُغلق غرفتك السابقة تلقائياً. 🎙️</div>`);
+      <div style="font-size:11.5px;color:#9aa8a0;margin-top:8px">غرفة واحدة نشطة لكل مستخدم. إن كانت لديك غرفة مفتوحة يمكنك الدخول إليها أو إغلاقها أولاً. 🎙️</div>`);
     let cover = null, coverData = null;
     const cf = s.body.querySelector('#vcCover');
     const covName = s.body.querySelector('#vcCoverName');
@@ -5247,7 +5333,22 @@
         s.close();
         SOC.refreshVoiceStrip();
         SOC.unlockMedia(); SOC.voiceEnter(d.room_id, { pin: pv, created: true });
-      } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إنشاء الغرفة')); btn.disabled = false; btn.textContent = '🎙️ فتح الغرفة الآن'; }
+      } catch (e) {
+        const ex = e.data || {};
+        if (ex.existing && ex.room_id) {
+          s.close();
+          const box = sheet('🎙️ لديك غرفة مفتوحة', `<div style="font-size:13px;color:#cfe6dc;line-height:1.8;margin-bottom:10px">غرفتك «${esc(ex.room_name || 'غرفة صوتية')}» ما زالت مفتوحة. لا يمكن فتح غرفة ثانية قبل إغلاقها.</div>
+            <button class="soc-prime" type="button" id="vrGoOpen">الدخول إلى غرفتك المفتوحة</button>
+            <button class="soc-mini no" type="button" id="vrCloseOld" style="width:100%;margin-top:8px">إغلاق غرفتك القديمة أولاً</button>`);
+          box.body.querySelector('#vrGoOpen').onclick = () => { box.close(); SOC.voiceEnter(ex.room_id); };
+          box.body.querySelector('#vrCloseOld').onclick = async () => {
+            try { await api('voice/close', { json: { room_id: ex.room_id, phone: me } }); toast('✅ أُغلقت غرفتك القديمة'); box.close(); SOC.voiceCreateFlow(); }
+            catch (err) { toast('⚠️ ' + (err.message || 'تعذّر إغلاق الغرفة')); }
+          };
+          return;
+        }
+        toast('⚠️ ' + (e.message || 'تعذّر إنشاء الغرفة')); btn.disabled = false; btn.textContent = '🎙️ فتح الغرفة الآن';
+      }
     };
   };
 
@@ -6834,7 +6935,8 @@
       const owner = !!st.canCtl;
       const sx = sheet('🧰 أدوات الغرفة', `<div class="vr-hall">
         ${owner ? `<button class="vr-new" id="mnStage">${VRI.yt} المسرح</button>
-        <button class="vr-new" id="mnGames" style="background:linear-gradient(120deg,#06B6D4,#10B981)">${VRI.game} ألعاب التحدّي</button>` : ''}
+        <button class="vr-new" id="mnGames" style="background:linear-gradient(120deg,#06B6D4,#10B981)">${VRI.game} ألعاب التحدّي</button>
+        <button class="vr-new" id="mnPass" style="background:linear-gradient(120deg,#7C3AED,#4c1d95)">${st.room && st.room.is_private ? '🔓 فتح الغرفة للجميع' : '🔒 قفل بكلمة سرّ'}</button>` : ''}
         <button class="vr-new" id="mnSound">${VRI.sound} مؤثرات صوتية تفاعلية</button>
         <button class="vr-new" id="mnTopup" style="background:linear-gradient(120deg,#ffe08a,#f0b93b);color:#3a1a05">💳 شحن المجوهرات</button>
         <button class="vr-new" id="mnReport" style="background:linear-gradient(120deg,#ef4444,#b91c1c)">${VRI.report} تبليغ عن الغرفة</button>
@@ -6842,6 +6944,25 @@
       const gs = id => sx.body.querySelector('#' + id);
       if (gs('mnStage')) gs('mnStage').onclick = () => { sx.close(); chooseStage((st.room && st.room.stage) || 'none'); };
       if (gs('mnGames')) gs('mnGames').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'games' } }); } catch (e) { toast('⚠️ ' + e.message); } sx.close(); };
+      if (gs('mnPass')) gs('mnPass').onclick = () => {
+        sx.close();
+        const locked = !!(st.room && st.room.is_private);
+        const ps = sheet('🔒 كلمة سرّ الغرفة', `<div style="font-size:12.5px;color:#b9c6dd;line-height:1.7">يمكنك وضع كلمة سرّ أو تغييرها أو إزالتها في أي وقت أثناء عمل الغرفة.</div>
+          <input class="soc-field" id="vrPinNew" maxlength="6" inputmode="numeric" placeholder="كلمة السرّ الجديدة (4 إلى 6 أرقام)" style="margin-top:8px">
+          <button class="soc-prime" type="button" id="vrPinSave" style="margin-top:10px">${locked ? 'تغيير كلمة السرّ' : 'قفل بكلمة سرّ'}</button>
+          ${locked ? '<button class="soc-mini" type="button" id="vrPinOff" style="width:100%;margin-top:8px">فتح الغرفة للجميع</button>' : ''}`);
+        ps.body.querySelector('#vrPinSave').onclick = async () => {
+          const pin = (ps.body.querySelector('#vrPinNew').value || '').replace(/\D/g, '');
+          if (pin.length < 4) { toast('🔑 كلمة السرّ 4 أرقام على الأقل'); return; }
+          try { await api('voice/room/password', { json: { room_id: st.roomId, phone: st.me, pin } }); if (st.room) st.room.is_private = 1; toast('🔒 تم قفل الغرفة بكلمة سرّ'); ps.close(); }
+          catch (e) { toast('⚠️ ' + e.message); }
+        };
+        const off = ps.body.querySelector('#vrPinOff');
+        if (off) off.onclick = async () => {
+          try { await api('voice/room/password', { json: { room_id: st.roomId, phone: st.me, remove: 1 } }); if (st.room) st.room.is_private = 0; toast('🔓 فُتحت الغرفة للجميع'); ps.close(); }
+          catch (e) { toast('⚠️ ' + e.message); }
+        };
+      };
       if (gs('mnSound')) gs('mnSound').onclick = () => { sx.close(); q('vrSound').click(); };
       if (gs('mnTopup')) gs('mnTopup').onclick = () => { sx.close(); SOC.openTopup(); };
       if (gs('mnReport')) gs('mnReport').onclick = () => { sx.close(); SOC.voiceReport(st.roomId, (st.room && st.room.name) || ''); };
@@ -8558,7 +8679,9 @@
       ${missing}${charity}${giftStrip}
       <div class="soc-react">${reactBarHTML(p)}</div>
       <div class="soc-cmt hide" data-cmtbox><div data-cmtlist><div class="soc-empty" style="padding:6px">⏳…</div></div>
-        <div class="soc-cmt-in hide" data-cmtform><input maxlength="600" placeholder="اكتب تعليقاً…"><button type="button">➤</button></div></div>
+        <div class="soc-cmt-in hide" data-cmtform><input maxlength="600" placeholder="اكتب تعليقاً…"><button type="button">➤</button></div>
+        <label class="soc-cmt-lock hide" data-cmtlock><input type="checkbox" data-cmtpriv> 🔒 تعليق خاص (يراه صاحب المنشور وأنت فقط)</label>
+        <div class="hide" data-cmtreply></div></div>
     </div>`;
   }
   function wirePosts(root, me, posts, refresh) {
@@ -8624,29 +8747,58 @@
       // 💬 التعليقات (+ 📍 «رأيته هنا!» لبلاغات المفقودين)
       const cmtG = card.querySelector('[data-cmtg]'), cmtBox = card.querySelector('[data-cmtbox]');
       const cmtList = card.querySelector('[data-cmtlist]'), cmtForm = card.querySelector('[data-cmtform]');
+      function commentRow(c, d, reply) {
+        const priv = c.is_private ? '<span class="priv">🔒 خاص</span>' : '';
+        const replyBtn = p.can_comment ? `<div class="c-act"><button type="button" data-reply="${c.id}">ردّ (Reply)</button></div>` : '';
+        if (c.sighting_lat != null && c.sighting_lng != null) {
+          const own = d.is_owner && c.phone;
+          return `<div class="row${reply ? ' reply' : ''}"><div class="av">${userAvatarHTML(c.avatar_fid, '👤')}</div>
+            <div style="flex:1"><b>${esc(c.name || 'مستخدم')}</b>${priv} <span style="font-size:10.5px;color:#9aa8a0">${relTime(c.created_at)}</span>
+              <div style="color:#ffd9d3;font-weight:800">📍 رأيته هنا!${c.sighting_time ? ' — 🕒 ' + esc(c.sighting_time) : ''}</div>
+              ${c.body ? `<div>${esc(c.body)}</div>` : ''}
+              <div class="soc-sight-row">
+                <div class="ss-map" data-sightmap data-lat="${esc(c.sighting_lat)}" data-lng="${esc(c.sighting_lng)}"></div>
+                ${own ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">
+                  <button type="button" class="soc-mini ok" data-sightchat="${esc(c.phone)}">💬 تواصل مع الشاهد</button>
+                  <a class="soc-mini ok" href="tel:${esc(c.phone)}">📞 اتصال بالشاهد</a></div>` : ''}
+              </div>${replyBtn}
+            </div></div>`;
+        }
+        return `<div class="row${reply ? ' reply' : ''}"><div class="av">${userAvatarHTML(c.avatar_fid, '👤')}</div>
+          <div><b>${esc(c.name || 'مستخدم')}</b>${priv} <span style="font-size:10.5px;color:#9aa8a0">${relTime(c.created_at)}</span><div>${esc(c.body)}</div>${replyBtn}</div></div>`;
+      }
       function paintComments(d) {
         const list = d.comments || [];
         const sightBtn = p.is_missing ? '<button type="button" class="soc-sight-btn" data-sightbtn>📍 رأيته! حدّد المكان على الخريطة والوقت</button>' : '';
-        const rows = list.map(c => {
-          if (c.sighting_lat != null && c.sighting_lng != null) {   // 📍 تعليق رؤية على الخريطة
-            const own = d.is_owner && c.phone;
-            return `<div class="row"><div class="av">${userAvatarHTML(c.avatar_fid, '👤')}</div>
-              <div style="flex:1"><b>${esc(c.name || 'مستخدم')}</b> <span style="font-size:10.5px;color:#9aa8a0">${relTime(c.created_at)}</span>
-                <div style="color:#ffd9d3;font-weight:800">📍 رأيته هنا!${c.sighting_time ? ' — 🕒 ' + esc(c.sighting_time) : ''}</div>
-                ${c.body ? `<div>${esc(c.body)}</div>` : ''}
-                <div class="soc-sight-row">
-                  <div class="ss-map" data-sightmap data-lat="${esc(c.sighting_lat)}" data-lng="${esc(c.sighting_lng)}"></div>
-                  ${own ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">
-                    <button type="button" class="soc-mini ok" data-sightchat="${esc(c.phone)}">💬 تواصل مع الشاهد</button>
-                    <a class="soc-mini ok" href="tel:${esc(c.phone)}">📞 اتصال بالشاهد</a></div>` : ''}
-                </div>
-              </div></div>`;
-          }
-          return `<div class="row"><div class="av">${userAvatarHTML(c.avatar_fid, '👤')}</div>
-            <div><b>${esc(c.name || 'مستخدم')}</b> <span style="font-size:10.5px;color:#9aa8a0">${relTime(c.created_at)}</span><div>${esc(c.body)}</div></div></div>`;
-        }).join('');
+        const roots = list.filter(c => !c.parent_id);
+        const rows = roots.map(c => commentRow(c, d, false) + list.filter(r => Number(r.parent_id) === Number(c.id)).map(r => commentRow(r, d, true)).join('')).join('');
         cmtList.innerHTML = sightBtn + (list.length ? rows : '<div class="soc-empty" style="padding:6px">لا تعليقات بعد — كن أول من يعلّق.</div>');
         cmtForm.classList.toggle('hide', !p.can_comment);
+        const lock = card.querySelector('[data-cmtlock]'); if (lock) lock.classList.toggle('hide', !p.can_comment);
+        cmtList.querySelectorAll('[data-reply]').forEach(b => b.onclick = () => {
+          const box = card.querySelector('[data-cmtreply]');
+          box.classList.remove('hide');
+          box.dataset.parent = b.dataset.reply;
+          box.innerHTML = `<div class="soc-cmt-in"><input maxlength="600" placeholder="اكتب ردّك…"><button type="button">➤</button></div>`;
+          const inp = box.querySelector('input'), btn = box.querySelector('button');
+          const send = async () => {
+            const text = (inp.value || '').trim(); if (!text) return;
+            if (!SOC.phone()) { await SOC.askPhone({ title: '💬 ردّ', note: 'أدخل رقمك للردّ على التعليق.' }); }
+            const phone = SOC.phone(); if (!phone) return;
+            btn.disabled = true;
+            try {
+              await api('posts/comment', { json: { post_id: p.id, phone, body: text, parent_id: Number(box.dataset.parent) } });
+              box.classList.add('hide'); box.innerHTML = '';
+              p.comments = (p.comments || 0) + 1;
+              const cnt = cmtG.querySelector('.n'); if (cnt) cnt.textContent = p.comments;
+              await loadComments();
+            } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إرسال الردّ')); }
+            finally { btn.disabled = false; }
+          };
+          btn.onclick = send;
+          inp.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+          inp.focus();
+        });
         if (!p.can_comment) cmtList.insertAdjacentHTML('beforeend', '<div style="font-size:12px;color:#9aa8a0;padding:6px">🔒 صاحب المنشور حدّد من يُسمح له بالتعليق على هذا المنشور.</div>');
         // 📍 ربط زرّ «رأيته!» بفتح خريطة تحديد الدبوس
         const sb = cmtList.querySelector('[data-sightbtn]');
@@ -8685,7 +8837,9 @@
           const phone = SOC.phone(); if (!phone) return;
           btn.disabled = true;
           try {
-            await api('posts/comment', { json: { post_id: p.id, phone, body: text } });
+            const priv = card.querySelector('[data-cmtpriv]');
+            await api('posts/comment', { json: { post_id: p.id, phone, body: text, is_private: priv && priv.checked ? 1 : 0 } });
+            if (priv) priv.checked = false;
             inp.value = ''; p.comments = (p.comments || 0) + 1;
             const cnt = cmtG.querySelector('.n'); if (cnt) cnt.textContent = p.comments;
             cmtG.click(); cmtG.click();
@@ -9391,14 +9545,18 @@
       <div class="soc-post" id="socComposer" style="border-style:dashed">
         <!-- 🤝🚨 زرّا نوع المنشور (في بداية النموذج): حالة إنسانية | بلاغ اختفاء -->
         <div class="soc-comp-kinds">
+          <button type="button" class="soc-kind-btn on" id="socCompKindNormal">📝 منشور عادي</button>
           <button type="button" class="soc-kind-btn" id="socCompKindCharity">🤝 حالة إنسانية<span style="display:block;font-size:10px;font-weight:700;opacity:.85">تبرع موثّق</span></button>
-          <button type="button" class="soc-kind-btn danger" id="socCompKindMissing">🚨 بلاغ اختفاء<span style="display:block;font-size:10px;font-weight:700;opacity:.9">شخص مفقود</span></button>
+          <button type="button" class="soc-kind-btn danger" id="socCompKindMissing">🚨 إبلاغ عن اختفاء / مفقود<span style="display:block;font-size:10px;font-weight:700;opacity:.9">شخص مفقود</span></button>
         </div>
         <textarea class="soc-field" id="socCompBody" maxlength="2000" rows="2" placeholder="بمَ تفكّر؟ اكتب منشوراً يظهر في حسابك وفي فضاء الأصدقاء…" style="resize:vertical"></textarea>
         <input class="soc-field" id="socCompVideo" type="url" inputmode="url" autocomplete="off" placeholder="🎬 رابط فيديو (فيسبوك · ريلز · يوتيوب · MP4) — أو شارك فيديو من تطبيق آخر مباشرةً" style="margin-top:8px">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">
-          <label class="soc-mini">📷 صورة<input id="socCompImg" type="file" accept="image/*" style="display:none"></label>
+          <label class="soc-mini">📷 صورة<input id="socCompImg" type="file" accept="image/*" multiple style="display:none"></label>
           <span id="socCompImgName" style="font-size:11.5px;color:#9aa8a0"></span>
+        </div>
+        <div class="soc-prev hide" id="socCompPrev"></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">
           <select class="soc-field" id="socCompAud" style="width:auto;flex:1;min-width:150px;padding:9px 10px">
             <option value="public">🌍 عام — يظهر للجميع</option>
             <option value="friends">👥 للأصدقاء فقط</option>
@@ -9442,11 +9600,22 @@
       </div>
       <div id="socWallList"><div class="soc-empty">⏳ جارٍ تحميل المنشورات…</div></div>`;
     let imgFile = null;
+    let imgFiles = [];
     let docFiles = [];   // 📄 صور الوثائق والأدلة الرسمية للمبادرة الخيرية (حتى 12)
     const imgInput = el.querySelector('#socCompImg');
+    const prevBox = el.querySelector('#socCompPrev');
+    function paintPrev() {
+      imgFile = imgFiles[0] || null;
+      el.querySelector('#socCompImgName').textContent = imgFiles.length ? ('📎 ' + imgFiles.length + ' صورة') : '';
+      if (!prevBox) return;
+      prevBox.classList.toggle('hide', !imgFiles.length);
+      prevBox.innerHTML = imgFiles.map((f, i) => `<figure><img src="${URL.createObjectURL(f)}" alt=""><button type="button" data-delimg="${i}" aria-label="حذف الصورة">✕</button></figure>`).join('');
+      prevBox.querySelectorAll('[data-delimg]').forEach(b => b.onclick = () => { imgFiles.splice(Number(b.dataset.delimg), 1); paintPrev(); });
+    }
     imgInput.onchange = function () {
-      const f = this.files && this.files[0]; imgFile = f || null;
-      el.querySelector('#socCompImgName').textContent = f ? ('📎 ' + f.name.slice(0, 26)) : '';
+      imgFiles = imgFiles.concat(Array.from(this.files || [])).slice(0, 4);
+      this.value = '';
+      paintPrev();
     };
     const docsInput = el.querySelector('#socCompDocs');
     if (docsInput) docsInput.onchange = function () {
@@ -9456,13 +9625,14 @@
     // 🚨 صورة المفقود (تغذّي نفس مسار رفع الصورة photo)
     const missImgInput = el.querySelector('#socCompMissImg');
     if (missImgInput) missImgInput.onchange = function () {
-      const f = this.files && this.files[0]; imgFile = f || null;
+      const f = this.files && this.files[0]; imgFile = f || null; imgFiles = f ? [f] : [];
       el.querySelector('#socCompMissImgName').textContent = f ? ('📎 ' + f.name.slice(0, 26)) : '';
+      paintPrev();
     };
     // 🤝 إظهار خيارات المبادرة الخيرية (المبلغ + 👁️/🔒 الحصيلة + 📄 الوثائق) عند تفعيلها
     const charityChk = el.querySelector('#socCompCharity'), charityShow = el.querySelector('#socCompCharShow'), charityTotal = el.querySelector('#socCompCharTotal'), docsWrap = el.querySelector('#socCompDocsWrap');
     // 🤝🚨 زرّا نوع المنشور: حالة إنسانية | بلاغ اختفاء (+ نوع الحالة الإنسانية + حقول المفقود)
-    const kindCharity = el.querySelector('#socCompKindCharity'), kindMissing = el.querySelector('#socCompKindMissing');
+    const kindNormal = el.querySelector('#socCompKindNormal'), kindCharity = el.querySelector('#socCompKindCharity'), kindMissing = el.querySelector('#socCompKindMissing');
     const charKinds = el.querySelector('#socCompCharKinds'), missFields = el.querySelector('#socCompMissFields'), charityRow = el.querySelector('#socCompCharityRow');
     let charityKindSel = null;
     if (charKinds) charKinds.querySelectorAll('[data-ckind]').forEach(b => b.onclick = () => {
@@ -9480,8 +9650,9 @@
         if (docsWrap) docsWrap.classList.add('hide');
         if (charKinds) charKinds.classList.add('hide');
         if (kindCharity) kindCharity.classList.remove('on');
+        if (kindNormal) kindNormal.classList.remove('on');
         charityKindSel = null;
-      }
+      } else if (kindNormal && !(charityChk && charityChk.checked)) kindNormal.classList.add('on');
     }
     function setCharityMode(on) {
       if (charityChk) charityChk.checked = on;
@@ -9490,9 +9661,11 @@
       if (docsWrap) docsWrap.classList.toggle('hide', !on);
       if (charKinds) charKinds.classList.toggle('hide', !on);
       if (kindCharity) kindCharity.classList.toggle('on', on);
+      if (kindNormal) kindNormal.classList.toggle('on', !on && !(missFields && !missFields.classList.contains('hide')));
       if (on) setMissingMode(false);
       if (!on) charityKindSel = null;
     }
+    if (kindNormal) kindNormal.onclick = () => { setCharityMode(false); setMissingMode(false); if (kindNormal) kindNormal.classList.add('on'); };
     if (charityChk) charityChk.onchange = () => setCharityMode(charityChk.checked);
     if (kindCharity) kindCharity.onclick = () => setCharityMode(!(charityChk && charityChk.checked));
     if (kindMissing) kindMissing.onclick = () => {
@@ -9561,8 +9734,9 @@
         }
         if (videoUrl) fd.append('video_url', videoUrl);   // 🎬 رابط فيديو (فيسبوك · ريلز · يوتيوب · MP4)
         if (imgFile) fd.append('photo', imgFile);
+        if (imgFiles.length > 1) toast('تُنشر الصورة الأولى مع المنشور');
         await api('posts/create', { body: fd });
-        bodyEl.value = ''; videoEl.value = ''; imgFile = null; imgInput.value = ''; el.querySelector('#socCompImgName').textContent = '';
+        bodyEl.value = ''; videoEl.value = ''; imgFile = null; imgFiles = []; imgInput.value = ''; paintPrev();
         docFiles = []; if (docsInput) docsInput.value = ''; if (el.querySelector('#socCompDocsName')) el.querySelector('#socCompDocsName').textContent = '';
         if (charityChk) { charityChk.checked = false; if (charityShow) charityShow.classList.add('hide'); if (charityTotal) { charityTotal.classList.add('hide'); charityTotal.value = ''; } if (docsWrap) docsWrap.classList.add('hide'); }
         // ♻️ تصفير أزرار نوع المنشور وحقول المفقود
@@ -9570,6 +9744,7 @@
         if (missImgInput) missImgInput.value = '';
         if (el.querySelector('#socCompMissImgName')) el.querySelector('#socCompMissImgName').textContent = '';
         if (charKinds) { charKinds.classList.add('hide'); charKinds.querySelectorAll('[data-ckind]').forEach(x => x.classList.remove('on')); }
+        if (kindNormal) kindNormal.classList.add('on');
         if (kindCharity) kindCharity.classList.remove('on');
         if (kindMissing) kindMissing.classList.remove('on');
         if (missFields) missFields.classList.add('hide');
