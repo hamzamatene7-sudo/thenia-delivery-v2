@@ -273,6 +273,8 @@ function success(r) {
   showLocPinned();   // 📍 تنبيه بارز: تم تثبيت الموقع
   const link = location.origin + '/track?id=' + r.code + '&k=' + r.k;
   d.append(el('h3', { textContent: '🎉 تم استلام طلبك' }),
+    el('div', { style: 'margin:10px 0;padding:14px;border-radius:14px;text-align:center;font-weight:800;font-size:15px;line-height:1.7;color:#062b1b;background:linear-gradient(135deg,#f6e27a,#d4af37)', textContent: 'تم تسجيل طلبيتك بنجاح! ادخل الآن إلى قسم (تتبع الآن) لمتابعة المندوب خطوة بخطوة' }),
+    el('a', { className: 'btn green big', href: '/track.html', textContent: '📍 تتبع الآن' }),
     el('div', { style: 'margin:10px 0;padding:14px;border-radius:14px;text-align:center;font-weight:800;font-size:15px;line-height:1.6;color:#062b1b;background:linear-gradient(135deg,#34d399,#059669)', textContent: '📍 تم تثبيت موقعك بنجاح! من فضلك ابقَ في مكانك ولا تتحرك حتى يصلك السائق.' }),
     el('div', { className: 'msg', textContent: 'رقم طلبك: ' + r.code }),
     el('div', { className: 'line' }, el('span', { textContent: 'الإجمالي' }), el('b', { textContent: r.free_delivery ? money(r.total) + ' (توصيل مجاني 🎉)' : money(r.total) })),

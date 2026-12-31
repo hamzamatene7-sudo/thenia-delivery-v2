@@ -102,6 +102,8 @@ function draw(o) {
   d.append(line(o.service === 'delivery' || o.service === 'parcel' ? '🚚 التوصيل' : '🚕 الأجرة', o.free_delivery ? '0 دج (مجاني 🎉)' : money(o.fee)));
   d.append(line('💰 الإجمالي', money(o.total), 'tot'));
   if (o.free_delivery) d.append(el('div', { className: 'promo', textContent: '🎉 مبروك! حصلت على توصيل مجاني لطلبك' }));
+  drawCalc(o);
+  drawOrderChat(o);
   // الخريطة + موقع السائق الحيّ
   const pts = [o.pickup, o.drop].filter(Boolean);
   if (pts.length || o.driver_loc) {
@@ -121,12 +123,57 @@ function draw(o) {
   drawRate(o);
   drawActions(o);
   drawCall(o);
+  drawShareTrip(o);
+}
+function drawShareTrip(o) {
+  let box = $('shareTrip');
+  if (!box) {
+    box = el('div', { className: 'card hide', id: 'shareTrip' });
+    $('view').append(box);
+  }
+  if (o.service !== 'taxi' && o.service !== 'seat') { box.classList.add('hide'); return; }
+  box.classList.remove('hide'); box.textContent = '';
+  const link = location.origin + '/track?id=' + encodeURIComponent(o.code) + '&k=' + encodeURIComponent(K);
+  const text = 'أنا في رحلة طاكسي مع Theniet Go. الانطلاق: ' + ((o.pickup && o.pickup.label) || 'ثنية الحد') + ' — الوصول: ' + ((o.drop && o.drop.label) || 'الوجهة') + '. تابع المسار الحي: ' + link;
+  box.append(el('button', { type: 'button', className: 'btn big', style: 'width:100%;background:#1877f2;color:#fff', textContent: 'مشاركة مسار الرحلة على فيسبوك (Facebook)', onclick: () => {
+    window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(link) + '&quote=' + encodeURIComponent(text), '_blank', 'noopener');
+  } }));
+}
+
+function showStarModal(o) {
+  if (document.getElementById('starModal') || o.rated) return;
+  const ov = el('div', { id: 'starModal' });
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px';
+  const box = el('div', { className: 'card' });
+  box.style.cssText = 'max-width:420px;width:100%;text-align:center';
+  box.append(el('h3', { textContent: '⭐ قيّم السائق' }));
+  box.append(el('div', { className: 'msg', textContent: 'انتهت الخدمة. اختر من نجمة إلى خمس نجوم.' }));
+  let stars = 0;
+  const row = el('div', { style: 'display:flex;justify-content:center;gap:6px;font-size:34px;margin:10px 0' });
+  const btns = [];
+  for (let i = 1; i <= 5; i++) {
+    const b = el('button', { type: 'button', textContent: '⭐' });
+    b.style.cssText = 'background:none;border:0;cursor:pointer;filter:grayscale(1);font-size:34px;padding:0';
+    b.onclick = () => { stars = i; btns.forEach((x, j) => x.style.filter = j < i ? 'none' : 'grayscale(1)'); };
+    btns.push(b); row.append(b);
+  }
+  const cmt = el('textarea', { rows: 2, maxLength: 500, placeholder: 'ملاحظة اختيارية' });
+  const msg = el('div', { className: 'msg err' });
+  box.append(row, cmt, el('button', { type: 'button', className: 'btn green big', textContent: 'حفظ التقييم', onclick: async () => {
+    if (!stars) { msg.textContent = 'اختر عدد النجوم أولاً'; return; }
+    try {
+      await api('rate', { json: { id: ID, k: K, stars, manners: stars, speed: stars, item_match: 'yes', comment: cmt.value } });
+      o.rated = true; ov.remove(); $('rateCard').classList.add('hide');
+    } catch (e) { msg.textContent = e.message; }
+  } }), msg);
+  ov.append(box); document.body.append(ov);
 }
 
 // ===== بطاقة التقييم بعد التسليم =====
 function drawRate(o) {
   const c = $('rateCard');
   if (o.status !== 'delivered' || o.rated) { c.classList.add('hide'); return; }
+  showStarModal(o);
   c.classList.remove('hide');
   if (c.dataset.built) return;
   c.dataset.built = '1';
@@ -177,9 +224,9 @@ function drawActions(o) {
       el('button', { type: 'button', className: 'btn green', textContent: '💾 حفظ التعديل', onclick: async () => { editing = false; await act({ action: 'edit', note: note.value, items_total: o.service === 'delivery' ? items.value : undefined }); } }),
       el('button', { type: 'button', className: 'btn grey', textContent: 'إلغاء', onclick: () => { editing = false; form.classList.add('hide'); btns.classList.remove('hide'); } })));
   const btns = el('div', { className: 'row' },
-    el('button', { type: 'button', className: 'btn blue', textContent: '✏️ تعديل الطلب أو الملاحظات', onclick: () => { editing = true; form.classList.remove('hide'); btns.classList.add('hide'); } }),
+    el('button', { type: 'button', className: 'btn blue', textContent: '✏️ تعديل الطلبية', onclick: () => { editing = true; form.classList.remove('hide'); btns.classList.add('hide'); } }),
     el('button', { type: 'button', className: 'btn red', textContent: '❌ إلغاء الطلب', onclick: () => act({ action: 'cancel' }, 'هل أنت متأكد من إلغاء الطلب؟') }));
-  a.append(el('div', { className: 'msg', textContent: 'يمكنك التعديل أو الإلغاء ما دام الطلب قيد المراجعة.' }), btns, form);
+  a.append(el('div', { className: 'msg', textContent: 'يمكنك تعديل قائمة المشتريات ما دامت الطلبية لم تصل إلى مرحلة الشراء.' }), btns, form);
 }
 
 // ===== 🎁 بطاقة الهدية الحقيقية (اشتراها لك صديق من محل في المنصة) + التتبّع والتواصل الذكي =====
@@ -262,5 +309,129 @@ async function act(body, confirmText) {
   busy = false;
 }
 
-if (ID && K) load(); else { $('verify').classList.remove('hide'); $('vid').value = ID; }
-setInterval(() => { if (K && !document.hidden && !busy) load(); }, 10000);
+function custPhone() { try { return localStorage.getItem('th_cust_phone') || ''; } catch (e) { return ''; } }
+function drawCalc(o) {
+  const c = $('calcCard'); if (!c) return;
+  c.classList.remove('hide'); c.textContent = '';
+  const price = Math.max(0, Math.round(Number(o.items_total) || 0));
+  const qty0 = Math.max(1, Math.floor(Number(o.items_qty) || 1));
+  c.append(el('h3', { textContent: '🧮 حاسبة الكمية وسعر التوصيل' }));
+  c.append(el('div', { className: 'msg', textContent: 'سعر المشتريات × الكمية + 100 دج توصيل موحّد.' }));
+  const priceIn = el('input', { type: 'number', min: 0, value: price });
+  const qtyIn = el('input', { type: 'number', min: 1, max: 99, value: qty0 });
+  const out = el('div', { className: 'line tot' });
+  const paint = () => {
+    const p = Math.max(0, Math.round(Number(priceIn.value) || 0));
+    const q = Math.max(1, Math.floor(Number(qtyIn.value) || 1));
+    out.textContent = '';
+    out.append(el('span', { textContent: 'المبلغ المستحق' }), el('b', { textContent: money(p * q + 100) }));
+  };
+  priceIn.oninput = paint; qtyIn.oninput = paint; paint();
+  c.append(line('سعر المشتريات', money(price)), el('label', { className: 'l', textContent: 'سعر المشتريات (دج)' }), priceIn,
+    el('label', { className: 'l', textContent: 'الكمية' }), qtyIn,
+    line('التوصيل الموحّد', '100 دج'), out);
+}
+let chatSig = '';
+async function compressChatImage(file) {
+  const bmp = await createImageBitmap(file);
+  let w = bmp.width, h = bmp.height, max = 720;
+  if (w > max || h > max) { const s = max / Math.max(w, h); w = Math.round(w * s); h = Math.round(h * s); }
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+  let q = 0.72, data = '';
+  for (let i = 0; i < 10; i++) {
+    canvas.width = w; canvas.height = h; ctx.drawImage(bmp, 0, 0, w, h);
+    data = canvas.toDataURL('image/jpeg', q);
+    const bytes = Math.ceil((data.length - data.indexOf(',') - 1) * 3 / 4);
+    if (bytes < 55 * 1024) return data;
+    q -= 0.08;
+    if (q < 0.32) { w = Math.max(240, Math.round(w * 0.8)); h = Math.max(240, Math.round(h * 0.8)); q = 0.58; }
+  }
+  return data;
+}
+function chatPhotoSrc(mid) {
+  return API_ROOT + 'orders/chat/photo?id=' + encodeURIComponent(ID) + '&k=' + encodeURIComponent(K) + '&mid=' + mid + (custPhone() ? '&phone=' + encodeURIComponent(custPhone()) : '');
+}
+async function drawOrderChat(o) {
+  const c = $('chatCard'); if (!c || !ID || !K) return;
+  c.classList.remove('hide');
+  if (!c.dataset.built) {
+    c.dataset.built = '1';
+    c.append(el('button', { type: 'button', className: 'btn big', style: 'width:100%;margin-bottom:8px;background:linear-gradient(135deg,#10b981,#059669);color:#fff', textContent: '💬 محادثة فورية مع السائق', onclick: () => { const t = $('chatTxt'); if (t) t.focus(); } }));
+    c.append(el('h3', { textContent: '📷 مراسلة سريعة مع السائق' }));
+    c.append(el('div', { className: 'msg', textContent: 'أرسل صورة الغرض المطلوب، أو استقبل صورة المنتج من المحل قبل الشراء.' }));
+    const list = el('div', { id: 'chatList', style: 'max-height:240px;overflow:auto;margin:8px 0' });
+    const txt = el('input', { id: 'chatTxt', maxLength: 400, placeholder: 'اكتب رسالة…' });
+    const cam = el('input', { id: 'chatCam', type: 'file', accept: 'image/*', capture: 'environment', style: 'display:none' });
+    const gal = el('input', { id: 'chatGal', type: 'file', accept: 'image/*', style: 'display:none' });
+    const msg = el('div', { className: 'msg', id: 'chatMsg' });
+    const send = async (image) => {
+      msg.textContent = '';
+      try {
+        await api('orders/chat', { json: { id: ID, k: K, phone: custPhone(), body: txt.value, image: image || '' } });
+        txt.value = ''; chatSig = ''; await refreshChat();
+      } catch (e) { msg.textContent = '❌ ' + e.message; }
+    };
+    cam.onchange = async () => { if (cam.files[0]) { msg.textContent = '⏳ جارٍ ضغط الصورة…'; try { await send(await compressChatImage(cam.files[0])); } catch (e) { msg.textContent = '❌ تعذّر تجهيز الصورة'; } cam.value = ''; } };
+    gal.onchange = async () => { if (gal.files[0]) { msg.textContent = '⏳ جارٍ ضغط الصورة…'; try { await send(await compressChatImage(gal.files[0])); } catch (e) { msg.textContent = '❌ تعذّر تجهيز الصورة'; } gal.value = ''; } };
+    c.append(list, txt, el('div', { className: 'row', style: 'margin-top:8px' },
+      el('button', { type: 'button', className: 'btn', textContent: '📷 كاميرا', onclick: () => cam.click() }),
+      el('button', { type: 'button', className: 'btn grey', textContent: '🖼️ المعرض', onclick: () => gal.click() }),
+      el('button', { type: 'button', className: 'btn green', textContent: 'إرسال', onclick: () => send('') })), cam, gal, msg);
+  }
+  refreshChat();
+}
+async function refreshChat() {
+  const list = $('chatList'); if (!list || !ID || !K) return;
+  try {
+    const d = await api('orders/chat?id=' + encodeURIComponent(ID) + '&k=' + encodeURIComponent(K) + (custPhone() ? '&phone=' + encodeURIComponent(custPhone()) : ''));
+    const sig = JSON.stringify(d.messages || []);
+    if (sig === chatSig) return;
+    chatSig = sig; list.textContent = '';
+    (d.messages || []).forEach(m => {
+      const row = el('div', { style: 'margin:6px 0;padding:8px;border-radius:10px;background:' + (m.sender === 'customer' ? 'rgba(212,175,55,.12)' : 'rgba(16,185,129,.12)') });
+      row.append(el('b', { textContent: m.sender === 'customer' ? 'أنت' : 'السائق' }));
+      if (m.body) row.append(el('div', { textContent: m.body }));
+      if (m.has_image) row.append(el('img', { src: chatPhotoSrc(m.id), alt: 'صورة', style: 'max-width:100%;border-radius:8px;margin-top:6px' }));
+      list.append(row);
+    });
+    if (!(d.messages || []).length) list.append(el('div', { className: 'msg', textContent: 'لا رسائل بعد — أرسل صورة أو رسالة للسائق.' }));
+    list.scrollTop = list.scrollHeight;
+  } catch (e) { }
+}
+function renderHistory(rows) {
+  const box = $('histBox'); if (!box) return;
+  box.classList.remove('hide'); box.textContent = '';
+  box.append(el('h3', { textContent: '📚 سجل الطلبيات السابقة والمنتهية' }));
+  if (!rows.length) { box.append(el('div', { className: 'msg', textContent: 'لا توجد طلبيات سابقة بعد.' })); return; }
+  rows.forEach(o => {
+    const card = el('div', { className: 'card', style: 'margin:8px 0' });
+    const when = o.created_at ? new Date(o.created_at * 1000).toLocaleString('ar-DZ') : '';
+    card.append(el('div', { className: 'row' }, el('b', { textContent: o.code + ' — ' + (SERVICES[o.service] || o.service) }), el('span', { className: 'badge s-' + o.status, textContent: (o.status === 'delivered' || o.status === 'cancelled') ? 'لقد انتهت' : (STATUS_AR[o.status] || o.status) })));
+    if (when) card.append(el('div', { className: 'msg', textContent: when }));
+    if (o.note) card.append(el('div', { textContent: '🛍 ' + o.note }));
+    card.append(line('السعر', money(o.total)));
+    card.append(el('button', { type: 'button', className: 'btn', textContent: 'عرض التفاصيل', onclick: () => { ID = o.code; K = o.k || ''; lastSig = ''; load(); } }));
+    box.append(card);
+  });
+}
+async function bootHistory() {
+  const phone = custPhone();
+  if (!phone) { $('verify').classList.remove('hide'); $('vid').value = ID; return; }
+  try {
+    const d = await api('orders/my-history?phone=' + encodeURIComponent(phone));
+    $('verify').classList.add('hide');
+    if (d.active) { ID = d.active.code; K = d.active.k || ''; await load(); }
+    else { $('view').classList.add('hide'); $('err').classList.add('hide'); }
+    renderHistory(d.history || []);
+    if (!d.active && !(d.history || []).length) {
+      $('err').textContent = 'لا توجد طلبيات على حسابك بعد. يمكنك إدخال رمز الطلب إن وصلك رابط تتبّع.';
+      $('err').classList.remove('hide');
+      $('verify').classList.remove('hide');
+    }
+  } catch (e) {
+    $('verify').classList.remove('hide'); $('vid').value = ID;
+    $('err').textContent = e.message; $('err').classList.remove('hide');
+  }
+}
+if (ID && K) load().then(() => { if (custPhone()) api('orders/my-history?phone=' + encodeURIComponent(custPhone())).then(d => renderHistory((d.history || []).concat(d.active && d.active.code !== ID ? [d.active] : []))).catch(() => { }); }); else bootHistory();
+setInterval(() => { if (K && !document.hidden && !busy) { load(); refreshChat(); } }, 10000);
