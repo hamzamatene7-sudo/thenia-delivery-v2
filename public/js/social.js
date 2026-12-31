@@ -349,6 +349,22 @@
   .soc-chat-nm{font-weight:800;font-size:14px;color:#f5d76e}
   .soc-chat-st{font-size:11px;color:#9aa8a0}
   .soc-chat-st.on{color:#22c55e;font-weight:800}
+  .soc-go-badge{margin-inline-start:auto;flex:0 0 auto;background:linear-gradient(135deg,#f6e27a,#d4af37);color:#2a2106;border-radius:999px;padding:5px 10px;font-weight:900;font-size:12px;box-shadow:0 0 0 1px rgba(255,236,170,.7),0 0 14px rgba(212,175,55,.45);white-space:nowrap}
+  .soc-chat-top>div:nth-child(3){min-width:0;flex:1}
+  .soc-compose{flex-wrap:wrap}
+  .soc-chat-lux{width:46px;height:46px;border:0;border-radius:14px;cursor:pointer;background:linear-gradient(160deg,#ffe9a0,#c8961e);box-shadow:0 4px 0 #7a5a10,0 8px 16px rgba(0,0,0,.35);display:grid;place-items:center;flex:0 0 auto}
+  .soc-chat-lux svg{width:28px;height:28px}
+  .soc-luxcard{max-width:86%;margin:8px auto;padding:12px;border-radius:16px;text-align:center;background:radial-gradient(circle at 50% 0,rgba(255,220,120,.28),rgba(12,16,14,.2));border:1px solid rgba(212,175,55,.55)}
+  .soc-luxcard .sig{margin-top:6px;font-family:"Dancing Script",cursive;color:#f5d76e;font-size:18px}
+  .soc-mapcard{max-width:86%;border-radius:14px;overflow:hidden;border:1px solid rgba(212,175,55,.45);background:#101613}
+  .soc-mapcard iframe{width:100%;height:140px;border:0;display:block}
+  .soc-mapcard a{display:block;text-align:center;padding:9px;color:#161206;background:linear-gradient(135deg,#f6e27a,#d4af37);font-weight:900;text-decoration:none}
+  .soc-chal{max-width:88%;margin:8px 0;padding:12px;border-radius:16px;background:linear-gradient(160deg,#1b2438,#0c1210);border:1px solid rgba(212,175,55,.5);text-align:center}
+  .soc-chal .logo{font-size:42px;line-height:1}
+  .soc-chal button{margin-top:8px;border:0;border-radius:12px;padding:9px 14px;font:inherit;font-weight:900;background:linear-gradient(135deg,#34d399,#059669);color:#042015;cursor:pointer}
+  .soc-playlive{display:inline-flex;align-items:center;gap:4px;margin-top:4px;border:0;border-radius:999px;padding:4px 9px;font:inherit;font-weight:900;font-size:11px;color:#fff;cursor:pointer;background:linear-gradient(135deg,#f43f5e,#f59e0b);box-shadow:0 0 12px rgba(244,63,94,.75);animation:socPlayGlow 1.2s ease-in-out infinite}
+  @keyframes socPlayGlow{50%{box-shadow:0 0 18px rgba(251,191,36,.95);filter:brightness(1.12)}}
+  .soc-takebot{display:block;width:100%;margin-top:8px;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:900;cursor:pointer;color:#1a1204;background:linear-gradient(135deg,#ffe08a,#f59e0b);box-shadow:0 0 16px rgba(245,158,11,.8)}
   .soc-chat-acts{margin-right:auto;display:flex;gap:6px}
   .soc-chat-body{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
   .soc-msg{max-width:80%;padding:9px 12px;border-radius:14px;font-size:13.5px;line-height:1.6;word-break:break-word}
@@ -1003,7 +1019,7 @@
   /* 💬 شاشة المحادثة: رأس + بطاقة الصديق + شريط كتابة نحيف */
   .soc-chat{position:relative;background:#0b0c10;border-color:rgba(212,175,55,.3)}
   .soc-chat-top{background:#0b0c10;border-bottom-color:rgba(212,175,55,.2)}
-  .soc-chat-icos{margin-inline-start:auto;display:flex;gap:7px}
+  .soc-chat-icos{margin-inline-start:0;display:flex;gap:7px}
   .soc-cico{width:38px;height:38px;flex:0 0 auto;border-radius:50%;border:1px solid rgba(212,175,55,.35);background:rgba(212,175,55,.08);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#D4AF37}
   .soc-cico:hover{background:rgba(212,175,55,.2)}
   .soc-cico svg{width:20px;height:20px}
@@ -1814,7 +1830,7 @@
         return `<div class="soc-u ${o.official ? 'soc-th-off' : ''}" data-thphone="${esc(t.other)}">
           <div class="soc-u-av">${av}</div>
           <div class="soc-u-main"><div class="soc-u-nm">${esc(o.name || 'مستخدم')} ${o.official ? '<span class="soc-ver">✔️ موثّق</span>' : ''} ${(o.online && !o.official) ? '<span style="color:#22c55e;font-size:11px">🟢</span>' : ''} ${t.pinned ? '<span style="font-size:10px;color:#f5d76e">📌</span>' : ''}</div>
-            <div class="soc-u-sub">${esc((t.last_mine ? 'أنت: ' : '') + (t.last_body || ''))}</div></div>
+            <div class="soc-u-sub">${esc((t.last_mine ? 'أنت: ' : '') + chatPreview(t.last_kind, t.last_body))}</div></div>
           <div class="soc-u-act">${t.unread ? `<span class="soc-fr-un" style="position:static">${t.unread}</span>` : ''}</div></div>`;
       }).join('');
       // 1) شريط الأصدقاء المتصلين الآن + زرّ 👥 إنشاء قروب
@@ -1823,12 +1839,12 @@
       let barHTML = barList.map(f => `<button class="soc-fr" type="button" data-fphone="${esc(f.phone)}">
           <div class="soc-fr-av">${userAvatarHTML(f.avatar_fid, '👤')}<span class="soc-fr-dot${f.online ? ' on' : ''}"></span>${f.unread ? `<span class="soc-fr-un">${f.unread}</span>` : ''}</div>
           <div class="soc-fr-name">${esc(f.name || 'صديق')}</div>
-          <div class="soc-fr-onl">${f.online ? '🟢 أونلاين' : ''}${f.playing ? '<span class="soc-live-badge" style="margin-right:2px">🎮 يلعب</span>' : ''}</div>
+          <div class="soc-fr-onl">${f.online ? '🟢 أونلاين' : ''}${f.playing && !f.playing_private ? `<button type="button" class="soc-playlive" data-livegame="${esc(f.playing)}" data-liveroom="${num0(f.room_no)}" data-livearena="${f.playing_arena ? '1' : '0'}">يلعب ${esc((GAMES[f.playing] && GAMES[f.playing].name) || 'لعبة')} الآن</button>` : ''}</div>
         </button>`).join('');
       if (fr.length) barHTML = `<button class="soc-fr" type="button" id="frNewGroup"><div class="soc-fr-av" style="border-style:dashed;color:#f5d76e;font-size:26px">👥</div><div class="soc-fr-name">إنشاء قروب</div><div class="soc-fr-onl" style="color:#f5d76e">➕ مع الأصدقاء</div></button>` + barHTML;
       else barHTML = '<div class="soc-empty" style="padding:8px">لا أصدقاء بعد — أرسل ➕ إضافة من الشريط أدناه.</div>';
       // 🎮 أصدقاء يلعبون الآن داخل Theniet Games + زرّ 👁️ مشاهدة اللعب الحيّة
-      const playFr = fr.filter(f => f.playing);
+      const playFr = fr.filter(f => f.playing && !f.playing_private);
       const liveHTML = playFr.length ? `<div style="font-weight:800;color:#f5d76e;font-size:13px;margin:8px 0 2px">🎮 أصدقاؤك يلعبون الآن</div>
         <div class="soc-live-row">` + playFr.map(f => {
         const g = GAMES[f.playing] || { icon: '🎮', name: 'لعبة' };
@@ -1866,7 +1882,7 @@
         </div>
         <div data-fpane="mine" class="hide">
           <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:8px 0 4px">👥 أصدقاؤك</div>
-          <div>${fr.length ? fr.map(f => `<div class="soc-u" data-fphone="${esc(f.phone)}" style="cursor:pointer"><div class="soc-u-av">${userAvatarHTML(f.avatar_fid, '👤')}</div><div class="soc-u-main"><div class="soc-u-nm">${esc(f.name || 'صديق')} ${f.online ? '<span style="color:#22c55e;font-size:11px">🟢</span>' : ''}</div><div class="soc-u-sub">${f.unread ? (f.unread + ' رسالة جديدة') : 'اضغط للمحادثة'}</div></div></div>`).join('') : '<div class="soc-empty" style="padding:8px">لا أصدقاء بعد.</div>'}</div>
+          <div>${fr.length ? fr.map(f => `<div class="soc-u" data-fphone="${esc(f.phone)}" style="cursor:pointer"><div class="soc-u-av">${userAvatarHTML(f.avatar_fid, '👤')}</div><div class="soc-u-main"><div class="soc-u-nm">${esc(f.name || 'صديق')} ${f.online ? '<span style="color:#22c55e;font-size:11px">🟢</span>' : ''}${f.playing && !f.playing_private ? ` <button type="button" class="soc-playlive" data-livegame="${esc(f.playing)}" data-liveroom="${num0(f.room_no)}" data-livearena="${f.playing_arena ? '1' : '0'}">يلعب ${esc((GAMES[f.playing] && GAMES[f.playing].name) || 'لعبة')} الآن</button>` : ''}</div><div class="soc-u-sub">${f.unread ? (f.unread + ' رسالة جديدة') : 'اضغط للمحادثة'}</div></div></div>`).join('') : '<div class="soc-empty" style="padding:8px">لا أصدقاء بعد.</div>'}</div>
         </div>
         <button type="button" class="soc-hall-btn" id="frHall">${gicon('hall', 18)} صالة الألعاب — لودو · 8 بول · أونو · جاكارو</button>
         <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:14px 0 2px">💬 سجل المحادثات (خاصة وجماعية) — الأحدث أولاً</div>
@@ -1887,7 +1903,8 @@
       };
       body.querySelectorAll('[data-fcap]').forEach(b => b.onclick = () => goPane(b.dataset.fcap));
       const frSearchBtn = body.querySelector('#frSearchBtn'); if (frSearchBtn) frSearchBtn.onclick = () => { const det = body.querySelector('details'); if (det) det.open = true; const qi = body.querySelector('#frQ'); if (qi) qi.focus(); };
-      body.querySelectorAll('.soc-fr').forEach(b => b.onclick = () => { if (b.dataset.fphone) { s.close(); SOC.openChat(b.dataset.fphone); } });
+      body.querySelectorAll('.soc-fr').forEach(b => b.onclick = e => { if (e.target.closest('.soc-playlive')) return; if (b.dataset.fphone) { s.close(); SOC.openChat(b.dataset.fphone); } });
+      body.querySelectorAll('.soc-playlive').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); s.close(); SOC.joinPublicLive({ game: b.dataset.livegame, room_no: num0(b.dataset.liveroom), arena: b.dataset.livearena === '1' }); });
       const ng = body.querySelector('#frNewGroup'); if (ng) ng.onclick = () => openNewGroup();
       const hb = body.querySelector('#frHall'); if (hb) hb.onclick = () => { s.close(); SOC._gameCtx = null; SOC.openHall(); };
       body.querySelectorAll('[data-grp]').forEach(el => el.onclick = () => { s.close(); SOC.openGroupChat(Number(el.dataset.grp)); });
@@ -2052,6 +2069,7 @@
       <div class="soc-prof">
         <div class="av">${av}</div>
         <h4>${esc(nm)}</h4>
+        ${card && card.playing && !card.playing.priv ? `<button type="button" class="soc-playlive" id="ufPlayLive">يلعب ${esc((GAMES[card.playing.game] && GAMES[card.playing.game].name) || 'لعبة')} الآن</button>` : ''}
         <div><span class="badge">${esc(memberBadge(card))}</span></div>
         <div class="seen">${esc(lastSeenLabel(card))}</div>
         ${u && u.bio ? `<div style="font-size:12.5px;color:#cfe6dc;margin-top:8px">${esc(u.bio)}</div>` : ''}
@@ -2087,6 +2105,7 @@
       roomBox.classList.toggle('hide', b.dataset.pt !== 'room');
       postsBox.classList.toggle('hide', b.dataset.pt !== 'posts');
     });
+    const liveB = s.ov.querySelector('#ufPlayLive'); if (liveB) liveB.onclick = () => { s.close(); SOC.joinPublicLive(card.playing); };
     const ed = s.ov.querySelector('#ufEdit'); if (ed) ed.onclick = () => { s.close(); SOC.openProfile(); };
     const c = s.ov.querySelector('#ufChat'); if (c) c.onclick = () => { s.close(); SOC.openChat(phone); };
     const gf = s.ov.querySelector('#ufGift'); if (gf) gf.onclick = () => { s.close(); SOC.giftToUser(phone, nm); };
@@ -2148,9 +2167,9 @@
         <button class="soc-cico" type="button" id="chBack" title="رجوع">${UI_ICO.back}</button>
         <div class="soc-u-av" id="chAv">👤</div>
         <div><div class="soc-chat-nm" id="chNm">صديق</div><div class="soc-chat-st" id="chSt">⏳…</div></div>
+        <div class="soc-go-badge" id="chGoBal" title="رصيد شحن Go">رصيد Go: …</div>
         <div class="soc-chat-icos">
-          <button class="soc-cico" type="button" id="chCall" title="مكالمة صوتية مجانية">${UI_ICO.phone}</button>
-          <button class="soc-cico" type="button" id="chVideo" title="مكالمة فيديو">${UI_ICO.video}</button>
+          <button class="soc-cico" type="button" id="chCall" title="مكالمة صوتية مجانية"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#D4AF37" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.2 3.8c.4-.5 1.2-.6 1.8-.2l2 1.4c.6.4.8 1.2.4 1.8L10.2 9c1.3 2.4 3.4 4.5 5.8 5.8l2.2-1.2c.6-.4 1.4-.2 1.8.4l1.4 2c.4.6.3 1.4-.2 1.8l-1.5 1.2c-.7.6-1.7.8-2.6.5A16.8 16.8 0 0 1 4.5 6.9c-.3-.9-.1-1.9.5-2.6z"/></svg></button>
           <button class="soc-cico" type="button" id="chInfo" title="معلومات وخيارات الصديق">${UI_ICO.info}</button>
           <button class="soc-cico" type="button" id="chClose" title="إغلاق">✕</button>
         </div>
@@ -2158,6 +2177,7 @@
       <div class="soc-chat-body" id="chBody"><div class="soc-empty">⏳ جارٍ التحميل…</div></div>
       <div class="soc-compose">
         <button class="soc-cico" type="button" id="chPlus" title="إضافة · هدية">${UI_ICO.plus}</button>
+        <button class="soc-chat-lux" type="button" id="chLux" title="صندوق الهدايا الكرتونية الفاخرة"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="chLuxG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs><rect x="10" y="26" width="44" height="28" rx="6" fill="url(#chLuxG)" stroke="#7a5a10" stroke-width="2"/><rect x="8" y="18" width="48" height="12" rx="4" fill="#f6e27a" stroke="#7a5a10" stroke-width="2"/><rect x="29" y="18" width="6" height="36" fill="#b45309"/><path d="M32 18c-8-12-18-8-14 0 3 5 10 4 14 0zm0 0c8-12 18-8 14 0-3 5-10 4-14 0z" fill="none" stroke="#b45309" stroke-width="3"/></svg></button>
         <input id="chIn" maxlength="1000" placeholder="رسالة...">
         <button class="soc-cico" type="button" id="chImg" title="إرسال صورة">${UI_ICO.image}</button>
         <button class="soc-cico" type="button" id="chMic" title="رسالة صوتية">${UI_ICO.mic}</button>
@@ -2165,6 +2185,8 @@
         <button class="snd" type="button" id="chSend" title="إرسال">${UI_ICO.send}</button>
         <div class="soc-pluspop hide" id="chPlusPop">
           <button type="button" id="chGift">${UI_ICO.gift} هدية</button>
+          <button type="button" id="chLoc"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#D4AF37" stroke-width="1.8" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg> 📍 إرسال موقعي (Share Location)</button>
+          <button type="button" id="chChallenge"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#D4AF37" stroke-width="1.8" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 5"/><path d="M16 6h3a3 3 0 0 1-3 5"/><path d="M12 12v4"/><path d="M8 20h8"/></svg> تحدّي لعبة</button>
           <button type="button" id="chGames">${UI_ICO.game} العب مع صديقك</button>
           <button type="button" id="chTopup">${UI_ICO.card} شحن الرصيد</button>
           <button type="button" id="chBlock">${UI_ICO.ban} حظر المستخدم</button>
@@ -2184,9 +2206,11 @@
     ov.querySelector('#chBlock').onclick = () => { close(); SOC.confirmBlock(other, (head && head.name) || 'المستخدم'); };
     ov.querySelector('#chReport').onclick = () => SOC.openReport(other, (head && head.name) || 'المستخدم');
     ov.querySelector('#chCall').onclick = () => SOC.startCall(other, { name: (head && head.name) || 'مستخدم', avatar_fid: head && head.avatar_fid });
-    ov.querySelector('#chVideo').onclick = () => SOC.startCall(other, { name: (head && head.name) || 'مستخدم', avatar_fid: head && head.avatar_fid, kind: 'video' });
     ov.querySelector('#chInfo').onclick = () => SOC.openUserFile(other);
-    if (isOfficialPhone(other)) { ov.querySelector('#chCall').style.display = 'none'; ov.querySelector('#chVideo').style.display = 'none'; }
+    if (isOfficialPhone(other)) { ov.querySelector('#chCall').style.display = 'none'; }
+    const paintGo = bal => { const el = ov.querySelector('#chGoBal'); if (el) el.textContent = 'رصيد Go: ' + (Number(bal) || 0) + ' دج'; };
+    const refreshGo = () => api('users/balance?phone=' + encodeURIComponent(me)).then(d => paintGo(d && d.balance)).catch(() => paintGo(0));
+    refreshGo();
     // ➕ قائمة الإضافة · 😊 الرموز التعبيرية
     const plusPop = ov.querySelector('#chPlusPop'), emoPop = ov.querySelector('#chEmojiPop');
     ov.querySelector('#chPlus').onclick = () => { emoPop.classList.add('hide'); plusPop.classList.toggle('hide'); };
@@ -2263,6 +2287,7 @@
       } catch (e) { toast('⚠️ تعذّر الوصول إلى الميكروفون'); vmReset(); }
     };
     let lastId = 0;
+    const luxSeen = {};
     const body = ov.querySelector('#chBody');
     // 🎴 بطاقة تعريف الصديق في وسط بداية المحادثة
     function fcHTML() {
@@ -2300,9 +2325,29 @@
             : `<div class="soc-voice">${UI_ICO.mic}<audio controls preload="none" src="${esc(url)}"></audio></div>`;
           return `<div class="soc-msg ${m.mine ? 'me' : 'you'}">${inner}${cap}<small>${who(m)} · ${relTime(m.created_at)}</small></div>`;
         }
+        if (m.kind === 'location') {
+          let lat = '', lng = '';
+          try { const j = JSON.parse(m.body || '{}'); lat = j.lat; lng = j.lng; } catch (e) { }
+          const maps = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lng);
+          const embed = 'https://maps.google.com/maps?q=' + encodeURIComponent(lat + ',' + lng) + '&z=15&output=embed';
+          return `<div class="soc-msg ${m.mine ? 'me' : 'you'}"><div class="soc-mapcard"><iframe title="خريطة الموقع" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${esc(embed)}"></iframe><a href="${esc(maps)}" target="_blank" rel="noopener">فتح الموقع في خرائط جوجل (Google Maps)</a></div><small>${who(m)} · ${relTime(m.created_at)}</small></div>`;
+        }
+        if (m.kind === 'lux_gift' || String(m.body || '').indexOf('🎁LUX|') === 0) {
+          const p = String(m.body || '').split('|');
+          const key = p[1] || '', fromN = p[2] || (m.from_name || 'صديق'), giftN = p.slice(3).join('|') || 'هدية فاخرة';
+          const art = key === 'lion' ? '<div style="font-size:54px;line-height:1">🦁</div>' : ((typeof VRART !== 'undefined') ? VRART.svg(key, 72) : '🎁');
+          return `<div class="soc-luxcard" data-lux="${esc(String(m.id))}" data-luxkey="${esc(key)}" data-luxfrom="${esc(fromN)}"><div>${art}</div><b>${esc(fromN)}</b> أهدى <b>${esc(giftN)}</b><div class="sig">matene hamza</div><small>${who(m)} · ${relTime(m.created_at)}</small></div>`;
+        }
         const g = parseGame(m.body);
         if (g) {
           const G = GAMES[g.gid] || { icon: '🎮', name: g.gid };
+          if (g.kind === 'challenge') {
+            const bits = String(g.text || '').split('|');
+            const roomNo = num0(bits[0]);
+            const sender = bits[1] || m.from_name || 'صديقك';
+            const line = 'أرسل لك ' + sender + ' دعوة للعب ' + G.name + ' — اضغط للانضمام الآن';
+            return `<div class="soc-chal ${m.mine ? 'me' : 'you'}"><div class="logo">${gameIco(g.gid, 46)}</div><div class="t">${esc(line)}</div><button type="button" data-chal="${esc(g.gid)}" data-croom="${roomNo}">اضغط للانضمام الآن</button><div class="s">${who(m)} · ${relTime(m.created_at)}</div></div>`;
+          }
           const title = g.kind === 'result' ? ('🏆 نتيجة ' + G.name) : ('🎮 دعوة للعب ' + G.name + ' معك الآن!');
           const sub = g.text ? `<div class="s">${esc(g.text)}</div>` : '';
           return `<div class="soc-gcard ${m.mine ? 'me' : 'you'}"><div class="t">${title}</div>${sub}<button class="play" type="button" data-gplay="${esc(g.gid)}">▶️ ابدأ اللعب الآن</button><div class="s">${who(m)} · ${relTime(m.created_at)}</div></div>`;
@@ -2312,6 +2357,7 @@
         return `<div class="soc-msg ${m.mine ? 'me' : 'you'}">${esc(m.body)}<small>${who(m)} · ${relTime(m.created_at)}</small></div>`;
       }).join('');
       body.querySelectorAll('[data-gplay]').forEach(b => b.onclick = () => SOC.openGame(b.dataset.gplay));
+      body.querySelectorAll('[data-chal]').forEach(b => b.onclick = () => { close(); SOC.joinInvitedGame(b.dataset.chal, num0(b.dataset.croom)); });
       // 👥✅ قبول الصداقة و🙏 ردّ الشكر مباشرة من داخل صندوق الرسائل (لا تضيع أي هدية أو تواصل)
       body.querySelectorAll('[data-acc]').forEach(b => b.onclick = async () => {
         b.disabled = true;
@@ -2336,7 +2382,17 @@
         paintHead();
         const list = d.messages || [];
         const newest = list.length ? list[list.length - 1].id : 0;
-        if (initial || newest !== lastId) { paintMsgs(list); lastId = newest; if (!initial && newest > 0) { /* تنبيه فوري */ toast('💬 رسالة جديدة من ' + ((head && head.name) || 'صديق')); } }
+        if (initial || newest !== lastId) {
+          paintMsgs(list); lastId = newest;
+          list.forEach(m => {
+            if (m.kind !== 'lux_gift' && String(m.body || '').indexOf('🎁LUX|') !== 0) return;
+            if (luxSeen[m.id]) return;
+            luxSeen[m.id] = 1;
+            if (!initial) SOC.playChatLuxGift(m);
+          });
+          refreshGo();
+          if (!initial && newest > 0) { /* تنبيه فوري */ toast('💬 رسالة جديدة من ' + ((head && head.name) || 'صديق')); }
+        }
       } catch (e) { if (initial) body.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; }
     }
     async function sendText(text) {
@@ -2353,6 +2409,36 @@
     }
     SOC._gameCtx = { other, send: sendText };   // سياق الألعاب: إرسال بطاقة الدعوة/النتيجة لنفس الصديق
     ov.querySelector('#chGift').onclick = () => SOC.openGiftPicker(other, { friendName: (head && head.name) || 'صديقك', reload: () => load(true) });
+    ov.querySelector('#chLux').onclick = () => SOC.openChatLuxGifts(other, { reload: () => load(true), onBal: paintGo });
+    ov.querySelector('#chLoc').onclick = () => {
+      plusPop.classList.add('hide');
+      if (!navigator.geolocation) { toast('⚠️ جهازك لا يدعم تحديد الموقع'); return; }
+      toast('📍 جارٍ التقاط موقعك…');
+      navigator.geolocation.getCurrentPosition(async pos => {
+        try {
+          await api('friends/chat/send', { json: { from_phone: me, to_phone: other, from_name: SOC.name() || '', kind: 'location', lat: pos.coords.latitude, lng: pos.coords.longitude } });
+          await load(true);
+        } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إرسال الموقع')); }
+      }, () => toast('⚠️ تعذّر قراءة الموقع — اسمح بالوصول إلى الموقع'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+    };
+    ov.querySelector('#chChallenge').onclick = () => {
+      plusPop.classList.add('hide');
+      const sx = sheet('تحدّي لعبة', ['ludo', 'jackaroo', 'uno', 'pool'].map(id => {
+        const G = GAMES[id];
+        return `<button type="button" class="soc-u" data-cg="${id}" style="width:100%;text-align:right"><div class="soc-u-av">${gameIco(id, 22)}</div><div class="soc-u-main"><div class="soc-u-nm">${esc(G.name)}</div><div class="soc-u-sub">${esc(G.note)}</div></div></button>`;
+      }).join(''));
+      sx.body.querySelectorAll('[data-cg]').forEach(b => b.onclick = async () => {
+        const gid = b.dataset.cg; sx.close();
+        toast('🎮 جارٍ إنشاء غرفة خاصة وانتظار صديقك…');
+        try {
+          const d = await api('games/join', { json: { game: gid, phone: me, name: SOC.name(), room_no: 0, private: 1 } });
+          const sender = SOC.name() || 'صديقك';
+          await sendText(gameTag('challenge', gid, d.room_no + '|' + sender));
+          close();
+          SOC.openGame(gid, { mode: 'room', private: true, room_no: d.room_no, seat: d.seat, rev: d.rev, turn: d.turn, state: d.state, players: d.players });
+        } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إرسال التحدي')); }
+      });
+    };
     ov.querySelector('#chSend').onclick = send;
     ov.querySelector('#chGames').onclick = () => SOC.openHall();
     const chTu = ov.querySelector('#chTopup'); if (chTu) chTu.onclick = () => SOC.openTopup();
@@ -2554,6 +2640,15 @@
   const REACT_ICON = { react: 'react', clap: 'clap', fire: 'fire', cool: 'cool' };
   const reactHTML = (k, size) => (REACT_ICON[k] ? gicon(REACT_ICON[k], size || 34) : esc(String(k || '')));
   function gameTag(kind, gid, text) { return GAME_TAG + kind + '|' + gid + '|' + String(text || '').replace(/\|/g, '/').slice(0, 700); }
+  function chatPreview(kind, body) {
+    const k = kind || '', b = String(body || '');
+    if (k === 'location') return '📍 موقع على الخريطة';
+    if (k === 'lux_gift') { const p = b.split('|'); return '🎁 ' + (p.slice(3).join('|') || 'هدية فاخرة'); }
+    if (k === 'voice') return '🎙️ رسالة صوتية';
+    if (k === 'image') return '🖼️ صورة';
+    if (b.indexOf('🎮GAME|challenge|') === 0) return '🎮 دعوة للعب';
+    return b;
+  }
   function parseGame(body) {
     const s = String(body || '');
     if (s.slice(0, GAME_TAG.length) !== GAME_TAG) return null;
@@ -2574,6 +2669,86 @@
     const code = s.slice(GIFT_TAG.length).trim().toUpperCase();
     return PG_CODE_RE.test(code) ? code : null;
   }
+  const CHAT_LUX = [
+    ['hamza_santa', 'بابا نويل والأرز — matene hamza', 100],
+    ['lux_heart', 'قلب الياقوت', 50],
+    ['lux_bouquet', 'باقة ورد ملكية', 200],
+    ['lux_ring', 'خاتم الألماس', 500],
+    ['lux_treasure', 'كنز الذهب', 1000],
+    ['lux_falcon', 'الصقر الملكي', 1500],
+    ['lion', 'الأسد الملكي', 5000],
+    ['lux_crown', 'التاج الذهبي', 2000],
+    ['lux_car', 'سيارة رياضية فاخرة', 3000],
+    ['lux_jet', 'الطائرة الخاصة', 4000],
+    ['lux_ship', 'السفينة الذهبية', 6000],
+    ['lux_palace', 'القصر الملكي', 10000]
+  ];
+  SOC.playChatLuxGift = function (m) {
+    const p = String((m && m.body) || '').split('|');
+    const key = p[1] || '', fromN = p[2] || (m && m.from_name) || 'صديق', giftN = p.slice(3).join('|') || 'هدية فاخرة';
+    try { if (typeof VRART !== 'undefined') VRART.mount(); } catch (e) { }
+    if (key === 'hamza_santa' && SOC.santaGift && SOC.santaGift.show) {
+      try { const se = SOC.santaGift.show(document.body, fromN, 'صديقك', giftN, (typeof VRSFX !== 'undefined' && VRSFX.ctx) ? VRSFX.ctx() : null); setTimeout(() => { try { se.remove(); } catch (e) { } }, SOC.santaGift.ms || 4000); } catch (e) { }
+      return;
+    }
+    if (key === 'lion') { try { SOC.playGiftFx('lion', fromN); } catch (e) { } }
+    const meta = (typeof VRART !== 'undefined') ? VRART.meta(key) : { snd: 'chime', c: '#ffc93c' };
+    try { if (typeof VRSFX !== 'undefined') VRSFX.play(meta.snd || 'chime'); } catch (e) { }
+    const layer = document.createElement('div');
+    layer.style.cssText = 'position:fixed;inset:0;z-index:99998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 40%,rgba(40,28,8,.55),rgba(0,0,0,.72));pointer-events:none;direction:rtl;font-family:Cairo,sans-serif;color:#fff';
+    const art = key === 'lion' ? '<div style="font-size:92px">🦁</div>' : ((typeof VRART !== 'undefined') ? VRART.svg(key, 120) : '🎁');
+    layer.innerHTML = art + '<div style="font-weight:900;font-size:18px">' + esc(fromN) + ' أهدى ' + esc(giftN) + '</div><div style="font-family:Dancing Script,cursive;color:#f5d76e;font-size:28px">matene hamza</div>';
+    document.body.appendChild(layer);
+    setTimeout(() => layer.remove(), 3400);
+  };
+  SOC.openChatLuxGifts = function (other, opts) {
+    opts = opts || {};
+    const me = SOC.phone(); if (!me || !other) return;
+    let key = null, sending = false, bal = null;
+    const cards = CHAT_LUX.map(g => {
+      const art = g[0] === 'lion' ? '<div style="font-size:42px">🦁</div>' : ((typeof VRART !== 'undefined') ? VRART.svg(g[0], 56) : '🎁');
+      return `<button type="button" class="vr-gi" data-k="${g[0]}" style="--c:#d4af37">${art}<span>${esc(g[1])}</span><small>${g[2]} دج</small></button>`;
+    }).join('');
+    const sx = sheet('صندوق الهدايا الكرتونية الفاخرة', `
+      <div class="vr-gb-head"><span class="vr-gb-bal">رصيد Go: <b id="clBal">…</b></span><span class="vr-royal">matene hamza</span></div>
+      <div class="vr-gb">${cards}</div>
+      <button type="button" class="soc-prime" id="clSend" disabled>اختر هدية</button>`);
+    const paint = () => {
+      const g = CHAT_LUX.find(x => x[0] === key);
+      const btn = sx.body.querySelector('#clSend');
+      btn.disabled = !g || sending;
+      btn.textContent = sending ? 'جارٍ الإرسال…' : !g ? 'اختر هدية' : (bal != null && bal < g[2] ? 'الرصيد غير كافٍ — اشحن الآن' : ('إرسال ' + g[1] + ' · ' + g[2] + ' دج'));
+    };
+    sx.body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { key = b.dataset.k; sx.body.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); paint(); });
+    sx.body.querySelector('#clSend').onclick = async () => {
+      const g = CHAT_LUX.find(x => x[0] === key); if (!g || sending) return;
+      if (bal != null && bal < g[2]) { sx.close(); SOC.openTopup(); return; }
+      sending = true; paint();
+      try {
+        const d = await api('friends/chat/gift', { json: { from_phone: me, to_phone: other, from_name: SOC.name() || '', gift_key: key } });
+        if (opts.onBal) opts.onBal(d.balance);
+        sx.close();
+        SOC.playChatLuxGift({ body: '🎁LUX|' + key + '|' + (SOC.name() || 'أنا') + '|' + g[1], from_name: SOC.name() });
+        if (opts.reload) await opts.reload();
+      } catch (e) { sending = false; paint(); toast('⚠️ ' + (e.message || 'تعذّر إرسال الهدية')); }
+    };
+    api('users/balance?phone=' + encodeURIComponent(me)).then(d => { bal = Number(d && d.balance) || 0; const el = sx.body.querySelector('#clBal'); if (el) el.textContent = bal + ' دج'; paint(); }).catch(() => { });
+    paint();
+  };
+  SOC.joinPublicLive = async function (info) {
+    info = info || {};
+    const gid = info.game, room = num0(info.room_no);
+    if (!gid || !room) { toast('⚠️ لا يمكن تحديد الطاولة'); return; }
+    if (info.arena) { location.href = '/games.html?room=' + encodeURIComponent(room) + '&mode=watch'; return; }
+    const me = SOC.phone(); if (!me) { toast('⚠️ أدخل رقمك أولاً'); return; }
+    try {
+      const d = await gameNetJoin(gid, room);
+      SOC.openGame(gid, { mode: 'room', room_no: d.room_no, seat: d.seat, rev: d.rev, turn: d.turn, state: d.state, players: d.players });
+    } catch (e) {
+      try { await SOC.spectateGame(gid, room); }
+      catch (e2) { toast('⚠️ ' + ((e2 && e2.message) || e.message || 'تعذّر دخول الطاولة')); }
+    }
+  };
   function pgImg(x) { return !x ? '' : (/^https?:/i.test(x) ? x : ('/api/storefront-photo?fid=' + encodeURIComponent(x))); }
   const PG_STATUS = {
     preparing: ['⏳ قيد التجهيز في المحل', ''],
@@ -3000,6 +3175,27 @@
       jb.onclick = () => { close(); SOC.enterPublicRoom(gid, 0); };
       ov.querySelector('#gmSwitch').parentNode.insertBefore(jb, ov.querySelector('#gmSwitch'));
     }
+    const takeBotSeat = async seat => {
+      try {
+        const d = await api('games/take-bot', { json: { game: gid, phone: SOC.phone(), name: SOC.name(), room_no: net.room_no, seat: seat } });
+        close();
+        SOC.openGame(gid, { mode: 'room', private: !!d.private, room_no: d.room_no, seat: d.seat, rev: d.rev, turn: d.turn, state: d.state, players: d.players });
+      } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر النزول مكان الروبوت')); }
+    };
+    const paintTakeBot = () => {
+      if (!spectate) return;
+      const bot = (net.players || []).find(p => p.bot);
+      let b = ov.querySelector('#gmTakeBot');
+      if (bot && !b) {
+        b = document.createElement('button');
+        b.type = 'button'; b.id = 'gmTakeBot'; b.className = 'soc-takebot';
+        b.textContent = 'انضم مكان الروبوت (Take Bot\'s Seat)';
+        b.onclick = () => takeBotSeat(num0(bot.seat));
+        const wrap = ov.querySelector('.soc-game-wrap');
+        wrap.insertBefore(b, ov.querySelector('#gmPlayers'));
+      }
+      if (b) b.style.display = bot ? 'block' : 'none';
+    };
 
     let poll = null, evPoll = null, autoJoined = false;
     const stopPoll = () => { if (poll) { clearInterval(poll); poll = null; } };
@@ -3022,12 +3218,16 @@
         const isTurn = !spectate && num0(net.turn) === seat;
         const bd = p.bot ? '<span class="bd bot">روبوت</span>' : (p.me ? '<span class="bd">أنا</span>' : (p.fresh ? '<span class="bd">متصل</span>' : ''));
         const ph = p.phone && !/•/.test(p.phone) ? p.phone : '';
-        return `<div class="soc-gpl${isTurn ? ' turn' : ''}" data-p="${esc(ph)}" data-n="${esc(p.name || '')}" data-a="${esc(p.avatar_fid || '')}" data-me="${p.me ? '1' : '0'}" data-bot="${p.bot ? '1' : '0'}"><div class="av">${userAvatarHTML(p.avatar_fid, '👤')}</div><div class="nm">${esc(p.name || 'لاعب')}</div>${bd}</div>`;
+        const take = spectate && p.bot ? '<button type="button" class="soc-takebot" data-takebot="' + seat + '">انضم مكان الروبوت (Take Bot\'s Seat)</button>' : '';
+        return `<div class="soc-gpl${isTurn ? ' turn' : ''}" data-p="${esc(ph)}" data-n="${esc(p.name || '')}" data-a="${esc(p.avatar_fid || '')}" data-me="${p.me ? '1' : '0'}" data-bot="${p.bot ? '1' : '0'}" data-seat="${seat}"><div class="av">${userAvatarHTML(p.avatar_fid, '👤')}</div><div class="nm">${esc(p.name || 'لاعب')}</div>${bd}${take}</div>`;
       }).join('');
-      playersEl.querySelectorAll('.soc-gpl').forEach(el => el.onclick = () => {
+      playersEl.querySelectorAll('.soc-gpl').forEach(el => el.onclick = e => {
+        if (e.target.closest('[data-takebot]')) { takeBotSeat(num0(e.target.closest('[data-takebot]').dataset.takebot)); return; }
+        if (spectate && el.dataset.bot === '1') { takeBotSeat(num0(el.dataset.seat)); return; }
         if (el.dataset.me === '1' || el.dataset.bot === '1' || !el.dataset.p) return;
         SOC.gameQuickProfile(el.dataset.p, el.dataset.n, el.dataset.a);
       });
+      paintTakeBot();
     };
 
     // 💬 شريط الدردشة السفلي + 🎙️ المايك (يظهر في وضع الغرفة فقط)
@@ -3230,7 +3430,7 @@
           try {
             const d = await gameNetRoom(gid, net.room_no);
             if (!d || d.gone) { stopPoll(); toast('⚠️ انتهت الغرفة'); close(); return; }
-            net.players = d.players || []; paintRoom(); paintPlayers();
+            net.players = d.players || []; paintRoom(); paintPlayers(); paintTakeBot();
             const vEl = ov.querySelector('#gmViewers');
             if (vEl) { const vn = num0(d.viewers); const n2 = ov.querySelector('#gmViewersN'); if (n2) n2.textContent = vn; vEl.classList.toggle('hide', vn <= 0); }   // 👁️ عدّاد المشاهدين الحيّ
             if (lobbyLayer && ((net.players || []).filter(p => !p.me).length >= 1 || net.state)) hideLobby();   // 🧹 بدء اللعب أو وصول الخصم ⇒ إخفاء VS نهائياً
@@ -5659,7 +5859,26 @@
       o.connect(g); g.connect(out); o.start(t); l.start(t); o.stop(t + d + .05); l.stop(t + d + .05);
     }
     function fanfareShort(c, at) { [523, 659, 784, 1047].forEach((f, i) => brass(c, f, at + i * .08, .9, .06)); }
-    return { ctx() { try { return ctx(); } catch (e) { return null; } }, play(k) { try { const c = ctx(); if (c && c.state === 'running') (S[k] || S.chime)(c); } catch (e) { } } };
+    let rxVol = 1, rxLock = false;
+    try { const saved = Number(localStorage.getItem('th_vr_rx')); if (saved === 0 || saved === 0.35 || saved === 1) rxVol = saved; } catch (e) { }
+    return {
+      ctx() { try { return ctx(); } catch (e) { return null; } },
+      play(k) {
+        try {
+          const react = String(k || '').indexOf('r_') === 0;
+          const vol = rxLock ? 1 : rxVol;
+          if (react && vol <= 0) return;
+          const c = ctx(); if (!c || c.state !== 'running') return;
+          const prev = out ? out.gain.value : .55;
+          if (react && out) out.gain.value = .55 * vol;
+          (S[k] || S.chime)(c);
+          if (react && out) setTimeout(() => { try { out.gain.value = prev; } catch (e) { } }, 2800);
+        } catch (e) { }
+      },
+      setRx(v) { rxVol = v; try { localStorage.setItem('th_vr_rx', String(v)); } catch (e) { } },
+      rx() { return rxVol; },
+      lockRx(on) { rxLock = !!on; }
+    };
   })();
 
   // =====================================================================
@@ -5845,6 +6064,7 @@
       <div class="vr-tools" role="toolbar" aria-label="أدوات الغرفة">
         <button type="button" class="vr-tool yt" id="vrYtBtn">${VR_YT_LOGO(30)}<span>YouTube</span></button>
         <button type="button" class="vr-tool pk" id="vrPkBtn">${VRART.svg('pk', 30)}<span>تحدي 50/50 <small dir="ltr">(PK Battle)</small></span></button>
+        <button type="button" class="vr-tool" id="vrRxCtl" style="display:none"><span>صوت المؤثرات</span></button>
       </div>
       <div class="vr-foot">
         <button class="vr-micbig" id="vrMic" type="button" style="display:none" title="الصوت العام — فتح/كتم المايك">${VRI.mic}</button>
@@ -6363,6 +6583,15 @@
     function paintPk() {
       const box = q('vrPkBox'), p = st.pk;
       box.classList.toggle('on', !!p); q('vrPkBtn').classList.toggle('on', pkLive()); ov.classList.toggle('pkon', pkLive());
+      try { VRSFX.lockRx(pkLive()); } catch (e) { }
+      const rxb = q('vrRxCtl');
+      if (rxb) {
+        rxb.style.display = st.canCtl ? '' : 'none';
+        rxb.disabled = pkLive();
+        rxb.title = pkLive() ? 'صوت المؤثرات مقفل أثناء تحدي 50/50' : 'التحكم في صوت المؤثرات التفاعلية';
+        const lab = rxb.querySelector('span');
+        if (lab) lab.textContent = pkLive() ? 'المؤثرات مقفلة' : (VRSFX.rx() <= 0 ? 'صمت المؤثرات' : (VRSFX.rx() < 1 ? 'مؤثرات منخفضة' : 'صوت المؤثرات'));
+      }
       if (!p) return;
       if (st.hFor !== p.id) { st.hFor = p.id; heartTeam(p.my_team || teamOf(st.mySeat) || 'red'); }
       q('vrHb').textContent = num0(p.blue_hearts); q('vrHr').textContent = num0(p.red_hearts);
@@ -6938,6 +7167,9 @@
         <button class="vr-new" id="mnGames" style="background:linear-gradient(120deg,#06B6D4,#10B981)">${VRI.game} ألعاب التحدّي</button>
         <button class="vr-new" id="mnPass" style="background:linear-gradient(120deg,#7C3AED,#4c1d95)">${st.room && st.room.is_private ? '🔓 فتح الغرفة للجميع' : '🔒 قفل بكلمة سرّ'}</button>` : ''}
         <button class="vr-new" id="mnSound">${VRI.sound} مؤثرات صوتية تفاعلية</button>
+        ${owner ? `<button class="vr-new" id="mnRxMute">${pkLive() ? '🔒 صوت المؤثرات مقفل أثناء التحدي' : '🔇 صمت المؤثرات Mute Reactions'}</button>
+        <button class="vr-new" id="mnRxLow">${pkLive() ? '🔒 لا يمكن خفض الصوت أثناء التحدي' : '🔉 خفض مستوى صوت المؤثرات'}</button>
+        <button class="vr-new" id="mnRxOn">${pkLive() ? '🔊 المؤثرات مسموعة للجميع أثناء التحدي' : '🔊 تشغيل صوت المؤثرات'}</button>` : ''}
         <button class="vr-new" id="mnTopup" style="background:linear-gradient(120deg,#ffe08a,#f0b93b);color:#3a1a05">💳 شحن المجوهرات</button>
         <button class="vr-new" id="mnReport" style="background:linear-gradient(120deg,#ef4444,#b91c1c)">${VRI.report} تبليغ عن الغرفة</button>
       </div>`);
@@ -6964,6 +7196,13 @@
         };
       };
       if (gs('mnSound')) gs('mnSound').onclick = () => { sx.close(); q('vrSound').click(); };
+      const setRx = v => {
+        if (pkLive()) { toast('🔒 لا يمكن كتم أو خفض صوت المؤثرات أثناء تحدي 50/50'); return; }
+        VRSFX.setRx(v); paintPk(); toast(v <= 0 ? '🔇 صمت المؤثرات' : (v < 1 ? '🔉 خُفض صوت المؤثرات' : '🔊 صوت المؤثرات يعمل'));
+      };
+      if (gs('mnRxMute')) gs('mnRxMute').onclick = () => { sx.close(); setRx(0); };
+      if (gs('mnRxLow')) gs('mnRxLow').onclick = () => { sx.close(); setRx(0.35); };
+      if (gs('mnRxOn')) gs('mnRxOn').onclick = () => { sx.close(); setRx(1); };
       if (gs('mnTopup')) gs('mnTopup').onclick = () => { sx.close(); SOC.openTopup(); };
       if (gs('mnReport')) gs('mnReport').onclick = () => { sx.close(); SOC.voiceReport(st.roomId, (st.room && st.room.name) || ''); };
     };
@@ -6997,6 +7236,14 @@
     q('vrGift').onclick = () => openGifts();
     q('vrYtBtn').onclick = ownerYtDialog;
     q('vrPkBtn').onclick = openPk;
+    if (q('vrRxCtl')) q('vrRxCtl').onclick = () => {
+      if (!st.canCtl) return;
+      if (pkLive()) { toast('🔒 صوت المؤثرات مقفل طوال تحدي 50/50'); return; }
+      const cur = VRSFX.rx();
+      VRSFX.setRx(cur >= 1 ? 0.35 : (cur > 0 ? 0 : 1));
+      paintPk();
+      toast(VRSFX.rx() <= 0 ? '🔇 صمت المؤثرات' : (VRSFX.rx() < 1 ? '🔉 خُفض صوت المؤثرات' : '🔊 صوت المؤثرات يعمل'));
+    };
     vrWireSide();
     q('vrTopup').onclick = () => SOC.openTopup();
     q('vrSound').onclick = () => {
@@ -7519,12 +7766,12 @@
       const onFr = friends.filter(f => f.online); const barList = onFr.length ? onFr : friends;
       const onHTML = myHTML + barList.map(f => `<button class="soc-on" type="button" data-thphone="${esc(f.phone)}" title="${esc(f.name || 'صديق')}">
           <span class="soc-on-av">${userAvatarHTML(f.avatar_fid, '👤')}<span class="soc-on-dot${f.online ? ' on' : ''}"></span></span>
-          <span class="soc-on-name">${esc(f.name || 'صديق')}</span></button>`).join('');
+          <span class="soc-on-name">${esc(f.name || 'صديق')}</span>${f.playing && !f.playing_private ? `<button type="button" class="soc-playlive" data-livegame="${esc(f.playing)}" data-liveroom="${num0(f.room_no)}" data-livearena="${f.playing_arena ? '1' : '0'}">يلعب ${esc((GAMES[f.playing] && GAMES[f.playing].name) || 'لعبة')} الآن</button>` : ''}</button>`).join('');
       // 💬 قائمة المحادثات مرتّبة من الأحدث للأقدم (الوقت على اليسار)
       const rows = threads.map(t => {
         const o = t.other_info || {};
         const av = o.official ? '👑' : userAvatarHTML(o.avatar_fid, '👤');
-        const sub = (t.last_mine ? 'أنت: ' : '') + (t.last_body || '');
+        const sub = (t.last_mine ? 'أنت: ' : '') + chatPreview(t.last_kind, t.last_body);
         return `<div class="soc-mrow" data-thphone="${esc(t.other)}" data-sname="${esc(o.name || 'مستخدم')}">
           <div class="soc-mrow-av">${av}<span class="soc-mrow-dot${(o.online && !o.official) ? ' on' : ''}"></span></div>
           <div class="soc-mrow-main"><div class="soc-mrow-nm">${esc(o.name || 'مستخدم')}${o.official ? ' <span class="soc-ver">✔️ موثّق</span>' : ''}${t.pinned ? ' <span style="font-size:10px;color:#f5d76e">📌</span>' : ''}</div>
@@ -7577,7 +7824,8 @@
         goTab(k);
       });
       body.querySelectorAll('.soc-mrow').forEach(el => el.onclick = () => { s.close(); SOC.openChat(el.dataset.thphone); });
-      body.querySelectorAll('.soc-on[data-thphone]').forEach(b => b.onclick = () => { s.close(); SOC.openChat(b.dataset.thphone); });
+      body.querySelectorAll('.soc-on[data-thphone]').forEach(b => b.onclick = e => { if (e.target.closest('.soc-playlive')) return; s.close(); SOC.openChat(b.dataset.thphone); });
+      body.querySelectorAll('.soc-playlive').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); s.close(); SOC.joinPublicLive({ game: b.dataset.livegame, room_no: num0(b.dataset.liveroom), arena: b.dataset.livearena === '1' }); });
       const cmp = body.querySelector('#msgCompose'); if (cmp) cmp.onclick = () => goTab('users');
       const myS = body.querySelector('#msgMyStory'); if (myS) myS.onclick = () => openNote();
       const hallBtn = s.ov.querySelector('#msgHall'); if (hallBtn) hallBtn.onclick = () => { SOC._gameCtx = null; SOC.openHall(); };
