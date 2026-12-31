@@ -4710,8 +4710,13 @@
     eye: vIco('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3.1"/>'),
     swords: vIco('<path d="M14.6 14.6 20.6 8.6 21.6 3.6 16.6 4.6 10.6 10.6"/><path d="M9.4 9.4 3.4 15.4 2.4 20.4 7.4 19.4 13.4 13.4"/><path d="m14.6 14.6-4.2-4.2"/>'),
     msg: vIco('<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.7 8.7 0 0 1-3.8-.8L3 21l1.9-5.6A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/>'),
-    menu: vIco('<path d="M4 6h16M4 12h16M4 18h16"/>')
+    menu: vIco('<path d="M4 6h16M4 12h16M4 18h16"/>'),
+    play: vIco('<path d="M7 4l13 8-13 8z" fill="currentColor"/>'),
+    pause: vIco('<path d="M8 5v14M16 5v14" stroke-width="4"/>'),
+    fwd: vIco('<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor"/>'),
+    back: vIco('<path d="M20 6l-8 6 8 6zM12 6l-8 6 8 6z" fill="currentColor"/>')
   };
+  const VR_YT_LOGO = w => '<svg viewBox="0 0 28 20" width="' + w + '" height="' + Math.round(w * 20 / 28) + '" aria-hidden="true" style="flex:0 0 auto"><rect x=".5" y=".5" width="27" height="19" rx="5.5" fill="#FF0000" stroke="#fff" stroke-width="1"/><path d="M11 5.5l8 4.5-8 4.5z" fill="#fff"/></svg>';
   const VR_CSS = `
   .vr-i{display:inline-flex;align-items:center;gap:7px}
   .vr-ic{width:19px;height:19px;flex:0 0 auto}
@@ -4878,6 +4883,152 @@
   body.vr-active .soc-back-services,body.vr-active #navServices{display:none!important}
   /* 🔎 نتائج البحث في يوتيوب داخل الغرفة */
   .oy-res:hover{border-color:rgba(6,182,212,.7);background:rgba(6,182,212,.12)}
+  /* ===== ترقية الغرفة: شبكة المقاعد · شريط الأدوات · YouTube · تحدي 50/50 · الهدايا الفاخرة ===== */
+  .vr-ov *,.vr-ov{box-sizing:border-box}
+  .vr-ov{background:radial-gradient(900px 500px at 80% -10%,#4a1d4f 0%,transparent 60%),radial-gradient(700px 500px at 0% 30%,#2a1a55 0%,transparent 60%),#0c0714}
+  .va-svg{flex:0 0 auto;overflow:visible;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45))}
+  .vr-hd{max-width:820px;width:100%;margin:0 auto}
+  .vr-hd-av{color:#f5d76e}.vr-hd-av .vr-ic{width:22px;height:22px}
+  .vr-giftstrip{position:absolute;left:11px;right:11px;top:100%;margin:6px 0 0;pointer-events:none;background:linear-gradient(100deg,rgba(120,70,10,.96),rgba(90,20,90,.94));border-color:rgba(255,215,110,.7);box-shadow:0 10px 26px rgba(0,0,0,.5);padding:5px 12px}
+  .vr-giftstrip .em{display:flex}
+  .vr-mid{padding:10px}
+  .vr-seats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;overflow:visible;padding:4px 0 12px}
+  .vr-seat{width:auto;min-width:0;padding:16px 3px 8px;gap:5px;border-radius:18px 18px 12px 12px}
+  .vr-num{top:3px;inset-inline-start:4px;padding:0 5px;font-size:9px;line-height:13px}
+  .vr-micbig.on{background:linear-gradient(140deg,#22c55e,#059669);box-shadow:0 0 16px rgba(16,185,129,.6)}
+  .vr-micbig:not(.on){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fca5a5}
+  .vr-fb.gift{background:linear-gradient(140deg,#4a1d4f,#2a1030);border:1px solid rgba(255,211,77,.6);box-shadow:0 4px 14px rgba(255,180,60,.25)}
+  .vr-log>div>div{background:none;border:0;padding:0}
+  .vr-log>div:has(>.sys){background:rgba(59,130,246,.14);border-color:rgba(59,130,246,.28)}
+  .vr-log>div:has(>.giftline){background:linear-gradient(100deg,rgba(245,215,110,.18),rgba(239,68,68,.16));border-color:rgba(245,215,110,.4)}
+  .vr-av{width:54px;height:54px;overflow:visible;font-size:22px}
+  .vr-av>img{border-radius:50%}
+  .vr-join{padding:1px 9px;white-space:nowrap}
+  .vr-ytbadge{position:absolute;bottom:-3px;inset-inline-end:-5px;display:flex;filter:drop-shadow(0 1px 3px #000)}
+  .vr-lchip img{width:20px;height:20px;border-radius:50%;object-fit:cover}
+  .vr-lchip .vr-ic{width:13px;height:13px}
+  .vr-lchip.mod{border-color:rgba(6,182,212,.7)}
+  .vr-live{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;color:#cbb8d6;white-space:nowrap}
+  .vr-live:before{content:'';width:8px;height:8px;border-radius:50%;background:#f59e0b}
+  .vr-live.ok{color:#6ee7b7}.vr-live.ok:before{background:#10b981;box-shadow:0 0 8px #10b981}
+  .vr-unblock{display:none;width:100%;margin-bottom:10px;border:1px solid #f5d76e;border-radius:14px;padding:10px;background:rgba(245,215,110,.18);color:#ffe9a8;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer}
+  .vr-unblock.on{display:block}
+  .vr-tools{position:relative;z-index:5;display:flex;gap:8px;padding:8px 10px 2px;max-width:820px;width:100%;margin:0 auto;background:rgba(20,7,16,.94);border-top:1px solid rgba(245,215,110,.25)}
+  .vr-foot{border-top:0}
+  .vr-tool{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;height:42px;padding:0 8px;border-radius:14px;border:1px solid rgba(255,255,255,.28);color:#fff;font-family:inherit;font-weight:900;font-size:13.5px;cursor:pointer;white-space:nowrap;transition:transform .12s}
+  .vr-tool:active{transform:scale(.96)}
+  .vr-tool.yt{flex:.85;background:linear-gradient(135deg,#ff2a2a,#c40000);box-shadow:0 5px 16px rgba(255,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35);direction:ltr;font-size:14.5px;letter-spacing:.2px}
+  .vr-tool.pk{flex:1.25;background:linear-gradient(100deg,#c8102e 0%,#6a1b9a 50%,#1d4ed8 100%);box-shadow:0 5px 16px rgba(120,60,255,.35),inset 0 1px 0 rgba(255,255,255,.3)}
+  .vr-tool.pk small{font-size:10.5px;font-weight:700;opacity:.9}
+  .vr-tool.on{border-color:#ffe08a;box-shadow:0 0 0 2px rgba(255,224,138,.45),0 5px 16px rgba(0,0,0,.4)}
+  @media(max-width:360px){.vr-tool{font-size:12px;gap:4px}.vr-tool.pk small{font-size:9px}.vr-av{width:46px;height:46px}.vr-fb,.vr-micbig{width:38px}}
+  .vr-stage .yta .vr-yt-veil{pointer-events:auto}
+  .vr-ytbar{display:none;flex-wrap:wrap;gap:6px;padding:8px;align-items:center;justify-content:center}
+  .vr-stage.ctl .vr-ytbar{display:flex}
+  .vr-ytbar .vr-btn{padding:7px 9px}
+  .vr-ytrow{display:flex;gap:8px;width:100%;justify-content:center;direction:ltr}
+  .vr-ytbar .vr-btn.main{background:#e50914;border-color:#ff5a5a;color:#fff}
+  .vr-ytseek{display:flex;align-items:center;gap:8px;width:100%;direction:ltr;font-size:11px;color:#e5d5ee;font-variant-numeric:tabular-nums}
+  .vr-ytseek input{flex:1;min-width:0;accent-color:#ff2a2a}
+  .vr-ytnote{display:flex;align-items:center;gap:6px;padding:7px 11px;font-size:11.5px;color:#cdbfd8}
+  .vr-ytnote span{flex:1}
+  .vr-ytsound{position:absolute;z-index:7;bottom:10px;left:50%;transform:translateX(-50%);display:none;background:rgba(229,9,20,.92);color:#fff;border:1px solid rgba(255,255,255,.5)}
+  .vr-ytsound.on{display:inline-flex}
+  .vr-ytduck{position:absolute;z-index:7;top:8px;right:8px;display:none;font-size:10.5px;font-weight:800;background:rgba(0,0,0,.6);color:#a7f3d0;border-radius:99px;padding:2px 9px;pointer-events:none}
+  .vr-stage.duck .vr-ytduck{display:block}
+  .vr-yterr{position:absolute;inset:0;z-index:6;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;background:#0b0710;color:#fecaca;font-size:13px;font-weight:700}
+  .vr-yterr.on{display:flex}
+  .oy-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .oy-res em{display:block;font-style:normal;font-weight:600;font-size:10.5px;color:#9aa8c0}
+  .oy-res em i{font-style:normal;background:#e50914;color:#fff;border-radius:4px;padding:0 5px}
+  .vr-grant{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:4px 0 8px;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.3);background:linear-gradient(135deg,#ff2a2a,#b00000);color:#fff;font-family:inherit;font-weight:900;font-size:13.5px;cursor:pointer}
+  .vr-grant.rev{background:rgba(255,255,255,.08);border-color:rgba(255,90,90,.7);color:#fecaca}
+  /* تحدي 50/50 */
+  .vr-pk{display:none;margin-top:7px;padding:7px 10px 9px;border-radius:16px;background:linear-gradient(270deg,rgba(29,78,216,.4),rgba(20,10,30,.9) 50%,rgba(200,16,46,.4));border:1px solid rgba(255,255,255,.2)}
+  .vr-pk.on{display:block}
+  .vr-pk-top{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;margin-bottom:5px}
+  .vr-pk-top .b{color:#9cc8ff}.vr-pk-top .r{color:#ffadb5}
+  .vr-pk-time{display:inline-flex;align-items:center;gap:5px;background:#120a1c;border:1px solid #f5d76e;color:#ffe08a;border-radius:99px;padding:1px 12px;font-size:14px;font-variant-numeric:tabular-nums}
+  .vr-pk-time.hot{color:#fff;background:#c8102e;border-color:#ffadb5;animation:vrBeat .8s infinite}
+  @keyframes vrBeat{50%{transform:scale(1.1)}}
+  .vr-pk-bar{position:relative;display:flex;height:22px;border-radius:99px;overflow:hidden;background:#c8102e;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+  .vr-pk-bar i{display:block;height:100%;transition:width .7s cubic-bezier(.2,.9,.3,1.2)}
+  .vr-pk-bar .b{background:linear-gradient(180deg,#7cc0ff,#2563eb 55%,#1e3a8a);border-inline-end:3px solid #fff;box-shadow:0 0 12px #fff}
+  .vr-pk-bar .r{flex:1;background:linear-gradient(180deg,#ff9aa3,#e11d48 55%,#881337)}
+  .vr-pk-bar b{position:absolute;top:0;line-height:22px;font-size:12px;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums}
+  .vr-pk-bar b.b{right:10px}.vr-pk-bar b.r{left:10px}
+  .vr-seats.split{grid-template-columns:1fr 1fr;gap:8px}
+  .vr-team{min-width:0;border-radius:18px;padding:7px 6px 8px;display:flex;flex-direction:column;gap:7px}
+  .vr-team.blue{background:linear-gradient(180deg,rgba(37,99,235,.35),rgba(15,30,90,.5));border:1px solid rgba(96,165,250,.7)}
+  .vr-team.red{background:linear-gradient(180deg,rgba(225,29,72,.35),rgba(90,10,30,.5));border:1px solid rgba(251,113,133,.7)}
+  .vr-team h5{margin:0;text-align:center;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:4px}
+  .vr-team-g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .vr-team .vr-seat{padding:12px 2px 6px}
+  .vr-team.blue .vr-seat{background:linear-gradient(180deg,rgba(40,90,200,.75),rgba(14,28,80,.9));border-color:rgba(147,197,253,.6)}
+  .vr-team .vr-av{width:46px;height:46px}
+  .vr-cheer{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;border:1px solid rgba(255,255,255,.4);border-radius:12px;padding:7px 4px;color:#fff;font-family:inherit;font-weight:900;font-size:12.5px;cursor:pointer}
+  .blue .vr-cheer{background:linear-gradient(135deg,#3b82f6,#1d4ed8)}.red .vr-cheer{background:linear-gradient(135deg,#f43f5e,#be123c)}
+  .vr-cheer span{background:rgba(0,0,0,.35);border-radius:99px;padding:0 8px;min-width:24px;font-variant-numeric:tabular-nums}
+  .vr-cheer.on{border-color:#ffe08a;box-shadow:0 0 0 2px rgba(255,224,138,.6)}
+  .vr-cheer.pop span{animation:vrGsPop .5s}
+  .vr-cheer:disabled{opacity:.6;cursor:default}
+  .vr-tsup{display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(255,224,138,.5);background:rgba(0,0,0,.3);color:#ffe08a;border-radius:10px;padding:4px;font-family:inherit;font-weight:800;font-size:11.5px;cursor:pointer}
+  .vr-team.win{box-shadow:0 0 24px rgba(255,215,110,.7);border-color:#ffe08a}
+  .vr-pkpick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}
+  .vr-pkpick button{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;border-radius:12px;padding:9px 0;font-family:inherit;font-weight:800;cursor:pointer}
+  .vr-pkpick button.on{background:linear-gradient(120deg,#ffe08a,#f0b93b);color:#3a1a05}
+  .vr-pkhero{text-align:center;font-size:12.5px;line-height:1.9;color:#d8cde6}
+  .vr-pkhero .vs{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:900;font-size:14px;margin-bottom:6px}
+  /* صندوق الهدايا */
+  .vr-gb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+  .vr-gb-bal{display:inline-flex;align-items:center;gap:6px;background:rgba(111,216,255,.12);border:1px solid rgba(111,216,255,.4);border-radius:99px;padding:4px 12px;color:#d8f6ff;font-weight:900;font-size:13px}
+  .vr-gb-bal button{border:0;background:linear-gradient(120deg,#ffe08a,#f0b93b);color:#3a1a05;border-radius:99px;font-family:inherit;font-weight:900;font-size:11px;padding:2px 9px;cursor:pointer}
+  .vr-sign{font-family:'Brush Script MT','Segoe Script',cursive;font-style:italic;font-size:14px;color:#e9c46a;direction:ltr;opacity:.9;letter-spacing:.5px}
+  .vr-gb{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:42vh;overflow:auto;padding:3px}
+  .vr-gi{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px 7px;border-radius:16px;border:1px solid rgba(255,255,255,.12);background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--c) 30%,transparent),rgba(255,255,255,.03) 70%);color:#fff;font-family:inherit;cursor:pointer;transition:transform .15s}
+  .vr-gi.on{border-color:#ffd34d;box-shadow:0 0 0 1px #ffd34d,0 0 18px rgba(255,211,77,.4);transform:translateY(-2px)}
+  .vr-gi.on .va-svg{animation:vrFloat 1.6s ease-in-out infinite}
+  .vr-gi span{font-size:11px;font-weight:800;line-height:1.35;min-height:15px}
+  .vr-gi small{display:inline-flex;align-items:center;gap:3px;color:#9fe3ff;font-weight:800;font-size:11px}
+  .vr-gi u{position:absolute;top:4px;left:5px;text-decoration:none;font-size:8.5px;font-weight:900;background:linear-gradient(120deg,#ffe08a,#f0b93b);color:#3a1a05;border-radius:6px;padding:0 5px}
+  @keyframes vrFloat{50%{transform:translateY(-5px)}}
+  .vr-gb-send{width:100%;margin-top:10px;border:0;border-radius:14px;padding:12px;font-family:inherit;font-weight:900;font-size:14.5px;color:#3a1a05;background:linear-gradient(120deg,#fff0b0,#f5b921,#e09a12);cursor:pointer;box-shadow:0 6px 18px rgba(245,185,33,.35)}
+  .vr-gb-send:disabled{opacity:.45;cursor:default}
+  .vr-gr-chip.blue{border-color:#60a5fa;color:#bfdbfe}.vr-gr-chip.red{border-color:#fb7185;color:#fecdd3}
+  .vr-gr-chip.blue.on{background:#1d4ed8;color:#fff}.vr-gr-chip.red.on{background:#be123c;color:#fff}
+  .vr-log .giftline .va-svg{vertical-align:middle}
+  /* احتفال الهدية */
+  .vr-fx{position:fixed;inset:0;z-index:99999;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;direction:rtl;font-family:Cairo,system-ui,sans-serif;animation:vrFxLife var(--d) ease forwards}
+  .vr-fx.lux{background:radial-gradient(circle at 50% 45%,rgba(20,8,30,.72),rgba(5,2,10,.9))}
+  @keyframes vrFxLife{0%{opacity:0}8%{opacity:1}88%{opacity:1}100%{opacity:0}}
+  .vr-fx-st{position:relative;width:min(62vw,280px);aspect-ratio:1;display:flex;align-items:center;justify-content:center}
+  .vr-fx:not(.lux) .vr-fx-st{width:min(40vw,170px)}
+  .vr-fx-rays{position:absolute;inset:-45%;border-radius:50%;background:repeating-conic-gradient(var(--c) 0 7deg,transparent 7deg 20deg);opacity:.35;-webkit-mask:radial-gradient(circle,#000 10%,transparent 68%);mask:radial-gradient(circle,#000 10%,transparent 68%);animation:vrSpin 8s linear infinite}
+  .vr-fx-glow{position:absolute;inset:5%;border-radius:50%;background:radial-gradient(circle,var(--c),transparent 68%);opacity:.55;animation:vrBeat 1.4s infinite}
+  .vr-fx-ring{position:absolute;inset:10%;border-radius:50%;border:3px solid var(--c);animation:vrRing 1.6s ease-out infinite}
+  .vr-fx-ring.two{animation-delay:.8s}
+  @keyframes vrSpin{to{transform:rotate(360deg)}}
+  @keyframes vrRing{from{transform:scale(.5);opacity:.9}to{transform:scale(1.7);opacity:0}}
+  .vr-fx-art{position:relative;width:100%;height:100%;animation:var(--a) 1.3s cubic-bezier(.2,.9,.3,1.15) both}
+  .vr-fx-art svg{width:100%;height:100%;animation:vrFloat 2s 1.3s ease-in-out infinite;filter:drop-shadow(0 12px 24px rgba(0,0,0,.6))}
+  @keyframes vfx-pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+  @keyframes vfx-rise{0%{transform:translateY(60vh) scale(.3);opacity:0}100%{transform:none;opacity:1}}
+  @keyframes vfx-drop{0%{transform:translateY(-70vh) scale(1.6)}70%{transform:translateY(10px) scale(1)}100%{transform:none}}
+  @keyframes vfx-spin{0%{transform:perspective(600px) rotateY(720deg) scale(.1)}100%{transform:none}}
+  @keyframes vfx-drive{0%{transform:translateX(-110vw) skewX(-12deg)}70%{transform:translateX(24px) skewX(6deg)}100%{transform:none}}
+  @keyframes vfx-fly{0%{transform:translate(-90vw,50vh) scale(.2) rotate(-20deg)}100%{transform:none}}
+  @keyframes vfx-sail{0%{transform:translateX(110vw) rotate(8deg)}60%{transform:translateX(-10px) rotate(-5deg)}100%{transform:none}}
+  .vr-fx-p{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:2px;background:var(--pc);animation:vrBurst 1.8s var(--dl) ease-out infinite both}
+  @keyframes vrBurst{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(540deg);opacity:0}}
+  .vr-fx-cap{position:relative;margin-top:14px;max-width:90vw;text-align:center;padding:10px 22px;border-radius:20px;background:linear-gradient(120deg,rgba(60,30,5,.95),rgba(50,12,60,.95));border:1.5px solid #ffd34d;box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 24px rgba(255,211,77,.35);color:#fff;animation:vrGsIn .5s .3s both}
+  .vr-fx-cap .who{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;font-size:18px;font-weight:900}
+  .vr-fx-cap .who b{color:#ffe08a;overflow-wrap:anywhere}
+  .vr-fx-cap .who i{font-style:normal;font-size:13px;color:#e9dcf5}
+  .vr-fx-cap .what{font-size:14px;font-weight:800;color:#fff;margin-top:2px}
+  .vr-fx-cap .ex{font-size:11.5px;color:#a7f3d0}
+  .vr-fx-cap .vr-sign{font-size:12px}
+  @media(min-width:700px){.vr-stage{max-width:560px}}
+  @media(prefers-reduced-motion:reduce){.vr-fx-rays,.vr-fx-p,.vr-fx-ring{display:none}}
   `;
   function vrInjectCSS() { if ($('soc-voice-css')) return; const s = document.createElement('style'); s.id = 'soc-voice-css'; s.textContent = VR_CSS; document.head.appendChild(s); }
   SOC.downloadApk = function () { try { location.href = VR_APK; } catch (e) { } };
@@ -5007,7 +5158,7 @@
   // 💬 إرسال رسالة/حدث داخل غرفة صوتية
   SOC.voiceMsgSend = function (roomId, kind, o) {
     o = o || {};
-    return api('voice/msg', { json: { room_id: roomId, phone: SOC.phone(), name: SOC.name(), kind: kind, payload: o.payload || '', gift_key: o.gift_key || null, to_phone: o.to_phone || null, to_name: o.to_name || null } });
+    return api('voice/msg', { json: { room_id: roomId, phone: SOC.phone(), name: SOC.name(), kind: kind, payload: o.payload || '', gift_key: o.gift_key || null, to_phone: o.to_phone || null, to_name: o.to_name || null, team: o.team || null } });
   };
 
   // 🛡️ تبليغ عاجل عن غرفة صوتية (يصل فوراً للإدارة والمراقبين)
@@ -5154,10 +5305,136 @@
     };
   };
 
+  // =====================================================================
+  //  💎 رسوم 3D SVG مخصّصة للغرفة الصوتية — بتوقيع matene hamza
+  // =====================================================================
+  const VRART = (() => {
+    const lin = (id, stops, x2, y2) => `<linearGradient id="va-${id}" x1="0" y1="0" x2="${x2 == null ? .6 : x2}" y2="${y2 == null ? 1 : y2}">${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+    const rad = (id, a, b, c) => `<radialGradient id="va-${id}" cx=".36" cy=".3" r=".78"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></radialGradient>`;
+    const defs = '<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false"><defs>' +
+      lin('gold', ['#fff7c7', '#ffd34d', '#e09a12', '#ffe48a', '#a8640a']) + lin('goldv', ['#fff3b0', '#f5b921', '#9c5a05'], 0, 1) + lin('goldh', ['#8a4f04', '#f5b921', '#fff3b0', '#e5a017', '#7a4303'], 1, 0) +
+      lin('car', ['#ff9a8a', '#f0202c', '#a30a1c', '#5c0410'], 0, 1) + lin('glass', ['#d9f6ff', '#4a90c8', '#12284a']) + lin('ivory', ['#ffffff', '#f3e3c3', '#c9a877'], 1, 0) +
+      lin('dome', ['#c9b8ff', '#7b4dff', '#3a1a9a']) + lin('sea', ['#7fe6ff', '#1b8fe0', '#0b3a8a'], 0, 1) + lin('sail', ['#ffffff', '#fff0c2', '#e2b04a']) +
+      lin('wing', ['#ffe2a8', '#c98a3c', '#6b3a12'], .3, 1) + lin('wing2', ['#c98a3c', '#7a4416', '#3a1c06'], 0, 1) + lin('wrap', ['#f0c8ff', '#9b4dff', '#4a1590'], 1, .4) +
+      lin('dia', ['#ffffff', '#a8ecff', '#3aa8f0', '#d8fbff']) + lin('wood', ['#c47a3a', '#7a3c12', '#3e1a06'], 0, 1) + lin('jet', ['#ffffff', '#dfe7f5', '#8d9bb8'], 0, 1) +
+      lin('blue', ['#bfe3ff', '#3b8bff', '#1238b8']) + lin('red', ['#ffc2b8', '#ff3b4a', '#a30a24']) + lin('pink', ['#ffc4e6', '#ff4fa3', '#a3125e']) +
+      rad('ruby', '#ffc2cc', '#f01e48', '#6e041c') + rad('rose', '#ff9aae', '#e0183f', '#6a0218') + rad('sapph', '#cfe6ff', '#2f7bff', '#0a1f70') + rad('emer', '#c8ffdc', '#16b85a', '#064a26') +
+      rad('coin', '#fffbd6', '#f5b921', '#8f5204') + rad('leaf', '#b8f5a0', '#2fa84a', '#0c4a22') + rad('pearl', '#ffffff', '#f1e8f5', '#a99bb8') +
+      '</defs></svg>';
+    const F = id => `url(#va-${id})`;
+    const star = (x, y, r, o) => `<path transform="translate(${x} ${y}) scale(${r / 10})" d="M0-10C1-3 3-1 10 0 3 1 1 3 0 10-1 3-3 1-10 0-3-1-1-3 0-10z" fill="#fff" opacity="${o || .95}"/>`;
+    const shadow = (y, rx) => `<ellipse cx="60" cy="${y || 108}" rx="${rx || 42}" ry="5" fill="#000" opacity=".28"/>`;
+    const rose = (x, y, r) => `<g transform="translate(${x} ${y}) scale(${r / 16})"><circle r="16" fill="${F('rose')}" stroke="#5a0014" stroke-width="1"/><path d="M-11 2C-12-10 8-14 11-3 13 7 2 12-5 8-10 4-6-6 1-5 7-4 6 4 1 4-3 4-3-1 1-1" fill="none" stroke="#6e041c" stroke-width="2" stroke-linecap="round"/><path d="M-12-4C-10-12-2-14 4-12" fill="none" stroke="#ffd0d8" stroke-width="2" stroke-linecap="round" opacity=".8"/></g>`;
+    const coin = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${F('coin')}" stroke="#8a4f04" stroke-width="1.2"/><circle cx="${x}" cy="${y}" r="${r * .6}" fill="none" stroke="#fff3b0" stroke-width="1" opacity=".7"/>`;
+    const wheel = (x, y) => `<circle cx="${x}" cy="${y}" r="12" fill="#15151c" stroke="#000" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="8" fill="${F('gold')}"/><path d="M${x} ${y - 8}v16M${x - 8} ${y}h16M${x - 5.6} ${y - 5.6}l11.2 11.2M${x + 5.6} ${y - 5.6}l-11.2 11.2" stroke="#3a2a10" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="2.4" fill="#222"/>`;
+    const wingL = `<path d="M54 52C44 34 26 20 4 16c2 10 8 16 14 19-6 1-9 4-10 8 7 3 12 4 16 4-5 3-7 7-7 11 7 1 12 0 16-2-3 5-3 9-1 12 8-1 16-4 22-8z" fill="${F('wing')}" stroke="#3a1c06" stroke-width="1.6" stroke-linejoin="round"/><path d="M50 52C40 40 28 31 14 25M50 55C40 49 30 45 20 42M50 58c-7-2-14-3-22-4" fill="none" stroke="#4a2408" stroke-width="1.6" opacity=".6"/><path d="M52 50C42 35 27 24 10 20" fill="none" stroke="#fff3c8" stroke-width="2.4" stroke-linecap="round" opacity=".75"/>`;
+    const tower = (x, w, top, domeH) => { const c = x + w / 2; return `<rect x="${x}" y="${top}" width="${w}" height="${100 - top}" fill="${F('ivory')}" stroke="#9c7440" stroke-width="1"/><path d="M${x - 2} ${top}c0-${domeH * .6} ${w / 2} -${domeH * .6} ${w / 2 + 2}-${domeH} 2 ${domeH * .4} ${w / 2 + 2} ${domeH * .4} ${w / 2 + 2} ${domeH}z" fill="${F('dome')}" stroke="#f5c542" stroke-width="1.6"/><path d="M${c} ${top - domeH}v-6" stroke="#f5c542" stroke-width="2"/><circle cx="${c}" cy="${top - domeH - 6}" r="2" fill="${F('coin')}"/><path d="M${c - 3} ${top + 16}v-6a3 3 0 016 0v6z" fill="#ffcf4a" stroke="#9c5a05" stroke-width=".8"/>`; };
+    const ART = {
+      lux_heart: shadow(110, 28) + `<path d="M60 104C40 88 10 68 10 42a25 25 0 0150-8 25 25 0 0150 8c0 26-30 46-50 62z" fill="${F('ruby')}" stroke="#f5c542" stroke-width="3"/><path d="M60 34L44 56l16 46 16-46zM12 44l32 12M108 44L76 56M44 56h32" fill="none" stroke="#ffd0d8" stroke-width="1.4" opacity=".45"/><path d="M22 40c0-10 8-16 16-15" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".75"/>` + star(92, 26, 9) + star(30, 70, 5, .7),
+      lux_bouquet: shadow(112, 26) + `<g fill="${F('leaf')}" stroke="#0c4a22"><path d="M30 52C14 50 8 38 10 28c12 2 20 10 22 22z"/><path d="M90 52c16-2 22-14 20-24-12 2-20 10-22 22z"/><path d="M44 30C38 16 42 8 48 4c6 8 6 18 2 26z"/><path d="M76 30c6-14 2-22-4-26-6 8-6 18-2 26z"/></g>` +
+        rose(60, 24, 15) + rose(38, 36, 15) + rose(82, 36, 15) + rose(60, 48, 16) +
+        `<path d="M24 50l36 14 36-14-28 60H52z" fill="${F('wrap')}" stroke="#f5c542" stroke-width="2.4" stroke-linejoin="round"/><path d="M60 64l-6 44M60 64l6 44M36 56l16 30" stroke="#fff" opacity=".3" stroke-width="2"/><path d="M60 84c-10-10-20-8-18 0s12 6 18 0zm0 0c10-10 20-8 18 0s-12 6-18 0zM58 86l-8 14 6-2 4 4zM62 86l8 14-6-2-4 4z" fill="${F('gold')}" stroke="#8a4f04"/><circle cx="60" cy="84" r="4" fill="${F('coin')}"/>` + star(100, 16, 7),
+      lux_ring: shadow(112, 30) + `<circle cx="60" cy="78" r="28" fill="none" stroke="#7a4303" stroke-width="13"/><circle cx="60" cy="77" r="28" fill="none" stroke="${F('gold')}" stroke-width="10"/><path d="M38 66a26 26 0 0110-12" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8"/><path d="M48 50l12 10 12-10z" fill="${F('goldv')}" stroke="#7a4303"/><path d="M40 14h40l14 16-34 28-34-28z" fill="${F('dia')}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M26 30h68M40 14l8 16 12 28 12-28 8-16M48 30l12-16 12 16" fill="none" stroke="#fff" stroke-width="1.4" opacity=".8"/><path d="M48 30h24L60 58z" fill="#1c7ad0" opacity=".35"/>` + star(96, 16, 10) + star(22, 44, 6),
+      lux_treasure: shadow(108, 46) + `<path d="M18 52V38C18 10 102 10 102 38v14z" fill="${F('wood')}" stroke="${F('gold')}" stroke-width="5"/><path d="M24 52V40c0-18 72-18 72 0v12z" fill="#2a1004"/>` + coin(34, 54, 9) + coin(50, 48, 10) + coin(68, 47, 10) + coin(86, 54, 9) + coin(58, 56, 9) +
+        `<circle cx="42" cy="56" r="5" fill="${F('ruby')}"/><circle cx="78" cy="55" r="5" fill="${F('emer')}"/><rect x="16" y="60" width="88" height="44" rx="6" fill="${F('wood')}" stroke="${F('gold')}" stroke-width="5"/><path d="M34 60v44M86 60v44" stroke="${F('goldh')}" stroke-width="8"/><path d="M50 56h20v18l-10 8-10-8z" fill="${F('gold')}" stroke="#7a4303" stroke-width="1.5"/><circle cx="60" cy="67" r="3.5" fill="#3e1a06"/><path d="M22 66h8" stroke="#fff" opacity=".4" stroke-width="3"/>` + star(100, 22, 8) + star(18, 26, 5),
+      lux_falcon: `<circle cx="60" cy="56" r="40" fill="${F('coin')}" opacity=".22"/>` + wingL + `<g transform="translate(120 0) scale(-1 1)">${wingL}</g>` +
+        `<path d="M52 78l-10 30 10-4 8 8 8-8 10 4-10-30z" fill="${F('wing2')}" stroke="#3a1c06" stroke-width="1.5" stroke-linejoin="round"/><path d="M60 84v22M55 84l-5 18M65 84l5 18" stroke="#f5c542" stroke-width="1.4" opacity=".7"/><ellipse cx="60" cy="64" rx="13" ry="24" fill="${F('sail')}" stroke="#6b3a12" stroke-width="1.6"/><path d="M53 58l3 3 3-3M61 58l3 3 3-3M57 66l3 3 3-3M53 73l3 3 3-3M61 73l3 3 3-3" fill="none" stroke="#7a4416" stroke-width="1.8"/><circle cx="60" cy="38" r="13" fill="${F('wing')}" stroke="#3a1c06" stroke-width="1.6"/><path d="M49 36l9 4-6 4zM71 36l-9 4 6 4z" fill="#fff6d8"/><circle cx="55" cy="40" r="2.2" fill="#111"/><circle cx="65" cy="40" r="2.2" fill="#111"/><path d="M55 43h10l-5 11z" fill="${F('goldv')}" stroke="#7a4303"/><path d="M50 28l-2-12 7 5 5-9 5 9 7-5-2 12z" fill="${F('gold')}" stroke="#7a4303" stroke-width="1.2" stroke-linejoin="round"/>`,
+      lux_crown: shadow(106, 40) + `<path d="M22 80c0-40 76-40 76 0z" fill="${F('ruby')}"/><path d="M22 84L12 36l24 20 24-38 24 38 24-20-10 48z" fill="${F('gold')}" stroke="#7a4303" stroke-width="2.2" stroke-linejoin="round"/><path d="M60 22l-8 58h16z" fill="#fff" opacity=".28"/><path d="M36 58l4 22M84 58l-4 22" stroke="#a8640a" stroke-width="2"/><rect x="20" y="82" width="80" height="18" rx="6" fill="${F('goldv')}" stroke="#7a4303" stroke-width="2.2"/><path d="M26 86h68" stroke="#fff8d0" stroke-width="2" opacity=".8"/><path d="M60 56l9 11-9 11-9-11z" fill="${F('ruby')}" stroke="#fff3b0" stroke-width="1.6"/><circle cx="38" cy="72" r="5" fill="${F('sapph')}" stroke="#fff3b0"/><circle cx="82" cy="72" r="5" fill="${F('emer')}" stroke="#fff3b0"/>` +
+        [12, 60, 108].map((x, i) => `<circle cx="${x}" cy="${i === 1 ? 16 : 34}" r="6" fill="${F('pearl')}" stroke="#a8640a"/>`).join('') + [32, 46, 60, 74, 88].map((x, i) => `<circle cx="${x}" cy="92" r="3.4" fill="${F(i % 2 ? 'sapph' : 'ruby')}"/>`).join('') + star(92, 22, 8) + star(26, 26, 5),
+      lux_car: shadow(92, 54) + `<path d="M2 50h14M0 60h10M4 70h8" stroke="#ffd34d" stroke-width="3" stroke-linecap="round" opacity=".8"/><path d="M10 52h22v4H10zM20 55h4v8h-4z" fill="#1c1c26" stroke="#f5c542"/><path d="M10 80V68c0-5 6-8 16-9l14-2c8-9 16-13 28-13 10 0 18 6 26 13 12 2 22 6 24 14v9c0 2-2 3-4 3H13c-2 0-3-1-3-3z" fill="${F('car')}" stroke="#4a030c" stroke-width="1.8"/><path d="M46 58c6-7 12-10 21-10 8 0 14 4 20 10z" fill="${F('glass')}" stroke="#4a030c" stroke-width="1.4"/><path d="M64 48v10" stroke="#4a030c" stroke-width="2.4"/><path d="M16 66c30-5 70-5 96 0" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".6"/><path d="M12 76h104" stroke="#ffd34d" stroke-width="2.4"/><path d="M106 64l10 4-1 3-11-3z" fill="#fff6c0"/><path d="M48 66h10l-4 8h-10z" fill="#3a0208"/>` + wheel(34, 82) + wheel(94, 82) + star(100, 40, 8),
+      lux_jet: `<g transform="rotate(-18 60 60)"><path d="M4 70h18M0 60h12" stroke="#9fe3ff" stroke-width="3" stroke-linecap="round" opacity=".8"/><path d="M56 58l-14-26h10l32 26z" fill="#aab6d0" stroke="#5a6684" stroke-width="1.4"/><path d="M18 60L10 34h12l18 24z" fill="${F('gold')}" stroke="#7a4303" stroke-width="1.4"/><path d="M14 60c0-5 10-8 26-8h52c14 0 24 6 26 12-2 6-12 10-26 10H40c-16 0-26-6-26-14z" fill="${F('jet')}" stroke="#5a6684" stroke-width="1.6"/><path d="M20 67h94" stroke="#f0b020" stroke-width="3.4"/><path d="M98 56c6 1 10 3 13 6h-13z" fill="${F('glass')}"/>` + [50, 60, 70, 80, 90].map(x => `<circle cx="${x}" cy="60" r="2.8" fill="#2a5a9a"/>`).join('') + `<rect x="26" y="52" width="18" height="10" rx="5" fill="${F('goldv')}" stroke="#7a4303"/><path d="M58 70l-16 28h12l36-28z" fill="${F('jet')}" stroke="#5a6684" stroke-width="1.6" stroke-linejoin="round"/></g>` + star(98, 22, 8) + star(22, 92, 5),
+      lux_ship: `<path d="M60 10v66M34 30v46M86 28v48" stroke="#7a4303" stroke-width="3.4"/><path d="M61 8l16 5-16 5z" fill="${F('red')}"/><path d="M46 22h28c6 10 6 20 0 28H46c6-8 6-18 0-28zM42 53h36c6 8 6 14 0 20H42c6-6 6-12 0-20z" fill="${F('sail')}" stroke="#a8640a" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 36h20c4 8 4 16 0 24H24c4-8 4-16 0-24zM76 34h20c4 9 4 18 0 26H76c4-8 4-17 0-26z" fill="${F('gold')}" stroke="#8a4f04" stroke-width="1.4" stroke-linejoin="round"/><path d="M62 30l5 6-5 6-5-6z" fill="${F('ruby')}"/><path d="M8 66h22l4 8h62l18-6c-4 16-14 28-28 28H32C20 96 12 84 8 66z" fill="${F('gold')}" stroke="#7a4303" stroke-width="2" stroke-linejoin="round"/><path d="M16 80h92" stroke="#7a4303" stroke-width="2" opacity=".6"/>` + [38, 52, 66, 80, 94].map(x => `<circle cx="${x}" cy="87" r="3.2" fill="#5a3000" stroke="#fff3b0"/>`).join('') + `<path d="M2 98c8-7 14-7 20 0s12 7 19 0 13-7 19 0 13 7 19 0 13-7 19 0 13 7 20 0v10c0 4-4 6-8 6H10c-4 0-8-2-8-6z" fill="${F('sea')}"/><path d="M10 102c5-3 8-3 12 0M50 102c5-3 8-3 12 0M88 102c5-3 8-3 12 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/>` + star(104, 22, 7),
+      lux_palace: shadow(110, 54) + tower(8, 18, 62, 18) + tower(94, 18, 62, 18) + `<rect x="24" y="64" width="72" height="38" fill="${F('ivory')}" stroke="#9c7440"/>` + tower(40, 40, 52, 34) +
+        `<path d="M48 46c2-8 6-12 10-18" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6"/><rect x="36" y="50" width="48" height="6" rx="2" fill="${F('goldv')}" stroke="#7a4303"/><rect x="24" y="62" width="72" height="5" fill="${F('goldv')}"/><path d="M50 102V84a10 12 0 0120 0v18z" fill="${F('gold')}" stroke="#7a4303" stroke-width="1.8"/><path d="M60 73v29" stroke="#7a4303" stroke-width="1.4"/>` + [33, 87].map(x => `<path d="M${x - 4} 90V80a4 5 0 018 0v10z" fill="#ffcf4a" stroke="#9c5a05"/>`).join('') + `<rect x="4" y="100" width="112" height="8" rx="3" fill="${F('goldv')}" stroke="#7a4303" stroke-width="1.4"/>` + star(96, 26, 8) + star(24, 28, 6),
+      pk: `<path d="M60 14L14 28v32c0 26 20 42 46 52z" fill="${F('blue')}" stroke="#0a1f70" stroke-width="3" stroke-linejoin="round"/><path d="M60 14l46 14v32c0 26-20 42-46 52z" fill="${F('red')}" stroke="#5c0410" stroke-width="3" stroke-linejoin="round"/><path d="M22 34l30-9v20L22 58z" fill="#fff" opacity=".3"/><path d="M68 25l30 9v10L68 40z" fill="#fff" opacity=".25"/><path d="M70 6L40 66h18l-8 50 32-64H64z" fill="${F('gold')}" stroke="#6e3f00" stroke-width="3.5" stroke-linejoin="round"/>`,
+      box: `<rect x="16" y="54" width="88" height="54" rx="8" fill="${F('pink')}" stroke="#5e0638" stroke-width="3"/><rect x="10" y="36" width="100" height="22" rx="7" fill="${F('pink')}" stroke="#5e0638" stroke-width="3"/><path d="M52 36h16v72H52z" fill="${F('goldh')}"/><path d="M60 36C46 10 22 16 30 30c4 6 18 6 30 6zm0 0c14-26 38-20 30-6-4 6-18 6-30 6z" fill="none" stroke="#ffc93c" stroke-width="8" stroke-linejoin="round"/><path d="M18 43h28" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/>`,
+      gem: `<path d="M32 18h56l24 28-52 60L8 46z" fill="${F('dia')}" stroke="#0a5a9a" stroke-width="4" stroke-linejoin="round"/><path d="M8 46h104M44 46l16 60 16-60" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/>`,
+      cup: `<path d="M34 26H16v10c0 14 10 22 22 22M86 26h18v10c0 14-10 22-22 22" fill="none" stroke="#f5b921" stroke-width="7"/><path d="M32 14h56v30a28 28 0 01-56 0z" fill="${F('goldh')}" stroke="#7a4303" stroke-width="2.5"/><path d="M54 70h12v18H54zM38 88h44v16H38z" fill="${F('goldv')}" stroke="#7a4303" stroke-width="2.5"/>`
+    };
+    const GIFTS = {
+      lux_heart: { name: 'قلب الياقوت', price: 50, fx: 'pop', snd: 'chime', c: '#ff4f7a' },
+      lux_bouquet: { name: 'باقة ورد ملكية', price: 200, fx: 'rise', snd: 'harp', c: '#e05cff' },
+      lux_ring: { name: 'خاتم الألماس', price: 500, fx: 'spin', snd: 'sparkle', c: '#6fd8ff' },
+      lux_treasure: { name: 'كنز الذهب', price: 1000, fx: 'rise', snd: 'coins', c: '#ffc93c' },
+      lux_falcon: { name: 'الصقر الملكي', price: 1500, fx: 'fly', snd: 'falcon', c: '#ffae42' },
+      lux_crown: { name: 'التاج الذهبي', price: 2000, fx: 'drop', snd: 'fanfare', c: '#ffd34d' },
+      lux_car: { name: 'سيارة رياضية فاخرة', price: 3000, fx: 'drive', snd: 'engine', c: '#ff3b4a' },
+      lux_jet: { name: 'الطائرة الخاصة', price: 4000, fx: 'fly', snd: 'jet', c: '#7fc8ff' },
+      lux_ship: { name: 'السفينة الذهبية', price: 6000, fx: 'sail', snd: 'horn', c: '#ffc93c' },
+      lux_palace: { name: 'القصر الملكي', price: 10000, fx: 'rise', snd: 'royal', c: '#b48cff' }
+    };
+    const LEGACY = { rose: 'lux_bouquet', heart: 'lux_heart', ring: 'lux_ring', car: 'lux_car', eagle: 'lux_falcon', crown: 'lux_crown', royalcrown: 'lux_crown', treasure: 'lux_treasure' };
+    return {
+      GIFTS, mount() { if (!document.getElementById('va-defs')) { const d = document.createElement('div'); d.id = 'va-defs'; d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; d.innerHTML = defs; document.body.appendChild(d); } },
+      svg: (k, s) => `<svg class="va-svg" viewBox="0 0 120 120" width="${s || 48}" height="${s || 48}" aria-hidden="true">${ART[k] || ART[LEGACY[k]] || ART.box}</svg>`,
+      meta: k => GIFTS[k] || GIFTS[LEGACY[k]] || { fx: 'pop', snd: 'chime', c: '#ffc93c' }
+    };
+  })();
+
+  // 🎵 مؤثرات صوتية فخمة مولَّدة عبر Web Audio
+  const VRSFX = (() => {
+    let out = null, noiseBuf = null, owner = null;
+    function ctx() {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      if (!_vrAc || _vrAc.state === 'closed') _vrAc = new AC();
+      if (_vrAc.state !== 'running') _vrAc.resume().catch(() => { });
+      if (owner !== _vrAc) {
+        owner = _vrAc; const c = _vrAc;
+        const comp = c.createDynamicsCompressor(); comp.connect(c.destination);
+        out = c.createGain(); out.gain.value = .55; out.connect(comp);
+        const len = c.sampleRate * 2, ir = c.createBuffer(2, len, c.sampleRate);
+        for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+        const rev = c.createConvolver(); rev.buffer = ir; const wet = c.createGain(); wet.gain.value = .28; out.connect(rev); rev.connect(wet); wet.connect(comp);
+        noiseBuf = c.createBuffer(1, len, c.sampleRate); const n = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) n[i] = Math.random() * 2 - 1;
+      }
+      return _vrAc;
+    }
+    function env(c, t, a, d, v) { const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + d); g.connect(out); return g; }
+    function tone(c, f, at, d, o) {
+      o = o || {}; const t = c.currentTime + .02 + at, os = c.createOscillator(); os.type = o.type || 'sine';
+      os.frequency.setValueAtTime(f, t); if (o.to) os.frequency.exponentialRampToValueAtTime(o.to, t + (o.glide || d));
+      const g = env(c, t, o.a || .01, d, o.v || .2);
+      if (o.lp) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = o.lp; os.connect(fl); fl.connect(g); } else os.connect(g);
+      os.start(t); os.stop(t + d + .05);
+    }
+    function noise(c, at, d, f1, f2, v, type) {
+      const t = c.currentTime + .02 + at, s = c.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+      const fl = c.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.setValueAtTime(f1, t); fl.frequency.exponentialRampToValueAtTime(f2, t + d); fl.Q.value = 1.2;
+      s.connect(fl); fl.connect(env(c, t, d * .35, d, v)); s.start(t); s.stop(t + d + .05);
+    }
+    const bell = (c, f, at, v, d) => { tone(c, f, at, d || 1.2, { v: v || .16 }); tone(c, f * 2.01, at, (d || 1.2) * .6, { v: (v || .16) * .4 }); tone(c, f * 3.98, at, .3, { v: (v || .16) * .15 }); };
+    const brass = (c, f, at, d, v) => { tone(c, f, at, d, { type: 'sawtooth', lp: 1800, a: .04, v: v || .11 }); tone(c, f * 1.005, at, d, { type: 'sawtooth', lp: 1400, a: .05, v: (v || .11) * .7 }); };
+    const boom = (c, at, v) => { tone(c, 130, at, .9, { to: 38, v: v || .5 }); noise(c, at, .5, 900, 120, .15, 'lowpass'); };
+    const sparkle = (c, at, n) => { for (let i = 0; i < n; i++) bell(c, [1568, 1760, 2093, 2349, 2637, 3136][i % 6], at + i * .07, .05, .6); };
+    const fanfare = (c, at) => { [[392, 0, .16], [392, .16, .16], [392, .32, .16], [523, .48, .5], [659, .9, .25], [784, 1.12, 1.3]].forEach(n => brass(c, n[0], at + n[1], n[2] + .1)); [262, 330, 523].forEach(f => brass(c, f, at + 1.12, 1.5, .07)); boom(c, at + 1.12, .4); };
+    const S = {
+      chime: c => [784, 988, 1175, 1568].forEach((f, i) => bell(c, f, i * .09)),
+      harp: c => { [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => tone(c, f, i * .07, 1.3, { type: 'triangle', v: .14 })); bell(c, 1047, .55); },
+      sparkle: c => { noise(c, 0, .6, 2000, 8000, .08); sparkle(c, .05, 10); bell(c, 1319, .8, .18, 1.6); },
+      coins: c => { boom(c, 0, .3); for (let i = 0; i < 14; i++) { const at = .1 + i * .07 + Math.random() * .03, f = 2400 + Math.random() * 1400; tone(c, f, at, .25, { type: 'square', lp: 6000, v: .04 }); tone(c, f * 1.5, at + .04, .3, { v: .07 }); } fanfareShort(c, 1.1); },
+      falcon: c => { noise(c, 0, 1.1, 300, 3000, .25); tone(c, 2300, .35, .7, { to: 1500, type: 'sawtooth', lp: 3500, a: .06, v: .07 }); tone(c, 2500, .35, .6, { to: 1700, a: .06, v: .1 }); tone(c, 2200, 1.05, .5, { to: 1600, a: .04, v: .1 }); boom(c, 1.2, .4); brass(c, 294, 1.2, 1.2); brass(c, 440, 1.2, 1.2, .08); },
+      fanfare: c => { noise(c, 0, .5, 500, 4000, .12); fanfare(c, .1); sparkle(c, 1.4, 8); },
+      engine: c => {
+        noise(c, 0, .9, 300, 2500, .2);
+        [[0, 55, 150, .7], [.65, 90, 200, .7], [1.3, 120, 260, 1.1]].forEach(r => { tone(c, r[1], r[0], r[3], { to: r[2], type: 'sawtooth', lp: 900, a: .08, v: .28 }); tone(c, r[1] * 1.5, r[0], r[3], { to: r[2] * 1.5, type: 'square', lp: 600, a: .08, v: .1 }); });
+        tone(c, 1800, 1.5, .5, { to: 2300, v: .04, a: .1 }); boom(c, 2.3, .4); sparkle(c, 2.3, 6);
+      },
+      jet: c => { noise(c, 0, 2.6, 250, 3500, .4); noise(c, .2, 2.4, 400, 100, .3, 'lowpass'); tone(c, 500, .1, 2.2, { to: 1600, a: .8, v: .05 }); boom(c, 1.6, .45); sparkle(c, 1.8, 8); },
+      horn: c => { noise(c, 0, 3, 400, 900, .18, 'lowpass'); [[0, 1.1], [1.3, 1.5]].forEach(h => [110, 138.6, 165].forEach(f => tone(c, f, h[0], h[1], { type: 'sawtooth', lp: 700, a: .15, v: .16 }))); bell(c, 880, 2.2, .14, 1.6); bell(c, 880, 2.6, .12, 1.6); sparkle(c, 2.8, 8); },
+      royal: c => { boom(c, 0, .5); noise(c, 0, 1, 200, 5000, .2); [196, 262, 330, 392].forEach(f => tone(c, f, .1, 4.2, { type: 'triangle', a: .8, v: .1 })); fanfare(c, .6); [523, 659, 784, 1047].forEach((f, i) => bell(c, f, 2.9 + i * .12, .12, 1.8)); boom(c, 3.4, .5); sparkle(c, 3.4, 12); },
+      battle: c => { boom(c, 0); boom(c, .25, .4); boom(c, .5); brass(c, 196, .5, 1.2, .14); brass(c, 294, .5, 1.2, .1); noise(c, .4, .8, 3000, 7000, .08); },
+      cheer: c => { tone(c, 520, 0, .18, { to: 880, type: 'triangle', v: .14 }); }
+    };
+    function fanfareShort(c, at) { [523, 659, 784, 1047].forEach((f, i) => brass(c, f, at + i * .08, .9, .06)); }
+    return { play(k) { try { const c = ctx(); if (c && c.state === 'running') (S[k] || S.chime)(c); } catch (e) { } } };
+  })();
+
+  let vrEntering = false;
   // 🎙️ الدخول إلى الغرفة الصوتية (النافذة الكاملة)
   SOC.voiceEnter = async function (roomId, opts) {
     opts = opts || {}; vrInjectCSS();
-    if (document.querySelector('.vr-ov')) return;
+    if (document.querySelector('.vr-ov') || vrEntering) return;
+    try { SOC.zego.preload(); } catch (e) { }
     vrUnlockMedia();   // 🔓 فتح قفل الصوت/الفيديو فوراً داخل حدث الضغطة (AudioContext + Blessing + مشغّل يوتيوب)
     vrPrewarmYt();   // 🔓 فتْح قفل التشغيل التلقائي (يُجهّز مشغّل يوتيوب مخفيّاً في الخلفية لحظة الضغط)
     if (!SOC.phone()) { await SOC.ensurePhone({ title: '🎙️ الغرف الصوتية', note: 'أدخل رقمك للدخول إلى الغرفة الصوتية والتحدث مع الحاضرين.' }); }
@@ -5165,80 +5442,67 @@
     if (!(await SOC.showCharter())) return;
     if (!roomId) { SOC.openVoiceHall(); return; }
     // دخول الغرفة (مع طلب الكود السري عند الحاجة)
-    let joined = false, tries = 0, pin = opts.pin || '';
+    let joined = false, tries = 0, pin = opts.pin || '', joinRes = {};
+    vrEntering = true;
     while (!joined && tries < 3) {
-      try { await api('voice/join', { json: { room_id: roomId, phone: me, name: SOC.name(), pin: pin } }); joined = true; }
+      try { joinRes = (await api('voice/join', { json: { room_id: roomId, phone: me, name: SOC.name(), pin: pin } })) || {}; joined = true; }
       catch (e) {
         const msg = String(e.message || '');
         if (msg.indexOf('كود') >= 0 || msg.indexOf('PIN') >= 0 || msg.indexOf('الغرفة السري') >= 0) {
           const p = await new Promise(res => { const sx = sheet('🔑 غرفة خاصة', '<div style="font-size:12.5px;color:#b9c6dd">أدخل الكود السري للدخول. (تجاوزه الإدارة والمراقبون تلقائياً)</div><input class="vr-pin-in" id="vpv" maxlength="6" inputmode="numeric" placeholder="0000"><button class="soc-prime" id="vpvGo" style="margin-top:10px">دخول</button>'); sx.body.querySelector('#vpvGo').onclick = () => { const v = (sx.body.querySelector('#vpv').value || '').replace(/\D/g, ''); sx.close(); res(v); }; sx.ov.addEventListener('click', e => { if (e.target === sx.ov) { sx.close(); res(null); } }); });
           if (p == null) { tries = 3; break; }
           pin = p; tries++;
-        } else { toast('⚠️ ' + (msg || 'تعذّر الدخول')); return; }
+        } else { vrEntering = false; toast('⚠️ ' + (msg || 'تعذّر الدخول')); return; }
       }
     }
+    vrEntering = false;
     if (!joined) { toast('⚠️ تعذّر الدخول للغرفة'); return; }
 
-    const st = { roomId: roomId, me: me, meId: null, room: null, seats: [], rev: 0, cur: 0, mySeat: 0, canCtl: 0, canPlayer: 0, isStaff: 0, handOn: false, el: null, poll: null, msgPoll: null, hideYt: false, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null, ytPlayer: null, ytPoll: null, ytVideoId: null, ytCanPlay: 0, ytReady: false, ytApplying: false, ytSyncAt: 0, ytLocalAt: 0, ytVolume: 100, ytDuck: false, ytVolApplied: -1, shownGiftIds: new Set(), lastSeenGiftId: -1, giftMarked: false, gsT: null, lvDone: false, friendPoll: null, relCur: 0, relRec: null, relTimer: null, relPoll: null, p2pHeard: {}, p2pBytes: {} };
-    // 🎙️ تصفير محرك الصوت العالمي عند دخول غرفة جديدة (ضمانة بداية نظيفة — لا يمسّه الاقتراع أبداً)
+    const st = { roomId: roomId, me: me, meId: joinRes.me || null, room: null, seats: [], rev: 0, cur: 0, mySeat: num0(joinRes.seat), canCtl: 0, canPlayer: 0, isStaff: 0, isOwner: num0(joinRes.is_host), handOn: false, el: null, poll: null, msgPoll: null, ended: false, ac: null, sigCur: 0, sigPoll: null, stageSig: null, anaMap: {}, anaCtx: null, anaRAF: null, ytPlayer: null, ytPoll: null, ytVideoId: null, ytCanPlay: 0, ytReady: false, ytVolume: 100, ytDuck: false, ytVolApplied: -1, shownGiftIds: new Set(), lastSeenGiftId: num0(joinRes.rev), giftMarked: joinRes.rev != null, gsT: null, lvDone: false, friendPoll: null, relCur: 0, relRec: null, relTimer: null, relPoll: null, p2pHeard: {}, p2pBytes: {}, mode: 'connecting', pk: null, fxQ: [], loudAt: 0 };
     try { vrEngineReset(); } catch (e) { }
-    window.myUserId = st.meId = null;
-    // ☁️ ZegoCloud — محاولة تشغيل الصوت الفوري أولاً (Auto-Fallback تلقائي إلى WebRTC عند أي تعذّر)
-    st.zgOk = false; st.zgUids = {};
-    try {
-      SOC.zego.join(st.roomId, st.me, SOC.name(), {
-        onStream: function (sid, ms, uid) {
-          try { st.zgUids[uid] = 1; } catch (e) { }
-          try { vrClosePeer(uid); } catch (e) { }        // 🚫 إيقاف WebRTC لهذا المتحدث (منع الصوت المزدوج)
-          try { vrAnaBind(uid, ms); } catch (e) { }
-          if (!st.anaRAF) { try { st.anaRAF = requestAnimationFrame(vrAnaTick); } catch (e) { } }
-        },
-        offStream: function (sid, uid) {
-          try { delete st.zgUids[uid]; } catch (e) { }
-          try { vrAnaUnbind(uid); } catch (e) { }
-          try { vrSync(); } catch (e) { }
-        }
-      }).then(function (ok) {
-        st.zgOk = !!ok;
-        if (ok) { try { vrSync(); } catch (e) { } }
-      }).catch(function () { st.zgOk = false; });
-    } catch (e) { st.zgOk = false; }
-    // 🙈 إخفاء زرّ «العودة إلى خدمات ثنية الحد» داخل الغرفة الصوتية (يُعاد عند الخروج)
+    window.myUserId = st.meId;
+    st.zgOk = false; st.zgUids = {}; st.zid = String(st.meId || st.me);
     try { document.body.classList.add('vr-active'); } catch (e) { }
-
+    VRART.mount();
     const ov = document.createElement('div'); ov.className = 'vr-ov';
     ov.innerHTML = `
       <div class="vr-bg" id="vrBg"></div>
       <div class="vr-hd">
         <div class="vr-hd-top">
-          <div class="vr-hd-av" id="vrRoomAv">🎙️</div>
-          <div class="vr-hd-id"><b id="vrName">🎙️ غرفة صوتية</b><small id="vrTopic">⏳…</small></div>
+          <div class="vr-hd-av" id="vrRoomAv">${VRI.mic}</div>
+          <div class="vr-hd-id"><b id="vrName">غرفة صوتية</b><small id="vrTopic">⏳…</small></div>
           <span class="vr-lv" id="vrRoomLv">Lv.1</span>
           <button class="vr-hd-btn" id="vrShare" type="button" title="مشاركة / دعوة">${VRI.share}</button>
           <button class="vr-hd-btn red" id="vrReport" type="button" title="تبليغ">${VRI.report}</button>
           <button class="vr-hd-btn red" id="vrExit" type="button" title="خروج من الغرفة">${VRI.exit}</button>
         </div>
-        <div class="vr-giftstrip" id="vrGiftStrip"><span class="em" id="vrGsEm">🎁</span><span class="tx" id="vrGsTx"></span></div>
+        <div class="vr-pk" id="vrPkBox"><div class="vr-pk-top"><span class="b">الأزرق</span><span class="vr-pk-time" id="vrPkTime">00:00</span><span class="r">الأحمر</span></div><div class="vr-pk-bar"><i class="b" id="vrPkB" style="width:50%"></i><i class="r"></i><b class="b" id="vrPkBs">0</b><b class="r" id="vrPkRs">0</b></div></div>
+        <div class="vr-giftstrip" id="vrGiftStrip"><span class="em" id="vrGsEm"></span><span class="tx" id="vrGsTx"></span></div>
       </div>
       <div class="vr-mid">
+        <button type="button" class="vr-unblock" id="vrUnblock">المتصفح أوقف الصوت — المس هنا للاستماع</button>
         <div class="vr-stage hide" id="vrStage"></div>
         <div class="vr-seats" id="vrSeats"></div>
         <div class="vr-cap">
           <div class="vr-vbar">
             <span class="vr-vb" id="vrCount">${VRI.users} ⏳…</span>
             <span class="vr-vstack" id="vrViewStack"></span>
-            <span class="vr-vsp"></span>
+            <span class="vr-vsp"></span><span class="vr-live" id="vrLive">جارٍ الاتصال…</span>
           </div>
         </div>
         <div class="vr-listeners" id="vrListeners"></div>
         <div class="vr-chat"><div class="vr-log" id="vrLog"></div></div>
+      </div>
+      <div class="vr-tools" role="toolbar" aria-label="أدوات الغرفة">
+        <button type="button" class="vr-tool yt" id="vrYtBtn">${VR_YT_LOGO(30)}<span>YouTube</span></button>
+        <button type="button" class="vr-tool pk" id="vrPkBtn">${VRART.svg('pk', 30)}<span>تحدي 50/50 <small dir="ltr">(PK Battle)</small></span></button>
       </div>
       <div class="vr-foot">
         <button class="vr-micbig" id="vrMic" type="button" style="display:none" title="الصوت العام — فتح/كتم المايك">${VRI.mic}</button>
         <button class="vr-fb" id="vrHand" type="button" style="display:none" title="طلب مايك (رفع اليد)">${VRI.hand}</button>
         <input id="vrIn" maxlength="400" placeholder="قل شيئاً...">
         <button class="vr-fb" id="vrMenu" type="button" title="الأدوات">${VRI.menu}</button>
-        <button class="vr-fb gift" id="vrGift" type="button" title="صندوق الهدايا">${VRI.gift}</button>
+        <button class="vr-fb gift" id="vrGift" type="button" title="صندوق الهدايا">${VRART.svg('box', 28)}</button>
         <button class="vr-fb" id="vrMsg" type="button" title="الرسائل الخاصة">${VRI.msg}<span class="bdg hide" id="vrMsgBdg">0</span></button>
         <button class="vr-fb gold" id="vrSend" type="button" title="إرسال">➤</button>
         <button class="vr-btn" id="vrSound" type="button" style="display:none">${VRI.sound}</button>
@@ -5246,10 +5510,6 @@
       </div>`;
     document.body.appendChild(ov);
     st.el = ov;
-    // 🔊 فتح الاستماع التلقائي للزائر: نستأنف سياق الصوت ونمنح تصريح التشغيل فوراً بمجرد دخول الغرفة — دون الحاجة لضغط زرّ المايك
-    try { vrUnlockMedia(); } catch (e) { }
-    try { ov.addEventListener('pointerdown', () => { try { vrUnlockMedia(); } catch (e) { } }, { passive: true }); } catch (e) { }
-    try { ['touchstart', 'click'].forEach(ev => ov.addEventListener(ev, () => { try { vrUnlockMedia(); } catch (e) { } }, { passive: true })); } catch (e) { }
     const q = id => ov.querySelector('#' + id);
     const logEl = q('vrLog');
     const logAdd = html => { const d = document.createElement('div'); d.innerHTML = html; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; while (logEl.childElementCount > 80) logEl.removeChild(logEl.firstChild); };
@@ -5272,37 +5532,47 @@
 
     // 🎙️ WebRTC (Perfect Negotiation mesh) — كل متحدث يبثّ لمن في الغرفة عبر خادم إشارات الصوت المخصّص
     function vrSignal(to, obj) { try { obj.from = st.meId; obj.to = to; } catch (e) { } return api('voice/signal', { json: { scope: 'room', ref_id: String(st.roomId), from_phone: st.me, to_phone: to, kind: 'rtc', payload: JSON.stringify(obj) } }).catch(() => { }); }
-    // 🎚️ محلّل مستوى الصوت الحقيقي (AudioContext Analyser) — يحرّك حلقات المتحدثين حسب صوتهم الفعلي
+    // 🎚️ قياس مستوى الصوت الحقيقي: حلقة حول المتحدث + خفض صوت الفيديو تلقائياً
     function vrAnaCtx() {
       try { st.anaCtx = st.anaCtx || new (window.AudioContext || window.webkitAudioContext)(); if (st.anaCtx.state === 'suspended') st.anaCtx.resume().catch(() => { }); } catch (e) { }
       return st.anaCtx;
     }
     function vrAnaBind(key, stream) {
       try {
-        const ctx = vrAnaCtx(); if (!ctx || !stream) return;
+        vrAnaUnbind(key);
+        const ctx = vrAnaCtx(); if (!ctx || !stream || !stream.getAudioTracks) return;
         const src = ctx.createMediaStreamSource(stream);
-        const an = ctx.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.72;
-        src.connect(an);
-        st.anaMap[key] = { an: an, buf: new Uint8Array(an.frequencyBinCount) };
-        if (!st.anaRAF) st.anaRAF = requestAnimationFrame(vrAnaTick);   // 🎙️ نبدأ المراقبة حتى لو كان المستخدم مستمعاً فقط (لتفعيل خفض صوت الفيديو)
+        const an = ctx.createAnalyser(); an.fftSize = 1024;
+        src.connect(an);   // لا يُوصَل بالمخرج أبداً — لا صدى ولا تكرار
+        st.anaMap[key] = { src: src, an: an, buf: new Float32Array(an.fftSize), at: 0 };
+        if (!st.anaRAF) st.anaRAF = setInterval(vrAnaTick, 120);
       } catch (e) { }
     }
-    function vrAnaUnbind(key) { try { delete st.anaMap[key]; } catch (e) { } }
+    function vrAnaUnbind(key) {
+      const r = st.anaMap[key]; if (!r) return;
+      try { r.src.disconnect(); } catch (e) { }
+      delete st.anaMap[key];
+      vrWave(key === 'me' ? st.meId : key, false);
+    }
     function vrAnaTick() {
-      if (st.ended) { st.anaRAF = null; return; }
-      const grid = q('vrSeats');
-      let anyLoud = false;
+      if (st.ended) return;
+      const t = Date.now();
       Object.keys(st.anaMap).forEach(key => {
-        const rec = st.anaMap[key]; if (!rec) return;
-        let loud = false;
-        try { rec.an.getByteFrequencyData(rec.buf); let sum = 0; for (let i = 0; i < rec.buf.length; i++) sum += rec.buf[i]; loud = (sum / rec.buf.length) > 16; } catch (e) { }
-        if (loud) anyLoud = true;
-        if (grid) { const cell = key === 'me' ? grid.querySelector('.vr-seat.me') : grid.querySelector('[data-ph="' + key + '"]'); if (cell) cell.classList.toggle('vrspeak', loud); }
+        const rec = st.anaMap[key];
+        rec.an.getFloatTimeDomainData(rec.buf);
+        let sum = 0; for (let i = 0; i < rec.buf.length; i += 2) sum += rec.buf[i] * rec.buf[i];
+        const rms = Math.sqrt(sum / (rec.buf.length / 2));
+        if (rms > 0.02 && !(key !== 'me' && vrSeatMuted(key))) { rec.at = t; st.loudAt = t; }
+        vrWave(key === 'me' ? st.meId : key, t - rec.at < 350);
       });
-      // 🔊 خفض صوت فيديو اليوتيوب تلقائياً إلى 20% أثناء كلام أي عضو ثم إعادته فوراً لطبيعته
-      st.ytDuck = anyLoud;
+      st.ytDuck = t - st.loudAt < 900;   // مهلة قصيرة حتى لا يتذبذب الصوت بين الكلمات
       ytApplyVolume();
-      st.anaRAF = requestAnimationFrame(vrAnaTick);
+    }
+    // كتم فوري على جهة المستمعين لكل من كتمه صاحب الغرفة/المشرفون أو غادر مقعده
+    function vrSeatMuted(uid) {
+      if (!st.room) return false;
+      const s = (st.seats || []).find(x => String(x.phone) === String(uid));
+      return !!s && (num0(s.mic_locked) === 1 || num0(s.seat) > VR_SEATS);
     }
     function vrNewPc(peer) {
       const polite = String(st.meId) < String(peer);
@@ -5351,6 +5621,7 @@
       });
     }
     function vrSync() {
+      if (st.mode !== 'fallback') return;
       const occ = {};
       // ☁️ المتحدثون الذين يصل صوتهم فوراً عبر ZegoCloud لا نبني لهم WebRTC (منع الصوت المزدوج)
       (st.seats || []).forEach(s => { if (s.phone && !isMe(s.phone) && !(st.zgUids && st.zgUids[s.phone])) occ[s.phone] = !!num0(s.mic_on); });
@@ -5363,7 +5634,7 @@
     }
     async function vrHandleRtc(payload, fromPhone) {
       let m; try { m = JSON.parse(payload); } catch (e) { return; }
-      if (!m || !m.t || !fromPhone || isMe(fromPhone)) return;
+      if (!m || !m.t || !fromPhone || isMe(fromPhone) || st.mode !== 'fallback') return;
       let rec = window.rtcPeers[fromPhone];
       if (!rec) rec = vrNewPc(fromPhone);
       const pc = rec.pc;
@@ -5396,7 +5667,7 @@
       st.relRec = null; window.myAudioLoop = null;
     }
     function vrRelayCycle() {
-      if (!window.myMicEnabled || !window.myMicStream || st.ended || !window.MediaRecorder) return;
+      if (!window.myMicEnabled || !window.myMicStream || st.ended || st.mode !== 'fallback' || !window.MediaRecorder) return;
       const mime = vrRelayMime(); let rec;
       try { rec = new MediaRecorder(window.myMicStream, mime ? { mimeType: mime } : undefined); } catch (e) { return; }
       st.relRec = rec; window.myAudioLoop = rec; const parts = [];
@@ -5464,65 +5735,138 @@
       } catch (e) { vrPlaying = false; vrPlayNext(); }
     }
     async function vrChunkPollOnce() {
-      if (st.ended) return;
-      let d;
-      try { d = await api('voice/chunks?room_id=' + encodeURIComponent(String(st.roomId)) + '&after_id=' + st.relCur + '&user_id=' + encodeURIComponent(st.me)); } catch (e) { return; }
-      if (!d) return;
+      if (st.ended || st.mode !== 'fallback' || st.chBusy) return;
+      let d; st.chBusy = true;
+      try { d = await api('voice/chunks?room_id=' + encodeURIComponent(String(st.roomId)) + '&after_id=' + st.relCur + '&user_id=' + encodeURIComponent(st.me)); } catch (e) { return; } finally { st.chBusy = false; }
+      if (!d || st.ended || st.mode !== 'fallback') return;
       st.relCur = num0(d.cursor) || st.relCur;
       const list = d.chunks || [];
       // 🔇 منع تكرار صوت المتحدث لنفسه: نتجاهل أي مقطع معرّف مرسله يطابق حسابي (برقمي أو بمعرّفي)
-      const mine = list.filter(c => c && !vrIsSelf(c.user_id));
+      const mine = list.filter(c => c && !vrIsSelf(c.user_id) && !vrSeatMuted(c.user_id));
       if (mine.length) { mine.forEach(c => vrAudioQ.push(c)); vrPlayNext(); }
     }
-    async function vrMicEnable() {
-      if (window.myMicEnabled) return;
-      // 🎙️ صلاحية الكلام لكل من يصعد للمقعد: نُبلّغ السيرفر أولاً (يرفض إن كان المايك مقفولاً من صاحب الغرفة)
-      try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mic', mic_on: 1 } }); }
-      catch (e) { toast('⚠️ ' + (e.message || 'تعذّر فتح المايك')); return; }
-      try { window.myMicStream = await micGetUserMedia(); }
-      catch (e) { toast('⚠️ تعذّر الوصول للميكروفون — اسمح بالإذن'); try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mic', mic_on: 0 } }); } catch (e2) { } return; }
-      window.myMicEnabled = true; paintMic(); vrSync(); vrPollOnce();
-      vrAnaBind('me', window.myMicStream);
-      if (!st.anaRAF) st.anaRAF = requestAnimationFrame(vrAnaTick);
-      // ☁️ بثّ صوتي فوري عالي الجودة عبر ZegoCloud (وبديل تلقائي إلى WebRTC/Relay عند التعذّر)
-      if (st.zgOk) {
-        try { const zok = await SOC.zego.publish('zr_' + st.roomId + '_' + st.me, window.myMicStream, false); if (!zok) st.zgOk = false; }
-        catch (e) { st.zgOk = false; }
-      }
-      try { vrRelayStart(); } catch (e) { }   // 🎧 بدء بثّ الصوت المتدفق المضمون نحو المستمعين
-      SOC.voiceMsgSend(st.roomId, 'sys', { payload: (SOC.name() || 'مستخدم') + ' فتح المايك 🎙️' }).catch(() => { });
+    // ☁️ الاتصال بغرفة ZegoCloud فور الدخول — كل حاضر يستمع تلقائياً دون أي لمسة
+    function vrPaintLive() {
+      const el = q('vrLive'); if (!el) return;
+      el.classList.toggle('ok', st.mode === 'zego');
+      el.textContent = st.mode === 'zego' ? 'صوت مباشر' : st.mode === 'fallback' ? 'وضع احتياطي' : 'جارٍ الاتصال…';
+    }
+    function vrBlocked(on) { const b = q('vrUnblock'); if (b) b.classList.toggle('on', !!on); }
+    function vrZegoConnect() {
+      if (st.ended) return Promise.resolve(false);
+      if (st.zgP) return st.zgP;
+      if (SOC.isCalling && SOC.isCalling()) return Promise.resolve(false);   // لا نقطع مكالمة خاصة جارية
+      st.zgP = SOC.zego.join(st.roomId, st.zid, SOC.name() || st.zid, {
+        voice: true,
+        onStream: (sid, ms, uid) => { if (st.ended) return; st.zgUids[uid] = 1; vrClosePeer(uid); vrAnaBind(uid, ms); SOC.zego.voiceMuteRemote(uid, vrSeatMuted(uid)); },
+        offStream: (sid, uid) => { delete st.zgUids[uid]; vrAnaUnbind(uid); },
+        onBlocked: vrBlocked,
+        onLost: () => { if (st.ended || st.mode !== 'zego') return; st.zgOk = false; st.mode = 'connecting'; vrPaintLive(); setTimeout(() => vrZegoStart(true), 1500); }
+      }).catch(() => false).then(ok => {
+        st.zgP = null;
+        if (st.ended) { if (ok && SOC.zego.voiceIn(st.roomId) && !document.querySelector('.vr-ov')) SOC.zego.leave(); return false; }
+        st.zgOk = !!ok; return st.zgOk;
+      });
+      return st.zgP;
+    }
+    async function vrZegoStart(resumeMic) {
+      let ok = await vrZegoConnect();
+      if (!ok && !st.ended) { await new Promise(r => setTimeout(r, 1200)); ok = await vrZegoConnect(); }
+      if (st.ended) return;
+      if (ok) { st.mode = 'zego'; vrFallbackStop(); }
+      else vrFallbackStart();
+      vrPaintLive();
+      if (resumeMic && window.myMicEnabled) { vrMicRelease(); vrMicEnable(true); }
+    }
+    // البديل الاحتياطي يعمل فقط إذا تعذّر Zego كلياً
+    function vrFallbackStart() {
+      if (st.mode === 'fallback' || st.ended) return;
+      st.mode = 'fallback'; vrPaintLive();
+      st.relPoll = setInterval(vrChunkPollOnce, 700);
+      vrSigPollSet(false); vrSync();
+    }
+    function vrFallbackStop() {
+      if (st.relPoll) { clearInterval(st.relPoll); st.relPoll = null; }
+      if (st.sigPoll) { clearInterval(st.sigPoll); st.sigPoll = null; }
+      vrRelayStop(); vrAudioQ.length = 0;
+      Object.keys(window.rtcPeers).forEach(p => vrClosePeer(p));
+    }
+    const vrMicApi = on => api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mic', mic_on: on ? 1 : 0 } });
+    async function vrMicEnable(silent) {
+      if (window.myMicEnabled || st.micBusy || st.ended) return;
+      if (st.myMicLocked) { toast('مايكك مكتوم من صاحب الغرفة أو المشرفين'); return; }
+      if (!(st.mySeat >= 1 && st.mySeat <= VR_SEATS)) { toast('اختر مقعداً فارغاً أولاً لفتح المايك'); return; }
+      st.micBusy = true; const gen = st.micGen = (st.micGen || 0) + 1;
+      window.myMicEnabled = true; paintMic();
+      const alive = () => !st.ended && gen === st.micGen && window.myMicEnabled;
+      try {
+        const perm = vrMicApi(true).then(() => null, e => e);
+        if (st.mode === 'connecting') await Promise.race([vrZegoConnect(), new Promise(r => setTimeout(r, 15000))]);
+        let stream = null;
+        if (alive() && st.zgOk && SOC.zego.voiceIn(st.roomId)) {
+          stream = await SOC.zego.voicePublish('zr_' + st.roomId + '_' + st.zid);
+          if (!stream && alive()) throw new Error('تعذّر بدء البث الصوتي، حاول مجدداً');
+          if (stream && alive()) { st.mode = 'zego'; vrFallbackStop(); vrPaintLive(); }
+        } else if (alive()) {
+          if (st.mode !== 'fallback') vrFallbackStart();
+          stream = await micGetUserMedia();
+          if (!alive()) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+        }
+        const err = await perm;
+        if (!alive()) { if (!window.myMicEnabled && !st.ended) vrMicApi(false).catch(() => { }); return; }
+        if (err) { if (stream && stream.getTracks) stream.getTracks().forEach(t => t.stop()); throw err; }
+        window.myMicStream = stream && stream.getTracks ? stream : null;
+        if (window.myMicStream) vrAnaBind('me', window.myMicStream);
+        if (st.mode === 'fallback') { vrSync(); vrRelayStart(); }
+        st.micAt = Date.now();
+        if (!silent) SOC.voiceMsgSend(st.roomId, 'sys', { payload: (SOC.name() || 'مستخدم') + ' فتح المايك' }).catch(() => { });
+        vrPollOnce();
+      } catch (e) {
+        if (alive()) {
+          vrMicRelease(); vrMicApi(false).catch(() => { });
+          const m = String((e && (e.message || e.msg)) || '');
+          toast(/[\u0600-\u06FF]/.test(m) ? m : 'تعذّر الوصول للميكروفون — اسمح بالإذن من إعدادات المتصفح');
+        }
+      } finally { st.micBusy = false; paintMic(); }
+    }
+    function vrMicRelease() {
+      st.micGen = (st.micGen || 0) + 1;
+      window.myMicEnabled = false; paintMic();
+      try { SOC.zego.voiceUnpublish(); } catch (e) { }
+      try { vrRelayStop(); } catch (e) { }
+      try { if (window.myMicStream) window.myMicStream.getTracks().forEach(t => t.stop()); } catch (e) { }
+      window.myMicStream = null; vrAnaUnbind('me'); vrSync();
     }
     function vrMicDisable() {
       if (!window.myMicEnabled) return;
-      window.myMicEnabled = false; paintMic(); vrSync();
-      try { SOC.zego.unpublish(); } catch (e) { }   // ☁️ إيقاف بثّ Zego فوراً عند الكتم
-      try { api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mic', mic_on: 0 } }).catch(() => { }); } catch (e) { }
-      try { vrRelayStop(); } catch (e) { }
-      try { if (window.myMicStream) window.myMicStream.getTracks().forEach(t => t.stop()); } catch (e) { }
-      window.myMicStream = null; vrApplyMic(); vrAnaUnbind('me');
-      const mySeat = q('vrSeats') && q('vrSeats').querySelector('.vr-seat.me'); if (mySeat) mySeat.classList.remove('vrspeak');
+      vrMicRelease();
+      vrMicApi(false).then(() => vrPollOnce()).catch(() => { });
+    }
+    function vrLeaveBeacon() {
+      try { fetch(((window.API_BASE || '').replace(/\/+$/, '')) + '/api/voice/leave', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ room_id: st.roomId, phone: st.me }) }).catch(() => { }); } catch (e) { }
     }
     function vrCleanup() {
+      if (st.ended) return;
       st.ended = true;
-      if (st.poll) { clearInterval(st.poll); st.poll = null; }
-      if (st.msgPoll) { clearInterval(st.msgPoll); st.msgPoll = null; }
-      if (st.sigPoll) { clearInterval(st.sigPoll); st.sigPoll = null; }
-      if (st.friendPoll) { clearInterval(st.friendPoll); st.friendPoll = null; }
-      if (st.relPoll) { clearInterval(st.relPoll); st.relPoll = null; }
+      ['poll', 'msgPoll', 'sigPoll', 'friendPoll', 'relPoll', 'anaRAF', 'pkTick'].forEach(k => { if (st[k]) { clearInterval(st[k]); st[k] = null; } });
       try { vrRelayStop(); } catch (e) { }
       try { if (vrBlobUrl) { URL.revokeObjectURL(vrBlobUrl); vrBlobUrl = null; } } catch (e) { }
-      try { vrAudioQ.length = 0; } catch (e) { }
-      try { if (st.gsT) clearTimeout(st.gsT); } catch (e) { }
+      vrAudioQ.length = 0; st.fxQ.length = 0;
+      if (st.gsT) clearTimeout(st.gsT);
+      if (st.fxT) clearTimeout(st.fxT);
+      if (st.fxEl) st.fxEl.remove();
       try { vrDestroyYt(); } catch (e) { }
       try { vrDestroyPrewarm(); } catch (e) { }
-      if (st.anaRAF) { try { cancelAnimationFrame(st.anaRAF); } catch (e) { } st.anaRAF = null; }
       try { if (st.anaCtx) st.anaCtx.close(); } catch (e) { }
+      try { if (st.ac) st.ac.close(); } catch (e) { }
       window.myMicEnabled = false;
       Object.keys(window.rtcPeers).forEach(p => vrClosePeer(p));
-      // 🧹 تصفير محرك الصوت العالمي بالكامل عند الخروج (الطريق الوحيد لإيقاف المايك غير زرّ الكتم)
+      try { SOC.zego.voiceUnpublish(); if (SOC.zego.voiceIn(st.roomId)) SOC.zego.leave(); } catch (e) { }
       try { vrEngineReset(); } catch (e) { }
-      try { SOC.zego.leave(); } catch (e) { }   // ☁️ مغادرة غرفة Zego عند الخروج
-      try { api('voice/leave', { json: { room_id: st.roomId, phone: st.me } }); } catch (e) { }
+      ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.removeEventListener(ev, vrGesture, true));
+      document.removeEventListener('visibilitychange', vrVisible);
+      window.removeEventListener('pagehide', vrLeaveBeacon);
+      vrLeaveBeacon();
       try { document.body.classList.remove('vr-active'); } catch (e) { }
       ov.remove();
       SOC.refreshVoiceStrip();
@@ -5530,43 +5874,117 @@
 
     function paintMic() {
       const b = q('vrMic'), seated = st.mySeat >= 1 && st.mySeat <= VR_SEATS;
-      if (seated) { b.style.display = ''; b.classList.toggle('on', window.myMicEnabled); b.innerHTML = st.myMicLocked ? '🔒' : (window.myMicEnabled ? VRI.micOff : VRI.mic); b.title = st.myMicLocked ? '🎙️ مايكك مقفول من صاحب الغرفة أو المشرفين' : (window.myMicEnabled ? 'كتم الصوت (المايك)' : 'فتح المايك (الصوت العام)'); }
+      const sig = [seated, window.myMicEnabled, st.myMicLocked, st.handOn].join();
+      if (sig === st.micSig) return; st.micSig = sig;
+      if (seated) { b.style.display = ''; b.classList.toggle('on', !!window.myMicEnabled); b.innerHTML = st.myMicLocked ? VRI.lock : (window.myMicEnabled ? VRI.mic : VRI.micOff); b.title = st.myMicLocked ? 'مايكك مقفول من صاحب الغرفة أو المشرفين' : (window.myMicEnabled ? 'المايك مفتوح — اضغط للكتم' : 'المايك مغلق — اضغط للتحدث'); b.setAttribute('aria-label', b.title); }
       else b.style.display = 'none';
       const h = q('vrHand');
-      if (!seated) { h.style.display = ''; h.classList.toggle('on', !!st.handOn); h.innerHTML = VRI.hand; h.title = st.handOn ? 'أُنزل اليد' : 'طلب مايك (رفع اليد)'; }
+      if (!seated) { h.style.display = ''; h.classList.toggle('on', !!st.handOn); h.title = st.handOn ? 'إنزال اليد' : 'طلب مايك (رفع اليد)'; }
       else h.style.display = 'none';
     }
-
+    const vrAv = s => userAvatarHTML(s.avatar_fid, esc(String(s.name || '؟').trim().charAt(0) || '؟'));
     function seatHTML(i) {
       const s = (st.seats || []).find(x => num0(x.seat) === i);
-      if (!s) return `<div class="vr-seat empty" data-seat="${i}"><span class="vr-num">${i}</span><div class="vr-av">${VRI.plus}</div><span class="vr-join">انضم +</span></div>`;
-      const mine = isMe(s.phone);
-      const cls = 'vr-seat' + (mine ? ' me' : '') + (num0(s.mic_on) ? ' speak' : '');
-      return `<div class="${cls}" data-seat="${i}" data-ph="${esc(s.phone)}">` +
+      if (!s) return `<div class="vr-seat empty" data-seat="${i}" role="button" aria-label="المقعد ${i}"><span class="vr-num">${i}</span><div class="vr-av">${VRI.plus}</div><span class="vr-join">اجلس</span></div>`;
+      const mine = isMe(s.phone), on = mine ? !!window.myMicEnabled : !!num0(s.mic_on);
+      const cls = 'vr-seat' + (mine ? ' me' : '') + (on ? ' speak' : '');
+      return `<div class="${cls}" data-seat="${i}" data-ph="${esc(s.phone)}" role="button">` +
         `<span class="vr-num">${i}</span>` +
-        `<div class="vr-av">${userAvatarHTML(s.avatar_fid, '👤')}` +
-        (num0(s.is_host) ? `<span class="vr-tag crown">${VRI.crown}</span>` : (num0(s.is_coh) ? `<span class="vr-tag coh">${VRI.shield}</span>` : '')) +
+        `<div class="vr-av">${vrAv(s)}` +
+        (num0(s.is_host) ? `<span class="vr-tag crown">${VRI.crown}</span>` : ((num0(s.is_coh) || num0(s.is_mod)) ? `<span class="vr-tag coh">${VRI.shield}</span>` : '')) +
         (num0(s.hand) ? `<span class="vr-hand">${VRI.hand}</span>` : '') +
-        `<span class="vr-micbadge${num0(s.mic_on) ? '' : ' off'}">${num0(s.mic_locked) ? '🔒' : (num0(s.mic_on) ? VRI.mic : VRI.micOff)}</span>` +
+        (num0(s.yt_ctrl) ? `<span class="vr-ytbadge" title="يملك إذن التحكم في YouTube">${VR_YT_LOGO(20)}</span>` : '') +
+        `<span class="vr-micbadge${on ? '' : ' off'}">${num0(s.mic_locked) ? VRI.lock : (on ? VRI.mic : VRI.micOff)}</span>` +
         `</div><div class="vr-nm">${esc(mine ? 'أنا' : (s.name || 'مستخدم'))}</div></div>`;
     }
+    const TEAM_AR = { blue: 'الفريق الأزرق', red: 'الفريق الأحمر' };
+    const teamOf = n => n >= 1 && n <= 4 ? 'blue' : (n >= 5 && n <= 8 ? 'red' : null);
+    const pkLive = () => !!(st.pk && num0(st.pk.live));
     function paintSeats() {
       const grid = q('vrSeats');
-      let html = ''; for (let i = 1; i <= VR_SEATS; i++) html += seatHTML(i);
-      grid.innerHTML = html;
-      grid.querySelectorAll('[data-seat]').forEach(c => c.onclick = () => onSeatClick(Number(c.dataset.seat), c.dataset.ph || ''));
-      const listeners = (st.seats || []).filter(s => num0(s.seat) > VR_SEATS);
-      const online = num0((st.room || {}).online), viewers = num0((st.room || {}).viewers);
-      q('vrCount').innerHTML = `${VRI.users} ${online} حاضر · ${VRI.eye}${viewers} مشاهد`;
-      // 🖼️ صور المتواجدين والمشاهدين الحيّين (Live Viewers) — قابلة للنقر لفتح بطاقة العضو
-      const present = (st.seats || []).filter(s => s.phone);
-      q('vrViewStack').innerHTML = present.slice(0, 6).map(s => `<span title="${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}" data-ph="${esc(s.phone)}" style="cursor:pointer">${userAvatarHTML(s.avatar_fid, '👤')}</span>`).join('');
-      q('vrListeners').innerHTML = listeners.length
-        ? '🎧 المستمعون: ' + listeners.map(s => `<span class="vr-lchip" data-ph="${esc(s.phone)}" style="cursor:pointer">${userAvatarHTML(s.avatar_fid, '👤')} ${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}${num0(s.hand) ? ' ✋' : ''}</span>`).join('')
-        : '';
-      q('vrViewStack').querySelectorAll('[data-ph]').forEach(c => c.onclick = () => vrOpenMember(c.dataset.ph));
-      q('vrListeners').querySelectorAll('[data-ph]').forEach(c => c.onclick = () => vrOpenMember(c.dataset.ph));
-      paintMic();
+      const sig = JSON.stringify([st.seats, st.pk && st.pk.id, st.pk && st.pk.winner, !!window.myMicEnabled, (st.room || {}).viewers]);
+      if (sig !== st.seatSig) {
+        st.seatSig = sig;
+        grid.classList.toggle('split', !!st.pk);
+        if (st.pk) {
+          grid.innerHTML = ['blue', 'red'].map(tm => `<div class="vr-team ${tm}${st.pk.winner === tm ? ' win' : ''}"><h5>${st.pk.winner === tm ? VRART.svg('cup', 18) : ''}${TEAM_AR[tm]}</h5>` +
+            `<div class="vr-team-g">${[1, 2, 3, 4].map(i => seatHTML(tm === 'blue' ? i : i + 4)).join('')}</div>` +
+            `<button type="button" class="vr-cheer" data-cheer="${tm}" ${pkLive() ? '' : 'disabled'}>أنا معكم <span>0</span></button>` +
+            (pkLive() ? `<button type="button" class="vr-tsup" data-sup="${tm}">${VRART.svg('box', 18)} ادعم الفريق</button>` : '') + `</div>`).join('');
+          grid.querySelectorAll('[data-cheer]').forEach(b => b.onclick = () => pkCheer(b.dataset.cheer, b));
+          grid.querySelectorAll('[data-sup]').forEach(b => b.onclick = () => openGifts({ team: b.dataset.sup }));
+        } else { let html = ''; for (let i = 1; i <= VR_SEATS; i++) html += seatHTML(i); grid.innerHTML = html; }
+        grid.querySelectorAll('[data-seat]').forEach(c => c.onclick = () => onSeatClick(Number(c.dataset.seat), c.dataset.ph || ''));
+        const listeners = (st.seats || []).filter(s => num0(s.seat) > VR_SEATS);
+        const online = num0((st.room || {}).online), viewers = num0((st.room || {}).viewers);
+        q('vrCount').innerHTML = `${VRI.users} ${online} حاضر · ${VRI.eye}${viewers}`;
+        const present = (st.seats || []).filter(s => s.phone);
+        q('vrViewStack').innerHTML = present.slice(0, 4).map(s => `<span title="${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}" data-ph="${esc(s.phone)}" style="cursor:pointer">${vrAv(s)}</span>`).join('');
+        q('vrListeners').innerHTML = listeners.length
+          ? 'المستمعون: ' + listeners.map(s => { const mod = num0(s.is_coh) || num0(s.is_mod); return `<span class="vr-lchip${mod ? ' mod' : ''}" data-ph="${esc(s.phone)}" style="cursor:pointer">${vrAv(s)} ${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}${mod ? VRI.shield : ''}${num0(s.yt_ctrl) ? VR_YT_LOGO(16) : ''}${num0(s.hand) ? VRI.hand : ''}</span>`; }).join('')
+          : '';
+        q('vrViewStack').querySelectorAll('[data-ph]').forEach(c => c.onclick = () => vrOpenMember(c.dataset.ph));
+        q('vrListeners').querySelectorAll('[data-ph]').forEach(c => c.onclick = () => vrOpenMember(c.dataset.ph));
+      }
+      paintMic(); paintPk();
+    }
+    // ===== تحدي 50/50 داخل الغرفة =====
+    function pkSet(pk) {
+      const prev = st.pk;
+      st.pk = pk || null;
+      if (st.pk) st.pkEnd = Date.now() + num0(st.pk.left_ms);
+      if (st.pkSeen) {
+        if (pkLive() && (!prev || prev.id !== st.pk.id)) VRSFX.play('battle');
+        else if (st.pk && !pkLive() && prev && prev.id === st.pk.id && num0(prev.live)) VRSFX.play('fanfare');
+      }
+      st.pkSeen = true;
+      if (pkLive() && !st.pkTick) st.pkTick = setInterval(paintPkTime, 500);
+      if (!pkLive() && st.pkTick) { clearInterval(st.pkTick); st.pkTick = null; }
+    }
+    function paintPkTime() {
+      const el = q('vrPkTime'); if (!el || !st.pk) return;
+      if (!pkLive()) { el.classList.remove('hot'); el.textContent = st.pk.winner === 'draw' ? 'تعادل' : 'فاز ' + TEAM_AR[st.pk.winner]; return; }
+      const s = Math.max(0, Math.ceil((st.pkEnd - Date.now()) / 1000));
+      el.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      el.classList.toggle('hot', s <= 10);
+      if (!s && !st.pkEnding) { st.pkEnding = true; setTimeout(() => { st.pkEnding = false; vrPollOnce(); }, 400); }
+    }
+    function paintPk() {
+      const box = q('vrPkBox'), p = st.pk;
+      box.classList.toggle('on', !!p); q('vrPkBtn').classList.toggle('on', pkLive());
+      if (!p) return;
+      const b = num0(p.blue), r = num0(p.red), pct = (b + r) ? Math.min(90, Math.max(10, b / (b + r) * 100)) : 50;
+      q('vrPkB').style.width = pct + '%';
+      q('vrPkBs').textContent = b.toLocaleString('en'); q('vrPkRs').textContent = r.toLocaleString('en');
+      q('vrSeats').querySelectorAll('[data-cheer]').forEach(c => { const tm = c.dataset.cheer; c.querySelector('span').textContent = num0(p[tm + '_fans']); c.classList.toggle('on', p.my_team === tm); });
+      paintPkTime();
+    }
+    const pkApi = o => api('voice/team-pk', { json: Object.assign({ room_id: st.roomId, phone: st.me }, o) });
+    async function pkCheer(tm, btn) {
+      if (!pkLive() || st.cheering || st.pk.my_team === tm) return;
+      const old = Object.assign({}, st.pk), pts = num0(st.pk.cheer_pts);
+      st.cheering = true; st.pkVer = (st.pkVer || 0) + 1;
+      if (old.my_team) { st.pk[old.my_team + '_fans']--; st.pk[old.my_team] -= pts; }
+      st.pk[tm + '_fans']++; st.pk[tm] += pts; st.pk.my_team = tm;
+      paintPk(); btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop'); VRSFX.play('cheer');
+      try { const d = await pkApi({ action: 'cheer', team: tm }); pkSet(d.team_pk); }
+      catch (e) { st.pk = old; toast(e.message || 'تعذّر التشجيع'); }
+      st.cheering = false; st.pkVer++; paintSeats();
+    }
+    function openPk() {
+      const can = st.canCtl || st.isCoh;
+      const hero = `<div class="vr-pkhero"><div class="vs"><span style="color:#7cb8ff">الفريق الأزرق</span>${VRART.svg('pk', 64)}<span style="color:#ff8a95">الفريق الأحمر</span></div>المقاعد 1–4 للفريق الأزرق والمقاعد 5–8 للفريق الأحمر.<br>كل هدية تُرسل لأحد الفريقين ترفع قوته وتُقسَّم مجوهراتها بالتساوي على أعضائه، وكل مشجّع يضغط «أنا معكم» يضيف 10 نقاط.</div>`;
+      let body = hero;
+      if (pkLive()) body += `<div style="display:flex;gap:8px;margin-top:12px"><button class="vr-btn" style="flex:1;justify-content:center" data-s="blue">ادعم الأزرق</button><button class="vr-btn" style="flex:1;justify-content:center" data-s="red">ادعم الأحمر</button></div>` + (can ? `<button class="soc-mini no" id="pkStop" style="width:100%;margin-top:10px">إنهاء التحدي الآن</button>` : '');
+      else if (can) body += `<div class="vr-pkpick">${[1, 3, 5, 10, 15].map(m => `<button type="button" data-m="${m}" class="${m === 5 ? 'on' : ''}">${m} د</button>`).join('')}</div><button class="vr-tool pk" id="pkGo" style="width:100%;height:48px">${VRART.svg('pk', 28)} ابدأ التحدي</button>`;
+      else body += `<div class="vr-pkhero" style="margin-top:12px;color:#f5d76e">يبدأ صاحب الغرفة أو أحد المشرفين التحدي، وعندها يمكنك الانضمام أو التشجيع.</div>`;
+      const sx = sheet('تحدي 50/50 (PK Battle)', body);
+      let mins = 5;
+      sx.body.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mins = Number(b.dataset.m); sx.body.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x === b)); });
+      sx.body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { sx.close(); openGifts({ team: b.dataset.s }); });
+      const run = async (btn, o) => { btn.disabled = true; try { st.pkVer = (st.pkVer || 0) + 1; const d = await pkApi(o); st.pkVer++; pkSet(d.team_pk); paintSeats(); sx.close(); msgPollOnce(); } catch (e) { btn.disabled = false; toast(e.message); } };
+      const go = sx.body.querySelector('#pkGo'); if (go) go.onclick = () => run(go, { action: 'start', minutes: mins });
+      const sp = sx.body.querySelector('#pkStop'); if (sp) sp.onclick = () => run(sp, { action: 'stop' });
     }
     // 👤 فتح بطاقة عضو من قائمة الحاضرين/المستمعين
     function vrOpenMember(phone) {
@@ -5579,13 +5997,15 @@
       if (!phone || isMe(phone)) return;
       t = t || {};
       const nm = t.name || 'مستخدم';
-      const badge = num0(t.is_host) ? '👑 صاحب الغرفة' : num0(t.is_coh) ? '🛡️ مشرف مساعد' : '';
-      const mgmt = (st.canCtl || st.isCoh) ? `
+      const badge = num0(t.is_host) ? '👑 صاحب الغرفة' : num0(t.is_coh) ? '🛡️ مشرف مساعد' : num0(t.is_mod) ? '🛡️ مشرف' : '';
+      const seatedT = seat >= 1 && seat <= VR_SEATS, granted = num0(t.yt_ctrl);
+      const grant = (st.isOwner && (granted || seatedT || num0(t.is_coh) || num0(t.is_mod))) ? `<button type="button" class="vr-grant${granted ? ' rev' : ''}" id="vscYt">${VR_YT_LOGO(28)}${granted ? 'سحب إذن التحكم في YouTube' : 'منح إذن التحكم في YouTube'}</button>` : '';
+      const mgmt = ((st.canCtl || (st.isCoh && !num0(t.is_coh))) && !num0(t.is_host) && seat) ? `
         <div style="font-weight:800;color:#f5d76e;font-size:13px;margin:10px 0 6px">🛠️ إدارة العضو</div>
         <button class="soc-prime" type="button" id="vscMute">${num0(t.mic_locked) ? '🔊 إلغاء كتم المايك' : '🎙️ كتم مايك العضو'}</button>
-        <button class="soc-mini no" type="button" id="vscUnseat" style="margin-top:8px;width:100%">⬇️ إنزال من المقعد</button>
+        ${seatedT ? '<button class="soc-mini no" type="button" id="vscUnseat" style="margin-top:8px;width:100%">⬇️ إنزال من المقعد</button>' : ''}
         <button class="soc-mini no" type="button" id="vscKick" style="margin-top:8px;width:100%">🚫 حظر من الغرفة</button>
-        <button class="soc-mini" type="button" id="vscCoh" style="margin-top:8px;width:100%">${num0(t.is_coh) ? '❌ إزالة مشرف مساعد' : '🛡️ تعيين مشرف مساعد'}</button>` : '';
+        ${st.canCtl ? `<button class="soc-mini" type="button" id="vscCoh" style="margin-top:8px;width:100%">${num0(t.is_coh) ? '❌ إزالة مشرف مساعد' : '🛡️ تعيين مشرف مساعد'}</button>` : ''}` : '';
       const s = sheet('👤 بطاقة العضو', `
         <div style="text-align:center;margin-bottom:10px">
           <div class="soc-u-av" style="width:80px;height:80px;font-size:38px;margin:0 auto">${userAvatarHTML(t.avatar_fid, '👤')}</div>
@@ -5597,7 +6017,9 @@
           <button class="soc-mini gift" type="button" id="vscGift">🎁 إرسال هدية</button>
           <button class="soc-mini ok" type="button" id="vscFile">👤 الملف الشخصي</button>
         </div>
-        ${mgmt}`);
+        ${grant}${mgmt}`);
+      const yb = s.body.querySelector('#vscYt');
+      if (yb) yb.onclick = async () => { yb.disabled = true; try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'yt', target_phone: phone, grant: granted ? 0 : 1 } }); toast(granted ? 'سُحب إذن التحكم في YouTube' : 'مُنح ' + nm + ' إذن التحكم في YouTube'); s.close(); vrPollOnce(); } catch (e) { yb.disabled = false; toast(e.message); } };
       const ab = s.body.querySelector('#vscAdd');
       if (ab) ab.onclick = async () => {
         try {
@@ -5605,22 +6027,22 @@
           toast(d && d.status === 'friends' ? '✅ أصبحتما صديقين' : '📨 أُرسل طلب الإضافة'); ab.textContent = '⏳ تم الإرسال'; ab.disabled = true;
         } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإرسال')); }
       };
-      const gb = s.body.querySelector('#vscGift'); if (gb) gb.onclick = () => { s.close(); try { SOC.giftToUser(phone, nm); } catch (e) { } };
+      const gb = s.body.querySelector('#vscGift'); if (gb) gb.onclick = () => { s.close(); openGifts({ phone: phone, name: nm, av: t.avatar_fid }); };
       const fb = s.body.querySelector('#vscFile'); if (fb) fb.onclick = () => { s.close(); try { SOC.openUserFile(phone); } catch (e) { } };
       const mb = s.body.querySelector('#vscMute');
-      if (mb) mb.onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mute', seat: seat, mic_locked: num0(t.mic_locked) ? 0 : 1 } }); toast(num0(t.mic_locked) ? '🔊 أُلغي كتم المايك' : '🎙️ كُتم مايك العضو'); s.close(); vrPollOnce(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الكتم')); } };
+      if (mb) mb.onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'mute', seat: seat, target_phone: phone, mic_locked: num0(t.mic_locked) ? 0 : 1 } }); toast(num0(t.mic_locked) ? '🔊 أُلغي كتم المايك' : '🎙️ كُتم مايك العضو'); s.close(); vrPollOnce(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الكتم')); } };
       const ub = s.body.querySelector('#vscUnseat');
-      if (ub) ub.onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'unseat', seat: seat } }); toast('⬇️ أُنزل العضو من المقعد'); s.close(); vrPollOnce(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإنزال')); } };
+      if (ub) ub.onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'unseat', seat: seat, target_phone: phone } }); toast('⬇️ أُنزل العضو من المقعد'); s.close(); vrPollOnce(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإنزال')); } };
       const kb = s.body.querySelector('#vscKick');
       if (kb) kb.onclick = async () => {
         try { await api('voice/ban', { json: { room_id: st.roomId, phone: st.me, seat: seat } }); toast('🚫 حُظر من الغرفة'); s.close(); vrPollOnce(); }
         catch (e) {
-          try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'kick', seat: seat } }); toast('🚫 طُرد من الغرفة'); s.close(); vrPollOnce(); }
+          try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'kick', seat: seat, target_phone: phone } }); toast('🚫 طُرد من الغرفة'); s.close(); vrPollOnce(); }
           catch (e2) { toast('⚠️ ' + (e2.message || 'تعذّر الحظر')); }
         }
       };
       const cb = s.body.querySelector('#vscCoh');
-      if (cb) cb.onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'coh', seat: seat, is_coh: num0(t.is_coh) ? 0 : 1 } }); s.close(); vrPollOnce(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر')); } };
+      if (cb) cb.onclick = async () => { try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'coh', seat: seat, target_phone: phone, is_coh: num0(t.is_coh) ? 0 : 1 } }); s.close(); vrPollOnce(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر')); } };
     }
     async function onSeatClick(seat, phone) {
       if (phone && !isMe(phone)) {   // 👤 الضغط على عضو جالس → بطاقة حسابه المصغّرة (إضافة صديق/هدية/أدوات الإدارة)
@@ -5631,242 +6053,293 @@
       if (!phone) {   // مقعد فارغ → اجلس فيه
         try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'move', seat: seat } }); vrPollOnce(); }
         catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الجلوس')); }
-      } else if (isMe(phone)) {   // مقعدي → اكتم/افتح أو اخرج للمستمعين
-        if (num0((st.room || {}).is_locked)) return;
-        if (seat === st.mySeat) { window.myMicEnabled ? vrMicDisable() : vrMicEnable(); }
+      } else if (isMe(phone) && seat === st.mySeat) {
+        const sx = sheet('مقعدي رقم ' + seat, `<div class="vr-hall"><button class="vr-new" id="myMic">${window.myMicEnabled ? VRI.micOff + ' كتم المايك' : VRI.mic + ' فتح المايك'}</button><button class="soc-mini" id="myDown" style="width:100%">النزول إلى المستمعين</button></div>`);
+        sx.body.querySelector('#myMic').onclick = () => { sx.close(); window.myMicEnabled ? vrMicDisable() : vrMicEnable(); };
+        sx.body.querySelector('#myDown').onclick = async () => { sx.close(); vrMicRelease(); try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'unseat', target_phone: st.me } }); vrPollOnce(); } catch (e) { toast(e.message); } };
       }
     }
-    // ===== 🎬 مشغّل يوتيوب الرسمي (IFrame Player API) + المزامنة الإجبارية في نفس الثانية =====
+    // ===== 🎬 YouTube Watch Party: الخادم هو المرجع الوحيد للتوقيت، وكل الأجهزة تتبعه =====
+    const yt = { playing: 0, base: 0, at: 0, rev: 0, busy: 0, local: 0, unmuted: false, needTap: false, tryAt: 0, seekAt: 0, dragging: false, pulling: false, gen: 0 };
+    const ytNow = () => yt.base + (yt.playing ? (Date.now() - yt.at) / 1000 : 0);
+    const ytFmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x; };
+    const ytCall = (fn, ...a) => { try { const p = st.ytPlayer; return p && st.ytReady && p[fn] ? p[fn](...a) : undefined; } catch (e) { } };
+    const ytDur = () => { const d = ytCall('getDuration') || 0, v = ytCall('getVideoData') || {}; return v.isLive ? 0 : d; };
+    function ytTake(playing, time, rev, vol) {
+      if (yt.busy || (rev && rev < yt.rev)) return;
+      yt.playing = playing ? 1 : 0; yt.base = Number(time) || 0; yt.at = Date.now(); yt.rev = rev || yt.rev;
+      if (vol != null && !yt.volDrag) { st.ytVolume = Number(vol); const v = q('vrYtVol'); if (v) { v.value = st.ytVolume; q('vrYtVolN').textContent = Math.round(st.ytVolume) + '%'; } }
+      ytApplyVolume(); ytMatch();
+    }
     function vrDestroyYt() {
+      yt.gen++;
       try { if (st.ytPlayer && st.ytPlayer.destroy) st.ytPlayer.destroy(); } catch (e) { }
-      st.ytPlayer = null; st.ytVideoId = null; st.ytReady = false;
-      st.ytAutoStarted = false;
-      if (st.ytAutoT) { clearTimeout(st.ytAutoT); st.ytAutoT = null; }
+      st.ytPlayer = null; st.ytVideoId = null; st.ytReady = false; st.ytVolApplied = -1;
+      yt.unmuted = false; yt.needTap = false; yt.tryAt = 0; yt.seekAt = 0; yt.err = false;
       if (st.ytPoll) { clearInterval(st.ytPoll); st.ytPoll = null; }
     }
-    async function vrMountYt(vid, canPlay) {
-      if (!vid) return;
-      st.ytCanPlay = canPlay ? 1 : 0;
-      if (st.ytPlayer && st.ytVideoId === vid) return;   // نفس الفيديو → لا نُعيد التحميل إطلاقاً (منع reload أثناء تحديث الغرفة)
-      vrDestroyYt();
-      vrDestroyPrewarm();   // لم نعد بحاجة لمشغّل التهيئة المسبقة بعد إنشاء المشغّل الحقيقي
-      st.ytVideoId = vid;
-      st.ytAutoStarted = false;                                   // 🎬 فيديو جديد → أعِد تفعيل التشغيل الفوري التلقائي
-      if (st.ytAutoT) { clearTimeout(st.ytAutoT); st.ytAutoT = null; }
-      let YT; try { YT = await loadYTApi(); } catch (e) { return; }
-      if (st.ended) return;
-      const el = document.getElementById('ytRoomPlayer');
-      if (!el || !document.body.contains(el)) return;
-      st.ytCanPlay = canPlay ? 1 : 0;
-      try {
-        st.ytPlayer = new YT.Player('ytRoomPlayer', {
-          videoId: vid,
-          // 🔊 mute+autoplay يجبران متصفّح الهاتف على تشغيل الفيديو فوراً بلا زرّ أحمر، ثم نُلغيهما تلقائياً عند PLAYING
-          playerVars: { rel: 0, playsinline: 1, modestbranding: 1, autoplay: 1, mute: 1, controls: canPlay ? 1 : 0, disablekb: canPlay ? 0 : 1, fs: canPlay ? 1 : 0 },
-          events: {
-            onReady: () => { st.ytReady = true; ytAutoStart(); ytPullOnce(); },   // 🎬 تشغيل فوري عند الجاهزية (mute→play→unmute) ثم مزامنة
-            onStateChange: (ev) => {
-              if (!st.ytReady) return;
-              if (ev && ev.data === 1) setTimeout(() => { try { st.ytPlayer.unMute(); } catch (e) { } st.ytVolApplied = -1; ytApplyVolume(true); }, 300);   // 🔓 فتح الصوت تلقائياً فور التشغيل
-              if (!st.ytApplying && st.ytCanPlay) ytPushState();
+    async function vrMountYt(vid) {
+      vrDestroyYt(); vrDestroyPrewarm();
+      st.ytVideoId = vid; const gen = yt.gen;
+      const YT = await loadYTApi();
+      if (st.ended || gen !== yt.gen || !q('ytRoomPlayer')) return;
+      st.ytPlayer = new YT.Player('ytRoomPlayer', {
+        videoId: vid, width: '100%', height: '100%',
+        playerVars: { rel: 0, playsinline: 1, modestbranding: 1, autoplay: 1, mute: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, start: Math.floor(ytNow()), origin: location.origin },
+        events: {
+          onReady: () => { if (gen !== yt.gen) return; st.ytReady = true; ytCall('mute'); ytApplyVolume(true); ytCall('playVideo'); },
+          onStateChange: ev => {
+            if (gen !== yt.gen || !st.ytReady) return;
+            if (ev.data === 1) {
+              if (!yt.playing) { ytMatch(); return; }
+              if (!yt.unmuted && !yt.needTap) ytUnmute(false);
+              ytMatch();
+            } else if (ev.data === 2 && yt.playing && yt.tryAt && Date.now() - yt.tryAt < 4000) {
+              // المتصفح أوقف الفيديو عند فكّ الكتم → نكمل مكتوماً وننتظر أول لمسة
+              yt.unmuted = false; yt.needTap = true; yt.tryAt = 0;
+              ytCall('mute'); ytCall('playVideo'); ytSoundBtn(true);
             }
-          }
-        });
-      } catch (e) { }
-      // ⏱️ سحب حالة المضيف كل ثانية ومطابقة الزمن لكل الحاضرين (وخاصة الزوار المقفول تحكّمهم)
-      if (!st.ytPoll) st.ytPoll = setInterval(() => { if (st.ended || !document.body.contains(ov) || !st.ytPlayer) { if (st.ytPoll) { clearInterval(st.ytPoll); st.ytPoll = null; } return; } ytPullOnce(); }, 1000);
+          },
+          onAutoplayBlocked: () => { if (gen === yt.gen) { yt.needTap = true; ytSoundBtn(true); } },
+          onError: () => { if (gen !== yt.gen) return; yt.err = true; const e = q('vrYtErr'); if (e) { e.textContent = st.ytCanPlay ? 'هذا الفيديو لا يسمح صاحبه بتشغيله خارج يوتيوب. اختر فيديو آخر.' : 'تعذّر تشغيل هذا الفيديو. بانتظار اختيار فيديو آخر.'; e.classList.add('on'); } }
+        }
+      });
+      st.ytPoll = setInterval(ytPullOnce, 1500);
     }
-    // 🎬 تشغيل فوري مضمون عند الزائر: mute → playVideo → ثم فتح الصوت تلقائياً بعد 400 مللي ثانية (بدون أي ضغط أو شاشة سوداء)
-    function ytAutoStart() {
-      const p = st.ytPlayer; if (!p || !st.ytReady) return;
-      st.ytAutoStarted = true;
-      try { p.mute(); } catch (e) { }
-      try { p.playVideo(); } catch (e) { }
-      if (st.ytAutoT) clearTimeout(st.ytAutoT);
-      st.ytAutoT = setTimeout(() => {
-        st.ytAutoT = null;
-        const q2 = st.ytPlayer; if (!q2) return;
-        try { q2.unMute(); } catch (e) { }
-        const v = Math.max(0, Math.min(100, Math.round(Number(st.ytVolume) || 85)));
-        try { q2.setVolume(v); } catch (e) { }
-        st.ytVolApplied = -1; ytApplyVolume(true);
-      }, 400);
+    function ytSoundBtn(on) { const b = q('vrYtSound'); if (b) b.classList.toggle('on', !!on); }
+    function ytUnmute(byUser) {
+      if (!st.ytReady || yt.err) return;
+      const act = navigator.userActivation;
+      if (!byUser && act && !act.hasBeenActive) { yt.needTap = true; ytSoundBtn(true); return; }
+      yt.unmuted = true; yt.needTap = false; yt.tryAt = Date.now();
+      ytCall('unMute'); ytApplyVolume(true); ytSoundBtn(false);
+      if (byUser && yt.playing && ytCall('getPlayerState') !== 1) ytCall('playVideo');
     }
-    // 🔊 تطبيق مستوى صوت الفيديو الموحّد على المتصفّح (مع خفض تلقائي إلى 20% أثناء الكلام)
+    // 🔉 خفض صوت الفيديو تلقائياً أثناء كلام أي متحدث
     function ytApplyVolume(force) {
-      const p = st.ytPlayer; if (!p || !st.ytReady) return;
-      let base = Number(st.ytVolume); if (!isFinite(base)) base = 100; base = Math.max(0, Math.min(100, Math.round(base)));
-      const target = st.ytDuck ? Math.max(0, Math.round(base * 0.2)) : base;
+      if (!st.ytReady) return;
+      const base = Math.max(0, Math.min(100, Math.round(Number(st.ytVolume))));
+      const target = st.ytDuck ? Math.round(base * 0.2) : base;
+      q('vrStage').classList.toggle('duck', !!st.ytDuck);
       if (!force && target === st.ytVolApplied) return;
-      st.ytVolApplied = target;
-      try { p.setVolume(target); } catch (e) { }
+      st.ytVolApplied = target; ytCall('setVolume', target);
     }
-    // 📤 دفع حالة المشغّل إلى السيرفر (صاحب الغرفة + المشرفون فقط)
-    function ytPushState() {
-      if (!st.ytCanPlay || !st.ytPlayer || !st.ytReady) return;
-      let playing = 0, cur = 0;
-      try { playing = st.ytPlayer.getPlayerState() === 1 ? 1 : 0; cur = st.ytPlayer.getCurrentTime() || 0; } catch (e) { return; }
-      st.ytLocalAt = Date.now();
-      api('voice/youtube-sync', { json: { room_id: st.roomId, phone: st.me, video_id: st.ytVideoId, is_playing: playing, current_time: cur, volume: Math.max(0, Math.min(100, Math.round(Number(st.ytVolume) || 100))) } }).catch(() => { });
+    function ytMatch(force) {
+      if (!st.ytReady || yt.err) return;
+      const s = ytCall('getPlayerState'), cur = ytCall('getCurrentTime') || 0, dur = ytDur();
+      let t = ytNow();
+      const ended = dur > 0 && t >= dur - 0.5;
+      if (ended) t = dur;
+      const drift = Math.abs(cur - t);
+      if (dur > 0 && !ended && (force ? drift > 0.4 : (drift > (yt.playing ? 1.5 : 0.6) && s !== 3 && Date.now() - yt.seekAt > 2500))) { yt.seekAt = Date.now(); ytCall('seekTo', t, true); }
+      if (yt.playing && !ended) { if ((s !== 1 && s !== 3 && s !== 0) || (s === 0 && (force || (dur && t < dur - 5)))) ytCall('playVideo'); }
+      else if (s === 1 || (force && s === 3)) ytCall('pauseVideo');
+      ytPaintBar();
     }
-    // 🎯 مطابقة صارمة: إن زاد الانحراف عن 2.5 ثانية → seekTo فوري + مطابقة حالة التشغيل (playVideo/pauseVideo)
-    function ytMatch(targetTime, isPlaying) {
-      const p = st.ytPlayer; if (!p || !st.ytReady || typeof p.getPlayerState !== 'function') return;
-      if (st.ytCanPlay && st.ytLocalAt && (Date.now() - st.ytLocalAt) < 3000) return;   // المضيف يتحكّم الآن — لا نُعارضه
-      let state; try { state = p.getPlayerState(); } catch (e) { return; }
-      if (state === 3) return;                 // قيد التحميل — ننتظر
-      const playing = !!isPlaying, nowPlaying = state === 1;
-      let cur = 0; try { cur = p.getCurrentTime() || 0; } catch (e) { }
-      const t = Number(targetTime) || 0;
-      if (Math.abs(cur - t) > 2.5) { st.ytApplying = true; try { p.seekTo(t, true); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 800); }
-      if (playing && !nowPlaying) { st.ytApplying = true; if (!st.ytAutoStarted) ytAutoStart(); else { try { p.playVideo(); } catch (e) { } } setTimeout(() => { st.ytApplying = false; }, 800); }
-      else if (!playing && nowPlaying) { st.ytApplying = true; try { p.pauseVideo(); } catch (e) { } setTimeout(() => { st.ytApplying = false; }, 800); }
+    function ytPaintBar() {
+      const tg = q('vrYtToggle'); if (!tg) return;
+      const dur = ytDur(), t = dur ? Math.min(dur, ytNow()) : ytNow();
+      const lbl = yt.playing && !(dur && t >= dur - 0.5) ? 'إيقاف' : 'تشغيل';
+      if (tg.dataset.l !== lbl) { tg.dataset.l = lbl; tg.innerHTML = (lbl === 'إيقاف' ? VRI.pause : VRI.play) + lbl; }
+      if (!yt.dragging) { const r = q('vrYtSeek'); r.max = Math.max(1, Math.floor(dur)); r.value = Math.floor(t); r.disabled = !dur; q('vrYtCur').textContent = dur ? ytFmt(t) : 'LIVE'; }
+      q('vrYtDur').textContent = dur ? ytFmt(dur) : '';
     }
-    // 📥 سحب الحالة الحيّة من السيرفر وتطبيقها (كل ثانية)
+    async function ytPush(playing, time) {
+      if (!st.ytCanPlay) return;
+      const dur = ytDur(); time = Math.max(0, dur ? Math.min(time, Math.max(0, dur - 1)) : time);
+      yt.playing = playing ? 1 : 0; yt.base = time; yt.at = Date.now();
+      ytMatch(true);
+      const my = ++yt.local; yt.busy = 1;
+      try {
+        const d = await api('voice/youtube-sync', { json: { room_id: st.roomId, phone: st.me, is_playing: yt.playing, current_time: time, volume: Math.round(st.ytVolume) } });
+        if (my === yt.local) { yt.busy = 0; yt.rev = num0(d.updated_at); }
+      } catch (e) { if (my === yt.local) yt.busy = 0; toast(e.message || 'تعذّر التحكم'); vrPollOnce(); }
+    }
     async function ytPullOnce() {
-      if (st.ended) return;
-      let d;
-      try { d = await api('voice/player?room_id=' + st.roomId); } catch (e) { return; }
-      if (!d || d.ok === false) return;
-      if (d.youtube_id && d.youtube_id !== st.ytVideoId) { st.stageSig = null; paintStage(); return; }   // تغيّر الفيديو من المضيف
-      if (d.yt_volume != null) { st.ytVolume = Number(d.yt_volume); ytApplyVolume(); }                  // 🔊 مزامنة مستوى الصوت للجميع
-      if (st.ytReady) ytMatch(Number(d.current_time) || 0, num0(d.is_playing));
-    }
-    // 📥 مطابقة من استجابة حالة الغرفة (كل ثانيتين) — احتياط مضمون لكل الحاضرين
-    function ytSyncFromRoom(d) {
-      if (st.ended || !st.ytReady) return;
-      if (d.yt_volume != null) { st.ytVolume = Number(d.yt_volume); ytApplyVolume(); }                  // 🔊 مزامنة مستوى الصوت للجميع
-      const vid = d.yt_video_id || (d.room && d.room.yt_video_id) || null;
-      if (vid && st.ytPlayer && vid !== st.ytVideoId) { st.stageSig = null; paintStage(); return; }
-      ytMatch(Number(d.yt_target) || 0, num0(d.yt_is_playing));
-    }
-    function ytToggle() {
-      if (!st.ytCanPlay || !st.ytPlayer || !st.ytReady) return;
-      let s = -1; try { s = st.ytPlayer.getPlayerState(); } catch (e) { }
-      st.ytLocalAt = Date.now();
-      try { if (s === 1) st.ytPlayer.pauseVideo(); else st.ytPlayer.playVideo(); } catch (e) { }
-      setTimeout(ytPushState, 300);
-    }
-    function ytSeekBy(delta) {
-      if (!st.ytCanPlay || !st.ytPlayer || !st.ytReady) return;
-      let t = 0; try { t = (st.ytPlayer.getCurrentTime() || 0) + delta; } catch (e) { return; }
-      t = Math.max(0, t); st.ytApplying = true; st.ytLocalAt = Date.now();
-      try { st.ytPlayer.seekTo(t, true); } catch (e) { }
-      setTimeout(() => { st.ytApplying = false; ytPushState(); }, 500);
+      if (st.ended || yt.pulling) return;
+      yt.pulling = true; const my = yt.local;
+      try {
+        const d = await api('voice/player?room_id=' + st.roomId);
+        if (st.ended || !d || d.gone || my !== yt.local) return;
+        if (d.youtube_id !== st.ytVideoId || (d.stage && d.stage !== 'youtube')) { vrPollOnce(); return; }
+        ytTake(num0(d.is_playing), d.current_time, num0(d.updated_at), d.yt_volume);
+      } catch (e) { } finally { yt.pulling = false; }
     }
     function paintStage() {
-      const room = st.room || {}, owner = st.canCtl, canPlay = num0(st.canPlayer);
-      const box = q('vrStage');
-      const showYt = (room.stage === 'youtube' && room.youtube_id && !st.hideYt);
-      const stage = showYt ? 'youtube' : (room.stage === 'games' ? 'games' : 'none');
-      const sig = stage === 'youtube' ? ('yt:' + String(room.youtube_id)) : stage;
-      st.ytCanPlay = canPlay ? 1 : 0;
-      // ✅ نفس المسرح/الفيديو → لا نُعيد بناء الـiframe إطلاقاً حتى لا يُعاد تحميل الفيديو أثناء تحديث الغرفة
-      if (stage !== 'none' && st.stageSig === sig && (box.querySelector('.ygrid') || (stage === 'youtube' && st.ytPlayer && box.querySelector('.yta')))) {
-        box.classList.remove('hide');
-        const bar = box.querySelector('#vrYtBar'); if (bar) bar.style.display = canPlay ? 'flex' : 'none';
-        const sw = box.querySelector('#vrYtSwitchWrap'); if (sw) sw.style.display = owner ? 'flex' : 'none';
-        if (stage === 'youtube' && st.ytPlayer && st.ytVideoId !== room.youtube_id) { st.stageSig = null; paintStage(); }
+      const room = st.room || {}, can = !!st.ytCanPlay, box = q('vrStage');
+      const vid = room.yt_video_id || room.youtube_id;
+      const stage = (room.stage === 'youtube' && vid) ? 'youtube' : (room.stage === 'games' ? 'games' : 'none');
+      const sig = stage === 'youtube' ? 'yt:' + vid : stage + (stage === 'games' ? can : '');
+      q('vrYtBtn').classList.toggle('on', stage === 'youtube');
+      if (st.stageSig !== sig) {
+        st.stageSig = sig; vrDestroyYt();
+        box.classList.toggle('hide', stage === 'none');
+        if (stage === 'youtube') {
+          box.innerHTML = `<div class="yta"><div id="ytRoomPlayer"></div><div class="vr-yt-veil"></div><div class="vr-yterr" id="vrYtErr"></div><span class="vr-ytduck">خفض تلقائي للصوت</span><button type="button" class="vr-btn vr-ytsound" id="vrYtSound">${VRI.sound} تشغيل صوت الفيديو</button></div>` +
+            `<div class="vr-ytbar" id="vrYtBar"><div class="vr-ytseek"><span id="vrYtCur">0:00</span><input type="range" id="vrYtSeek" min="0" max="1" value="0" aria-label="موضع الفيديو"><span id="vrYtDur"></span></div>` +
+            `<div class="vr-ytrow"><button type="button" class="vr-btn" id="vrYtBack" aria-label="ترجيع 10 ثوانٍ">${VRI.back} 10</button><button type="button" class="vr-btn main" id="vrYtToggle" dir="rtl"></button><button type="button" class="vr-btn" id="vrYtFwd" aria-label="تقديم 10 ثوانٍ">10 ${VRI.fwd}</button></div>` +
+            `<button type="button" class="vr-btn" id="vrYtChange">${VR_YT_LOGO(20)} تغيير الفيديو</button><button type="button" class="vr-btn red" id="vrYtClose">إغلاق</button>` +
+            `<label class="vr-ytvol">${VRI.sound}<input type="range" id="vrYtVol" min="0" max="100" value="${Math.round(st.ytVolume)}" aria-label="مستوى الصوت"><span id="vrYtVolN">${Math.round(st.ytVolume)}%</span></label></div>` +
+            `<div class="vr-ytnote">${VR_YT_LOGO(18)}<span id="vrYtNote"></span></div>`;
+          q('vrYtToggle').onclick = () => { const dur = ytDur(), t = ytNow(); if (dur && t >= dur - 0.5) ytPush(1, 0); else ytPush(!yt.playing, t); };
+          q('vrYtBack').onclick = () => ytPush(yt.playing, ytNow() - 10);
+          q('vrYtFwd').onclick = () => ytPush(yt.playing, ytNow() + 10);
+          q('vrYtChange').onclick = ownerYtDialog;
+          q('vrYtClose').onclick = () => api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'none' } }).then(vrPollOnce).catch(e => toast(e.message));
+          q('vrYtSound').onclick = () => ytUnmute(true);
+          const sk = q('vrYtSeek');
+          sk.oninput = () => { yt.dragging = true; q('vrYtCur').textContent = ytFmt(sk.value); };
+          sk.onchange = () => { yt.dragging = false; ytPush(yt.playing, Number(sk.value)); };
+          const v = q('vrYtVol');
+          v.oninput = () => { yt.volDrag = true; st.ytVolume = num0(v.value); q('vrYtVolN').textContent = st.ytVolume + '%'; ytApplyVolume(); };
+          v.onchange = () => { yt.volDrag = false; ytPush(yt.playing, ytNow()); };
+          yt.volDrag = yt.dragging = false;
+          ytPaintBar(); vrMountYt(vid);
+        } else if (stage === 'games') {
+          box.innerHTML = `<div class="ygrid">${Object.keys(GAMES).map(k => `<button type="button" data-lg="${k}">${VRI.game} <b>${esc(GAMES[k].name)}</b></button>`).join('')}</div>` +
+            `<div class="vr-board" id="vrBoard"><div class="vr-cap" style="margin:0">🏆 لوحة نقاط الفائزين</div></div>` +
+            (can ? `<div style="display:flex;gap:8px;padding:0 11px 11px"><button class="vr-btn" id="vrYtSwitch">${VRI.yt} عرض شاشة يوتيوب</button></div>` : '');
+          box.querySelectorAll('[data-lg]').forEach(b => b.onclick = () => { SOC.enterPublicRoom(b.dataset.lg); });
+          if (q('vrYtSwitch')) q('vrYtSwitch').onclick = ownerYtDialog;
+          loadBoard();
+        } else box.innerHTML = '';
+      }
+      box.classList.toggle('ctl', can);
+      const n = q('vrYtNote');
+      if (n) n.textContent = st.isOwner ? 'مشاهدة متزامنة — لمنح التحكم لعضو اضغط على صورته' : can ? 'لديك إذن التحكم في YouTube لكل الحاضرين' : 'مشاهدة متزامنة مع الجميع';
+    }
+    async function ownerYtDialog() {
+      const room = st.room || {};
+      if (!st.ytCanPlay) {
+        if (room.stage === 'youtube' && (room.yt_video_id || room.youtube_id)) { q('vrStage').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+        sheet(`<span class="vr-i">${VR_YT_LOGO(28)} YouTube</span>`, `<div class="vr-pkhero">صاحب الغرفة ${room.owner_name ? '<b style="color:#f5d76e">' + esc(room.owner_name) + '</b> ' : ''}هو من يشغّل YouTube.<br>عندما يبدأ فيديو سيظهر عندك تلقائياً، ويمكنه منحك إذن التحكم بالضغط على صورتك.</div>`);
         return;
       }
-      st.stageSig = (stage === 'none') ? null : sig;
-      if (stage === 'youtube') {
-        box.classList.remove('hide');
-        vrDestroyYt();
-        box.innerHTML = `<div class="yta"><div id="ytRoomPlayer"></div>${canPlay ? '' : '<div class="vr-yt-veil"></div>'}</div>` +
-          `<div id="vrYtBar" style="display:${canPlay ? 'flex' : 'none'};gap:6px;padding:9px;flex-wrap:wrap;align-items:center">` +
-            `<button class="vr-btn" id="vrYtToggle">⏯️ تشغيل/إيقاف</button>` +
-            `<button class="vr-btn" id="vrYtBack">⏪ 10ث</button>` +
-            `<button class="vr-btn" id="vrYtFwd">⏩ 10ث</button>` +
-            `<label class="vr-ytvol">🔊 <input type="range" id="vrYtVol" min="0" max="100" step="1" value="${Math.max(0, Math.min(100, Math.round(Number(st.ytVolume) || 100)))}"><span id="vrYtVolN">${Math.max(0, Math.min(100, Math.round(Number(st.ytVolume) || 100)))}%</span></label>` +
-            `<button class="vr-btn" id="vrYtHide">🙈 إخفاء</button>` +
-            `<button class="vr-btn" id="vrYtChange">${VRI.yt} تغيير الفيديو</button>` +
-            `<span style="margin-inline-start:auto;font-size:11px;color:#a5f3fc">🔴 مشاهدة متزامنة</span>` +
-          `</div>` +
-          (canPlay ? '' : `<div style="font-size:11.5px;color:#93a3b8;padding:0 11px 11px">👀 تشاهد مع الجميع — التشغيل والتحكّم لصاحب الغرفة ومشرفيه فقط.</div>`);
-        if (box.querySelector('#vrYtToggle')) box.querySelector('#vrYtToggle').onclick = () => ytToggle();
-        if (box.querySelector('#vrYtBack')) box.querySelector('#vrYtBack').onclick = () => ytSeekBy(-10);
-        if (box.querySelector('#vrYtFwd')) box.querySelector('#vrYtFwd').onclick = () => ytSeekBy(10);
-        { const v = box.querySelector('#vrYtVol'), vn = box.querySelector('#vrYtVolN');
-          if (v) v.oninput = () => { st.ytVolume = Math.max(0, Math.min(100, num0(v.value))); if (vn) vn.textContent = Math.round(st.ytVolume) + '%'; ytApplyVolume(); };
-          if (v) v.onchange = () => { ytPushState(); }; }
-        vrMountYt(room.youtube_id, canPlay);
-      } else if (stage === 'games') {
-        box.classList.remove('hide');
-        vrDestroyYt();
-        box.innerHTML = `<div class="ygrid">${Object.keys(GAMES).map(k => `<button type="button" data-lg="${k}">${VRI.game} <b>${esc(GAMES[k].name)}</b></button>`).join('')}</div>` +
-          `<div class="vr-board" id="vrBoard"><div class="vr-cap" style="margin:0">🏆 لوحة نقاط الفائزين</div></div>` +
-          (owner ? `<div id="vrYtSwitchWrap" style="display:flex;gap:8px;padding:0 11px 11px"><button class="vr-btn" id="vrYtSwitch">${VRI.yt} عرض شاشة يوتيوب</button></div>` : '');
-        box.querySelectorAll('[data-lg]').forEach(b => b.onclick = () => { SOC.enterPublicRoom(b.dataset.lg); });
-        box.querySelector('#vrBoard') && loadBoard();
-      } else {
-        box.classList.add('hide'); box.innerHTML = ''; vrDestroyYt();
-      }
-      if (box.querySelector('#vrYtHide')) box.querySelector('#vrYtHide').onclick = () => { st.hideYt = true; st.stageSig = null; vrDestroyYt(); paintStage(); };
-      if (box.querySelector('#vrYtChange') || box.querySelector('#vrYtSwitch')) {
-        const c = box.querySelector('#vrYtChange') || box.querySelector('#vrYtSwitch');
-        c.onclick = () => { if (st.hideYt) st.hideYt = false; ownerYtDialog(owner ? true : false); };
-      }
-    }
-    function ownerYtDialog() {
-      const sx = sheet('🎬 شاشة اليوتيوب المشتركة', `
-        <div style="font-size:12.5px;color:#b9c6dd;line-height:1.8">🔎 ابحث عن فيديو أو أغنية أو فيلم وشغّله للحاضرين بضغطة واحدة — أو الصق رابطاً مباشراً كخيار ثانوي.</div>
-        <div style="display:flex;gap:8px;margin-top:9px">
-          <input class="soc-field" id="oyQ" maxlength="120" placeholder="ابحث عن فيديو أو أغنية أو فيلم في يوتيوب مباشرة..." style="flex:1;margin:0">
-          <button class="soc-prime" id="oySearch" style="margin:0;width:auto;padding:0 16px;white-space:nowrap">🔎 بحث</button>
-        </div>
-        <div id="oyResults" style="margin-top:10px;max-height:320px;overflow:auto"></div>
-        <button class="soc-mini" id="oyToggle" style="margin-top:10px;width:100%">🔗 أو الصق رابط الفيديو يدوياً (خيار ثانوي)</button>
-        <div id="oyManual" style="display:none;margin-top:8px">
-          <input class="soc-field" id="oyUrl" placeholder="https://youtu.be/xxxx أو معرّف الفيديو">
-          <button class="soc-prime" id="oyGo" style="margin-top:8px">${VRI.yt} عرض الفيديو</button>
-        </div>
-        <button class="soc-mini" id="oyGames" style="margin-top:8px;width:100%">${VRI.game} التبديل إلى ألعاب التحدّي</button>`);
-      const qq = id => sx.body.querySelector('#' + id);
+      const sx = sheet(`<span class="vr-i">${VR_YT_LOGO(28)} YouTube</span>`, `
+        <div style="display:flex;gap:8px"><input class="soc-field" id="oyQ" maxlength="120" type="search" enterkeyhint="search" placeholder="فيديو، فيلم، مباراة أو رابط…" style="flex:1;min-width:0;margin:0">
+        <button class="soc-prime" id="oySearch" style="margin:0;width:auto;padding:0 16px;background:#e50914;color:#fff">بحث</button></div>
+        <div class="oy-chips">${['مباريات مباشرة', 'ملخصات كرة القدم', 'أفلام عربية', 'وثائقي', 'موسيقى هادئة'].map(c => `<button type="button" class="vr-gr-chip" data-c="${c}">${c}</button>`).join('')}</div>
+        <div id="oyResults" style="margin-top:10px;max-height:52vh;overflow:auto"></div>`);
+      const inp = sx.body.querySelector('#oyQ'), box = sx.body.querySelector('#oyResults');
+      let seq = 0, tm = null, sending = false;
+      const note = t => { box.innerHTML = `<div style="font-size:12.5px;color:#aab6cc;padding:10px 2px">${esc(t)}</div>`; };
       const play = async id => {
-        if (!id) return;
-        try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'youtube', youtube_id: id } }); st.hideYt = false; st.stageSig = null; sx.close(); }
-        catch (e) { toast('⚠️ ' + e.message); }
+        if (sending) return; sending = true;
+        try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'youtube', youtube_id: id, restart: 1 } }); sx.close(); yt.rev = 0; await vrPollOnce(); }
+        catch (e) { sending = false; toast(e.message); }
       };
-      const runSearch = async () => {
-        const term = (qq('oyQ').value || '').trim(); if (!term) return;
-        const box = qq('oyResults'); box.innerHTML = '<div style="font-size:12px;color:#93a3b8;padding:6px 2px">⏳ جارٍ البحث في يوتيوب…</div>';
-        let d;
-        try { d = await api('youtube/search?q=' + encodeURIComponent(term)); }
-        catch (e) { box.innerHTML = '<div style="font-size:12px;color:#fecaca;padding:6px 2px">⚠️ ' + esc(e.message || 'تعذّر البحث') + '</div>'; return; }
-        const rows = (d && d.results) || [];
-        if (!rows.length) { box.innerHTML = '<div style="font-size:12px;color:#93a3b8;padding:6px 2px">لا نتائج — جرّب كلمات أخرى.</div>'; return; }
-        box.innerHTML = rows.map(r => `<button type="button" class="oy-res" data-id="${esc(r.videoId)}" style="display:flex;gap:9px;align-items:center;width:100%;text-align:right;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);border-radius:12px;padding:7px;margin-bottom:7px;cursor:pointer;font-family:inherit;color:#e7eefc">
-          <img src="${esc(r.thumbnail)}" alt="" loading="lazy" style="width:78px;height:47px;object-fit:cover;border-radius:8px;flex:0 0 auto" onerror="this.style.visibility='hidden'">
-          <span style="flex:1;font-size:12.5px;font-weight:700;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(r.title || 'فيديو يوتيوب')}</span>
-          <span style="flex:0 0 auto;color:#a5f3fc;font-size:16px">▶</span></button>`).join('');
+      const run = async () => {
+        clearTimeout(tm);
+        const term = (inp.value || '').trim(); if (!term) return;
+        const my = ++seq;
+        if (/(youtu\.be|youtube\.com)\//i.test(term)) { play(term); return; }
+        note('جارٍ البحث في يوتيوب…');
+        let rows = [];
+        try { rows = ((await api('youtube/search?q=' + encodeURIComponent(term))) || {}).results || []; }
+        catch (e) { if (my === seq) note(e.message || 'تعذّر البحث'); return; }
+        if (my !== seq) return;
+        if (!rows.length) { note('لا نتائج — جرّب كلمات أخرى أو الصق رابط الفيديو.'); return; }
+        box.innerHTML = rows.map(r => `<button type="button" class="oy-res" data-id="${esc(r.videoId)}" style="display:flex;gap:10px;align-items:center;width:100%;text-align:right;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);border-radius:12px;padding:6px;margin-bottom:7px;cursor:pointer;font-family:inherit;color:#e7eefc">
+          <img src="${esc(r.thumbnail)}" alt="" style="width:112px;height:63px;object-fit:cover;border-radius:8px;flex:0 0 auto" onerror="this.style.visibility='hidden'">
+          <span style="flex:1;min-width:0;font-size:12.5px;font-weight:700;line-height:1.5"><span style="overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(r.title || 'فيديو يوتيوب')}</span><em>${r.live ? '<i>مباشر</i> ' : ''}${esc([r.channel, r.duration].filter(Boolean).join(' · '))}</em></span></button>`).join('');
         box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => play(b.dataset.id));
       };
-      qq('oySearch').onclick = runSearch;
-      qq('oyQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runSearch(); } });
-      qq('oyToggle').onclick = () => { const m = qq('oyManual'); m.style.display = (m.style.display === 'none' || !m.style.display) ? 'block' : 'none'; };
-      qq('oyGo').onclick = () => play((qq('oyUrl').value || '').trim());
-      qq('oyGames').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'games' } }); sx.close(); } catch (e) { toast('⚠️ ' + e.message); } };
+      sx.body.querySelector('#oySearch').onclick = run;
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); inp.blur(); } });
+      inp.addEventListener('input', () => { clearTimeout(tm); const v = inp.value.trim(); if (v.length >= 3 && !/youtu/i.test(v)) tm = setTimeout(run, 800); });
+      sx.body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { inp.value = b.dataset.c; run(); });
+      inp.value = 'ملخصات كرة القدم'; run(); inp.value = '';
     }
     async function loadBoard() {
       const b = document.getElementById('vrBoard'); if (!b) return;
       try {
-        const d = await api('voice/msgs?room_id=' + st.roomId + '&since=0&phone=' + encodeURIComponent(st.me));
+        const d = await api('voice/msgs?tail=100&room_id=' + st.roomId + '&since=0&phone=' + encodeURIComponent(st.me));
         const rows = (d.messages || []).filter(m => m.kind === 'board').slice(-12).reverse();
         if (!rows.length) { b.innerHTML = '<div class="vr-cap" style="margin:0">🏆 لوحة نقاط الفائزين</div><div style="font-size:11.5px;color:#93a3b8">لا نتائج بعد — العبوا جولة ثم تُنشر النتائج هنا.</div>'; return; }
-        b.innerHTML = '<div class="vr-cap" style="margin:0">🏆 لوحة نقاط الفائزين</div>' + rows.map(m => { let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch (e) { } return `<div class="row">${esc(p.name || m.from_name || 'لاعب')} · ${esc((GAMES[p.game] && GAMES[p.game].name) || 'لعبة')}<b>${esc(p.score != null ? p.score : '🎉')}</b></div>`; }).join('');
+        b.innerHTML = '<div class="vr-cap" style="margin:0">🏆 لوحة نقاط الفائزين</div>' + rows.map(m => { let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch (e) { } return `<div class="row">${esc(p.name || m.name || 'لاعب')} · ${esc((GAMES[p.game] && GAMES[p.game].name) || 'لعبة')}<b>${esc(p.score != null ? p.score : '🎉')}</b></div>`; }).join('');
       } catch (e) { }
     }
 
-    // 🎁 شريط إعلان الهدايا المتحرّك أعلى الغرفة
+    // ===== 💎 الهدايا الفاخرة =====
+    const giftTo = p => p.to_name || 'كل الجالسين';
     function showGiftStrip(from, p) {
       const strip = q('vrGiftStrip'); if (!strip) return;
-      const em = q('vrGsEm'), tx = q('vrGsTx');
-      if (em) em.textContent = p.icon || '🎁';
-      if (tx) tx.innerHTML = `<b>${esc(from || 'عضو')}</b> أهدى <b>${esc(p.name || 'هدية')}</b>${p.to_name ? (' إلى <b>' + esc(p.to_name) + '</b>') : ' للحاضرين'} ${esc(p.icon || '')}`;
+      q('vrGsEm').innerHTML = VRART.svg(p.key, 34);
+      q('vrGsTx').innerHTML = `<b>${esc(from || 'عضو')}</b> أهدى <b>${esc(p.name || 'هدية')}</b> إلى <b>${esc(giftTo(p))}</b>`;
       strip.classList.remove('on'); void strip.offsetWidth; strip.classList.add('on');
-      try { if (st.gsT) clearTimeout(st.gsT); } catch (e) { }
-      st.gsT = setTimeout(() => { try { strip.classList.remove('on'); } catch (e) { } }, 6000);
+      if (st.gsT) clearTimeout(st.gsT);
+      st.gsT = setTimeout(() => strip.classList.remove('on'), 5000);
+    }
+    function giftFx(from, p) {
+      if (st.fxQ.length > 6) st.fxQ.shift();
+      st.fxQ.push({ from, p });
+      if (!st.fxEl) giftFxNext();
+    }
+    function giftFxNext() {
+      const it = st.fxQ.shift();
+      if (!it || st.ended) { st.fxEl = null; return; }
+      const p = it.p, m = VRART.meta(p.key), price = num0(p.price), lux = price >= 1000;
+      let d = price >= 6000 ? 5600 : lux ? 4200 : 2600;
+      if (st.fxQ.length > 2) d = Math.min(d, 2200);
+      const el = document.createElement('div'); el.className = 'vr-fx' + (lux ? ' lux' : '');
+      el.style.cssText = `--d:${d}ms;--c:${m.c};--a:vfx-${m.fx}`;
+      const cols = ['#ffd34d', '#fff3b0', m.c, '#ff6fb5', '#7fe3ff'];
+      let parts = '';
+      for (let i = 0, n = lux ? 34 : 12; i < n; i++) { const a = Math.random() * 6.283, r = 110 + Math.random() * (lux ? 170 : 70); parts += `<i class="vr-fx-p" style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;--dl:${(0.3 + Math.random() * 1.2).toFixed(2)}s;--pc:${cols[i % 5]}"></i>`; }
+      const ex = p.team ? `\u2066+${price.toLocaleString('en')}\u2069 نقطة قوة` + (num0(p.share) ? ` · ${num0(p.share)} مجوهرة لكل عضو` : '') : '';
+      el.innerHTML = `<div class="vr-fx-st">${lux ? '<div class="vr-fx-rays"></div><div class="vr-fx-ring"></div><div class="vr-fx-ring two"></div>' : ''}<div class="vr-fx-glow"></div>${parts}<div class="vr-fx-art">${VRART.svg(p.key, 280)}</div></div>` +
+        `<div class="vr-fx-cap"><div class="who"><b>${esc(it.from || 'عضو')}</b><i>أهدى إلى</i><b>${esc(giftTo(p))}</b></div><div class="what">${esc(p.name || 'هدية')}</div>${ex ? `<div class="ex">${ex}</div>` : ''}${lux ? '<div class="vr-sign">matene hamza</div>' : ''}</div>`;
+      document.body.appendChild(el); st.fxEl = el;
+      VRSFX.play(m.snd);
+      st.fxT = setTimeout(() => { el.remove(); giftFxNext(); }, d);
+    }
+    function openGifts(pre) {
+      pre = pre || {};
+      const live = pkLive();
+      const seated = (st.seats || []).filter(s => num0(s.seat) >= 1 && num0(s.seat) <= VR_SEATS);
+      const opts = [];
+      if (live) ['blue', 'red'].forEach(tm => { if (seated.some(s => teamOf(num0(s.seat)) === tm)) opts.push({ team: tm, name: TEAM_AR[tm] }); });
+      else opts.push({ name: 'كل الجالسين' });
+      seated.forEach(s => { if (!isMe(s.phone)) opts.push({ phone: s.phone, name: s.name || 'مستخدم', av: s.avatar_fid, side: live ? teamOf(num0(s.seat)) : null }); });
+      if (pre.phone && !opts.some(o => o.phone === pre.phone)) opts.push({ phone: pre.phone, name: pre.name || 'مستخدم', av: pre.av });
+      if (!opts.length) { toast('لا يوجد مستلِم متاح الآن'); return; }
+      let pick = Math.max(0, opts.findIndex(o => (pre.team && o.team === pre.team) || (pre.phone && o.phone === pre.phone)));
+      if (!pre.team && !pre.phone && live && st.pk.my_team) pick = Math.max(0, opts.findIndex(o => o.team === st.pk.my_team));
+      let key = null, sending = false, bal = null;
+      const sx = sheet(`<span class="vr-i">${VRART.svg('box', 28)} صندوق الهدايا الفاخرة</span>`, `
+        <div class="vr-gb-head"><span class="vr-gb-bal">${VRART.svg('gem', 18)}<span id="gbBal">…</span><button type="button" id="gbTop">شحن</button></span><span class="vr-sign">matene hamza</span></div>
+        <div class="vr-gr"><div class="vr-gr-top"><span class="vr-gr-av" id="vrGrAv"></span><div><div class="vr-gr-nm" id="vrGrNm"></div><small class="vr-gr-sub" id="vrGrSub"></small></div></div>
+        <div class="vr-gr-chips">${opts.map((o, i) => `<button type="button" class="vr-gr-chip ${o.team || o.side || ''}" data-i="${i}">${o.phone ? vrAv({ avatar_fid: o.av, name: o.name }) : ''} ${esc(o.name)}</button>`).join('')}</div></div>
+        <div class="vr-gb">${Object.keys(VRART.GIFTS).map(k => { const g = VRART.GIFTS[k]; return `<button type="button" class="vr-gi" data-k="${k}" style="--c:${g.c}">${g.price >= 3000 ? '<u>VIP</u>' : ''}${VRART.svg(k, 62)}<span>${g.name}</span><small>${VRART.svg('gem', 13)}${g.price.toLocaleString('en')}</small></button>`; }).join('')}</div>
+        <button type="button" class="vr-gb-send" id="gbSend" disabled>اختر هدية</button>`);
+      const g = id => sx.body.querySelector('#' + id);
+      const paint = () => {
+        const o = opts[pick], side = o.team || o.side;
+        sx.body.querySelectorAll('[data-i]').forEach(c => c.classList.toggle('on', Number(c.dataset.i) === pick));
+        g('vrGrAv').innerHTML = o.phone ? vrAv({ avatar_fid: o.av, name: o.name }) : VRART.svg(o.team ? 'pk' : 'box', 26);
+        g('vrGrNm').textContent = o.name;
+        g('vrGrSub').textContent = side ? `ترفع قوة ${TEAM_AR[side]} وتُقسَّم مجوهراتها بالتساوي على أعضائه` : o.phone ? 'هدية خاصة لهذا العضو' : 'تُقسَّم مجوهراتها على جميع الجالسين';
+        const gf = key && VRART.GIFTS[key], short = gf && bal != null && bal < gf.price;
+        g('gbSend').disabled = !gf || sending;
+        g('gbSend').textContent = sending ? 'جارٍ الإرسال…' : !gf ? 'اختر هدية' : short ? 'الرصيد غير كافٍ — اشحن الآن' : `إرسال ${gf.name} · ${gf.price.toLocaleString('en')}`;
+      };
+      const top = () => { sx.close(); SOC.openTopup(); };
+      g('gbTop').onclick = top;
+      sx.body.querySelectorAll('[data-i]').forEach(c => c.onclick = () => { pick = Number(c.dataset.i); paint(); });
+      sx.body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { key = b.dataset.k; sx.body.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); paint(); });
+      g('gbSend').onclick = async () => {
+        if (!key || sending) return;
+        if (bal != null && bal < VRART.GIFTS[key].price) { top(); return; }
+        const o = opts[pick]; sending = true; paint();
+        try {
+          const d = await SOC.voiceMsgSend(st.roomId, 'gift', { gift_key: key, to_phone: o.phone, to_name: o.name, team: o.team });
+          sx.close();
+          if (d && d.id && d.payload) handleMsg({ id: d.id, kind: 'gift', name: ((st.seats.find(s => isMe(s.phone)) || {}).name) || SOC.name(), payload: d.payload });
+          vrPollOnce();
+        } catch (e) { sending = false; paint(); toast(e.message || 'تعذّر الإهداء'); }
+      };
+      paint();
+      api('jewels/balance?phone=' + encodeURIComponent(st.me)).then(d => { bal = d.unlimited ? Infinity : num0(d.jewels); g('gbBal').textContent = d.unlimited ? '∞' : bal.toLocaleString('en'); paint(); }).catch(() => { g('gbBal').textContent = '—'; });
     }
     // 💬 عدّاد إشعارات الرسائل الخاصة في الشريط السفلي
     function paintRoomMsgBadge() {
@@ -5878,90 +6351,93 @@
     }
 
     function handleMsg(m) {
+      const old = !st.giftMarked || num0(m.id) <= st.lastSeenGiftId;   // كل ما سبق لحظة الدخول لا يُعاد تشغيله
       if (m.kind === 'sys') { logAdd('<div class="sys">' + esc(m.payload || '') + '</div>'); return; }
       if (m.kind === 'chat') { logAdd(`<div><b style="color:#93c5fd">${esc(m.name || 'مستخدم')}</b>: ${esc(m.payload || '')}</div>`); return; }
       if (m.kind === 'gift') {
-        // 🚫 منع إعادة عرض الهدايا القديمة: نتجاهل كل هدية أُرسلت قبل لحظة دخولنا، ومنع التكرار عبر shownGiftIds
         const gid = num0(m.id);
-        if (gid <= st.lastSeenGiftId || st.shownGiftIds.has(gid)) return;
+        if (old || st.shownGiftIds.has(gid)) return;
         st.shownGiftIds.add(gid);
-        let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch (e) { }
-        SOC.playGiftFx(p.key, m.name);
-        showGiftStrip(m.name, p);
-        logAdd(`<div class="giftline">🎁 ${esc(m.name || 'مستخدم')} أهدى ${esc(p.name || 'هدية')} ${esc(p.icon || '')}${p.to_name ? (' لـ ' + esc(p.to_name)) : ' للحاضرين'}</div>`);
+        let p = {}; try { p = JSON.parse(m.payload || '{}') || {}; } catch (e) { }
+        if (!document.hidden) { giftFx(m.name, p); showGiftStrip(m.name, p); }
+        logAdd(`<div class="giftline">${VRART.svg(p.key, 24)} ${esc(m.name || 'مستخدم')} أهدى ${esc(p.name || 'هدية')} إلى ${esc(giftTo(p))}</div>`);
+        if (p.team) vrPollOnce();
         return;
       }
-      if (m.kind === 'sound') { vrBeep(String(m.payload || '')); logAdd(`<div class="sys">🔊 ${esc(m.name || '')}: ${esc({ clap: 'تصفيق', laugh: 'ضحك', drum: 'طبلة', tada: 'تحية', wow: 'إعجاب', boom: 'قصف' }[m.payload] || m.payload || '')}</div>`); return; }
+      if (m.kind === 'sound') { if (old) return; vrBeep(String(m.payload || '')); logAdd(`<div class="sys">🔊 ${esc(m.name || '')}: ${esc({ clap: 'تصفيق', laugh: 'ضحك', drum: 'طبلة', tada: 'تحية', wow: 'إعجاب', boom: 'قصف' }[m.payload] || m.payload || '')}</div>`); return; }
       if (m.kind === 'react') { logAdd(`<div class="sys">${esc(m.payload || '❤️')} ${esc(m.name || '')}</div>`); return; }
-      if (m.kind === 'board') { let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch (e) { } logAdd(`<div class="giftline">🏆 فاز ${esc(p.name || '')} في ${esc((GAMES[p.game] && GAMES[p.game].name) || 'لعبة')}</div>`); loadBoard(); return; }
-      if (m.kind === 'rtc') { vrHandleRtc(m.payload, m.phone); return; }
+      if (m.kind === 'board') { let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch (e) { } logAdd(`<div class="giftline">🏆 فاز ${esc(p.name || '')} في ${esc((GAMES[p.game] && GAMES[p.game].name) || 'لعبة')}</div>`); if (!old) loadBoard(); }
     }
 
     async function vrPollOnce() {
       if (st.ended) return;
+      const seq = st.seq = (st.seq || 0) + 1, yv = yt.local, pv = st.pkVer;
       let d;
       try { d = await api('voice/state?room_id=' + st.roomId + '&phone=' + encodeURIComponent(st.me)); } catch (e) { return; }
+      if (st.ended || seq < (st.applied || 0)) return;
+      st.applied = seq;
       if (!d || d.gone || d.enabled === false) { if (d && d.gone) { toast('🔚 أُغلقت الغرفة'); vrCleanup(); } return; }
+      const first = !st.room, hadYt = st.canPlayer;
       st.room = d.room || {}; st.seats = (d.room && d.room.seats) || []; st.rev = num0(d.rev);
-      // 🚫 عند أول جلبٍ لحالة الغرفة (لحظة الدخول) نثبّت آخر هدية موجودة حتى لا تُعاد الهدايا القديمة أبداً
       if (!st.giftMarked) { st.lastSeenGiftId = num0(d.rev); st.giftMarked = true; }
-      st.meId = d.me || st.meId; window.myUserId = st.meId;   // 🆔 معرّف المستخدم الحالي (لمقارنة sender_id)
-      st.canCtl = num0(d.can_control); st.isStaff = num0(d.is_staff);
-      st.canPlayer = num0(d.can_player);
-      const mine = (st.seats || []).find(s => isMe(s.phone));
+      st.meId = d.me || st.meId; window.myUserId = st.meId;
+      st.canCtl = num0(d.can_control); st.isStaff = num0(d.is_staff); st.isOwner = num0(d.is_owner);
+      st.canPlayer = st.ytCanPlay = num0(d.can_player);
+      if (!first && !st.isOwner && hadYt !== st.canPlayer) toast(st.canPlayer ? 'منحك صاحب الغرفة إذن التحكم في YouTube' : 'سُحب منك إذن التحكم في YouTube');
+      const mine = st.seats.find(s => isMe(s.phone));
       if (mine) {
-        st.missCount = 0;                           // ✅ مقعدي موجود → لا شيء يوقف المايك
-        st.mySeat = num0(mine.seat);
-        st.isCoh = num0(mine.is_coh);               // 🛡️ هل أنا مشرف مساعد مُعيَّن في الغرفة؟
-        st.myMicLocked = num0(mine.mic_locked);     // 🎙️ مايكي مقفول من صاحب الغرفة/المشرفين؟
-        st.handOn = !!num0(mine.hand);
+        st.missCount = 0;
+        st.mySeat = num0(mine.seat); st.isCoh = num0(mine.is_coh); st.handOn = !!num0(mine.hand);
+        const wasLocked = st.myMicLocked;
+        st.myMicLocked = (st.isOwner || st.isStaff) ? 0 : num0(mine.mic_locked);
+        if (st.myMicLocked && !wasLocked && !first) toast('تم كتم مايكك من صاحب الغرفة أو المشرفين');
+        if (window.myMicEnabled && (st.mySeat > VR_SEATS || st.myMicLocked)) vrMicRelease();
       } else {
-        // 🛡️ لم نجد مقعدي في هذه الجولة: اقتراع لحظي عابر لا يُسقط المايك أبداً.
-        //    لا نعتبره مغادرةً فعليّة (طرد) إلا بعد تأكيدين متتاليين — فلا يتوقف المايك بسبب تحديث الواجهة.
         st.missCount = num0(st.missCount) + 1;
-        if (window.myMicEnabled && st.missCount >= 2) { st.mySeat = 0; try { vrMicDisable(); } catch (e) { } }
+        if (st.missCount >= 3) { toast('لم تعد موجوداً في هذه الغرفة'); vrCleanup(); return; }
       }
-      // 🔇 لا نُغلق المايك إلا عند حالة مؤكّدة صراحةً من السيرفر بعد وجود مقعدي فعلاً:
-      //    (أ) أُنزلتُ فعلاً إلى المستمعين (مقعد > 8) · (ب) كُتم مايكي من صاحب الغرفة/المشرفين.
-      //    أما الاقتراع الدوري فلا يوقف المايك مطلقاً: يبقى يعمل باستمرار طالما window.myMicEnabled === true
-      //    ولا يتوقف إلا بضغطة زرّ الكتم أو بالخروج من الغرفة (أو طرد فعلي مثبّت).
-      if (window.myMicEnabled && mine && num0(mine.seat) > VR_SEATS) { try { vrMicDisable(); } catch (e) { } }
-      else if (window.myMicEnabled && mine && num0(mine.mic_locked)) { try { vrMicDisable(); } catch (e) { } }
+      Object.keys(st.zgUids).forEach(u => SOC.zego.voiceMuteRemote(u, vrSeatMuted(u)));
+      if (!st.cheering && pv === st.pkVer) pkSet(d.team_pk);
       q('vrName').textContent = st.room.name || 'غرفة صوتية';
-      q('vrTopic').textContent = 'ID ' + num0(st.room.id) + ' · ' + (st.room.topic ? st.room.topic : (st.room.is_private ? '🔒 غرفة خاصة' : '🌍 غرفة عامة'));
-      // 🖼️ صورة خلفية الغرفة + صورة الغرفة في الشريط العلوي
+      q('vrTopic').textContent = 'ID ' + num0(st.room.id) + ' · ' + (st.room.topic ? st.room.topic : (st.room.is_private ? 'غرفة خاصة' : 'غرفة عامة'));
       const cov = vrCover(st.room.cover_fid);
-      if (cov) { q('vrBg').style.backgroundImage = `url('${cov}')`; q('vrRoomAv').innerHTML = `<img src="${esc(cov)}" alt="">`; }
-      // 🏅 شارة المستوى (Lv) — من مستوى صاحب الغرفة
+      if (cov && cov !== st.cov) { st.cov = cov; q('vrBg').style.backgroundImage = `url('${cov}')`; q('vrRoomAv').innerHTML = `<img src="${esc(cov)}" alt="">`; }
       if (!st.lvDone && st.room.owner_phone) {
         st.lvDone = true;
         api('games/profile?phone=' + encodeURIComponent(st.room.owner_phone)).then(gp => { if (gp && gp.enabled !== false) q('vrRoomLv').textContent = 'Lv.' + (num0(gp.level) || 1); }).catch(() => { });
       }
-      paintSeats(); paintStage(); ytSyncFromRoom(d); vrSync();
+      if (st.mode === 'zego' && !st.zgP && !SOC.zego.voiceIn(st.roomId) && !(SOC.isCalling && SOC.isCalling())) { st.zgOk = false; st.mode = 'connecting'; vrPaintLive(); vrZegoStart(true); }   // عودة بعد مكالمة خاصة
+      paintSeats();
+      if (yv === yt.local) {
+        if (d.yt_video_id !== st.ytVideoId) yt.rev = 0;
+        ytTake(num0(d.yt_is_playing), d.yt_target, num0(st.room.yt_updated_at), d.yt_volume);
+        paintStage();
+      } else if (st.stageSig) paintStage();
+      vrSync();
     }
     async function msgPollOnce() {
-      if (st.ended) return;
-      let d;
-      try { d = await api('voice/msgs?room_id=' + st.roomId + '&since=' + st.cur + '&phone=' + encodeURIComponent(st.me)); } catch (e) { return; }
-      if (!d || d.enabled === false) return;
-      st.cur = num0(d.cursor) || st.cur;
-      (d.messages || []).forEach(m => { if (m.kind !== 'rtc') handleMsg(m); else vrHandleRtc(m.payload, m.phone || m.from_phone); });
-      (d.messages || []).forEach(() => { });
-      // إشارات rtc مُصفّاة سابقاً قد تُسلَّم هنا عبر kind rtc
-      (d.messages || []).filter(m => m.kind === 'rtc').forEach(() => { });
+      if (st.ended || st.msgBusy) return;
+      st.msgBusy = true;
+      try {
+        const d = await api('voice/msgs?room_id=' + st.roomId + '&since=' + st.cur + (st.msgInit ? '' : '&tail=40') + '&phone=' + encodeURIComponent(st.me));
+        if (st.ended || !d || d.enabled === false) return;
+        st.msgInit = true;
+        st.cur = Math.max(st.cur, num0(d.cursor));
+        (d.messages || []).forEach(handleMsg);
+      } catch (e) { } finally { st.msgBusy = false; }
     }
     // 🔊 اقتراع إشارات الصوت المخصّصة (WebRTC Signaling) الغرفة — يجلب SDP/ICE الموجّهة إليّ فقط
     //     · يُسرَّع تلقائياً إلى 400ms أثناء إنشاء الاتصال (وجود أقران) ليكتمل الربط في أقل من ثانية
     let vrSigFast = false;
     function vrSigPollSet(fast) {
-      if (st.ended) return;
+      if (st.ended || st.mode !== 'fallback') return;
       if (st.sigPoll && vrSigFast === fast) return;
       vrSigFast = fast;
       if (st.sigPoll) { clearInterval(st.sigPoll); st.sigPoll = null; }
       st.sigPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.sigPoll); st.sigPoll = null; return; } vrSigPollOnce(); }, fast ? 400 : 1200);
     }
     async function vrSigPollOnce() {
-      if (st.ended) return;
+      if (st.ended || st.mode !== 'fallback') return;
       try {
         const d = await api('voice/signal?scope=room&ref_id=' + encodeURIComponent(String(st.roomId)) + '&since=' + st.sigCur + '&phone=' + encodeURIComponent(st.me));
         if (d) { st.sigCur = num0(d.cursor) || st.sigCur; (d.signals || []).forEach(s => { try { vrHandleRtc(s.payload, s.phone); } catch (e) { } }); }
@@ -5976,9 +6452,9 @@
     q('vrReport').onclick = () => SOC.voiceReport(st.roomId, (st.room && st.room.name) || '');
     // 🧰 نافذة أدوات الغرفة (المسرح · الألعاب · المؤثرات · الشحن · التبليغ) — تعويضاً عن الأزرار القديمة المخفية
     q('vrMenu').onclick = () => {
-      const owner = !!(st.room && st.room.owner_phone && isMe(st.room.owner_phone));
+      const owner = !!st.canCtl;
       const sx = sheet('🧰 أدوات الغرفة', `<div class="vr-hall">
-        ${owner ? `<button class="vr-new" id="mnStage">${VRI.yt} المسرح · شاشة يوتيوب</button>
+        ${owner ? `<button class="vr-new" id="mnStage">${VRI.yt} المسرح</button>
         <button class="vr-new" id="mnGames" style="background:linear-gradient(120deg,#06B6D4,#10B981)">${VRI.game} ألعاب التحدّي</button>` : ''}
         <button class="vr-new" id="mnSound">${VRI.sound} مؤثرات صوتية تفاعلية</button>
         <button class="vr-new" id="mnTopup" style="background:linear-gradient(120deg,#ffe08a,#f0b93b);color:#3a1a05">💳 شحن المجوهرات</button>
@@ -5995,54 +6471,32 @@
     q('vrMsg').onclick = () => { try { SOC.openFriends(); } catch (e) { } try { paintRoomMsgBadge(); } catch (e) { } };
     function chooseStage(cur) {
       const sx = sheet('🎬 مسرح الغرفة', `<div class="vr-hall">
-        <button class="vr-new" id="csYt">${VRI.yt} شاشة يوتيوب مشتركة</button>
+        ${st.ytCanPlay ? `<button class="vr-new" id="csYt">${VRI.yt} شاشة يوتيوب مشتركة</button>` : ''}
         <button class="vr-new" id="csGames" style="background:linear-gradient(120deg,#06B6D4,#10B981)">${VRI.game} ألعاب التحدّي الجماعية</button>
         <button class="soc-mini" id="csNone" style="width:100%">🚫 إخفاء المسرح</button></div>
         <div style="font-size:11.5px;color:#93a3b8;margin-top:9px">يظهر المسرح لكل الحاضرين فوراً. يمكن لصاحب الغرفة والإدارة فقط تبديله.</div>`);
-      sx.body.querySelector('#csYt').onclick = () => { sx.close(); ownerYtDialog(); };
+      if (sx.body.querySelector('#csYt')) sx.body.querySelector('#csYt').onclick = () => { sx.close(); ownerYtDialog(); };
       sx.body.querySelector('#csGames').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'games' } }); } catch (e) { toast('⚠️ ' + e.message); } sx.close(); };
-      sx.body.querySelector('#csNone').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'none' } }); } catch (e) { } sx.close(); };
+      sx.body.querySelector('#csNone').onclick = async () => { try { await api('voice/stage', { json: { room_id: st.roomId, phone: st.me, stage: 'none' } }); } catch (e) { toast(e.message); } sx.close(); };
     }
     q('vrMic').onclick = () => { window.myMicEnabled ? vrMicDisable() : vrMicEnable(); };
-    // 🎧 تشغيل الاستماع تلقائياً (Start Listening on Entry): أي لمسة/ضغطة داخل الغرفة تُستأنف سياق الصوت
-    //    وتُعيد تشغيل كل تيارات المتحدثين الواردة فوراً (WebRTC + مقاطع العبور) — فيسمع كل زائرٍ وجالسٍ
-    //    أصوات المتحدثين تلقائياً دون لمس زرّ المايك إطلاقاً. (يبدأ الاستماع أصلاً عند الدخول عبر الاقتراعات أدناه)
-    const vrAutoListen = () => {
-      try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { if (!_vrAc) _vrAc = new AC(); if (_vrAc.state === 'suspended') _vrAc.resume().catch(() => { }); } } catch (e) { }
-      try { _vrRemoteAudio.forEach(a => { try { const p = a.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }); } catch (e) { }
-    };
-    try { ov.addEventListener('pointerdown', vrAutoListen, { capture: true, passive: true }); } catch (e) { ov.addEventListener('pointerdown', vrAutoListen, true); }
-    try { ov.addEventListener('touchstart', vrAutoListen, { capture: true, passive: true }); } catch (e) { ov.addEventListener('touchstart', vrAutoListen, true); }
-    ov.addEventListener('click', vrAutoListen, true);
+    // أي لمسة داخل الغرفة تفكّ ما قد يكون المتصفح قد منعه (لا حاجة لها في الحالة العادية)
+    function vrGesture() {
+      if (st.ended) return;
+      try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !_vrAc) _vrAc = new AC(); [_vrAc, st.anaCtx, st.ac].forEach(c => { if (c && c.state !== 'running' && c.state !== 'closed') c.resume().catch(() => { }); }); } catch (e) { }
+      _vrRemoteAudio.forEach(a => { try { if (a.paused) { const p = a.play(); if (p && p.catch) p.catch(() => { }); } } catch (e) { } });
+      if (st.ytReady && !yt.unmuted && (yt.needTap || ytCall('getPlayerState') === 1)) ytUnmute(true);
+    }
+    ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, vrGesture, true));
+    function vrVisible() { if (!document.hidden && !st.ended) { SOC.zego.voiceResume(); vrPollOnce(); msgPollOnce(); } }
+    document.addEventListener('visibilitychange', vrVisible);
     q('vrHand').onclick = async () => {
       st.handOn = !st.handOn;
       try { await api('voice/seat', { json: { room_id: st.roomId, phone: st.me, action: 'hand', hand: st.handOn ? 1 : 0 } }); vrPollOnce(); } catch (e) { }
     };
-    q('vrGift').onclick = () => {
-      // 👤 قائمة المُستلِمين: كل من يجلس على المقاعد + خيار «توزيع على كل الجالسين»
-      const seated = (st.seats || []).filter(s => num0(s.seat) >= 1 && num0(s.seat) <= VR_SEATS);
-      let pick = { phone: null, name: '', av: '' };
-      const rcpHTML = `<div class="vr-gr">
-        <div class="vr-gr-top"><span class="vr-gr-av" id="vrGrAv">${VRI.gift}</span>
-          <div><div class="vr-gr-nm" id="vrGrNm">كل الجالسين في المقاعد</div><small class="vr-gr-sub" id="vrGrSub">سيوزَّع إهداؤك على جميع الجالسين</small></div></div>
-        <div class="vr-gr-chips" id="vrGrChips">
-          <button type="button" class="vr-gr-chip on" data-rcp="">🎁 كل الجالسين</button>
-          ${seated.map(s => `<button type="button" class="vr-gr-chip" data-rcp="${esc(s.phone)}" data-rnm="${esc(s.name || 'مستخدم')}" data-rav="${esc(s.avatar_fid || '')}">${userAvatarHTML(s.avatar_fid, '👤')} ${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}</button>`).join('')}
-        </div></div>`;
-      const sx = sheet('🎁 إرسال هدية للحاضرين', rcpHTML + `<div class="soc-gift-grid">${Object.keys(GIFT_META).map(k => { const g = GIFT_META[k]; return `<button type="button" class="soc-gift-item" data-k="${k}"><b>${g.icon}</b><span>${g.name}</span><small>${g.price} 💎</small></button>`; }).join('')}</div>`);
-      const av = sx.body.querySelector('#vrGrAv'), nm = sx.body.querySelector('#vrGrNm'), sub = sx.body.querySelector('#vrGrSub');
-      sx.body.querySelectorAll('.vr-gr-chip').forEach(c => c.onclick = () => {
-        sx.body.querySelectorAll('.vr-gr-chip').forEach(x => x.classList.remove('on'));
-        c.classList.add('on');
-        const ph = c.dataset.rcp || '';
-        pick = { phone: ph || null, name: ph ? (c.dataset.rnm || 'مستخدم') : '', av: c.dataset.rav || '' };
-        if (ph) { av.innerHTML = pick.av ? userAvatarHTML(pick.av, '👤') : '👤'; nm.textContent = pick.name; sub.textContent = 'ستُرسل الهدية إلى ' + pick.name + ' فقط'; }
-        else { av.innerHTML = VRI.gift; nm.textContent = 'كل الجالسين في المقاعد'; sub.textContent = 'سيوزَّع إهداؤك على جميع الجالسين'; }
-      });
-      sx.body.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
-        try { await SOC.voiceMsgSend(st.roomId, 'gift', { gift_key: b.dataset.k, to_phone: pick.phone, to_name: pick.name }); sx.close(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإهداء')); }
-      });
-    };
+    q('vrGift').onclick = () => openGifts();
+    q('vrYtBtn').onclick = ownerYtDialog;
+    q('vrPkBtn').onclick = openPk;
     q('vrTopup').onclick = () => SOC.openTopup();
     q('vrSound').onclick = () => {
       const sx = sheet('🔊 مؤثرات صوتية تفاعلية', `<div class="vr-hall" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -6055,20 +6509,15 @@
       try { await SOC.voiceMsgSend(st.roomId, 'chat', { payload: t }); msgPollOnce(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الإرسال')); }
     };
     q('vrIn').addEventListener('keydown', e => { if (e.key === 'Enter') q('vrSend').click(); });
-    window.addEventListener('beforeunload', () => { try { api('voice/leave', { json: { room_id: st.roomId, phone: st.me } }); } catch (e) { } });
+    window.addEventListener('pagehide', vrLeaveBeacon);
 
     logAdd('<div class="sys">' + CHARTER_TEXT + '</div>');
-    await vrPollOnce();
-    await msgPollOnce();
-    await vrSigPollOnce();
-    await vrChunkPollOnce();
-    st.poll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.poll); return; } vrPollOnce(); }, 2400);
-    st.msgPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.msgPoll); return; } msgPollOnce(); }, 1400);
-    st.sigPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.sigPoll); st.sigPoll = null; return; } vrSigPollOnce(); }, 1200);
-    st.relPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.relPoll); return; } vrChunkPollOnce(); }, 600);
-    st.friendPoll = setInterval(() => { if (!document.body.contains(ov)) { clearInterval(st.friendPoll); return; } paintRoomMsgBadge(); }, 5000);
-    paintRoomMsgBadge();
-    paintMic();
+    vrZegoStart(false);   // الاستماع يبدأ فوراً وبالتوازي مع تحميل بيانات الغرفة
+    paintMic(); paintRoomMsgBadge();
+    st.poll = setInterval(vrPollOnce, 2000);
+    st.msgPoll = setInterval(msgPollOnce, 1200);
+    st.friendPoll = setInterval(paintRoomMsgBadge, 5000);
+    await Promise.all([vrPollOnce(), msgPollOnce()]);
   };
   SOC.openVoice = SOC.voiceEnter;
 
@@ -6725,6 +7174,7 @@
     if (!eng && typeof NS.createEngine === 'function') { try { eng = NS.createEngine(ZG_APP_ID, ''); } catch (e) { } }
     if (!eng) throw new Error('zego engine create failed');
     try { eng.on('roomStreamUpdate', function (rid, type, list) { try { zgOnStreams(rid, type, list); } catch (e) { } }); } catch (e) { }
+    try { eng.on('roomStateChanged', function (rid, reason) { const R = _zgRoom; if (R && R.opts.voice && R.id === String(rid) && ZG.ok && /^(RECONNECT_FAILED|KICKOUT)$/.test(String(reason))) { ZG.leave(); if (R.opts.onLost && reason === 'RECONNECT_FAILED') R.opts.onLost(); } }); } catch (e) { }
     try { eng.on('tokenWillExpire', function (rid) { try { zgRenew(rid); } catch (e) { } }); } catch (e) { }
     _zgEng = eng; ZG.engine = eng;
     return eng;
@@ -6791,6 +7241,7 @@
     const R = _zgRoom; if (!R || String(R.id) !== String(rid)) return;
     const arr = list || [], up = String(type || '').toUpperCase();
     const add = up === 'ADD' || up === 'ADDED' || up === '1' || up.indexOf('ADD') === 0;
+    if (R.opts.voice) { zgVoiceStreams(R, add, arr); return; }
     for (let i = 0; i < arr.length; i++) {
       const s0 = arr[i] || {}, sid = s0.streamID || s0.streamId;
       const uid = (s0.user && (s0.user.userID || s0.user.userId)) || s0.userID || null;
@@ -6833,7 +7284,7 @@
       if (_zgRoom && _zgRoom.id === rid && _zgRoom.self === uid) { _zgRoom.opts = opts; ZG.ok = true; ZG.ready = true; return true; }
       if (_zgRoom) { try { await ZG.leave(); } catch (e) { } }
       const token = await zgFetchToken(uid, rid);
-      _zgRoom = { id: rid, self: uid, opts: opts, streams: {}, uidMap: {}, uids: {}, selfStream: null, pubSid: null, els: {}, views: {} };
+      _zgRoom = { id: rid, self: uid, opts: opts, streams: {}, uidMap: {}, uids: {}, selfStream: null, pubSid: null, els: {}, views: {}, pending: {}, want: {}, keyOf: {}, pubGen: 0 };
       const res = await eng.loginRoom(rid, token, { userID: uid, userName: String(userName || uid).slice(0, 64) }, { userUpdate: true });
       const bad = res === false || (res && typeof res === 'object' && Number(res.errorCode) > 0);
       if (bad) { _zgRoom = null; throw new Error('zego login failed'); }
@@ -6859,6 +7310,11 @@
   ZG.leave = async function () {
     const R = _zgRoom; _zgRoom = null; ZG.ok = false; ZG.ready = false;
     try { if (R && R.scan) clearInterval(R.scan); } catch (e) { }
+    if (R && R.opts.voice) {
+      Object.keys(R.els).forEach(sid => { try { _zgEng.stopPlayingStream(sid); } catch (e) { } zgVoiceDrop(R, sid); });
+      if (R.pubSid) { try { _zgEng.stopPublishingStream(R.pubSid); } catch (e) { } }
+      zgVoiceFree(R.zegoStream); R.pubSid = null; R.zegoStream = null;
+    }
     try {
       if (R) Object.keys(R.streams).forEach(function (sid) {
         try { _zgEng.stopPlayingStream(sid); } catch (e) { }
@@ -6925,6 +7381,99 @@
   ZG.useFrontCamera = function (front) { try { if (_zgEng && typeof _zgEng.useFrontCamera === 'function') _zgEng.useFrontCamera(!!front); } catch (e) { } };
   ZG.heard = function (uid) { try { return !!(_zgRoom && _zgRoom.uids && (_zgRoom.uids[uid] || _zgRoom.uids[zgSafe(uid)])); } catch (e) { return false; } };
   ZG.active = function () { return !!(_zgRoom && ZG.ok); };
+  // =====================================================================
+  //  🎙️ مسار الصوت المخصّص للغرفة الصوتية (يعمل فقط مع opts.voice — لا يغيّر سلوك الألعاب والمكالمات)
+  // =====================================================================
+  function zgVoiceTryPlay(R, sid) {
+    const el = R.els[sid]; if (!el || !el.srcObject) return;
+    try {
+      const p = el.play();
+      if (p && p.then) p.then(() => { if (R.opts.onBlocked && !ZG.voiceBlocked()) R.opts.onBlocked(false); })
+        .catch(e => { if (e && e.name === 'NotAllowedError' && R.opts.onBlocked) R.opts.onBlocked(true); });
+    } catch (e) { }
+  }
+  function zgVoiceDrop(R, sid) {
+    const el = R.els[sid];
+    if (el) {
+      try { el.pause(); el.srcObject = null; el.remove(); } catch (e) { }
+      const i = _vrRemoteAudio.indexOf(el); if (i >= 0) _vrRemoteAudio.splice(i, 1);
+      delete R.els[sid];
+    }
+    const key = R.keyOf[sid];
+    delete R.streams[sid]; delete R.keyOf[sid];
+    if (key && R.uidMap[key] === sid) { delete R.uidMap[key]; delete R.uids[key]; try { R.opts.offStream && R.opts.offStream(sid, key); } catch (e) { } }
+  }
+  async function zgVoicePlay(R, sid, uid, tries) {
+    if (!sid || R.streams[sid] || R.pending[sid] || zgSelfSkip(R, sid, uid)) return;
+    const tok = R.pending[sid] = {};
+    let raw = null;
+    try { raw = await _zgEng.startPlayingStream(sid, { audio: true, video: false, roomID: R.id }); } catch (e) { raw = null; }
+    if (_zgRoom !== R || R.pending[sid] !== tok) { if (raw && !(_zgRoom === R && (R.pending[sid] || R.streams[sid]))) { try { _zgEng.stopPlayingStream(sid); } catch (e) { } } return; }
+    delete R.pending[sid];
+    const ms = zgAsMedia(raw);
+    if (!ms) { if ((tries || 0) < 4) setTimeout(() => { if (_zgRoom === R && R.want[sid]) zgVoicePlay(R, sid, uid, (tries || 0) + 1); }, 1200); return; }
+    const key = uid || sid;
+    if (R.uidMap[key] && R.uidMap[key] !== sid) zgVoiceStop(R, R.uidMap[key]);   // تيار واحد لكل متحدث
+    const el = document.createElement('audio');
+    el.autoplay = true; el.playsInline = true; el.setAttribute('playsinline', ''); el.setAttribute('data-vr-audio', key);
+    el.muted = false; el.volume = 1; el.srcObject = ms;
+    el.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0';
+    document.body.appendChild(el);
+    R.els[sid] = el; R.streams[sid] = raw; R.keyOf[sid] = key; R.uidMap[key] = sid; R.uids[key] = 1;
+    _vrRemoteAudio.push(el);
+    try { R.opts.onStream && R.opts.onStream(sid, ms, key); } catch (e) { }
+    zgVoiceTryPlay(R, sid);
+  }
+  function zgVoiceStop(R, sid) {
+    delete R.pending[sid];
+    try { _zgEng.stopPlayingStream(sid); } catch (e) { }
+    zgVoiceDrop(R, sid);
+  }
+  function zgVoiceStreams(R, add, arr) {
+    arr.forEach(s0 => {
+      const sid = s0 && (s0.streamID || s0.streamId); if (!sid) return;
+      const uid = (s0.user && (s0.user.userID || s0.user.userId)) || s0.userID || null;
+      if (add) { R.want[sid] = 1; zgVoicePlay(R, sid, uid); }   // استقبال كل المتحدثين بالتوازي
+      else { delete R.want[sid]; zgVoiceStop(R, sid); }
+    });
+  }
+  function zgVoiceFree(ls) {
+    if (!ls) return;
+    try { if (typeof ls.destroy === 'function') ls.destroy(); else _zgEng.destroyStream(ls); } catch (e) { }
+    try { const m = zgAsMedia(ls); if (m) m.getTracks().forEach(t => t.stop()); } catch (e) { }
+  }
+  ZG.voicePublish = async function (streamId) {
+    const R = _zgRoom, eng = _zgEng, sid = zgSafe(streamId, 128);
+    if (!R || !R.opts.voice || !eng) return null;
+    ZG.voiceUnpublish();
+    const gen = R.pubGen;
+    const cfg = { camera: { audio: true, video: false, AEC: true, AGC: true, ANS: true } };
+    let ls;
+    try { ls = await eng.createStream(cfg); }
+    catch (e) {
+      if (e && /NotAllowed|Permission|denied|1103064/i.test(String(e.name) + String(e.msg || e.message) + String(e.code || e.errorCode))) throw e;
+      ls = await eng.createZegoStream(cfg);
+    }
+    if (_zgRoom !== R || gen !== R.pubGen) { zgVoiceFree(ls); return null; }
+    R.selfStream = R.pubSid = sid; R.zegoStream = ls;
+    try { eng.muteMicrophone(false); } catch (e) { }
+    let ok = false;
+    try { ok = eng.startPublishingStream(sid, ls, { roomID: R.id, audioBitRate: 48000 }) !== false; } catch (e) { ok = false; }
+    if (!ok) { ZG.voiceUnpublish(); return null; }
+    return zgAsMedia(ls) || true;
+  };
+  ZG.voiceUnpublish = function () {
+    const R = _zgRoom; if (!R || !R.opts.voice) return;
+    R.pubGen = (R.pubGen || 0) + 1;
+    if (R.pubSid) { try { _zgEng.stopPublishingStream(R.pubSid); } catch (e) { } }
+    zgVoiceFree(R.zegoStream);
+    R.pubSid = null; R.zegoStream = null;
+  };
+  ZG.voiceMuteRemote = function (uid, m) { const R = _zgRoom; const el = R && R.uidMap[uid] && R.els[R.uidMap[uid]]; if (el) el.muted = !!m; };
+  ZG.voiceBlocked = function () { const R = _zgRoom; return !!R && Object.keys(R.els).some(k => R.els[k].paused); };
+  ZG.voiceResume = function () { const R = _zgRoom; if (R && R.opts.voice) Object.keys(R.els).forEach(k => { if (R.els[k].paused) zgVoiceTryPlay(R, k); }); };
+  ZG.voiceIn = function (roomId) { return !!(_zgRoom && _zgRoom.opts.voice && ZG.ok && _zgRoom.id === zgSafe(roomId, 128)); };
+  ZG.preload = function () { zgLoadSdk().catch(() => { }); };
 
   // 🎥 التقاط الميكروفون + الكاميرا معاً لمكالمات الفيديو (نفس قيود الصوت النقيّة)
   const micGetUserMediaAV = () => navigator.mediaDevices.getUserMedia({
