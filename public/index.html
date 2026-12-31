@@ -564,6 +564,7 @@
   .blood-act:hover { border-color: #f43f5e; background: rgba(225,29,72,.22); }
   .blood-act.wa { color: #d1fae5; border-color: rgba(37,211,102,.5); background: rgba(37,211,102,.14); }
   .blood-act.fb { color: #dbeafe; border-color: rgba(59,130,246,.5); background: rgba(59,130,246,.14); }
+  .blood-act.ms { color: #ede9fe; border-color: rgba(139,92,246,.6); background: linear-gradient(135deg,rgba(10,124,255,.25),rgba(160,51,255,.25)); }
   .blood-empty { text-align: center; color: var(--mut); font-size: 13px; padding: 16px 8px; line-height: 1.7; }
   .blood-form .msg { font-size: 12px; color: var(--mut); margin-top: 8px; white-space: pre-line; }
   .blood-form .msg.ok { color: #34d399; } .blood-form .msg.err { color: #f87171; }
@@ -821,13 +822,13 @@
     <a class="hm-svc" href="/social.html"><i data-ico="social"></i><b>التواصل والمنشورات</b></a>
     <a class="hm-svc" href="/games.html"><i data-ico="games"></i><b>صالة الألعاب (Games)</b></a>
     <a class="hm-svc" href="/shops.html" data-act="shops"><i data-ico="shop"></i><b>المحلات والتوصيل</b></a>
-    <a class="hm-svc" href="/order.html?s=delivery" data-act="food"><i data-ico="food"></i><b>المطاعم والأكل</b></a>
+    <a class="hm-svc" href="/order.html?s=delivery"><i data-ico="delivery"></i><b>توصيل وطاكسي وسط المدينة</b></a>
     <a class="hm-svc" href="/vtc.html" data-act="taxi"><i data-ico="taxi"></i><b>طاكسي 58 ولاية (VTC)</b></a>
     <a class="hm-svc" href="/market.html"><i data-ico="market"></i><b>السوق والبيع والشراء</b></a>
     <a class="hm-svc" href="/estate.html"><i data-ico="estate"></i><b>العقارات وكراء السيارات</b></a>
     <a class="hm-svc" href="/clinics.html" data-act="health"><i data-ico="clinic"></i><b>العيادات والصيدليات</b></a>
     <a class="hm-svc" href="/artisans.html"><i data-ico="tools"></i><b>الحرفيون والمهنيون</b></a>
-    <a class="hm-svc" href="/invite.html"><i data-ico="invite"></i><b>بطاقات الدعوة الذكية</b></a>
+    <a class="hm-svc" href="/invite.html"><i data-ico="invite"></i><b>بطاقة دعوة للمناسبات الذكية</b></a>
     <a class="hm-svc" href="/news" data-act="news"><i data-ico="news"></i><b>الأخبار والوفيات</b></a>
     <a class="hm-svc" href="/social.html" data-act="charity"><i data-ico="charity"></i><b>المبادرات الخيرية</b></a>
   </nav>
@@ -2541,7 +2542,7 @@ window.downloadThenietGoApk = function () {
 let BLOOD_CALLS = [];
 let BLOOD_TYPE = '';
 const bloodShareText = c =>
-  `🚨 حالة مستعجلة للتبرع بالدم في ثنية الحد 🩸 مطلوب متبرعون بفصيلة الدم ${c.blood_type} في ${c.place || 'ثنية الحد'}. للتواصل الفوري مع العائلة: ${c.phone} — عبر منصة Theniet Go\n🔗 ${location.origin}/`;
+  `🩸 نداء إنساني عاجل للتبرع بالدم\n\nمريض بحاجة إلى تبرعكم، وتبرعكم قد ينقذ حياة.\n\n• فصيلة الدم المطلوبة: ${c.blood_type}\n• المكان: ${c.place || 'ثنية الحد'}\n• رقم الهاتف للتواصل: ${c.phone}\n\nإن لم تستطع التبرع فشارك النداء، فالدال على الخير كفاعله. 🤲\nعبر منصة Theniet Go\n${location.origin}/`;
 function bloodItemHTML(c, i) {
   const tel = 'tel:' + String(c.phone || '').replace(/\s/g, '');
   const when = c.created_at ? new Date(c.created_at * 1000).toLocaleString('ar-DZ') : '';
@@ -2552,7 +2553,8 @@ function bloodItemHTML(c, i) {
       <div class="blood-meta">📍 <b>${escH(c.place || 'ثنية الحد')}</b><br>📞 <b style="direction:ltr">${escH(c.phone)}</b><br>🕒 ${escH(when)}${c.ref ? ' · 🔖 ' + escH(c.ref) : ''}</div>
       <div class="blood-acts">
         <a class="blood-act" href="${tel}">📞 اتصال مباشر</a>
-        <button class="blood-act wa" type="button" data-bact="wa" data-idx="${i}">📤 واتساب</button>
+        <button class="blood-act wa" type="button" data-bact="wa" data-idx="${i}">📤 مشاركة واتساب</button>
+        <button class="blood-act ms" type="button" data-bact="ms" data-idx="${i}">💬 مشاركة ماسنجر</button>
         <button class="blood-act fb" type="button" data-bact="fb" data-idx="${i}">📘 فيسبوك</button>
         <button class="blood-act" type="button" data-bact="copy" data-idx="${i}">🔗 نسخ النداء</button>
       </div>
@@ -2570,6 +2572,11 @@ function bloodRender(list) {
       const txt = bloodShareText(c), act = b.dataset.bact;
       if (act === 'wa') window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
       else if (act === 'fb') window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(location.origin + '/') + '&quote=' + encodeURIComponent(txt), '_blank');
+      else if (act === 'ms') {
+        if (window.SOC && SOC.shareMessenger) SOC.shareMessenger('🩸 نداء تبرع بالدم', txt);
+        else if (navigator.share) navigator.share({ title: '🩸 نداء تبرع بالدم', text: txt }).catch(() => { });
+        else { prompt('انسخ نص النداء وأرسله عبر ماسنجر:', txt); window.open('https://www.messenger.com/', '_blank'); }
+      }
       else if (act === 'copy') {
         if (navigator.share) { navigator.share({ title: '🩸 نداء تبرع بالدم', text: txt }).catch(() => { }); return; }
         if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => alert('✅ تم نسخ نص النداء — بارطاجي مع أصحابك 🩸')).catch(() => prompt('انسخ نص النداء:', txt));
@@ -2911,7 +2918,7 @@ document.getElementById('bloodPublish').onclick = async () => {
 <script src="/js/global-search.js?v=20261225" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/zego-express-engine-webrtc@3.13.0/ZegoExpressWebRTC.js" defer></script>
-<script src="/js/social.js?v=20261231home" defer></script>
+<script src="/js/social.js?v=20261231market" defer></script>
 <script>
 // 👁️ عدّاد الزوار الحيّ (§2): طلب تلقائي خفيف غير محظور لتسجيل الزيارة عند فتح أي زائر للمنصة
 (function () {
@@ -3631,7 +3638,7 @@ window.addEventListener('appinstalled', function () { try { window.thPingInstall
     news: () => openHub('news'),
     food,
     charity: () => soc(S => S.openCharityWall ? S.openCharityWall() : S.openPosts()),
-    shops: () => choose('المحلات والتوصيل', [['shop', 'المحلات والتجار', 'تصفّح المتاجر واطلب منتجاتك', '/shops.html'], ['delivery', 'طلب توصيل', 'نجلب لك ما تحتاجه إلى باب منزلك', '/order.html?s=delivery'], ['search', 'لم تجد ما تبحث عنه؟', 'اطلبه من محلات نفس التخصص', () => jump('find')], ['pin', 'تتبع طلبيتك', 'شاهد السائق على الخريطة', '/track.html']]),
+    shops: () => choose('المحلات والتوصيل', [['shop', 'المحلات والتجار', 'تصفّح المتاجر واطلب منتجاتك', '/shops.html'], ['delivery', 'طلب توصيل', 'نجلب لك ما تحتاجه إلى باب منزلك', '/order.html?s=delivery'], ['food', 'المطاعم والأكل', 'اطلب من مطاعم ومحلات الأكل', food], ['search', 'لم تجد ما تبحث عنه؟', 'اطلبه من محلات نفس التخصص', () => jump('find')], ['pin', 'تتبع طلبيتك', 'شاهد السائق على الخريطة', '/track.html']]),
     taxi: () => choose('طاكسي 58 ولاية (VTC)', [['taxi', 'طاكسي 58 ولاية (VTC)', 'رحلات بين الولايات', '/vtc.html'], ['pin', 'طاكسي داخل ثنية الحد', 'اطلب سيارة أجرة الآن', '/order.html?s=taxi'], ['bus', 'مواقيت الحافلات وسيارات الأجرة', 'أوقات الانطلاق المباشرة', () => jump('busBoard')]]),
     health: () => choose('العيادات والصيدليات', [['clinic', 'العيادات ومخابر التحاليل', 'احجز موعدك بسهولة', '/clinics.html'], ['pill', 'الصيدلية المناوبة', 'الصيدلية المفتوحة الليلة', () => jump('phmCard')]]),
     bus: () => jump('busBoard'),

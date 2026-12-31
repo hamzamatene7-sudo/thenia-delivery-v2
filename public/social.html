@@ -46,6 +46,7 @@
   .side-btn.side-pk:hover{border-color:rgba(240,89,73,.9);background:linear-gradient(120deg,rgba(240,89,73,.3),rgba(124,58,237,.22))}
   .vrnav-tag.pk{color:#ffd9cf;background:rgba(240,89,73,.2);border-color:rgba(240,89,73,.55)}
   @keyframes vrnavPulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.6)}70%{box-shadow:0 0 0 8px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+  #socWallMount{scroll-margin-top:84px}
   .social-main{min-width:0;display:flex;flex-direction:column;gap:12px}
   .social-right{position:sticky;top:76px;display:flex;flex-direction:column;gap:12px}
   .fr-panel{background:linear-gradient(160deg,rgba(212,175,55,.06),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:18px;padding:12px}
@@ -77,10 +78,11 @@
     <button class="side-btn side-voice" type="button" id="navVoice"><svg class="vrnav-ico" viewBox="0 0 24 24" fill="none" stroke="#06B6D4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/><path d="M8 22h8"/></svg> الغرف الصوتية <span class="vrnav-tag">مباشر</span><i class="vrnav-live"></i></button>
     <button class="side-btn side-pk" type="button" id="navPk"><svg class="vrnav-ico" viewBox="0 0 24 24" fill="none" stroke="#ff7a5c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.6 14.6 20.6 8.6 21.6 3.6 16.6 4.6 10.6 10.6"/><path d="M9.4 9.4 3.4 15.4 2.4 20.4 7.4 19.4 13.4 13.4"/><path d="m14.6 14.6-4.2-4.2"/></svg> برمجة تحدي (PK Battle) <span class="vrnav-tag pk">جديد</span></button>
     <button class="side-btn" type="button" id="navWall"><span class="si">🧱</span> حائط المنشورات</button>
+    <button class="side-btn" type="button" id="navSale"><span class="si">🏷️</span> منشورات التجار والبيع</button>
     <button class="side-btn" type="button" id="navFriends"><span class="si">👥</span> الأصدقاء والبحث</button>
     <button class="side-btn" type="button" id="navMsgs"><span class="si">💬</span> الرسائل والمجموعات</button>
     <button class="side-btn" type="button" id="navCall"><span class="si">📞</span> المكالمات الصوتية</button>
-    <button class="side-btn side-invite" type="button" id="navInvites"><svg class="vrnav-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2.6" stroke="#d4af37" stroke-width="1.6"/><path d="M7.2 9h9.6M7.2 12.2h6.6" stroke="#e8c86a" stroke-width="1.4" stroke-linecap="round"/><path d="M12 16.6c-.9-1-2.7-.4-2.7 1.05 0 1.05 1.25 1.95 2.7 2.95 1.45-1 2.7-1.9 2.7-2.95 0-1.45-1.8-2.05-2.7-1.05z" fill="#d4af37"/></svg> بطاقات الدعوة الذكية <span class="vrnav-tag gold">جديد</span></button>
+    <button class="side-btn side-invite" type="button" id="navInvites"><svg class="vrnav-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2.6" stroke="#d4af37" stroke-width="1.6"/><path d="M7.2 9h9.6M7.2 12.2h6.6" stroke="#e8c86a" stroke-width="1.4" stroke-linecap="round"/><path d="M12 16.6c-.9-1-2.7-.4-2.7 1.05 0 1.05 1.25 1.95 2.7 2.95 1.45-1 2.7-1.9 2.7-2.95 0-1.45-1.8-2.05-2.7-1.05z" fill="#d4af37"/></svg> بطاقة دعوة للمناسبات الذكية <span class="vrnav-tag gold">جديد</span></button>
     <button class="side-btn" type="button" id="navGifts"><span class="si">🎁</span> صندوق الهدايا</button>
     <button class="side-btn" type="button" id="navWallet"><span class="si">💎</span> محفظة المجوهرات</button>
     <button class="side-btn" type="button" id="navServices" style="border-color:rgba(212,175,55,.55);background:rgba(212,175,55,.12)"><span class="si">🛍️</span> العودة إلى خدمات ثنية الحد</button>
@@ -111,7 +113,7 @@
 
 <script src="/js/common.js?v=20261229f"></script>
 <script src="https://cdn.jsdelivr.net/npm/zego-express-engine-webrtc@3.13.0/ZegoExpressWebRTC.js" defer></script>
-<script src="/js/social.js?v=20261231santa" defer></script>
+<script src="/js/social.js?v=20261231market" defer></script>
 <script>
 (function(){
   function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -127,7 +129,9 @@
     SOC.pkMountArena(document.getElementById('socPkArena'));
     SOC.consumeVoiceInvite();
     SOC.pkConsumeLink();
-    document.getElementById('navWall').onclick = () => { const w=document.getElementById('socWallMount'); if(w) w.scrollIntoView({behavior:'smooth',block:'start'}); };
+    document.getElementById('navWall').onclick = () => { const w=document.getElementById('socWallMount'); if(w&&w._fbTab) w._fbTab('all'); if(w) w.scrollIntoView({behavior:'smooth',block:'start'}); };
+    document.getElementById('navSale').onclick = () => { const w=document.getElementById('socWallMount'); if(w&&w._fbTab){ w._fbTab('sale'); w.scrollIntoView({behavior:'smooth',block:'start'}); } };
+    if (/[?&](post|tab)=/.test(location.search)) setTimeout(() => { const w=document.getElementById('socWallMount'); if(w) w.scrollIntoView({block:'start'}); }, 600);
     document.getElementById('navFriends').onclick = () => SOC.openFriends();
     document.getElementById('navMsgs').onclick = () => SOC.openMessages();
     document.getElementById('navCall').onclick = () => SOC.openMessages();
