@@ -1037,6 +1037,22 @@
   .soc-pluspop{position:absolute;bottom:62px;inset-inline-start:10px;z-index:20;display:flex;flex-direction:column;gap:6px;background:#141b20;border:1px solid rgba(212,175,55,.35);border-radius:14px;padding:8px;box-shadow:0 18px 50px rgba(0,0,0,.6);min-width:196px}
   .soc-pluspop button{display:flex;align-items:center;gap:10px;border:0;background:none;color:#f4f4f0;font-family:inherit;font-weight:800;font-size:13px;padding:9px 10px;border-radius:10px;cursor:pointer;text-align:right}
   .soc-pluspop button:hover{background:rgba(212,175,55,.14)}
+  .soc-chat-dm{background:#0b0c10;border-color:rgba(212,175,55,.42)}
+  .soc-chat-dm .soc-chat-top{gap:8px;padding:10px 12px;background:linear-gradient(180deg,#14110a,#0b0c10);border-bottom:1px solid rgba(212,175,55,.28)}
+  .soc-chat-dm .soc-chat-top .soc-u-av{width:42px;height:42px;border-radius:50%;overflow:hidden;border:2px solid #d4af37;box-shadow:0 0 12px rgba(212,175,55,.35)}
+  .soc-chat-dm .soc-chat-nm{color:#fff;font-size:15px}
+  .soc-chat-dm .soc-chat-body{background:radial-gradient(circle at 50% 0,rgba(212,175,55,.08),transparent 42%),#0b0c10}
+  .soc-chat-dm .soc-compose{flex-wrap:nowrap;gap:6px;padding:8px 8px 10px;background:#0b0c10;border-top:1px solid rgba(212,175,55,.22)}
+  .soc-chat-dm .soc-compose .soc-cico,.soc-chat-dm .soc-barbtn{width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.06);color:#f5d76e;display:grid;place-items:center;cursor:pointer;flex:0 0 auto;padding:0}
+  .soc-chat-dm .soc-compose .soc-cico svg,.soc-chat-dm .soc-barbtn svg{width:22px;height:22px}
+  .soc-chat-dm .soc-compose input{height:42px;padding:0 16px;border-radius:999px;border:1px solid rgba(212,175,55,.28);background:#16181d;color:#fff;font-size:15px}
+  .soc-chat-dm .soc-compose input::placeholder{color:#9aa39c}
+  .soc-chat-dm .soc-chat-lux{width:40px;height:40px;border-radius:50%;box-shadow:0 3px 0 #7a5a10}
+  .soc-chat-dm .soc-chat-lux svg{width:24px;height:24px}
+  .soc-chat-dm .soc-cam{background:#111!important;border:1px solid rgba(212,175,55,.45)!important}
+  .soc-chat-dm .soc-compose .snd{width:38px;height:38px}
+  .soc-gpick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .soc-gpick button{border:1px solid rgba(212,175,55,.35);background:#141b20;color:#f5d76e;border-radius:14px;padding:12px 8px;font-family:inherit;font-weight:900;cursor:pointer}
   /* 📞 شاشة المكالمة: العدّاد الحيّ + الأزرار */
   .soc-call-timer{margin-top:6px;font-size:32px;font-weight:900;color:#fff;letter-spacing:2px;font-variant-numeric:tabular-nums}
   .soc-call-btn svg{width:25px;height:25px;stroke:#fff}
@@ -2162,7 +2178,11 @@
     const me = SOC.phone(); if (!me || !other) return;
     let head = null;
     const ov = document.createElement('div'); ov.className = 'soc-ov';
-    ov.innerHTML = `<div class="soc-chat">
+    const ICO_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="#f5d76e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.2-1.6A1.5 1.5 0 0 1 10.9 4h2.2a1.5 1.5 0 0 1 1.2.6L15.5 6h2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.2" r="3.2"/></svg>';
+    const ICO_MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="#f5d76e" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3.5" width="6" height="10" rx="3"/><path d="M6.5 11.5a5.5 5.5 0 0 0 11 0"/><path d="M12 17v3.5"/><path d="M8.5 20.5h7"/></svg>';
+    const ICO_GPS = '<svg viewBox="0 0 24 24" fill="none" stroke="#f5d76e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s6.5-5.4 6.5-10.2A6.5 6.5 0 0 0 5.5 10.8C5.5 15.6 12 21 12 21z"/><circle cx="12" cy="10.6" r="2.2"/></svg>';
+    const ICO_PAD = '<svg viewBox="0 0 24 24" fill="none" stroke="#f5d76e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="10" rx="4"/><path d="M8 11v4M6 13h4"/><circle cx="16" cy="12" r="1"/><circle cx="18.2" cy="14.2" r="1"/></svg>';
+    ov.innerHTML = `<div class="soc-chat soc-chat-dm">
       <div class="soc-chat-top">
         <button class="soc-cico" type="button" id="chBack" title="رجوع">${UI_ICO.back}</button>
         <div class="soc-u-av" id="chAv">👤</div>
@@ -2176,18 +2196,20 @@
       </div>
       <div class="soc-chat-body" id="chBody"><div class="soc-empty">⏳ جارٍ التحميل…</div></div>
       <div class="soc-compose">
-        <button class="soc-cico" type="button" id="chPlus" title="إضافة · هدية">${UI_ICO.plus}</button>
-        <button class="soc-chat-lux" type="button" id="chLux" title="صندوق الهدايا الكرتونية الفاخرة"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="chLuxG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs><rect x="10" y="26" width="44" height="28" rx="6" fill="url(#chLuxG)" stroke="#7a5a10" stroke-width="2"/><rect x="8" y="18" width="48" height="12" rx="4" fill="#f6e27a" stroke="#7a5a10" stroke-width="2"/><rect x="29" y="18" width="6" height="36" fill="#b45309"/><path d="M32 18c-8-12-18-8-14 0 3 5 10 4 14 0zm0 0c8-12 18-8 14 0-3 5-10 4-14 0z" fill="none" stroke="#b45309" stroke-width="3"/></svg></button>
-        <input id="chIn" maxlength="1000" placeholder="رسالة...">
-        <button class="soc-cico" type="button" id="chImg" title="إرسال صورة">${UI_ICO.image}</button>
-        <button class="soc-cico" type="button" id="chMic" title="رسالة صوتية">${UI_ICO.mic}</button>
-        <button class="soc-cico" type="button" id="chSmile" title="رموز تعبيرية">${UI_ICO.smile}</button>
+        <button class="soc-cico soc-cam" type="button" id="chImg" title="إرسال صورة">${ICO_CAM}</button>
+        <input id="chIn" maxlength="1000" placeholder="أرسل دردشة...">
+        <button class="soc-cico" type="button" id="chMic" title="رسالة صوتية">${ICO_MIC}</button>
+        <button class="soc-barbtn" type="button" id="chLocBar" title="إرسال موقعي">${ICO_GPS}</button>
+        <button class="soc-chat-lux" type="button" id="chLux" title="صندوق الهدايا الكرتونية الفاخرة"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="chLuxG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs><rect x="10" y="26" width="44" height="28" rx="6" fill="url(#chLuxG)" stroke="#7a5a10" stroke-width="2"/><rect x="8" y="18" width="48" height="12" rx="4" fill="#f6e27a" stroke="#7a5a10" stroke-width="2"/><rect x="29" y="18" width="6" height="36" fill="#b45309"/><path d="M32 18c-8-12-18-8-14 0 3 5 10 4 14 0zm0 0c8-12 18-8 14 0-3 5-10 4-14 0z" fill="none" stroke="#b45309" stroke-width="3"/><circle cx="46" cy="16" r="7" fill="#c41e3a"/><path d="M42 16h8M46 12v8" stroke="#fff" stroke-width="1.6"/></svg></button>
+        <button class="soc-barbtn" type="button" id="chGameBar" title="دعوة للعب">${ICO_PAD}</button>
+        <button class="soc-cico" type="button" id="chPlus" title="إضافة">${UI_ICO.plus}</button>
         <button class="snd" type="button" id="chSend" title="إرسال">${UI_ICO.send}</button>
         <div class="soc-pluspop hide" id="chPlusPop">
           <button type="button" id="chGift">${UI_ICO.gift} هدية</button>
-          <button type="button" id="chLoc"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#D4AF37" stroke-width="1.8" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg> 📍 إرسال موقعي (Share Location)</button>
+          <button type="button" id="chLoc"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#D4AF37" stroke-width="1.8" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg> إرسال موقعي</button>
           <button type="button" id="chChallenge"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#D4AF37" stroke-width="1.8" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 5"/><path d="M16 6h3a3 3 0 0 1-3 5"/><path d="M12 12v4"/><path d="M8 20h8"/></svg> تحدّي لعبة</button>
           <button type="button" id="chGames">${UI_ICO.game} العب مع صديقك</button>
+          <button type="button" id="chSmile">${UI_ICO.smile} رموز</button>
           <button type="button" id="chTopup">${UI_ICO.card} شحن الرصيد</button>
           <button type="button" id="chBlock">${UI_ICO.ban} حظر المستخدم</button>
           <button type="button" id="chReport">${UI_ICO.shield} شكوى للإدارة</button>
@@ -2215,6 +2237,7 @@
     const plusPop = ov.querySelector('#chPlusPop'), emoPop = ov.querySelector('#chEmojiPop');
     ov.querySelector('#chPlus').onclick = () => { emoPop.classList.add('hide'); plusPop.classList.toggle('hide'); };
     ov.querySelector('#chSmile').onclick = () => { plusPop.classList.add('hide'); emoPop.classList.toggle('hide'); };
+    ov.querySelector('#chLocBar').onclick = () => ov.querySelector('#chLoc').click();
     emoPop.querySelectorAll('[data-emo]').forEach(b => b.onclick = () => { const inp = ov.querySelector('#chIn'); inp.value = (inp.value || '') + b.dataset.emo; inp.focus(); });
     ov.addEventListener('click', e => {
       if (!e.target.closest('#chPlusPop') && !e.target.closest('#chPlus')) plusPop.classList.add('hide');
@@ -2245,8 +2268,8 @@
     vmReset = function () {
       try { if (vmStream) vmStream.getTracks().forEach(t => t.stop()); } catch (e) { }
       vmStream = null; vmRec = null; vmChunks = []; vmStopTimer();
-      chMic.classList.remove('rec'); chMic.innerHTML = UI_ICO.mic;
-      const inp = ov.querySelector('#chIn'); if (inp) inp.placeholder = 'رسالة...';
+      chMic.classList.remove('rec'); chMic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#f5d76e" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3.5" width="6" height="10" rx="3"/><path d="M6.5 11.5a5.5 5.5 0 0 0 11 0"/><path d="M12 17v3.5"/><path d="M8.5 20.5h7"/></svg>';
+      const inp = ov.querySelector('#chIn'); if (inp) inp.placeholder = 'أرسل دردشة...';
     };
     const vmMime = () => {
       try { const c = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']; for (const m of c) { if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m; } } catch (e) { }
@@ -2342,7 +2365,16 @@
         if (g) {
           const G = GAMES[g.gid] || { icon: '🎮', name: g.gid };
           if (g.kind === 'challenge') {
-            const bits = String(g.text || '').split('|');
+            const raw = String(g.text || '');
+            if (raw.indexOf('A~') === 0) {
+              const bits = raw.split('~');
+              const roomNo = num0(bits[1]);
+              const sender = bits[2] || m.from_name || 'صديقك';
+              const key = bits[3] || '';
+              const line = 'أرسل لك ' + sender + ' دعوة للعب ' + G.name + ' في غرفة خاصة — اضغط للانضمام';
+              return `<div class="soc-chal ${m.mine ? 'me' : 'you'}"><div class="logo">${gameIco(g.gid, 46)}</div><div class="t">${esc(line)}</div><button type="button" data-aroom="${roomNo}" data-akey="${esc(key)}">اضغط للانضمام</button><div class="s">${who(m)} · ${relTime(m.created_at)}</div></div>`;
+            }
+            const bits = raw.split('|');
             const roomNo = num0(bits[0]);
             const sender = bits[1] || m.from_name || 'صديقك';
             const line = 'أرسل لك ' + sender + ' دعوة للعب ' + G.name + ' — اضغط للانضمام الآن';
@@ -2358,6 +2390,7 @@
       }).join('');
       body.querySelectorAll('[data-gplay]').forEach(b => b.onclick = () => SOC.openGame(b.dataset.gplay));
       body.querySelectorAll('[data-chal]').forEach(b => b.onclick = () => { close(); SOC.joinInvitedGame(b.dataset.chal, num0(b.dataset.croom)); });
+      body.querySelectorAll('[data-aroom]').forEach(b => b.onclick = () => { close(); location.href = '/games.html?room=' + encodeURIComponent(b.dataset.aroom) + '&k=' + encodeURIComponent(b.dataset.akey || ''); });
       // 👥✅ قبول الصداقة و🙏 ردّ الشكر مباشرة من داخل صندوق الرسائل (لا تضيع أي هدية أو تواصل)
       body.querySelectorAll('[data-acc]').forEach(b => b.onclick = async () => {
         b.disabled = true;
@@ -2420,6 +2453,22 @@
           await load(true);
         } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إرسال الموقع')); }
       }, () => toast('⚠️ تعذّر قراءة الموقع — اسمح بالوصول إلى الموقع'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+    };
+    ov.querySelector('#chGameBar').onclick = () => {
+      const names = { ludo: 'لودو', jackaroo: 'جاكارو مجنونة', pool: '8 بول بلياردو', uno: 'أونو' };
+      const sx = sheet('اختر لعبة', `<div class="soc-gpick">${['ludo', 'jackaroo', 'pool', 'uno'].map(id => `<button type="button" data-ag="${id}">${gameIco(id, 28)}<div>${names[id]}</div></button>`).join('')}</div>`);
+      sx.body.querySelectorAll('[data-ag]').forEach(b => b.onclick = async () => {
+        const gid = b.dataset.ag; sx.close();
+        toast('جارٍ إنشاء غرفة خاصة…');
+        try {
+          const d = await api('games/arena/join', { json: { phone: me, name: SOC.name() || '', game: gid, priv: 1, cap: gid === 'pool' ? 2 : 4 } });
+          const key = (d.keys && d.keys.play) || '';
+          const sender = String(SOC.name() || 'صديقك').replace(/[~|]/g, ' ');
+          await sendText(gameTag('challenge', gid, 'A~' + d.room + '~' + sender + '~' + key));
+          close();
+          location.href = '/games.html?room=' + encodeURIComponent(d.room) + '&k=' + encodeURIComponent(key);
+        } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر إرسال الدعوة')); }
+      });
     };
     ov.querySelector('#chChallenge').onclick = () => {
       plusPop.classList.add('hide');
