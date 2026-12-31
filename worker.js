@@ -11371,10 +11371,15 @@ async function friendsList(req, env, url) {
   // 🎮 حالة اللعب الحيّة: مَن مِن أصدقائي يلعب الآن داخل Theniet Games (لإظهار شارة 🎮 يلعب الآن + 👁️ شاهد اللعب)
   if (friends.length && (await flags(env)).gameRooms) {
     try {
-      const live = await safeAll(env, 'SELECT p.phone AS phone, r.game AS game, r.room_no AS room_no FROM game_room_players p JOIN game_rooms r ON r.id=p.room_id WHERE p.last_seen>=? AND p.phone NOT LIKE ?', t - GAME_ROOM_TTL, GAME_BOT_PREFIX + '%');
+      const live = await safeAll(env, 'SELECT p.phone AS phone, r.game AS game, r.room_no AS room_no, r.status AS status FROM game_room_players p JOIN game_rooms r ON r.id=p.room_id WHERE p.last_seen>=? AND p.phone NOT LIKE ?', t - GAME_ROOM_TTL, GAME_BOT_PREFIX + '%');
       const PLAY = {};
-      for (const x of live) { const k = x.phone; if (!PLAY[k] || num(x.room_no) > num(PLAY[k].room_no)) PLAY[k] = { game: x.game, room_no: num(x.room_no) }; }
-      for (const fr of friends) { const pl = PLAY[fr.phone]; if (pl) { fr.playing = pl.game; fr.room_no = pl.room_no; } }
+      for (const x of live) { const k = x.phone, priv = x.status === 'private' ? 1 : 0, cur = PLAY[k]; if (!cur || (cur.priv && !priv) || (cur.priv === priv && num(x.room_no) >= num(cur.room_no))) PLAY[k] = { game: x.game, room_no: num(x.room_no), priv, arena: 0 }; }
+      try {
+        await arenaSchema(env);
+        const liveA = await arenaAll(env, "SELECT m.phone AS phone, r.game AS game, r.id AS room_no, r.priv AS priv FROM arena_members m JOIN arena_rooms r ON r.id=m.room WHERE m.role='play' AND m.seen>? AND r.status IN ('wait','play')", Date.now() - 45000);
+        for (const x of liveA) { if (!PLAY[x.phone]) PLAY[x.phone] = { game: x.game, room_no: num(x.room_no), priv: num(x.priv) ? 1 : 0, arena: 1 }; }
+      } catch { }
+      for (const fr of friends) { const pl = PLAY[fr.phone]; if (pl) { fr.playing = pl.game; fr.room_no = pl.room_no; fr.playing_private = pl.priv; fr.playing_arena = pl.arena; } }
     } catch { }
   }
   friends.sort((a, b) => (b.online - a.online) || String(a.name || '').localeCompare(String(b.name || '')));
@@ -11511,8 +11516,13 @@ async function friendChatSend(req, env) {
   } else b = await req.json().catch(() => ({}));
   const from = officialId(normPhone(b.from_phone));
   const to = isOfficial(b.to_phone) ? OFFICIAL_PHONE : normPhone(b.to_phone);   // 👑 الحساب الرسمي مقبول كطرف
-  const wantKind = ['text', 'image', 'voice'].includes(String(b.kind)) ? String(b.kind) : 'text';
-  const body = String(b.text || b.caption || '').trim().slice(0, 1000);
+  const wantKind = ['text', 'image', 'voice', 'location'].includes(String(b.kind)) ? String(b.kind) : 'text';
+  let body = String(b.text || b.caption || '').trim().slice(0, 1000);
+  if (wantKind === 'location') {
+    const lat = Number(b.lat), lng = Number(b.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) throw bad('إحداثيات الموقع غير صالحة');
+    body = JSON.stringify({ lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 });
+  }
   if (!from || !to) throw bad('رقم غير صالح');
   await blockGuard(env, from);
   if (await isBlockedPair(env, from, to)) throw bad('تعذّر إرسال الرسالة', 403);
@@ -11536,6 +11546,8 @@ async function friendChatSend(req, env) {
     if (mediaData.length > 400000) throw bad('حجم المرفق كبير جداً — اختر صورة أصغر أو تسجيلاً أقصر');
     storeKind = /^audio\//i.test(mt) ? 'voice' : 'image';
     storeType = mt; storeData = mediaData;
+  } else if (wantKind === 'location') {
+    storeKind = 'location';
   } else if (wantKind !== 'text') {
     throw bad('لم يصل المرفق، حاول مرة أخرى');
   }
@@ -11544,10 +11556,10 @@ async function friendChatSend(req, env) {
   const fromName = isOfficial(from) ? OFFICIAL_NAME : (String(b.from_name || '').trim().slice(0, 60) || await userDisplayName(env, from, maskPhone(from)));
   const st = now();
   const r = await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,kind,media_fid,media_type,media_data,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,?,0,?)')
-    .bind(thread, from, fromName, to, body, storeData ? storeKind : 'text', null, storeType, storeData, st).run();
-  const preview = body || (storeKind === 'voice' ? '🎙️ رسالة صوتية' : storeKind === 'image' ? '🖼️ صورة' : 'رسالة');
+    .bind(thread, from, fromName, to, body, storeData ? storeKind : storeKind, null, storeType, storeData, st).run();
+  const preview = storeKind === 'location' ? '📍 موقع على الخريطة' : (body || (storeKind === 'voice' ? '🎙️ رسالة صوتية' : storeKind === 'image' ? '🖼️ صورة' : 'رسالة'));
   try { await pushCustomer(env, to, 'friend_msg', saleChat ? '🏷️ رسالة جديدة بخصوص إعلان بيع' : '💬 رسالة جديدة من صديق', `${fromName || 'صديق'}: ${preview.slice(0, 80)}`, '#friends', thread); } catch { }
-  return json({ ok: true, thread, id: r.meta.last_row_id, kind: storeData ? storeKind : 'text' }, 201);
+  return json({ ok: true, thread, id: r.meta.last_row_id, kind: storeKind }, 201);
 }
 
 // 🖼️🎙️ تقديم وسائط المحادثة الخاصة (صور · رسائل صوتية) مع نوع محتوى دقيق
@@ -11788,7 +11800,7 @@ async function messagesThreads(req, env, url) {
     const other = parts.find(x => x && x !== phone) || null;
     const otherInfo = isOfficial(other) ? officialPublic() : publicUser(await userProfileRow(env, other), t);
     const un = await safeFirst(env, 'SELECT COUNT(*) AS n FROM friend_messages WHERE thread=? AND from_phone<>? AND is_read=0', r.thread, phone);
-    const lastBody = last.body || (last.kind === 'voice' ? '🎙️ رسالة صوتية' : last.kind === 'image' ? '🖼️ صورة' : '');
+    const lastBody = last.kind === 'location' ? '📍 موقع على الخريطة' : last.kind === 'lux_gift' ? ('🎁 ' + (String(last.body || '').split('|').slice(3).join('|') || 'هدية فاخرة')) : last.kind === 'voice' ? '🎙️ رسالة صوتية' : last.kind === 'image' ? '🖼️ صورة' : (String(last.body || '').indexOf('🎮GAME|challenge|') === 0 ? '🎮 دعوة للعب' : (last.body || ''));
     threads.push({ thread: r.thread, other, other_info: otherInfo, last_body: lastBody, last_kind: last.kind || 'text', last_at: last.created_at, last_mine: last.from_phone === phone, unread: un ? (un.n || 0) : 0 });
   }
   // 👑 الحساب الرسمي مثبّت في الأعلى للزبائن · أما الحساب الرسمي نفسه فيرى كل محادثات الزبائن أعلاه (بلا تكرار نفسه)
@@ -12804,8 +12816,128 @@ async function userCard(req, env, url) {
     ok: true, phone, rel, created_at: created || null, days, is_new: created && days < 7 ? 1 : 0,
     last_seen: last || null, online: isOfficial(phone) ? 1 : online,
     friends: fr ? num(fr.n) : 0, posts: pc ? num(pc.n) : 0, gifts: gf ? num(gf.n) : 0,
-    room: room ? { id: room.id, name: room.name, is_private: num(room.is_private) ? 1 : 0 } : null
+    room: room ? { id: room.id, name: room.name, is_private: num(room.is_private) ? 1 : 0 } : null,
+    playing: await gamePublicNow(env, phone)
   });
+}
+
+
+// =====================================================================
+//  💬 محادثة خاصة: هدية كرتونية من رصيد Go · موقع · نزول مكان الروبوت
+// =====================================================================
+const CHAT_LUX_GIFTS = {
+  hamza_santa: { price: 100, name: 'بابا نويل والأرز — matene hamza' },
+  lux_heart: { price: 50, name: 'قلب الياقوت' },
+  lux_bouquet: { price: 200, name: 'باقة ورد ملكية' },
+  lux_ring: { price: 500, name: 'خاتم الألماس' },
+  lux_treasure: { price: 1000, name: 'كنز الذهب' },
+  lux_falcon: { price: 1500, name: 'الصقر الملكي' },
+  lion: { price: 5000, name: 'الأسد الملكي' },
+  lux_crown: { price: 2000, name: 'التاج الذهبي' },
+  lux_car: { price: 3000, name: 'سيارة رياضية فاخرة' },
+  lux_jet: { price: 4000, name: 'الطائرة الخاصة' },
+  lux_ship: { price: 6000, name: 'السفينة الذهبية' },
+  lux_palace: { price: 10000, name: 'القصر الملكي' }
+};
+async function chatGoEnsure(env, phone) {
+  const t = now();
+  await env.DB.prepare('INSERT INTO user_profiles(phone,display_name,last_seen,created_at,updated_at,go_balance) VALUES(?,?,?,?,?,0) ON CONFLICT(phone) DO NOTHING').bind(phone, null, t, t, t).run();
+}
+async function chatLuxGiftSend(req, env) {
+  if (!(await limit(env, 'clg:' + ipOf(req), 30, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await socialReady(env))) throw bad('المحادثة الخاصة غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const from = officialId(normPhone(b.from_phone));
+  const to = isOfficial(b.to_phone) ? OFFICIAL_PHONE : normPhone(b.to_phone);
+  const key = String(b.gift_key || '');
+  const g = CHAT_LUX_GIFTS[key];
+  if (!from || !to || from === to) throw bad('رقم غير صالح');
+  if (!g) throw bad('هدية غير معروفة');
+  await blockGuard(env, from);
+  if (await isBlockedPair(env, from, to)) throw bad('تعذّر إرسال الهدية', 403);
+  const rel = await friendRel(env, from, to);
+  if (rel !== 'friends') throw bad('المحادثة متاحة بين الأصدقاء المقبولين فقط', 403);
+  const fromName = isOfficial(from) ? OFFICIAL_NAME : (String(b.from_name || '').trim().slice(0, 40) || await userDisplayName(env, from, maskPhone(from)));
+  const official = isOfficial(from);
+  let balance = 0;
+  if (!official) {
+    await chatGoEnsure(env, from);
+    const debit = await env.DB.prepare('UPDATE user_profiles SET go_balance=go_balance-?, updated_at=? WHERE phone=? AND go_balance>=?').bind(g.price, now(), from, g.price).run();
+    if (!(debit.meta && debit.meta.changes)) throw bad('رصيد Go لا يكفي لهذه الهدية (تحتاج ' + g.price + ' دج)', 402);
+  }
+  try {
+    if (!isOfficial(to)) {
+      await chatGoEnsure(env, to);
+      await env.DB.prepare('UPDATE user_profiles SET go_balance=go_balance+?, updated_at=? WHERE phone=?').bind(g.price, now(), to).run();
+    }
+  } catch (e) {
+    if (!official) { try { await env.DB.prepare('UPDATE user_profiles SET go_balance=go_balance+?, updated_at=? WHERE phone=?').bind(g.price, now(), from).run(); } catch { } }
+    throw bad('تعذّر إضافة الهدية لرصيد صديقك');
+  }
+  const row = await safeFirst(env, 'SELECT go_balance FROM user_profiles WHERE phone=?', from);
+  balance = official ? 0 : num(row && row.go_balance);
+  const body = '🎁LUX|' + key + '|' + fromName.replace(/\|/g, '/') + '|' + g.name;
+  const thread = friendThread(from, to);
+  const ins = await env.DB.prepare('INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,kind,media_fid,media_type,media_data,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,?,0,?)')
+    .bind(thread, from, fromName, to, body, 'lux_gift', null, null, null, now()).run();
+  try { await pushCustomer(env, to, 'friend_msg', '🎁 هدية من ' + fromName, fromName + ' أهدى ' + g.name, '#friends', thread); } catch { }
+  return json({ ok: true, id: ins.meta.last_row_id, balance, gift: { key, name: g.name, price: g.price } }, 201);
+}
+async function gameTakeBot(req, env) {
+  if (!(await limit(env, 'gtb:' + ipOf(req), 40, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await gamesReady(env))) throw bad('صالة الألعاب غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const game = String(b.game || '');
+  const phone = normPhone(b.phone);
+  const roomNo = num(b.room_no);
+  if (!GAME_KINDS.includes(game) || !phone || !roomNo) throw bad('معطيات ناقصة');
+  await blockGuard(env, phone);
+  const row = await safeFirst(env, 'SELECT * FROM game_rooms WHERE game=? AND room_no=?', game, roomNo);
+  if (!row) throw bad('الغرفة لم تعد موجودة', 404);
+  const t = now();
+  const spec = await safeFirst(env, 'SELECT phone FROM game_spectators WHERE room_id=? AND phone=?', row.id, phone);
+  const seated = await safeFirst(env, 'SELECT phone FROM game_room_players WHERE room_id=? AND phone=?', row.id, phone);
+  if (seated) throw bad('أنت جالس على الطاولة بالفعل', 409);
+  if (!spec) throw bad('ادخل كمشاهد أولاً ثم انزل مكان الروبوت', 403);
+  let seat = Math.floor(num(b.seat, -1));
+  const bots = await safeAll(env, 'SELECT phone,seat FROM game_room_players WHERE room_id=? AND phone LIKE ? ORDER BY seat', row.id, GAME_BOT_PREFIX + '%');
+  if (!bots.length) throw bad('لا يوجد روبوت على هذه الطاولة', 409);
+  if (seat < 0) seat = num(bots[0].seat);
+  const bot = bots.find(x => num(x.seat) === seat);
+  if (!bot) throw bad('هذا المقعد ليس لروبوت', 409);
+  const name = String(b.name || '').trim().slice(0, 40) || 'لاعب';
+  const avatar = String(b.avatar_fid || '').slice(0, 200) || null;
+  const del = await env.DB.prepare('DELETE FROM game_room_players WHERE room_id=? AND phone=? AND seat=?').bind(row.id, bot.phone, seat).run();
+  if (!(del.meta && del.meta.changes)) throw bad('سبقك لاعب آخر إلى مقعد الروبوت', 409);
+  try {
+    await env.DB.prepare('INSERT INTO game_room_players(room_id,phone,name,avatar_fid,seat,last_seen) VALUES(?,?,?,?,?,?)').bind(row.id, phone, name, avatar, seat, t).run();
+  } catch (e) {
+    try { await env.DB.prepare('INSERT INTO game_room_players(room_id,phone,name,avatar_fid,seat,last_seen) VALUES(?,?,?,?,?,?)').bind(row.id, bot.phone, GAME_BOT_NAME, null, seat, t).run(); } catch { }
+    throw bad('تعذّر الجلوس مكان الروبوت', 409);
+  }
+  try { await env.DB.prepare('DELETE FROM game_spectators WHERE room_id=? AND phone=?').bind(row.id, phone).run(); } catch { }
+  const players = await gameRoomPlayers(env, row.id, t);
+  const fresh = await safeFirst(env, 'SELECT * FROM game_rooms WHERE id=?', row.id);
+  return json({
+    ok: true, game, room_no: roomNo, seat,
+    rev: num(fresh && fresh.rev), turn: num(fresh && fresh.turn), state: gameParse(fresh && fresh.state),
+    private: fresh && fresh.status === 'private',
+    players: players.map(p => gamePubPlayer(p, phone))
+  });
+}
+async function gamePublicNow(env, phone) {
+  if (!phone) return null;
+  const t = now();
+  try {
+    const old = await safeFirst(env, "SELECT r.game AS game, r.room_no AS room_no, r.status AS status FROM game_room_players p JOIN game_rooms r ON r.id=p.room_id WHERE p.phone=? AND p.last_seen>=? AND r.status<>'private' ORDER BY r.room_no DESC LIMIT 1", phone, t - GAME_ROOM_TTL);
+    if (old) return { game: old.game, room_no: num(old.room_no), arena: 0, priv: 0 };
+  } catch { }
+  try {
+    await arenaSchema(env);
+    const m = await arenaOne(env, "SELECT r.id, r.game FROM arena_members m JOIN arena_rooms r ON r.id=m.room WHERE m.phone=? AND m.role='play' AND m.seen>? AND r.priv=0 AND r.status IN ('wait','play')", phone, Date.now() - 45000);
+    if (m) return { game: m.game, room_no: num(m.id), arena: 1, priv: 0 };
+  } catch { }
+  return null;
 }
 
 // 📜 قائمة تعليقات منشور
@@ -17834,6 +17966,29 @@ async function arenaRoute(req, env, url, path) {
     return json({ ok: true, same: 1, now: Date.now(), events: [] });
   }
 
+  if (op === 'takebot') {
+    await lim('tb', 40);
+    const p = arenaWho(b);
+    await blockGuard(env, p);
+    const id = Math.floor(num(b.room));
+    const r = await arenaRoomRow(env, id);
+    const members = await arenaMembers(env, id);
+    const me = members.find(m => m.phone === p);
+    if (!me || me.role !== 'watch') throw bad('النزول مكان الروبوت متاح للمشاهد فقط', 403);
+    if (r.status !== 'play' || !r.P || !r.P.length) throw bad('لا توجد مباراة جارية', 409);
+    let seat = Math.floor(num(b.seat, -1));
+    if (seat < 0) seat = r.P.findIndex(x => x.bot);
+    const slot = r.P[seat];
+    if (!slot || !slot.bot) throw bad('هذا المقعد ليس لروبوت', 409);
+    const prof = await arenaProfile(env, p, b.name);
+    const uid = await arenaUid(env, p);
+    r.P[seat] = { uid, phone: p, name: prof.name, lvl: prof.lvl, bot: 0 };
+    if (r.solo) r.solo = 0;
+    if (!(await arenaSave(env, r))) throw bad('سبقك لاعب آخر إلى مقعد الروبوت', 409);
+    await arenaRun(env, "UPDATE arena_members SET role='play', seat=?, name=?, lvl=?, seen=? WHERE room=? AND phone=?", seat, prof.name, prof.lvl, Date.now(), id, p);
+    return json(await arenaEnterView(env, id, p));
+  }
+
   if (!post) throw bad('مسار غير موجود', 404);
 
   if (op === 'leave') { await arenaLeave(env, arenaWho(b, true), 0); return json({ ok: true }); }
@@ -18586,6 +18741,7 @@ export default {
         if (path === '/api/friends/block' && req.method === 'POST') return await friendBlock(req, env);
         if (path === '/api/friends/unblock' && req.method === 'POST') return await friendUnblock(req, env);
         if (path === '/api/friends/chat/send' && req.method === 'POST') return await friendChatSend(req, env);
+        if (path === '/api/friends/chat/gift' && req.method === 'POST') return await chatLuxGiftSend(req, env);
         if (path === '/api/friends/chat/messages' && req.method === 'GET') return await friendChatMessages(req, env, url);
         if (path === '/api/friends/chat/media' && req.method === 'GET') return await friendChatMedia(req, env, url);
         if (path === '/api/friends/groups' && req.method === 'GET') return await friendGroupsList(req, env, url);          // 👥 مجموعاتي
@@ -18606,6 +18762,7 @@ export default {
         if (path === '/api/games/result' && req.method === 'POST') return await gameResultPost(req, env);
         if (path === '/api/games/privacy' && req.method === 'POST') return await gamePrivacySet(req, env);
         if (path === '/api/games/spectate' && req.method === 'POST') return await gameSpectate(req, env);
+        if (path === '/api/games/take-bot' && req.method === 'POST') return await gameTakeBot(req, env);
         if (path === '/api/games/social' && req.method === 'POST') return await gameSocialSend(req, env);   // 🎁 هدية + 👥 طلب صداقة داخل غرفة اللعب (رسالة دائمة)
         // 🎙️ ZegoCloud — رمز دخول فوري (Token04) للغرف الصوتية وغرف الألعاب والمكالمات
         if (path === '/api/zego/token' && req.method === 'GET') return await zegoTokenGet(req, env, url);
