@@ -13048,10 +13048,26 @@ const PAGES = {
 // =====================================================================
 const GAME_KINDS = ['ludo', 'pool', 'uno', 'jackaroo'];
 const GAME_ROOM_TTL = 20;    // ⏱ ثانية: يُعتبر اللاعب حاضراً في الغرفة إن نبض خلالها
-const GAME_ROOM_MAX = 2;     // سعة الغرفة (مبارزة بين لاعبَين)
-const GAME_BOT_PREFIX = 'bot:';   // 🤖 بادئة رقم الروبوت التلقائي (لا يُكشف أبداً كلاعب حقيقي)
-const GAME_BOT_WAIT = 1;     // ⏱ ثانية يُمنحها اللاعبون الأونلاين للانضمام قبل دخول الروبوت (ثم تختفي شاشة VS فوراً)
-const GAME_BOT_NAME = '🤖 روبوت';
+const GAME_ROOM_MAX = 2;     // السعة القديمة للغرف بلا عمود capacity (مبارزة social.js تبقى لاعبَين)
+const GAME_BOT_PREFIX = 'bot:';   // بادئة رقم الروبوت التلقائي (لا يُكشف أبداً كلاعب حقيقي)
+const GAME_BOT_WAIT = 1;     // ثانية يُمنحها اللاعبون الأونلاين للانضمام قبل دخول الروبوت
+const GAME_BOT_NAME = 'روبوت ذكي';
+let gameSchemaDone = false;
+async function gameEnsureSchema(env) {
+  if (gameSchemaDone) return;
+  try { await env.DB.prepare('ALTER TABLE game_rooms ADD COLUMN capacity INTEGER').run(); } catch (e) { }
+  try { await env.DB.prepare('ALTER TABLE game_rooms ADD COLUMN fill_bots INTEGER').run(); } catch (e) { }
+  try { await env.DB.prepare('ALTER TABLE game_rooms ADD COLUMN host_phone TEXT').run(); } catch (e) { }
+  try {
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS game_watch_invites (room_id INTEGER NOT NULL, phone TEXT NOT NULL, by_phone TEXT, created_at INTEGER NOT NULL, PRIMARY KEY (room_id, phone))').run();
+  } catch (e) { }
+  gameSchemaDone = true;
+}
+function gameRoomCap(row) {
+  if (!row || row.capacity == null || row.capacity === '') return GAME_ROOM_MAX;
+  const c = Math.floor(num(row.capacity, GAME_ROOM_MAX));
+  return (c >= 2 && c <= 4) ? c : GAME_ROOM_MAX;
+}
 const gameParse = s => { if (!s) return null; try { return JSON.parse(s); } catch { return null; } };
 
 // =====================================================================
@@ -13138,7 +13154,7 @@ function gamePubPlayer(r, me) {
   const isBot = String(r.phone || '').startsWith(GAME_BOT_PREFIX);
   if (isBot) return { me: false, bot: true, name: r.name || GAME_BOT_NAME, avatar_fid: null, seat: num(r.seat), fresh: true, phone: null };
   const mine = r.phone === me;
-  return { me: mine, bot: false, name: r.name || 'لاعب', avatar_fid: r.avatar_fid || null, seat: num(r.seat), fresh: !!r.fresh, phone: mine ? r.phone : maskPhone(r.phone) };
+  return { me: mine, bot: false, name: r.name || 'لاعب', avatar_fid: r.avatar_fid || null, seat: num(r.seat), fresh: !!r.fresh, phone: r.phone || null };
 }
 // 🧑‍🤝‍🧑 لاعبو غرفة معيّنة (مع علم الحضور = هل نبض خلال GAME_ROOM_TTL)
 async function gameRoomPlayers(env, roomId, t) {
@@ -13155,50 +13171,71 @@ async function gameCleanup(env, t) {
 }
 // 🌐 اختيار غرفة مناسبة: تُفضَّل غرفة عامة فيها لاعب حاضر (مطابقة فورية) ولها مقعد شاغل
 //    (الغرف الخاصة 👥 لا تدخل في المطابقة العامة — تُلعب بالدعوة فقط)
-async function gamePickRoom(env, game, t, excludeNo) {
+async function gamePickRoom(env, game, t, excludeNo, wantCap) {
+  await gameEnsureSchema(env);
   const rows = await safeAll(env,
-    'SELECT r.id, r.room_no, (SELECT COUNT(*) FROM game_room_players p WHERE p.room_id=r.id AND p.last_seen>=?) AS n ' +
+    'SELECT r.id, r.room_no, r.capacity, (SELECT COUNT(*) FROM game_room_players p WHERE p.room_id=r.id AND p.last_seen>=?) AS n ' +
     'FROM game_rooms r WHERE r.game=? AND r.status<>\'private\' ORDER BY n DESC, r.updated_at DESC LIMIT 60', t - GAME_ROOM_TTL, game);
+  const desired = (wantCap >= 2 && wantCap <= 4) ? wantCap : GAME_ROOM_MAX;
   for (const r of rows) {
-    if (excludeNo && num(r.room_no) === num(excludeNo)) continue;   // 🔄 لا تعد إلى نفس الغرفة عند التبديل
-    if (num(r.n) < GAME_ROOM_MAX) return { id: r.id, room_no: num(r.room_no) };
+    if (excludeNo && num(r.room_no) === num(excludeNo)) continue;
+    const cap = gameRoomCap(r);
+    if (cap !== desired) continue;
+    if (num(r.n) < cap) return { id: r.id, room_no: num(r.room_no), capacity: cap };
   }
   return null;
 }
 // 🆕 إنشاء غرفة جديدة برقم تصاعدي داخل نفس اللعبة (kind: public عامة | private خاصة بالدعوة)
-async function gameNewRoom(env, game, t, kind) {
+async function gameNewRoom(env, game, t, kind, capacity, fillBots, host) {
+  await gameEnsureSchema(env);
   const priv = kind === 'private';
+  const cap = (capacity == null) ? null : Math.min(4, Math.max(2, Math.floor(num(capacity, 2))));
   const mx = await safeFirst(env, 'SELECT COALESCE(MAX(room_no),0) AS m FROM game_rooms WHERE game=?', game);
   const no = num(mx && mx.m) + 1;
-  const r = await env.DB.prepare("INSERT INTO game_rooms(game,room_no,state,turn,rev,status,created_at,updated_at) VALUES(?,?,NULL,0,0,?,?,?)").bind(game, no, priv ? 'private' : 'open', t, t).run();
-  return { id: r.meta.last_row_id, room_no: no };
+  const r = await env.DB.prepare('INSERT INTO game_rooms(game,room_no,state,turn,rev,status,created_at,updated_at,capacity,fill_bots,host_phone) VALUES(?,?,NULL,0,0,?,?,?,?,?,?)')
+    .bind(game, no, priv ? 'private' : 'open', t, t, cap, fillBots == null ? null : (fillBots ? 1 : 0), host || null).run();
+  return { id: r.meta.last_row_id, room_no: no, capacity: cap == null ? GAME_ROOM_MAX : cap };
 }
 // 🤖 الروبوت الذكي التلقائي: يدخل غرفة عامة خالية (بلا خصم أونلاين) ليملأ المكان ويلعب فوراً
 //    لا يدخل أبداً الغرف الخاصة 👥 · يُبقى حيّاً مادام اللاعب الحقيقي حاضرا ويُرافق نبض أحدهما
 async function gameEnsureBot(env, row, t) {
   if (!row || row.status === 'private') return;
+  const legacy = row.capacity == null && row.fill_bots == null;
+  const fill = legacy ? true : num(row.fill_bots) === 1;
   const players = await safeAll(env, 'SELECT phone, seat FROM game_room_players WHERE room_id=?', row.id);
   const bots = players.filter(p => String(p.phone).startsWith(GAME_BOT_PREFIX));
-  if (bots.length) {                                            // 🤖 إبقاء الروبوت حيّاً مادام اللاعب حاضراً
-    await env.DB.prepare('UPDATE game_room_players SET last_seen=? WHERE room_id=? AND phone LIKE ?').bind(t, row.id, GAME_BOT_PREFIX + '%').run();
-    return;
+  if (bots.length) {
+    try { await env.DB.prepare('UPDATE game_room_players SET last_seen=? WHERE room_id=? AND phone LIKE ?').bind(t, row.id, GAME_BOT_PREFIX + '%').run(); } catch { }
   }
+  if (!fill) return;
+  const cap = legacy ? GAME_ROOM_MAX : gameRoomCap(row);
   const humans = players.filter(p => !String(p.phone).startsWith(GAME_BOT_PREFIX));
-  if (humans.length >= GAME_ROOM_MAX) return;                   // الغرفة ممتلئة بلاعبين حقيقيين
-  if (num(row.created_at) && (t - num(row.created_at)) < GAME_BOT_WAIT) return;   // 🌐 أمهل اللاعبين الأونلاين وقتاً للانضمام
+  if (humans.length >= cap) return;
+  if (legacy && bots.length) return;
+  if (num(row.created_at) && (t - num(row.created_at)) < GAME_BOT_WAIT) return;
   const used = new Set(players.map(p => num(p.seat)));
-  let seat = 0; while (used.has(seat) && seat < GAME_ROOM_MAX) seat++;
-  if (seat >= GAME_ROOM_MAX) return;
-  try {
-    await env.DB.prepare('INSERT INTO game_room_players(room_id,phone,name,avatar_fid,seat,last_seen) VALUES(?,?,?,?,?,?)')
-      .bind(row.id, GAME_BOT_PREFIX + String(row.game || 'x'), GAME_BOT_NAME, null, seat, t).run();
-  } catch { }
+  let guard = 0;
+  while (used.size < cap && guard < 4) {
+    guard++;
+    let seat = 0; while (used.has(seat) && seat < cap) seat++;
+    if (seat >= cap) return;
+    const phone = legacy ? (GAME_BOT_PREFIX + String(row.game || 'x')) : (GAME_BOT_PREFIX + row.id + ':' + seat);
+    try {
+      await env.DB.prepare('INSERT INTO game_room_players(room_id,phone,name,avatar_fid,seat,last_seen) VALUES(?,?,?,?,?,?)')
+        .bind(row.id, phone, GAME_BOT_NAME, null, seat, t).run();
+      used.add(seat);
+    } catch { return; }
+    if (legacy) return;
+  }
 }
 // 🪑 إجلاس اللاعب في أول مقعد شاغل (0 ثم 1)
-async function gameSeatIn(env, roomId, phone, name, avatar, t) {
+async function gameSeatIn(env, roomId, phone, name, avatar, t, cap) {
+  const max = (cap >= 2 && cap <= 4) ? cap : GAME_ROOM_MAX;
   const used = new Set((await safeAll(env, 'SELECT seat FROM game_room_players WHERE room_id=?', roomId)).map(x => num(x.seat)));
-  let seat = 0; while (used.has(seat) && seat < GAME_ROOM_MAX) seat++;
+  let seat = 0; while (used.has(seat) && seat < max) seat++;
+  if (seat >= max) throw bad('المقاعد اكتملت في هذه الغرفة', 409);
   await env.DB.prepare('INSERT INTO game_room_players(room_id,phone,name,avatar_fid,seat,last_seen) VALUES(?,?,?,?,?,?)').bind(roomId, phone, name, avatar, seat, t).run();
+  try { await env.DB.prepare('DELETE FROM game_spectators WHERE room_id=? AND phone=?').bind(roomId, phone).run(); } catch { }
   return seat;
 }
 // 🚪 إخراج اللاعب من كل غرف لعبة معيّنة
@@ -13209,6 +13246,7 @@ async function gameLeaveAll(env, game, phone) {
     for (const r of pr) { try { await env.DB.prepare('DELETE FROM room_viewers WHERE kind=? AND room_id=? AND phone=?').bind('game', num(r.room_id), normPhone(phone)).run(); } catch { } }
   } catch { }
   try { await env.DB.prepare('DELETE FROM game_room_players WHERE phone=? AND room_id IN (SELECT id FROM game_rooms WHERE game=?)').bind(phone, game).run(); } catch { }
+  try { await env.DB.prepare('DELETE FROM game_spectators WHERE phone=? AND room_id IN (SELECT id FROM game_rooms WHERE game=?)').bind(phone, game).run(); } catch { }
 }
 // 🎮 منطق الدخول/التبديل الموحّد: يخرج من غرفته ثم يختار/ينشئ غرفة ويرجع حالتها ولاعبيها
 async function gameEnter(req, env, b, excludeNo) {
@@ -13222,26 +13260,47 @@ async function gameEnter(req, env, b, excludeNo) {
   const t = now();
   await gameLeaveAll(env, game, phone);
   if (Math.random() < 0.2) await gameCleanup(env, t);      // 🧹 تنظيف دوري خفيف
-  const isPrivate = !!num(b.private, 0);                   // 👥 غرفة خاصة (العب مع صديقك فقط)
+  await gameEnsureSchema(env);
+  const isPrivate = !!num(b.private, 0);
+  const asked = Math.floor(num(b.seats, 0));
+  const wantCap = (asked >= 2 && asked <= 4) ? asked : 0;
+  const fillBots = isPrivate ? 0 : (b.bots == null ? null : (num(b.bots) ? 1 : 0));
   let room = null;
   const wantNo = num(b.room_no, 0);
-  if (wantNo) room = await safeFirst(env, 'SELECT id, room_no FROM game_rooms WHERE game=? AND room_no=?', game, wantNo);
-  if (!room && isPrivate) room = await gameNewRoom(env, game, t, 'private');   // 👥 غرفة خاصة جديدة (بلا مطابقة)
-  if (!room) room = await gamePickRoom(env, game, t, excludeNo);
-  if (!room) room = await gameNewRoom(env, game, t, isPrivate ? 'private' : 'public');
+  const switching = !!(excludeNo && wantNo && num(excludeNo) === wantNo);
+  if (wantNo && !switching) room = await safeFirst(env, 'SELECT id, room_no, capacity, status FROM game_rooms WHERE game=? AND room_no=?', game, wantNo);
+  if (room && room.status === 'private' && !isPrivate && !wantNo) room = null;
+  if (!room && isPrivate) room = await gameNewRoom(env, game, t, 'private', wantCap || 2, 0, phone);
+  if (!room) room = await gamePickRoom(env, game, t, excludeNo, wantCap || GAME_ROOM_MAX);
+  if (!room) room = await gameNewRoom(env, game, t, isPrivate ? 'private' : 'public', wantCap || (isPrivate ? 2 : null), isPrivate ? 0 : fillBots, phone);
+  let row0 = await safeFirst(env, 'SELECT * FROM game_rooms WHERE id=?', room.id);
+  let cap = gameRoomCap(row0);
   const occ = await safeFirst(env, 'SELECT COUNT(*) AS n FROM game_room_players WHERE room_id=? AND last_seen>=?', room.id, t - GAME_ROOM_TTL);
-  if (num(occ && occ.n) >= GAME_ROOM_MAX) room = await gameNewRoom(env, game, t, isPrivate ? 'private' : 'public');   // امتلأت بين الاختيار والدخول
-  const seat = await gameSeatIn(env, room.id, phone, name, avatar, t);
-  // 👁️ عدّاد المشاهدين الحيّ (+1 عند دخول غرفة اللعب)
+  if (num(occ && occ.n) >= cap) {
+    if (wantNo && !switching) throw bad('المقاعد اكتملت في هذه الغرفة', 409);
+    room = await gameNewRoom(env, game, t, isPrivate ? 'private' : 'public', wantCap || (isPrivate ? 2 : null), isPrivate ? 0 : fillBots, phone);
+    row0 = await safeFirst(env, 'SELECT * FROM game_rooms WHERE id=?', room.id);
+    cap = gameRoomCap(row0);
+  }
+  if (!isPrivate && fillBots === 1) {
+    try { await env.DB.prepare('UPDATE game_rooms SET fill_bots=1 WHERE id=? AND status<>\'private\'').bind(room.id).run(); } catch { }
+  }
+  const seat = await gameSeatIn(env, room.id, phone, name, avatar, t, cap);
   await ensurePkTables(env);
   try { await viewerPulse(env, 'game', room.id, phone, name, avatar, 'player', null); } catch { }
   const row = await safeFirst(env, 'SELECT * FROM game_rooms WHERE id=?', room.id);
   const players = await gameRoomPlayers(env, room.id, t);
+  const spectators = await gameRoomSpectators(env, room.id, t);
   return json({
     ok: true, game, room_id: room.id, room_no: room.room_no, seat,
     rev: num(row && row.rev), turn: num(row && row.turn),
     state: gameParse(row && row.state),
-    players: players.map(p => gamePubPlayer(p, phone))
+    private: row && row.status === 'private',
+    capacity: gameRoomCap(row),
+    fill_bots: row ? num(row.fill_bots) : 0,
+    host: !!(row && row.host_phone === phone),
+    players: players.map(p => gamePubPlayer(p, phone)),
+    spectators
   });
 }
 // 🌐 دخول غرفة عامة (مطابقة أونلاين أو الغرفة المطلوبة)
@@ -13270,7 +13329,7 @@ async function gameLeave(req, env) {
 // 👁️ مشاهدو غرفة معيّنة (Spectators) — يتفرّجون على اللعب دون أن يشغلوا مقعداً
 async function gameRoomSpectators(env, roomId, t) {
   const rows = await safeAll(env, 'SELECT phone,name,avatar_fid,last_seen FROM game_spectators WHERE room_id=? AND last_seen>=? ORDER BY last_seen DESC LIMIT 30', roomId, t - GAME_ROOM_TTL);
-  return rows.map(r => ({ name: r.name || 'مشاهد', avatar_fid: r.avatar_fid || null }));
+  return rows.map(r => ({ name: r.name || 'مشاهد', avatar_fid: r.avatar_fid || null, phone: r.phone || null, seat: -1, bot: false, me: false, fresh: true }));
 }
 // 📡 اقتراع غرفة عامة: يعيد اللاعبين الحاضرين + حالة اللعب (rev) — ويُحدّث نبضة حضوري
 async function gameRoom(req, env, url) {
@@ -13279,6 +13338,7 @@ async function gameRoom(req, env, url) {
   const roomNo = num(url.searchParams.get('room_no'));
   if (!GAME_KINDS.includes(game) || !roomNo) throw bad('معطيات ناقصة');
   if (!(await gamesReady(env))) return json({ ok: true, gone: true, players: [] });
+  await gameEnsureSchema(env);
   const row = await safeFirst(env, 'SELECT * FROM game_rooms WHERE game=? AND room_no=?', game, roomNo);
   if (!row) return json({ ok: true, gone: true, players: [] });
   const t = now();
@@ -13296,11 +13356,16 @@ async function gameRoom(req, env, url) {
   const vcount = await viewersCount(env, 'game', row.id);
   const players = await gameRoomPlayers(env, row.id, t);
   const spectators = await gameRoomSpectators(env, row.id, t);
+  const fresh = await safeFirst(env, 'SELECT * FROM game_rooms WHERE id=?', row.id);
   return json({
-    ok: true, gone: false, room_no: roomNo, rev: num(row.rev), turn: num(row.turn),
-    state: gameParse(row.state), viewers: vcount,
+    ok: true, gone: false, room_no: roomNo, rev: num(fresh && fresh.rev), turn: num(fresh && fresh.turn),
+    state: gameParse(fresh && fresh.state), viewers: vcount,
+    private: fresh && fresh.status === 'private',
+    capacity: gameRoomCap(fresh),
+    fill_bots: fresh ? num(fresh.fill_bots) : 0,
+    host: !!(fresh && phone && fresh.host_phone === phone),
     players: players.map(p => gamePubPlayer(p, phone)),
-    spectators: spectators
+    spectators: spectators.map(s => ({ ...s, me: s.phone === phone }))
   });
 }
 // 🎯 نشر حالة اللعب المشتركة (لاعب واحد فقط يحرّك؛ كلاهما يقرأ) — يُرفع rev ليُكتشف التحديث
@@ -13315,7 +13380,7 @@ async function gameState(req, env) {
   const mem = await safeFirst(env, 'SELECT seat FROM game_room_players WHERE room_id=? AND phone=?', row.id, phone);
   if (!mem) throw bad('لست في هذه الغرفة', 403);
   const t = now();
-  const st = b.state == null ? null : JSON.stringify(b.state).slice(0, 7000);
+  const st = b.state == null ? null : JSON.stringify(b.state).slice(0, 24000);
   await env.DB.prepare('UPDATE game_rooms SET state=?, turn=?, rev=rev+1, updated_at=? WHERE id=?').bind(st, num(b.turn), t, row.id).run();
   const nw = await safeFirst(env, 'SELECT rev FROM game_rooms WHERE id=?', row.id);
   return json({ ok: true, room_no: roomNo, rev: num(nw && nw.rev), turn: num(b.turn) });
@@ -13472,8 +13537,14 @@ async function gameSpectate(req, env) {
   const game = String(b.game || ''); const phone = normPhone(b.phone); const roomNo = num(b.room_no);
   if (!GAME_KINDS.includes(game) || !phone || !roomNo) throw bad('معطيات ناقصة');
   await blockGuard(env, phone);
+  await gameEnsureSchema(env);
   const row = await safeFirst(env, 'SELECT * FROM game_rooms WHERE game=? AND room_no=?', game, roomNo);
   if (!row) throw bad('الغرفة لم تعد موجودة — ربما انتهت اللعبة', 404);
+  if (row.status === 'private') {
+    const invited = await safeFirst(env, 'SELECT 1 AS x FROM game_watch_invites WHERE room_id=? AND phone=?', row.id, phone);
+    const seated = await safeFirst(env, 'SELECT 1 AS x FROM game_room_players WHERE room_id=? AND phone=?', row.id, phone);
+    if (!invited && !seated) throw bad('الغرفة الخاصة مقفلة. المشاهدة تحتاج دعوة مشاهدة من أحد اللاعبين.', 403);
+  }
   const name = String(b.name || '').trim().slice(0, 40) || 'مشاهد';
   const t = now();
   const f = await flags(env);
@@ -16228,6 +16299,1094 @@ async function ensureAllDatabaseTables(target) {
   allDbReady = true;
   return true;
 }
+
+// =====================================================================
+//  Theniet Games Arena — غرف عامة وخاصة (2-4) + مشاهدون + دعوات + محرّك ألعاب على الخادم
+//  كل المسارات تحت /api/games/arena/* ولا تمسّ مسارات الألعاب القديمة التي يستعملها social.js
+// =====================================================================
+function arenaEngineFactory() {
+  'use strict';
+  const TURN_MS = 15000;
+  const rnd = n => Math.floor(Math.random() * n);
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+  const fail = m => { const e = new Error(m); e.rule = true; throw e; };
+  const int = v => (typeof v === 'number' && Number.isInteger(v)) ? v : -1;
+  const colorsFor = n => n === 2 ? [0, 2] : [0, 1, 2, 3].slice(0, n);
+  const next = (s, k) => (s.turn + (k || 1)) % s.n;
+  const finish = (s, w, all) => { s.win = w; s.winners = all || [w]; };
+
+  /* ------------------------------ LUDO ------------------------------ */
+  const Ludo = {
+    init(n) { return { g: 'ludo', n, c: colorsFor(n), turn: 0, dice: 0, six: 0, ph: 'roll', p: Array.from({ length: n }, () => [-1, -1, -1, -1]), win: -1, last: 0 }; },
+    abs(s, i, p) { return (s.c[i] * 13 + p) % 52; },
+    safe(a) { return a % 13 === 0 || a % 13 === 8; },
+    legal(s, i, d) { const o = []; for (let k = 0; k < 4; k++) { const p = s.p[i][k]; if (p < 0 ? d === 6 : p + d <= 56) o.push(k); } return o; },
+    pass(s) { s.turn = next(s); s.six = 0; s.ph = 'roll'; s.dice = 0; },
+    act(s, i, a) {
+      if (a.t === 'roll') {
+        if (s.ph !== 'roll') fail('حرّك قطعتك أولاً');
+        const d = 1 + rnd(6); s.dice = d; s.last = d;
+        s.six = d === 6 ? s.six + 1 : 0;
+        s.ev = { t: 'roll', i, d };
+        if (s.six >= 3) { s.ev.burn = 1; Ludo.pass(s); return; }
+        const L = Ludo.legal(s, i, d);
+        if (!L.length) { s.ev.skip = 1; Ludo.pass(s); return; }
+        s.ph = 'move'; return;
+      }
+      if (a.t === 'move') {
+        if (s.ph !== 'move') fail('ارمِ النرد أولاً');
+        const k = int(a.k), d = s.dice;
+        if (!Ludo.legal(s, i, d).includes(k)) fail('حركة غير مسموحة');
+        const from = s.p[i][k], to = from < 0 ? 0 : from + d;
+        s.p[i][k] = to;
+        const cap = [];
+        if (to <= 50) {
+          const ab = Ludo.abs(s, i, to);
+          if (!Ludo.safe(ab)) for (let j = 0; j < s.n; j++) if (j !== i) for (let m = 0; m < 4; m++) {
+            const q = s.p[j][m];
+            if (q >= 0 && q <= 50 && Ludo.abs(s, j, q) === ab) { cap.push([j, m, q]); s.p[j][m] = -1; }
+          }
+        }
+        s.ev = { t: 'move', i, k, from, to, cap };
+        if (s.p[i].every(v => v === 56)) { finish(s, i); s.ph = 'end'; return; }
+        if (d === 6 || cap.length || to === 56) { s.ph = 'roll'; s.dice = 0; s.ev.again = 1; } else Ludo.pass(s);
+        return;
+      }
+      fail('حركة غير معروفة');
+    },
+    danger(s, i, ab) {
+      if (Ludo.safe(ab)) return 0;
+      let n = 0;
+      for (let j = 0; j < s.n; j++) if (j !== i) for (const q of s.p[j]) if (q >= 0 && q <= 50) { const dist = (ab - Ludo.abs(s, j, q) + 52) % 52; if (dist >= 1 && dist <= 6 && q + dist <= 50) n++; }
+      return n;
+    },
+    bot(s, i) {
+      if (s.ph === 'roll') return { t: 'roll' };
+      let best = -1, bs = -1e9;
+      for (const k of Ludo.legal(s, i, s.dice)) {
+        const p = s.p[i][k], to = p < 0 ? 0 : p + s.dice;
+        let sc = to * 0.3 + Math.random() * 3;
+        if (p < 0) sc += 60;
+        if (to === 56) sc += 70;
+        if (to > 50 && p <= 50) sc += 30;
+        if (to <= 50) {
+          const ab = Ludo.abs(s, i, to);
+          if (Ludo.safe(ab)) sc += 25;
+          else for (let j = 0; j < s.n; j++) if (j !== i) for (const q of s.p[j]) if (q >= 0 && q <= 50 && Ludo.abs(s, j, q) === ab) sc += 90 + q;
+          sc -= Ludo.danger(s, i, ab) * 22;
+        }
+        if (p >= 0 && p <= 50) sc += Ludo.danger(s, i, Ludo.abs(s, i, p)) * 18;
+        if (sc > bs) { bs = sc; best = k; }
+      }
+      return { t: 'move', k: best };
+    },
+    view(s) { return s; }
+  };
+
+  /* ------------------------------ UNO ------------------------------- */
+  // card = color letter (r y g b w) + value: 0-9, S skip, R reverse, D +2, W wild, F +4
+  const Uno = {
+    deck() {
+      const d = [];
+      for (const c of 'rygb') { d.push(c + '0'); for (let r = 0; r < 2; r++) { for (let v = 1; v <= 9; v++) d.push(c + v); d.push(c + 'S', c + 'R', c + 'D'); } }
+      for (let r = 0; r < 4; r++) d.push('wW', 'wF');
+      return shuffle(d);
+    },
+    init(n) {
+      const deck = Uno.deck();
+      const h = Array.from({ length: n }, () => deck.splice(0, 7));
+      let idx = deck.findIndex(c => c[1] >= '0' && c[1] <= '9');
+      const top = deck.splice(idx, 1)[0];
+      return { g: 'uno', n, turn: 0, dir: 1, deck, pile: [top], col: top[0], h, called: Array(n).fill(0), vuln: -1, drawn: null, win: -1 };
+    },
+    nx(s, k) { return (((s.turn + s.dir * (k || 1)) % s.n) + s.n) % s.n; },
+    ok(s, c) { const top = s.pile[s.pile.length - 1]; return c[0] === 'w' || c[0] === s.col || c[1] === top[1]; },
+    draw(s, i, k) {
+      const got = [];
+      for (let x = 0; x < k; x++) {
+        if (!s.deck.length) { const top = s.pile.pop(); s.deck = shuffle(s.pile); s.pile = [top]; }
+        if (!s.deck.length) break;
+        const c = s.deck.pop(); s.h[i].push(c); got.push(c);
+      }
+      if (s.h[i].length > 1) { s.called[i] = 0; if (s.vuln === i) s.vuln = -1; }
+      return got;
+    },
+    anyTurn(a) { return a.t === 'uno' || a.t === 'catch'; },
+    act(s, i, a) {
+      if (a.t === 'uno') {
+        if (s.h[i].length > 2) fail('نداء UNO متاح عند بقاء ورقتين أو ورقة');
+        s.called[i] = 1; if (s.vuln === i) s.vuln = -1;
+        s.ev = { t: 'uno', i }; s.keep = 1; return;
+      }
+      if (a.t === 'catch') {
+        const v = s.vuln;
+        if (v < 0 || v === i) fail('لا يوجد لاعب نسي نداء UNO');
+        s.vuln = -1; Uno.draw(s, v, 2);
+        s.ev = { t: 'catch', i, v }; s.keep = 1; return;
+      }
+      if (a.t === 'draw') {
+        if (s.drawn) fail('سحبت ورقة بالفعل');
+        s.vuln = -1;
+        const got = Uno.draw(s, i, 1);
+        s.ev = { t: 'draw', i };
+        if (got.length && Uno.ok(s, got[0])) { s.drawn = got[0]; s.keep = 1; }
+        else s.turn = Uno.nx(s);
+        return;
+      }
+      if (a.t === 'pass') {
+        if (!s.drawn) fail('اسحب ورقة أولاً');
+        s.drawn = null; s.ev = { t: 'pass', i }; s.turn = Uno.nx(s); return;
+      }
+      if (a.t === 'play') {
+        const k = int(a.k), c = s.h[i][k];
+        if (!c) fail('ورقة غير موجودة');
+        if (s.drawn && c !== s.drawn) fail('يمكنك لعب الورقة المسحوبة فقط');
+        if (!Uno.ok(s, c)) fail('هذه الورقة لا تطابق اللون أو الرقم');
+        let col = c[0];
+        if (col === 'w') { col = String(a.col || ''); if (!/^[rygb]$/.test(col)) fail('اختر لوناً'); }
+        s.h[i].splice(k, 1); s.pile.push(c); s.col = col; s.drawn = null; s.vuln = -1;
+        s.ev = { t: 'play', i, c };
+        if (a.uno) s.called[i] = 1;
+        if (!s.h[i].length) { finish(s, i); return; }
+        if (s.h[i].length === 1 && !s.called[i]) s.vuln = i;
+        let step = 1; const v = c[1];
+        if (v === 'S') { step = 2; s.ev.v = Uno.nx(s); }
+        else if (v === 'R') { s.dir = -s.dir; if (s.n === 2) { step = 2; s.ev.v = Uno.nx(s); } }
+        else if (v === 'D' || v === 'F') { const t = Uno.nx(s); Uno.draw(s, t, v === 'D' ? 2 : 4); step = 2; s.ev.v = t; s.ev.pen = v === 'D' ? 2 : 4; }
+        s.turn = Uno.nx(s, step); return;
+      }
+      fail('حركة غير معروفة');
+    },
+    bestCol(h) { const m = { r: 0, y: 0, g: 0, b: 0 }; for (const c of h) if (c[0] !== 'w') m[c[0]]++; return Object.keys(m).sort((x, y) => m[y] - m[x])[0]; },
+    bot(s, i) {
+      const h = s.h[i], threat = s.h[Uno.nx(s)].length <= 2;
+      let best = -1, bs = -1e9;
+      h.forEach((c, k) => {
+        if (!Uno.ok(s, c) || (s.drawn && c !== s.drawn)) return;
+        const v = c[1]; let sc = Math.random() * 4;
+        if (c[0] === 'w') sc -= threat ? -20 : 30;
+        else if ('SRD'.includes(v)) sc += threat ? 40 : 12;
+        else sc += Number(v);
+        if (c[0] !== 'w') sc += h.filter(x => x[0] === c[0]).length * 3;
+        if (sc > bs) { bs = sc; best = k; }
+      });
+      if (best < 0) return { t: s.drawn ? 'pass' : 'draw' };
+      return { t: 'play', k: best, col: Uno.bestCol(h), uno: Math.random() < 0.85 ? 1 : 0 };
+    },
+    view(s, i) {
+      const o = Object.assign({}, s);
+      o.cnt = s.h.map(x => x.length); o.left = s.deck.length; o.pile = s.pile.slice(-4);
+      o.hand = i >= 0 ? s.h[i] : []; if (i !== s.turn) o.drawn = null;
+      delete o.h; delete o.deck; return o;
+    }
+  };
+
+  /* ---------------------------- JACKAROO ---------------------------- */
+  // card = rank + suit, e.g. 'AS','10H','JK1'. rel: -1 base, 0..74 track, 75..78 home.
+  const TR = 76, SEG = 19, ENT = 74, END = 78;
+  const Jack = {
+    TR, SEG, ENT, END,
+    rank(c) { return c.slice(0, 2) === 'JK' ? 'JK' : c.slice(0, -1); },
+    deck() { const d = []; for (const su of 'SHDC') for (const r of ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']) d.push(r + su); d.push('JK1', 'JK2'); return shuffle(d); },
+    init(n) {
+      const s = { g: 'jackaroo', n, c: colorsFor(n), turn: 0, deck: Jack.deck(), pile: [], h: Array.from({ length: n }, () => []), p: Array.from({ length: n }, () => [-1, -1, -1, -1]), round: 0, burn: 0, win: -1 };
+      Jack.deal(s); return s;
+    },
+    deal(s) {
+      const k = [4, 4, 5][s.round % 3]; s.round++;
+      for (let i = 0; i < s.n; i++) for (let x = 0; x < k; x++) {
+        if (!s.deck.length) { const top = s.pile.pop(); s.deck = shuffle(s.pile); s.pile = top ? [top] : []; }
+        if (s.deck.length) s.h[i].push(s.deck.pop());
+      }
+    },
+    abs(s, i, r) { return (s.c[i] * SEG + r) % TR; },
+    at(s, ab) { for (let j = 0; j < s.n; j++) for (let m = 0; m < 4; m++) { const q = s.p[j][m]; if (q >= 0 && q <= ENT && Jack.abs(s, j, q) === ab) return [j, m]; } return null; },
+    // returns {to, kills:[[j,m]]} or null. mover = seat playing the card.
+    path(s, mover, i, m, st, king) {
+      const from = s.p[i][m];
+      if (from < 0) return null;
+      const kills = []; let r = from, passed = 0;
+      const dir = st < 0 ? -1 : 1, cnt = Math.abs(st);
+      for (let x = 1; x <= cnt; x++) {
+        if (dir > 0) { if (i !== mover && r === ENT) return null; r++; if (r > END) return null; }
+        else { if (r > ENT) return null; r = (r - 1 + TR) % TR; }
+        if (r > ENT) { if (s.p[i].includes(r)) return null; continue; }
+        const o = Jack.at(s, Jack.abs(s, i, r));
+        if (!o) continue;
+        const last = x === cnt, prot = s.p[o[0]][o[1]] === 0 && o[0] !== mover;
+        if (prot) return null;
+        if (king) { kills.push(o); continue; }
+        if (last) { if (o[0] === i || o[0] === mover) return null; kills.push(o); }
+        else { if (o[0] === i || o[0] === mover) return null; if (++passed > 1) return null; }
+      }
+      return { to: r, kills };
+    },
+    // moves for a given rank. Each move: {o:'out'|'mv'|'split'|'swap'|'burn', ...}
+    moves(s, i, r) {
+      const out = [];
+      const mv = (st, king) => { for (let m = 0; m < 4; m++) { const q = Jack.path(s, i, i, m, st, king); if (q) out.push({ o: 'mv', i, m, st, king: king ? 1 : 0, to: q.to, kills: q.kills }); } };
+      if (r === 'A' || r === 'K') {
+        const m = s.p[i].indexOf(-1);
+        if (m >= 0) { const o = Jack.at(s, Jack.abs(s, i, 0)); if (!o || o[0] !== i) out.push({ o: 'out', i, m, to: 0, kills: o ? [o] : [] }); }
+      }
+      if (r === 'A') { mv(1); mv(11); }
+      else if (r === 'K') mv(13, true);
+      else if (r === 'Q') mv(12);
+      else if (r === '4') mv(-4);
+      else if (r === '10') { mv(10); if (s.h[next(s)].length) out.push({ o: 'burn', kills: [] }); }
+      else if (r === '5') { for (let j = 0; j < s.n; j++) for (let m = 0; m < 4; m++) { if (j !== i && s.p[j][m] === 0) continue; const q = Jack.path(s, i, j, m, 5); if (q) out.push({ o: 'mv', i: j, m, st: 5, to: q.to, kills: q.kills }); } }
+      else if (r === 'J') {
+        for (let m = 0; m < 4; m++) { const a = s.p[i][m]; if (a < 0 || a > ENT) continue;
+          for (let j = 0; j < s.n; j++) if (j !== i) for (let k = 0; k < 4; k++) { const b = s.p[j][k]; if (b <= 0 || b > ENT) continue;
+            out.push({ o: 'swap', i, m, j, k, to: (Jack.abs(s, j, b) - s.c[i] * SEG + TR) % TR, kills: [] }); } }
+      }
+      else if (r === '7') {
+        mv(7);
+        for (let m = 0; m < 4; m++) for (let a = 1; a < 7; a++) {
+          const q = Jack.path(s, i, i, m, a); if (!q) continue;
+          const save = s.p.map(x => x.slice());
+          for (const [j, k] of q.kills) s.p[j][k] = -1;
+          s.p[i][m] = q.to;
+          for (let m2 = 0; m2 < 4; m2++) if (m2 !== m) { const q2 = Jack.path(s, i, i, m2, 7 - a); if (q2) out.push({ o: 'split', i, m, st: a, to: q.to, m2, st2: 7 - a, to2: q2.to, k1: q.kills, kills: q.kills.concat(q2.kills) }); }
+          s.p = save;
+        }
+      }
+      else if (r === 'JK') { for (const x of ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2']) for (const q of Jack.moves(s, i, x)) { q.as = x; out.push(q); } }
+      else mv(Number(r));
+      return out;
+    },
+    key(q) { return [q.o, q.as || '', q.i, q.m, q.st, q.m2, q.j, q.k].join(':'); },
+    any(s, i) { const seen = new Set(); for (const c of s.h[i]) { const r = Jack.rank(c); if (seen.has(r)) continue; seen.add(r); if (Jack.moves(s, i, r).length) return true; } return false; },
+    endTurn(s) {
+      s.turn = next(s);
+      if (s.h.every(h => !h.length)) Jack.deal(s);
+      let g = 0; while (!s.h[s.turn].length && g++ < 4) { s.burn = 0; s.turn = next(s); }
+    },
+    act(s, i, a) {
+      const k = int(a.k), c = s.h[i][k];
+      if (!c) fail('ورقة غير موجودة');
+      if (a.t === 'drop') {
+        if (!s.burn && Jack.any(s, i)) fail('لديك حركة ممكنة، يجب لعبها');
+        s.h[i].splice(k, 1); s.pile.push(c);
+        s.ev = { t: 'drop', i, c, burned: s.burn }; s.burn = 0; Jack.endTurn(s); return;
+      }
+      if (a.t !== 'play') fail('حركة غير معروفة');
+      if (s.burn) fail('دورك محروق، ارمِ ورقة');
+      const r = Jack.rank(c);
+      let list;
+      if (r === 'JK') { const as = String(a.key || '').split(':')[1]; if (!as || as === 'JK' || !/^(A|K|Q|J|10|[2-9])$/.test(as)) fail('اختر ورقة للجوكر'); list = Jack.moves(s, i, as).map(q => (q.as = as, q)); }
+      else list = Jack.moves(s, i, r);
+      const q = list.find(x => Jack.key(x) === a.key);
+      if (!q) fail('حركة غير مسموحة');
+      s.h[i].splice(k, 1); s.pile.push(c);
+      const ev = { t: 'play', i, c, o: q.o, as: q.as || '', mv: [], kills: [] };
+      const kill = l => { for (const [j, m] of l) { ev.kills.push([j, m, s.p[j][m]]); s.p[j][m] = -1; } };
+      if (q.o === 'burn') { s.burn = 1; ev.v = next(s); }
+      else if (q.o === 'swap') {
+        const a0 = s.p[i][q.m], b0 = s.p[q.j][q.k];
+        const nb = (Jack.abs(s, i, a0) - s.c[q.j] * SEG + TR) % TR;
+        s.p[i][q.m] = q.to; s.p[q.j][q.k] = nb;
+        ev.mv.push([i, q.m, a0, q.to, 0], [q.j, q.k, b0, nb, 0]);
+      } else if (q.o === 'split') {
+        kill(q.k1); ev.mv.push([i, q.m, s.p[i][q.m], q.to, q.st]); s.p[i][q.m] = q.to;
+        kill(q.kills.slice(q.k1.length)); ev.mv.push([i, q.m2, s.p[i][q.m2], q.to2, q.st2]); s.p[i][q.m2] = q.to2;
+      } else {
+        kill(q.kills); ev.mv.push([q.i, q.m, s.p[q.i][q.m], q.to, q.st || 0]); s.p[q.i][q.m] = q.to;
+      }
+      s.ev = ev;
+      if (s.p[i].every(v => v > ENT)) { finish(s, i); return; }
+      Jack.endTurn(s);
+    },
+    score(s, i, q) {
+      let sc = Math.random() * 2;
+      for (const [j, m] of q.kills) sc += j === i ? -40 : 35 + s.p[j][m] * 0.6;
+      if (q.o === 'out') sc += 60;
+      else if (q.o === 'burn') sc += 4;
+      else if (q.o === 'swap') sc += (q.to - s.p[i][q.m]) * 1.6;
+      else if (q.o === 'split') { sc += 5; if (q.to > ENT && s.p[i][q.m] <= ENT) sc += 40; if (q.to2 > ENT && s.p[i][q.m2] <= ENT) sc += 40; }
+      else if (q.i !== i) sc -= 12;
+      else {
+        const f = s.p[i][q.m];
+        sc += q.st < 0 ? (q.to > f ? 90 : -6) : q.st;
+        if (q.to > ENT && f <= ENT) sc += 45;
+        if (f === 0 && q.st > 0 && s.p[i].includes(-1)) sc += 8;
+      }
+      return sc;
+    },
+    bot(s, i) {
+      const h = s.h[i];
+      if (!s.burn) {
+        let best = null, bs = -1e9;
+        h.forEach((c, k) => {
+          const r = Jack.rank(c);
+          for (const q of Jack.moves(s, i, r)) { const sc = Jack.score(s, i, q) - (r === 'JK' ? 15 : 0) - (q.king ? 6 : 0); if (sc > bs) { bs = sc; best = { t: 'play', k, key: Jack.key(q) }; } }
+        });
+        if (best) return best;
+      }
+      const val = c => ({ JK: 9, A: 8, K: 8, 7: 6, 4: 5, J: 4, 10: 3 }[Jack.rank(c)] || 1);
+      let k = 0; h.forEach((c, x) => { if (val(c) < val(h[k])) k = x; });
+      return { t: 'drop', k };
+    },
+    view(s, i) {
+      const o = Object.assign({}, s);
+      o.cnt = s.h.map(x => x.length); o.left = s.deck.length; o.pile = s.pile.slice(-3);
+      o.hand = i >= 0 ? s.h[i] : []; delete o.h; delete o.deck; return o;
+    }
+  };
+
+  /* ------------------------------ POOL ------------------------------ */
+  const W = 1000, H = 500, R = 13;
+  const POCKETS = [[0, 0, 30], [500, -8, 26], [1000, 0, 30], [0, 500, 30], [500, 508, 26], [1000, 500, 30]];
+  const grp = b => b === 0 ? 0 : b < 8 ? 1 : b === 8 ? 3 : 2;
+  const Pool = {
+    W, H, R, POCKETS, grp,
+    init(n) {
+      const b = Array(16);
+      b[0] = [250, 250];
+      const sol = shuffle([1, 2, 3, 4, 5, 6, 7]), str = shuffle([9, 10, 11, 12, 13, 14, 15]);
+      const c1 = sol.pop(), c2 = str.pop(), rest = shuffle(sol.concat(str));
+      let idx = 0;
+      for (let row = 0; row < 5; row++) for (let k = 0; k <= row; k++, idx++) {
+        const id = idx === 4 ? 8 : idx === 10 ? c1 : idx === 14 ? c2 : rest.pop();
+        b[id] = [700 + row * (R * 1.7320508 + 0.3), 250 + (k - row / 2) * (R * 2 + 0.3)];
+      }
+      return { g: 'pool', n, turn: 0, b, gr: [0, 0], hand: 1, brk: 1, rot: [0, 0], win: -1, shot: 0 };
+    },
+    side(i) { return i % 2; },
+    left(s, g) { let c = 0; for (let x = 1; x < 16; x++) if (grp(x) === g && s.b[x]) c++; return c; },
+    target(s, i, x) { const g = s.gr[i % 2]; if (!g) return x !== 8 && x !== 0; return Pool.left(s, g) ? grp(x) === g : x === 8; },
+    free(s, x, y) { if (!(x >= R && x <= W - R && y >= R && y <= H - R)) return false; if (s.brk && x > 250) return false; for (let k = 1; k < 16; k++) { const o = s.b[k]; if (o && (o[0] - x) ** 2 + (o[1] - y) ** 2 < 4 * R * R + 1) return false; } return true; },
+    spot(s, x0) { for (let d = 0; d < 700; d += 6) for (const sg of [1, -1]) for (const dy of [0, 30, -30, 60, -60]) { const x = x0 + d * sg, y = 250 + dy; if (Pool.free(s, x, y)) return [x, y]; } return [x0, 250]; },
+    // Deterministic simulation. Returns a stepper.
+    sim(balls, dx, dy, pw, sp) {
+      const B = balls.map((p, id) => p ? { id, x: p[0], y: p[1], vx: 0, vy: 0, on: true } : { id, on: false, x: 0, y: 0, vx: 0, vy: 0 });
+      const v = 120 + 2300 * pw * pw * 0.6 + 2300 * pw * 0.4;
+      B[0].vx = dx * v; B[0].vy = dy * v;
+      const S = { B, first: 0, pots: [], rail: false, done: false, t: 0, hits: [], spin: sp || 0, dx, dy, v };
+      S.step = function () {
+        const dt = 1 / 240; let moving = false; S.t++;
+        for (let i = 0; i < 16; i++) {
+          const a = B[i]; if (!a.on || (a.vx === 0 && a.vy === 0)) continue;
+          a.x += a.vx * dt; a.y += a.vy * dt;
+          const sp2 = Math.sqrt(a.vx * a.vx + a.vy * a.vy);
+          const ns = sp2 - (150 + sp2 * 0.75) * dt;
+          if (ns < 6) { a.vx = a.vy = 0; } else { a.vx *= ns / sp2; a.vy *= ns / sp2; moving = true; }
+          let potted = false;
+          for (let p = 0; p < 6; p++) { const P = POCKETS[p], ex = a.x - P[0], ey = a.y - P[1]; if (ex * ex + ey * ey < P[2] * P[2]) { a.on = false; a.vx = a.vy = 0; S.pots.push(i); S.hits.push(['p', i, p]); potted = true; break; } }
+          if (potted) continue;
+          if (a.x < 0 || a.x > W || a.y < 0 || a.y > H) { let bp = 0, bd = 1e12; POCKETS.forEach((P, p) => { const d = (a.x - P[0]) ** 2 + (a.y - P[1]) ** 2; if (d < bd) { bd = d; bp = p; } }); a.on = false; a.vx = a.vy = 0; S.pots.push(i); S.hits.push(['p', i, bp]); continue; }
+          const gapX = a.x < 30 || a.x > W - 30 || Math.abs(a.x - 500) < 22, gapY = a.y < 30 || a.y > H - 30;
+          if (!gapY) { if (a.x < R && a.vx < 0) { a.x = R; S.hits.push(['r', -a.vx]); a.vx = -a.vx * 0.78; if (S.first) S.rail = true; } else if (a.x > W - R && a.vx > 0) { a.x = W - R; S.hits.push(['r', a.vx]); a.vx = -a.vx * 0.78; if (S.first) S.rail = true; } }
+          if (!gapX) { if (a.y < R && a.vy < 0) { a.y = R; S.hits.push(['r', -a.vy]); a.vy = -a.vy * 0.78; if (S.first) S.rail = true; } else if (a.y > H - R && a.vy > 0) { a.y = H - R; S.hits.push(['r', a.vy]); a.vy = -a.vy * 0.78; if (S.first) S.rail = true; } }
+        }
+        for (let i = 0; i < 16; i++) {
+          const a = B[i]; if (!a.on) continue;
+          for (let j = i + 1; j < 16; j++) {
+            const c = B[j]; if (!c.on) continue;
+            if (a.vx === 0 && a.vy === 0 && c.vx === 0 && c.vy === 0) continue;
+            const ex = c.x - a.x, ey = c.y - a.y, d2 = ex * ex + ey * ey;
+            if (d2 >= 4 * R * R || d2 === 0) continue;
+            const d = Math.sqrt(d2), nx = ex / d, ny = ey / d, ov = (2 * R - d) / 2;
+            a.x -= nx * ov; a.y -= ny * ov; c.x += nx * ov; c.y += ny * ov;
+            const rel = (a.vx - c.vx) * nx + (a.vy - c.vy) * ny;
+            if (rel <= 0) continue;
+            const imp = rel * 0.97;
+            a.vx -= imp * nx; a.vy -= imp * ny; c.vx += imp * nx; c.vy += imp * ny;
+            moving = true; S.hits.push(['b', rel]);
+            if (i === 0 && !S.first) { S.first = j; if (S.spin) { const f = S.spin * rel * 0.55; a.vx += S.dx * f; a.vy += S.dy * f; } }
+          }
+        }
+        if (!moving || S.t > 240 * 14) { S.done = true; for (const a of B) a.vx = a.vy = 0; }
+        return S;
+      };
+      S.run = function () { while (!S.done) S.step(); return S; };
+      return S;
+    },
+    // ray cast for aiming
+    aim(balls, dx, dy) {
+      const c = balls[0]; let t = 1e9, hit = 0;
+      if (dx > 0) t = Math.min(t, (W - R - c[0]) / dx); if (dx < 0) t = Math.min(t, (R - c[0]) / dx);
+      if (dy > 0) t = Math.min(t, (H - R - c[1]) / dy); if (dy < 0) t = Math.min(t, (R - c[1]) / dy);
+      t = Math.max(0, t);
+      for (let k = 1; k < 16; k++) { const o = balls[k]; if (!o) continue; const ex = o[0] - c[0], ey = o[1] - c[1], pr = ex * dx + ey * dy; if (pr <= 0) continue; const pe = ex * ex + ey * ey - pr * pr; if (pe >= 4 * R * R) continue; const tt = pr - Math.sqrt(4 * R * R - pe); if (tt < t) { t = Math.max(0, tt); hit = k; } }
+      const gx = c[0] + dx * t, gy = c[1] + dy * t;
+      let ox = 0, oy = 0;
+      if (hit) { const o = balls[hit], l = Math.hypot(o[0] - gx, o[1] - gy) || 1; ox = (o[0] - gx) / l; oy = (o[1] - gy) / l; }
+      else { ox = (gx <= R + 0.01 || gx >= W - R - 0.01) ? -dx : dx; oy = (gy <= R + 0.01 || gy >= H - R - 0.01) ? -dy : dy; }
+      return { t, hit, gx, gy, ox, oy };
+    },
+    passTurn(s) {
+      const sd = 1 - (s.turn % 2), mem = [];
+      for (let i = sd; i < s.n; i += 2) mem.push(i);
+      s.turn = mem[s.rot[sd] % mem.length]; s.rot[sd]++;
+    },
+    act(s, i, a) {
+      if (a.t !== 'shot') fail('حركة غير معروفة');
+      let dx = Number(a.dx), dy = Number(a.dy), pw = Number(a.pw), sp = Number(a.sp) || 0;
+      const l = Math.sqrt(dx * dx + dy * dy);
+      if (!(l > 0.5 && l < 1.5) || !(pw > 0)) fail('ضربة غير صالحة');
+      dx /= l; dy /= l; pw = Math.min(1, Math.max(0.05, pw)); sp = Math.min(1, Math.max(-1, sp));
+      if (s.hand && a.cx != null) { const x = Number(a.cx), y = Number(a.cy); if (!Pool.free(s, x, y)) fail('لا يمكن وضع الكرة هنا'); s.b[0] = [x, y]; }
+      const before = s.b.map(p => p && [p[0], p[1]]);
+      const sd = i % 2, g0 = s.gr[sd], cleared = g0 && !Pool.left(s, g0);
+      const S = Pool.sim(before, dx, dy, pw, sp).run();
+      s.b = S.B.map(o => o.on ? [Math.round(o.x * 100) / 100, Math.round(o.y * 100) / 100] : null);
+      const scratch = S.pots.includes(0), objs = S.pots.filter(x => x);
+      let foul = '';
+      if (scratch) foul = 'سقطت الكرة البيضاء';
+      else if (!S.first) foul = 'لم تلمس أي كرة';
+      else if (!g0 && S.first === 8 && !s.brk) foul = 'لمست الكرة 8 أولاً';
+      else if (g0 && (cleared ? S.first !== 8 : grp(S.first) !== g0)) foul = 'لمست كرة الخصم أولاً';
+      else if (!objs.length && !S.rail) foul = 'لم تلمس أي كرة الحافة';
+      const ev = { t: 'shot', i, before, dx, dy, pw, sp, pots: S.pots, foul, ms: Math.round(S.t / 240 * 1000) };
+      s.ev = ev; s.shot++;
+      const side = w => { const all = []; for (let k = w; k < s.n; k += 2) all.push(k); return all; };
+      if (objs.includes(8)) {
+        if (s.brk) { s.brk = 0; s.b[8] = Pool.spot(s, 700); s.brk = 1; objs.splice(objs.indexOf(8), 1); ev.respot = 1; }
+        else { const ws = (cleared && !foul) ? sd : 1 - sd; finish(s, ws === sd ? i : ws, side(ws)); ev.why = ws === sd ? 'eight' : (foul && cleared ? 'eightfoul' : 'early'); return; }
+      }
+      if (!g0 && !foul && !s.brk && objs.length) { s.gr[sd] = grp(objs[0]); s.gr[1 - sd] = 3 - s.gr[sd]; ev.assigned = 1; }
+      const g1 = s.gr[sd];
+      const keep = !foul && objs.some(x => !g1 || grp(x) === g1);
+      s.brk = 0; s.hand = foul ? 1 : 0;
+      if (!s.b[0]) s.b[0] = Pool.spot(s, 250);
+      if (keep) ev.again = 1; else Pool.passTurn(s);
+    },
+    clear(s, x1, y1, x2, y2, skip) {
+      const ex = x2 - x1, ey = y2 - y1, L = ex * ex + ey * ey || 1;
+      for (let k = 1; k < 16; k++) { const o = s.b[k]; if (!o || k === skip) continue; let t = ((o[0] - x1) * ex + (o[1] - y1) * ey) / L; t = Math.max(0, Math.min(1, t)); const px = x1 + ex * t - o[0], py = y1 + ey * t - o[1]; if (px * px + py * py < 4 * R * R - 4) return false; }
+      return true;
+    },
+    bot(s, i) {
+      const mk = (cx, cy, tx, ty, pw, err) => { let dx = tx - cx, dy = ty - cy; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; const e = (Math.random() - 0.5) * err; const a = { t: 'shot', dx: dx - dy * e, dy: dy + dx * e, pw }; if (s.hand) { a.cx = cx; a.cy = cy; } return a; };
+      let [cx, cy] = s.b[0];
+      if (s.brk) return mk(cx, cy, 700, 250, 1, 0.01);
+      let best = null, bs = 1e9;
+      for (let k = 1; k < 16; k++) {
+        const o = s.b[k]; if (!o || !Pool.target(s, i, k)) continue;
+        for (const P of POCKETS) {
+          const px = P[0] === 500 ? 500 : (P[0] ? W - 6 : 6), py = P[1] > 0 ? H - (P[0] === 500 ? -4 : 6) : (P[0] === 500 ? -4 : 6);
+          let ux = px - o[0], uy = py - o[1]; const d2 = Math.hypot(ux, uy); ux /= d2; uy /= d2;
+          if (P[0] === 500 && Math.abs(uy) < 0.5) continue;
+          const gx = o[0] - ux * 2 * R, gy = o[1] - uy * 2 * R;
+          if (gx < R || gx > W - R || gy < R || gy > H - R || !Pool.clear(s, o[0], o[1], px, py, k)) continue;
+          let sx = cx, sy = cy;
+          if (s.hand) { const tx = gx - ux * 110, ty = gy - uy * 110; if (Pool.free(s, tx, ty)) { sx = tx; sy = ty; } }
+          const d1 = Math.hypot(gx - sx, gy - sy); if (d1 < 1) continue;
+          const cut = ((gx - sx) * ux + (gy - sy) * uy) / d1; if (cut < 0.35) continue;
+          if (!Pool.clear(s, sx, sy, gx, gy, k)) continue;
+          const sc = d1 * 0.5 + d2 + (1 - cut) * 900;
+          if (sc < bs) { bs = sc; best = [sx, sy, gx, gy, Math.min(0.85, 0.28 + (d1 + d2) / 1600 + (1 - cut) * 0.4)]; }
+        }
+      }
+      if (best) return mk(best[0], best[1], best[2], best[3], best[4], 0.03);
+      let tg = 0, td = 1e9;
+      for (let k = 1; k < 16; k++) { const o = s.b[k]; if (!o || !Pool.target(s, i, k)) continue; const d = Math.hypot(o[0] - cx, o[1] - cy) + (Pool.clear(s, cx, cy, o[0], o[1], k) ? 0 : 2000); if (d < td) { td = d; tg = k; } }
+      const o = s.b[tg || 8] || [500, 250];
+      return mk(cx, cy, o[0], o[1], 0.6, 0.01);
+    },
+    view(s) { return s; }
+  };
+
+  const G = { ludo: Ludo, uno: Uno, jackaroo: Jack, pool: Pool };
+  return {
+    G, TURN_MS,
+    init(g, n, now) { const s = G[g].init(n); s.seq = 0; s.ev = null; s.dl = now + TURN_MS + 1500; s.at = now; return s; },
+    act(s, i, a, now) {
+      if (s.win >= 0) fail('انتهت المباراة');
+      if (!a || typeof a !== 'object') fail('حركة غير صالحة');
+      const E = G[s.g];
+      if (i !== s.turn && !(E.anyTurn && E.anyTurn(a))) fail('ليس دورك الآن');
+      s.keep = 0;
+      E.act(s, i, a);
+      s.seq++;
+      if (!s.keep) {
+        let extra = 0; const e = s.ev || {};
+        if (s.g === 'pool') extra = e.ms || 0;
+        else if (s.g === 'ludo') extra = e.t === 'roll' ? 500 : Math.min(700, Math.abs(e.to - Math.max(0, e.from)) * 90);
+        else if (s.g === 'jackaroo' && e.mv) extra = Math.min(900, e.mv.reduce((t, m) => t + Math.abs(m[4]), 0) * 60);
+        s.at = now + extra; s.dl = s.at + TURN_MS;
+      }
+      delete s.keep;
+      return s;
+    },
+    bot(s) { return G[s.g].bot(s, s.turn); },
+    view(s, i) { return G[s.g].view(s, i); }
+  };
+}
+
+const ARENA = arenaEngineFactory();
+const ARENA_NAMES = { ludo: 'لودو', pool: '8 بول بلياردو', uno: 'أونو', jackaroo: 'جاكارو مجنونة' };
+const ARENA_BOTS = ['روبوت أرز', 'روبوت صقر', 'روبوت نجم', 'روبوت برق'];
+const ARENA_CHEERS = ['clap', 'fire', 'heart', 'wow', 'star', 'laugh'];
+const ARENA_TTL = 25000;
+let arenaSchemaDone = false;
+
+async function arenaSchema(env) {
+  if (arenaSchemaDone) return;
+  const q = [
+    'CREATE TABLE IF NOT EXISTS arena_users (uid TEXT PRIMARY KEY, phone TEXT NOT NULL UNIQUE)',
+    "CREATE TABLE IF NOT EXISTS arena_rooms (id INTEGER PRIMARY KEY AUTOINCREMENT, game TEXT NOT NULL, priv INTEGER NOT NULL DEFAULT 0, cap INTEGER NOT NULL, host TEXT, status TEXT NOT NULL DEFAULT 'wait', state TEXT, seats TEXT, rev INTEGER NOT NULL DEFAULT 1, play_key TEXT, watch_key TEXT, solo INTEGER NOT NULL DEFAULT 0, auto_at INTEGER NOT NULL DEFAULT 0, round INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, updated INTEGER NOT NULL)",
+    'CREATE INDEX IF NOT EXISTS idx_arena_rooms ON arena_rooms(game, priv, status)',
+    'CREATE TABLE IF NOT EXISTS arena_members (room INTEGER NOT NULL, phone TEXT NOT NULL, uid TEXT NOT NULL, name TEXT, role TEXT NOT NULL, seat INTEGER NOT NULL DEFAULT -1, lvl INTEGER NOT NULL DEFAULT 1, mic INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL, PRIMARY KEY(room, phone))',
+    'CREATE INDEX IF NOT EXISTS idx_arena_members_phone ON arena_members(phone, role)',
+    'CREATE TABLE IF NOT EXISTS arena_events (id INTEGER PRIMARY KEY AUTOINCREMENT, room INTEGER NOT NULL, uid TEXT, name TEXT, kind TEXT NOT NULL, data TEXT, target TEXT, created INTEGER NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS idx_arena_events ON arena_events(room, id)',
+    "CREATE TABLE IF NOT EXISTS arena_invites (id INTEGER PRIMARY KEY AUTOINCREMENT, room INTEGER NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, to_phone TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', created INTEGER NOT NULL, UNIQUE(room, to_phone, kind))",
+    'CREATE INDEX IF NOT EXISTS idx_arena_invites ON arena_invites(to_phone, status)',
+    'CREATE TABLE IF NOT EXISTS arena_inbox (id INTEGER PRIMARY KEY AUTOINCREMENT, to_phone TEXT NOT NULL, from_phone TEXT NOT NULL, from_name TEXT, kind TEXT NOT NULL, gift TEXT, price INTEGER NOT NULL DEFAULT 0, recv INTEGER NOT NULL DEFAULT 0, body TEXT, game TEXT, room INTEGER, seen INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS idx_arena_inbox ON arena_inbox(to_phone, id)'
+  ];
+  await env.DB.batch(q.map(s => env.DB.prepare(s)));
+  arenaSchemaDone = true;
+}
+const arenaRun = (env, sql, ...b) => env.DB.prepare(sql).bind(...b).run();
+const arenaOne = (env, sql, ...b) => env.DB.prepare(sql).bind(...b).first();
+const arenaAll = async (env, sql, ...b) => (await env.DB.prepare(sql).bind(...b).all()).results || [];
+const arenaChanged = r => num(r && r.meta && r.meta.changes) > 0;
+const arenaClean = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+const arenaGuest = p => String(p || '').startsWith('g:');
+
+async function arenaUid(env, phone) {
+  const r = await arenaOne(env, 'SELECT uid FROM arena_users WHERE phone=?', phone);
+  if (r) return r.uid;
+  await arenaRun(env, 'INSERT OR IGNORE INTO arena_users(uid,phone) VALUES(?,?)', 'u' + randHex(8), phone);
+  return (await arenaOne(env, 'SELECT uid FROM arena_users WHERE phone=?', phone)).uid;
+}
+async function arenaPhoneOf(env, uid) {
+  const r = await arenaOne(env, 'SELECT phone FROM arena_users WHERE uid=?', String(uid || ''));
+  if (!r) throw bad('اللاعب غير موجود', 404);
+  return r.phone;
+}
+function arenaWho(src, allowGuest) {
+  const p = normPhone(src.phone);
+  if (p) return p;
+  const g = String(src.guest || '');
+  if (allowGuest && /^[a-f0-9]{16,40}$/.test(g)) return 'g:' + g;
+  throw bad('سجّل الدخول أولاً', 401);
+}
+async function arenaProfile(env, phone, fallback) {
+  if (arenaGuest(phone)) return { name: 'زائر ' + phone.slice(2, 6).toUpperCase(), lvl: 0 };
+  const p = await userProfileRow(env, phone);
+  const name = arenaClean((p && p.display_name) || fallback, 40) || 'لاعب';
+  const st = (await gameStatsReady(env)) ? await gameStatEnsure(env, phone, name) : null;
+  return { name, lvl: num(st && st.level, 1) || 1 };
+}
+function arenaInner(req, body) {
+  return new Request(req.url, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ipOf(req) }, body: JSON.stringify(body) });
+}
+const arenaEv = (env, room, uid, name, kind, data, target) =>
+  arenaRun(env, 'INSERT INTO arena_events(room,uid,name,kind,data,target,created) VALUES(?,?,?,?,?,?,?)', room, uid || '', name || '', kind, typeof data === 'string' ? data : JSON.stringify(data || {}), target || null, Date.now());
+
+async function arenaRoomRow(env, id) {
+  const r = await arenaOne(env, 'SELECT * FROM arena_rooms WHERE id=?', Math.floor(num(id)));
+  if (!r || r.status === 'closed') throw bad('الغرفة أُغلقت أو لم تعد موجودة', 404);
+  r.S = r.state ? JSON.parse(r.state) : null;
+  r.P = r.seats ? JSON.parse(r.seats) : [];
+  return r;
+}
+async function arenaSave(env, r) {
+  const res = await arenaRun(env, 'UPDATE arena_rooms SET status=?,state=?,seats=?,host=?,solo=?,auto_at=?,round=?,rev=rev+1,updated=? WHERE id=? AND rev=?',
+    r.status, r.S ? JSON.stringify(r.S) : null, JSON.stringify(r.P), r.host, r.solo, r.auto_at, r.round, Date.now(), r.id, r.rev);
+  if (!arenaChanged(res)) return false;
+  r.rev++;
+  if (r.status === 'end' && r.S && r.award) {
+    r.award = false;
+    for (let i = 0; i < r.P.length; i++) { const p = r.P[i]; if (!p.bot) await gameStatAward(env, p.phone, p.name, r.S.winners.includes(i)); }
+  }
+  return true;
+}
+const arenaBump = (env, id) => arenaRun(env, 'UPDATE arena_rooms SET rev=rev+1, updated=? WHERE id=?', Date.now(), id);
+const arenaMembers = (env, id) => arenaAll(env, "SELECT * FROM arena_members WHERE room=? AND role<>'left' ORDER BY seat, seen", id);
+
+async function arenaLeave(env, phone, except) {
+  const rows = await arenaAll(env, "SELECT room, role FROM arena_members WHERE phone=? AND role<>'left' AND room<>?", phone, except || 0);
+  for (const m of rows) {
+    await arenaRun(env, "UPDATE arena_members SET role='left', mic=0 WHERE room=? AND phone=?", m.room, phone);
+    for (let t = 0; t < 4; t++) {
+      let r; try { r = await arenaRoomRow(env, m.room); } catch { break; }
+      const others = (await arenaMembers(env, r.id)).filter(x => x.role === 'play');
+      if (m.role === 'play') {
+        if (!others.length) r.status = 'closed';
+        else {
+          if (r.host === phone) r.host = others[0].phone;
+          if (r.status === 'play') { const p = r.P.find(x => x.phone === phone); if (p) { p.bot = 1; p.gone = 1; } }
+          if (r.status === 'wait' && others.length < 2) r.auto_at = 0;
+        }
+      }
+      if (await arenaSave(env, r)) break;
+    }
+  }
+}
+
+async function arenaCreate(env, game, priv, cap, host) {
+  const t = Date.now();
+  if (Math.random() < 0.15) {
+    const old = t - 6 * 3600e3;
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM arena_events WHERE created<?').bind(t - 3600e3),
+      env.DB.prepare('DELETE FROM arena_invites WHERE created<?').bind(old),
+      env.DB.prepare('DELETE FROM arena_members WHERE seen<?').bind(old),
+      env.DB.prepare('DELETE FROM arena_rooms WHERE updated<?').bind(old)
+    ]);
+  }
+  const res = await arenaRun(env, "INSERT INTO arena_rooms(game,priv,cap,host,status,seats,play_key,watch_key,created,updated) VALUES(?,?,?,?,'wait','[]',?,?,?,?)",
+    game, priv ? 1 : 0, cap, host, randHex(10), randHex(10), t, t);
+  return arenaRoomRow(env, res.meta.last_row_id);
+}
+async function arenaSit(env, r, phone, prof, role) {
+  const uid = await arenaUid(env, phone);
+  const t = Date.now();
+  if (role === 'play') {
+    // atomic seat claim: only succeeds while fewer than cap players are seated
+    await arenaRun(env, "INSERT OR IGNORE INTO arena_members(room,phone,uid,name,role,seat,lvl,seen) VALUES(?,?,?,?,'left',-1,?,?)", r.id, phone, uid, prof.name, prof.lvl, t);
+    const res = await arenaRun(env, "UPDATE arena_members SET role='play', seat=?, name=?, lvl=?, seen=? WHERE room=? AND phone=? AND (SELECT COUNT(*) FROM arena_members x WHERE x.room=? AND x.role='play' AND x.phone<>?)<?",
+      t, prof.name, prof.lvl, t, r.id, phone, r.id, phone, r.cap);
+    if (!arenaChanged(res)) return false;
+  } else {
+    await arenaRun(env, "INSERT INTO arena_members(room,phone,uid,name,role,seat,lvl,seen) VALUES(?,?,?,?,'watch',-1,?,?) ON CONFLICT(room,phone) DO UPDATE SET role='watch', seat=-1, name=excluded.name, lvl=excluded.lvl, seen=excluded.seen", r.id, phone, uid, prof.name, prof.lvl, t);
+  }
+  await arenaRun(env, "UPDATE arena_invites SET status='done' WHERE room=? AND to_phone=?", r.id, phone);
+  return true;
+}
+function arenaStart(r, players, fill) {
+  const P = players.map(m => ({ uid: m.uid, phone: m.phone, name: m.name, lvl: m.lvl, bot: 0 }));
+  if (fill) while (P.length < r.cap) P.push({ uid: 'bot' + P.length, phone: '', name: ARENA_BOTS[P.length], lvl: 5, bot: 1 });
+  if (P.length < 2) throw bad('يلزم لاعبان على الأقل لبدء المباراة');
+  r.P = P; r.S = ARENA.init(r.game, P.length, Date.now()); r.status = 'play'; r.auto_at = 0; r.round++;
+  r.solo = players.length === 1 ? 1 : 0;
+}
+function arenaApply(r, i, a, t) {
+  try { ARENA.act(r.S, i, a, t); } catch (e) { if (e.rule) throw bad(e.message, 409); throw e; }
+  if (r.S.win >= 0) { r.status = 'end'; r.award = true; }
+}
+// Advances timers, bots and stale members. Returns true if the room changed.
+async function arenaTick(env, r, members) {
+  const t = Date.now(); let dirty = false;
+  for (const m of members) {
+    const lim = m.role === 'play' ? (r.status === 'wait' && r.priv ? 300000 : 45000) : ARENA_TTL;
+    if (t - m.seen > lim) {
+      await arenaRun(env, "UPDATE arena_members SET role='left', mic=0 WHERE room=? AND phone=?", r.id, m.phone);
+      m.role = 'left'; dirty = true;
+      if (r.status === 'play') { const p = r.P.find(x => x.phone === m.phone); if (p) { p.bot = 1; p.gone = 1; } }
+    }
+  }
+  const players = members.filter(m => m.role === 'play');
+  if (!players.length) { r.status = 'closed'; return true; }
+  if (!players.some(m => m.phone === r.host)) { r.host = players[0].phone; dirty = true; }
+  if (r.status === 'wait' && !r.priv) {
+    if (players.length >= r.cap || (r.auto_at && t >= r.auto_at && players.length >= 2)) { arenaStart(r, players, false); return true; }
+  }
+  if (r.status === 'play' && !r.solo) {
+    const S = r.S, cur = r.P[S.turn];
+    if (S.g === 'uno' && S.vuln >= 0 && t > S.at + 2500) {
+      const b = r.P.findIndex((p, i) => p.bot && i !== S.vuln);
+      if (b >= 0) { arenaApply(r, b, { t: 'catch' }, t); return true; }
+    }
+    const due = cur.bot ? S.at + 900 : S.dl + 400;
+    if (t >= due) {
+      if (!cur.bot) cur.afk = (cur.afk || 0) + 1;
+      arenaApply(r, S.turn, ARENA.bot(S), t);
+      if (!cur.bot && r.S.ev) r.S.ev.auto = 1;
+      dirty = true;
+    }
+  }
+  return dirty;
+}
+async function arenaView(env, r, members, phone, since) {
+  const me = members.find(m => m.phone === phone);
+  const t = Date.now();
+  const seat = r.status !== 'wait' ? r.P.findIndex(p => p.phone === phone && !p.gone) : -1;
+  const playing = me && me.role === 'play';
+  const pub = m => ({ uid: m.uid, name: m.name, lvl: m.lvl, mic: m.mic, guest: arenaGuest(m.phone) ? 1 : 0, me: m.phone === phone ? 1 : 0, host: m.phone === r.host ? 1 : 0 });
+  const live = members.filter(m => m.role !== 'left');
+  const evs = await arenaAll(env, 'SELECT id,uid,name,kind,data,target,created FROM arena_events WHERE room=? AND id>? AND (target IS NULL OR target=?) ORDER BY id DESC LIMIT 40', r.id, since, me.uid);
+  evs.reverse();
+  const seats = r.status === 'wait' ? live.filter(m => m.role === 'play').map(pub)
+    : r.P.map(p => { const m = live.find(x => x.phone === p.phone && !p.bot); return { uid: p.uid, name: p.name, lvl: p.lvl, bot: p.bot, gone: p.gone || 0, mic: m ? m.mic : 0, me: p.phone === phone && !p.gone ? 1 : 0, host: p.phone && p.phone === r.host ? 1 : 0 }; });
+  return {
+    ok: true, now: t, room: r.id, game: r.game, priv: r.priv, cap: r.cap, status: r.status, rev: r.rev, round: r.round, auto_at: r.auto_at,
+    me: me.uid, role: me.role, host: r.host === phone ? 1 : 0, seat,
+    solo: r.solo && playing && r.status === 'play' ? 1 : 0,
+    state: r.S ? ((r.solo && playing && r.status === 'play') ? r.S : ARENA.view(r.S, seat)) : null,
+    seats, watchers: live.filter(m => m.role === 'watch').map(pub),
+    keys: playing ? { play: r.play_key, watch: r.watch_key } : null,
+    events: evs.map(e => ({ id: e.id, uid: e.uid, name: e.name, kind: e.kind, data: e.data, at: e.created }))
+  };
+}
+async function arenaEnterView(env, id, phone) {
+  const r = await arenaRoomRow(env, id);
+  const members = await arenaMembers(env, id);
+  const last = await arenaOne(env, 'SELECT COALESCE(MAX(id),0) AS m FROM arena_events WHERE room=?', id);
+  const v = await arenaView(env, r, members, phone, Math.max(0, last.m - 0));
+  const hist = await arenaAll(env, "SELECT id,uid,name,kind,data,created FROM arena_events WHERE room=? AND kind IN ('chat','gift','sys') ORDER BY id DESC LIMIT 15", id);
+  v.events = hist.reverse().map(e => ({ id: e.id, uid: e.uid, name: e.name, kind: e.kind, data: e.data, at: e.created, old: 1 }));
+  v.cursor = last.m;
+  return v;
+}
+async function arenaFindPublic(env, game, cap, exclude, phone, prof) {
+  const rows = await arenaAll(env, "SELECT r.id, (SELECT COUNT(*) FROM arena_members m WHERE m.room=r.id AND m.role='play' AND m.seen>?) AS n FROM arena_rooms r WHERE r.game=? AND r.priv=0 AND r.status='wait' AND r.id<>? AND (?=0 OR r.cap=?) ORDER BY n DESC, r.id DESC LIMIT 8",
+    Date.now() - 30000, game, exclude || 0, cap, cap);
+  for (const x of rows) {
+    if (!x.n) continue;
+    const r = await arenaRoomRow(env, x.id);
+    if (x.n >= r.cap) continue;
+    if (await arenaSit(env, r, phone, prof, 'play')) return r;
+  }
+  const r = await arenaCreate(env, game, 0, cap || (game === 'pool' ? 2 : 4), phone);
+  await arenaSit(env, r, phone, prof, 'play');
+  return r;
+}
+async function arenaAfterJoin(env, id, phone, name, bots) {
+  for (let k = 0; k < 5; k++) {
+    const r = await arenaRoomRow(env, id);
+    const players = (await arenaMembers(env, id)).filter(m => m.role === 'play');
+    if (r.status === 'wait') {
+      if (players.length >= r.cap) arenaStart(r, players, false);
+      else if (bots && !r.priv) arenaStart(r, players, true);
+      else if (!r.priv && players.length >= 2 && !r.auto_at) r.auto_at = Date.now() + 10000;
+    }
+    if (await arenaSave(env, r)) break;
+  }
+  await arenaEv(env, id, '', name, 'sys', name + ' انضم إلى الطاولة');
+  return arenaEnterView(env, id, phone);
+}
+async function arenaMember(env, id, phone) {
+  const m = await arenaOne(env, "SELECT * FROM arena_members WHERE room=? AND phone=? AND role<>'left'", Math.floor(num(id)), phone);
+  if (!m) throw bad('لست داخل هذه الغرفة', 403);
+  return m;
+}
+async function arenaDM(env, from, fromName, to, body, kind) {
+  const a = officialId(from), b = officialId(to);
+  if (a === b) return;
+  await arenaRun(env, 'INSERT INTO friend_messages(thread,from_phone,from_name,to_phone,body,kind,is_read,created_at) VALUES(?,?,?,?,?,?,0,?)', friendThread(a, b), a, fromName, b, body, kind, now());
+}
+async function arenaFriendReq(env, req, from, to) {
+  const rel = await friendRel(env, from, to);
+  if (rel !== 'none' && rel !== 'pending_in') return rel;
+  const d = await (await friendRequestSend(arenaInner(req, { from_phone: from, to_phone: to }), env)).json();
+  return d.status === 'friends' ? 'friends' : 'pending_out';
+}
+
+async function arenaRoute(req, env, url, path) {
+  await arenaSchema(env);
+  const op = path.slice('/api/games/arena/'.length);
+  const post = req.method === 'POST';
+  const b = post ? await req.json().catch(() => ({})) : Object.fromEntries(url.searchParams);
+  const lim = async (k, n, w) => { if (!(await limit(env, 'ar' + k + ':' + ipOf(req), n, w || 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429); };
+
+  if (op === 'av') {
+    const r = await safeFirst(env, 'SELECT p.avatar_fid AS f FROM arena_users u JOIN user_profiles p ON p.phone=u.phone WHERE u.uid=?', String(b.u || ''));
+    const f = r && r.f ? String(r.f) : '';
+    if (!f) return new Response(null, { status: 404, headers: { 'cache-control': 'public, max-age=300', ...CORS } });
+    const mm = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,(.*)$/is.exec(f);
+    if (mm) { try { return new Response(Uint8Array.from(atob(mm[2]), c => c.charCodeAt(0)), { headers: { 'content-type': mm[1], 'cache-control': 'public, max-age=600', ...CORS } }); } catch { return new Response(null, { status: 404 }); } }
+    if (f.startsWith('data:')) return new Response(null, { status: 404 });
+    return new Response(null, { status: 302, headers: { location: '/api/user-avatar?fid=' + encodeURIComponent(f), 'cache-control': 'public, max-age=600' } });
+  }
+
+  if (op === 'lobby') {
+    const t = Date.now();
+    const rows = await arenaAll(env, "SELECT r.id,r.game,r.cap,r.status, (SELECT COUNT(*) FROM arena_members m WHERE m.room=r.id AND m.role='play' AND m.seen>?) AS n, (SELECT COUNT(*) FROM arena_members m WHERE m.room=r.id AND m.role='watch' AND m.seen>?) AS w, (SELECT group_concat(name,'، ') FROM arena_members m WHERE m.room=r.id AND m.role='play') AS names FROM arena_rooms r WHERE r.priv=0 AND r.status IN ('wait','play') ORDER BY r.updated DESC LIMIT 40", t - 45000, t - ARENA_TTL);
+    const rooms = rows.filter(r => r.n > 0);
+    const live = {}; for (const g of GAME_KINDS) live[g] = 0;
+    for (const r of rooms) live[r.game] += r.n + r.w;
+    const out = { ok: true, rooms, live, catalog: Object.fromEntries(Object.entries(GIFT_CATALOG).map(([k, g]) => [k, { name: g.name, price: g.price }])) };
+    const p = normPhone(b.phone);
+    if (p) {
+      out.uid = await arenaUid(env, p);
+      const cur = await arenaOne(env, "SELECT m.room FROM arena_members m JOIN arena_rooms r ON r.id=m.room WHERE m.phone=? AND m.role='play' AND r.status IN ('wait','play')", p);
+      out.current = cur ? cur.room : 0;
+    }
+    return json(out);
+  }
+
+  if (op === 'alerts') {
+    const p = arenaWho(b);
+    const inv = await arenaAll(env, "SELECT i.id,i.created,i.room,i.kind,i.from_name,i.from_phone,r.game,r.cap,r.priv FROM arena_invites i JOIN arena_rooms r ON r.id=i.room WHERE i.to_phone=? AND i.status='new' AND i.created>? AND r.status<>'closed' ORDER BY i.id DESC LIMIT 5", p, Date.now() - 15 * 60e3);
+    for (const i of inv) { i.uid = await arenaUid(env, i.from_phone); delete i.from_phone; }
+    const box = await arenaAll(env, 'SELECT id,from_name,kind,gift,body,room,seen FROM arena_inbox WHERE to_phone=? AND seen=0 ORDER BY id DESC LIMIT 20', p);
+    return json({ ok: true, invites: inv, unread: box.length, latest: box[0] || null });
+  }
+
+  if (op === 'inbox') {
+    const p = arenaWho(b);
+    const rows = await arenaAll(env, 'SELECT * FROM arena_inbox WHERE to_phone=? ORDER BY id DESC LIMIT 50', p);
+    const cache = {};
+    const items = [];
+    for (const r of rows) {
+      if (!cache[r.from_phone]) cache[r.from_phone] = { uid: await arenaUid(env, r.from_phone), rel: await friendRel(env, p, r.from_phone) };
+      items.push({ id: r.id, name: r.from_name, kind: r.kind, gift: r.gift, price: r.price, recv: r.recv, body: r.body, game: r.game, room: r.room, at: r.created, fresh: r.seen ? 0 : 1, ...cache[r.from_phone] });
+    }
+    await arenaRun(env, 'UPDATE arena_inbox SET seen=1 WHERE to_phone=? AND seen=0', p);
+    return json({ ok: true, items });
+  }
+
+  if (op === 'friends') {
+    const p = arenaWho(b);
+    const rows = await safeAll(env, "SELECT DISTINCT CASE WHEN from_phone=? THEN to_phone ELSE from_phone END AS f FROM friend_requests WHERE status='accepted' AND (from_phone=? OR to_phone=?) LIMIT 80", p, p, p);
+    const rows2 = await safeAll(env, "SELECT DISTINCT CASE WHEN sender_phone=? THEN receiver_phone ELSE sender_phone END AS f FROM friendships WHERE status='accepted' AND (sender_phone=? OR receiver_phone=?) LIMIT 80", p, p, p);
+    const set = [...new Set(rows.concat(rows2).map(x => normPhone(x.f)).filter(x => x && x !== p))].slice(0, 80);
+    const out = [];
+    for (const f of set) {
+      const u = await userProfileRow(env, f);
+      const m = await arenaOne(env, "SELECT r.id,r.game,r.priv,r.status FROM arena_members m JOIN arena_rooms r ON r.id=m.room WHERE m.phone=? AND m.role='play' AND m.seen>? AND r.status IN ('wait','play')", f, Date.now() - 45000);
+      out.push({ uid: await arenaUid(env, f), name: (u && u.display_name) || 'صديق', online: (u && u.last_seen >= now() - USER_ONLINE_TTL) || m ? 1 : 0, playing: m ? { room: m.priv ? 0 : m.id, game: m.game, priv: m.priv, status: m.status } : null });
+    }
+    out.sort((x, y) => (!!y.playing - !!x.playing) || (y.online - x.online));
+    return json({ ok: true, friends: out });
+  }
+
+  if (op === 'profile') {
+    const me = normPhone(b.phone);
+    const who = b.uid ? await arenaPhoneOf(env, b.uid) : arenaWho(b);
+    if (arenaGuest(who)) return json({ ok: true, guest: 1, name: (await arenaProfile(env, who)).name });
+    const u = await userProfileRow(env, who);
+    const st = await safeFirst(env, 'SELECT * FROM game_player_stats WHERE phone=?', who);
+    const mine = me === who, show = st ? num(st.show_gifts, 1) === 1 : true;
+    const pu = u ? publicUser(u, now()) : {};
+    return json({
+      ok: true, uid: await arenaUid(env, who), mine: mine ? 1 : 0, name: (u && u.display_name) || (st && st.name) || 'لاعب', bio: pu.bio || '', online: pu.online || 0,
+      verified: pu.verified || 0, gender: pu.gender || null,
+      level: num(st && st.level, 1) || 1, xp: num(st && st.xp), per: GAME_XP_PER_LEVEL, wins: num(st && st.wins), losses: num(st && st.losses),
+      show_gifts: show ? 1 : 0, hidden: !(mine || show) ? 1 : 0,
+      gifters: (mine || show) ? (await giftsTopFor(env, who)).map(g => ({ name: g.name, spent: g.spent, count: g.count })) : [],
+      gifts: (mine || show) ? await giftsReceivedFor(env, who, 24) : [],
+      rel: me && !mine ? await friendRel(env, me, who) : 'none'
+    });
+  }
+
+  if (op === 'sync') {
+    const p = arenaWho(b, true);
+    const id = Math.floor(num(b.room));
+    const since = Math.floor(num(b.since));
+    for (let k = 0; k < 3; k++) {
+      const r = await arenaRoomRow(env, id);
+      const members = await arenaMembers(env, id);
+      const me = members.find(m => m.phone === p);
+      if (!me) throw bad('انتهت جلستك في هذه الغرفة', 403);
+      const t = Date.now();
+      if (t - me.seen > 6000) { await arenaRun(env, 'UPDATE arena_members SET seen=? WHERE room=? AND phone=?', t, id, p); me.seen = t; }
+      if (await arenaTick(env, r, members)) {
+        if (!(await arenaSave(env, r))) continue;
+        if (r.status === 'closed') throw bad('الغرفة أُغلقت', 404);
+      }
+      if (num(b.rev) === r.rev) {
+        const evs = await arenaAll(env, 'SELECT id,uid,name,kind,data,created FROM arena_events WHERE room=? AND id>? AND (target IS NULL OR target=?) ORDER BY id LIMIT 40', id, since, me.uid);
+        return json({ ok: true, same: 1, now: t, events: evs.map(e => ({ id: e.id, uid: e.uid, name: e.name, kind: e.kind, data: e.data, at: e.created })) });
+      }
+      return json(await arenaView(env, r, members, p, since));
+    }
+    return json({ ok: true, same: 1, now: Date.now(), events: [] });
+  }
+
+  if (!post) throw bad('مسار غير موجود', 404);
+
+  if (op === 'leave') { await arenaLeave(env, arenaWho(b, true), 0); return json({ ok: true }); }
+
+  if (op === 'join') {
+    await lim('j', 60);
+    const watch = b.mode === 'watch';
+    const p = arenaWho(b, watch);
+    if (!arenaGuest(p)) await blockGuard(env, p);
+    const prof = await arenaProfile(env, p, b.name);
+    if (b.room) {
+      const r = await arenaRoomRow(env, b.room);
+      const cur = await arenaOne(env, 'SELECT role FROM arena_members WHERE room=? AND phone=?', r.id, p);
+      if (cur && cur.role === 'play') { await arenaRun(env, 'UPDATE arena_members SET seen=? WHERE room=? AND phone=?', Date.now(), r.id, p); return json(await arenaEnterView(env, r.id, p)); }
+      const kind = watch ? 'watch' : 'play';
+      if (r.priv) {
+        const key = String(b.key || '');
+        const okKey = key && (watch ? (safeEq(key, r.watch_key) || safeEq(key, r.play_key)) : safeEq(key, r.play_key));
+        const inv = okKey ? 1 : await arenaOne(env, "SELECT 1 AS x FROM arena_invites WHERE room=? AND to_phone=? AND (kind=? OR kind='play')", r.id, p, kind);
+        if (!inv && !(cur && cur.role === 'watch' && watch)) throw bad(watch ? 'هذه غرفة خاصة مقفلة. تحتاج دعوة مشاهدة من أحد اللاعبين.' : 'هذه غرفة خاصة مقفلة. تحتاج دعوة لعب من أحد اللاعبين.', 403);
+      }
+      if (watch || r.status !== 'wait') {
+        if (!watch && !b.fallback) throw bad('المباراة بدأت بالفعل', 409);
+        await arenaLeave(env, p, r.id);
+        await arenaSit(env, r, p, prof, 'watch');
+        await arenaBump(env, r.id);
+        return json(await arenaEnterView(env, r.id, p));
+      }
+      await arenaLeave(env, p, r.id);
+      if (!(await arenaSit(env, r, p, prof, 'play'))) throw bad('المقاعد اكتملت في هذه الغرفة', 409);
+      return json(await arenaAfterJoin(env, r.id, p, prof.name, false));
+    }
+    if (watch) throw bad('اختر غرفة للمشاهدة');
+    const game = String(b.game || '');
+    if (!GAME_KINDS.includes(game)) throw bad('لعبة غير معروفة');
+    let cap = Math.floor(num(b.cap));
+    if (cap < 2 || cap > 4) cap = 0;
+    await arenaLeave(env, p, 0);
+    if (b.priv) {
+      const r = await arenaCreate(env, game, 1, cap || 2, p);
+      await arenaSit(env, r, p, prof, 'play');
+      return json(await arenaAfterJoin(env, r.id, p, prof.name, false));
+    }
+    if (game === 'pool') cap = 2;
+    const r = await arenaFindPublic(env, game, cap, Math.floor(num(b.exclude)), p, prof);
+    return json(await arenaAfterJoin(env, r.id, p, prof.name, !!b.bots));
+  }
+
+  if (op === 'switch') {
+    await lim('j', 60);
+    const p = arenaWho(b, true);
+    const m = await arenaMember(env, b.room, p);
+    const old = await arenaRoomRow(env, m.room);
+    const prof = { name: m.name, lvl: m.lvl };
+    if (m.role === 'watch') {
+      const x = await arenaOne(env, "SELECT r.id FROM arena_rooms r WHERE r.priv=0 AND r.status='play' AND r.id<>? AND EXISTS(SELECT 1 FROM arena_members q WHERE q.room=r.id AND q.role='play' AND q.seen>?) ORDER BY (r.game=?) DESC, r.updated DESC LIMIT 1", old.id, Date.now() - 45000, old.game);
+      if (x) { const r = await arenaRoomRow(env, x.id); await arenaLeave(env, p, r.id); await arenaSit(env, r, p, prof, 'watch'); await arenaBump(env, r.id); return json(await arenaEnterView(env, r.id, p)); }
+      if (arenaGuest(p)) throw bad('لا توجد طاولة أخرى للمشاهدة الآن', 404);
+    }
+    await arenaLeave(env, p, 0);
+    const r = await arenaFindPublic(env, old.game, old.game === 'pool' ? 2 : old.cap, old.id, p, prof);
+    return json(await arenaAfterJoin(env, r.id, p, prof.name, !!b.bots));
+  }
+
+  const p = arenaWho(b);
+
+  if (op === 'start' || op === 'act' || op === 'push' || op === 'again') {
+    const m = await arenaMember(env, b.room, p);
+    if (m.role !== 'play') throw bad('المشاهد لا يستطيع اللعب', 403);
+    for (let k = 0; k < 4; k++) {
+      const r = await arenaRoomRow(env, m.room);
+      const members = await arenaMembers(env, r.id);
+      const players = members.filter(x => x.role === 'play');
+      const t = Date.now();
+      if (op === 'start') {
+        if (r.status !== 'wait') return json(await arenaView(env, r, members, p, num(b.since)));
+        if (r.priv && r.host !== p) throw bad('صاحب الغرفة فقط يبدأ المباراة', 403);
+        arenaStart(r, players, !!b.bots);
+      } else if (op === 'again') {
+        if (r.status !== 'end') return json(await arenaView(env, r, members, p, num(b.since)));
+        if (r.priv && r.host !== p) throw bad('صاحب الغرفة فقط يبدأ جولة جديدة', 403);
+        const hadBots = r.P.some(x => x.bot && !x.gone);
+        if (players.length >= 2 || hadBots) arenaStart(r, players, hadBots);
+        else { r.status = 'wait'; r.S = null; r.P = []; r.solo = 0; }
+      } else if (op === 'push') {
+        if (!r.solo || r.status !== 'play' || num(b.round) !== r.round) return json(await arenaView(env, r, members, p, num(b.since)));
+        const S = b.state;
+        if (!S || S.g !== r.game || S.n !== r.P.length || JSON.stringify(S).length > 30000) throw bad('حالة غير صالحة');
+        if (num(S.seq) < r.S.seq) return json({ ok: true });
+        r.S = S;
+        if (S.win >= 0) { if (!Array.isArray(S.winners)) throw bad('حالة غير صالحة'); r.status = 'end'; r.award = true; r.solo = 0; }
+        else { if (await arenaSave(env, r)) return json({ ok: true, rev: r.rev }); continue; }
+      } else {
+        if (r.status !== 'play' || r.solo) throw bad('لا توجد مباراة جارية', 409);
+        const i = r.P.findIndex(x => x.phone === p && !x.gone);
+        if (i < 0) throw bad('لست في هذه المباراة', 403);
+        const E = ARENA.G[r.game];
+        if (b.seq != null && num(b.seq) !== r.S.seq && !(E.anyTurn && b.a && E.anyTurn(b.a)) && r.S.turn !== i) throw bad('تغيّر الدور', 409);
+        r.P[i].afk = 0;
+        arenaApply(r, i, b.a, t);
+      }
+      if (await arenaSave(env, r)) return json(await arenaView(env, r, members, p, num(b.since)));
+    }
+    throw bad('الغرفة مشغولة، أعد المحاولة', 409);
+  }
+
+  if (op === 'chat') {
+    await lim('c', 90);
+    const m = await arenaMember(env, b.room, p);
+    if (b.kind === 'cheer') { if (!ARENA_CHEERS.includes(b.data)) throw bad('تفاعل غير معروف'); await arenaEv(env, m.room, m.uid, m.name, 'cheer', b.data); }
+    else { const txt = arenaClean(b.data, 200); if (!txt) throw bad('اكتب رسالة'); await arenaEv(env, m.room, m.uid, m.name, 'chat', txt); }
+    return json({ ok: true });
+  }
+  if (op === 'mic') {
+    const m = await arenaMember(env, b.room, p);
+    if (m.role !== 'play') throw bad('المايك متاح للاعبين فقط', 403);
+    await arenaRun(env, 'UPDATE arena_members SET mic=? WHERE room=? AND phone=?', b.on ? 1 : 0, m.room, p);
+    await arenaBump(env, m.room);
+    return json({ ok: true });
+  }
+  if (op === 'rtc') {
+    await lim('r', 200);
+    const m = await arenaMember(env, b.room, p);
+    const d = JSON.stringify(b.data || {});
+    if (d.length > 12000) throw bad('بيانات كبيرة');
+    await arenaEv(env, m.room, m.uid, m.name, 'rtc', d, String(b.to || ''));
+    return json({ ok: true });
+  }
+  if (op === 'invite') {
+    await lim('i', 40);
+    await blockGuard(env, p);
+    const m = await arenaMember(env, b.room, p);
+    if (m.role !== 'play') throw bad('الدعوات متاحة للاعبين الجالسين فقط', 403);
+    const r = await arenaRoomRow(env, m.room);
+    const to = await arenaPhoneOf(env, b.uid);
+    if (to === p || arenaGuest(to)) throw bad('دعوة غير صالحة');
+    if (await isBlockedPair(env, p, to)) throw bad('تعذّر إرسال الدعوة', 403);
+    const kind = b.kind === 'watch' ? 'watch' : 'play';
+    const prev = await arenaOne(env, 'SELECT created FROM arena_invites WHERE room=? AND to_phone=? AND kind=?', r.id, to, kind);
+    if (prev && Date.now() - prev.created < 20000) return json({ ok: true });
+    await arenaRun(env, "INSERT INTO arena_invites(room,from_phone,from_name,to_phone,kind,status,created) VALUES(?,?,?,?,?,'new',?) ON CONFLICT(room,to_phone,kind) DO UPDATE SET status='new', from_phone=excluded.from_phone, from_name=excluded.from_name, created=excluded.created", r.id, p, m.name, to, kind, Date.now());
+    const link = '/games.html?room=' + r.id + '&mode=' + kind;
+    const title = kind === 'watch' ? 'دعوة لمشاهدة مباراة ' + ARENA_NAMES[r.game] : 'دعوة للعب ' + ARENA_NAMES[r.game];
+    const body = m.name + (kind === 'watch' ? ' يدعوك لمشاهدة مباراته في ' : ' يدعوك للعب معه في ') + ARENA_NAMES[r.game] + ' — غرفة #' + r.id;
+    await pushCustomer(env, to, 'game_invite', title, body, link, String(r.id));
+    try { await arenaDM(env, p, m.name, to, body + '. افتح الرابط: ' + url.origin + link, 'text'); } catch { }
+    return json({ ok: true });
+  }
+  if (op === 'dismiss') { await arenaRun(env, "UPDATE arena_invites SET status='no' WHERE id=? AND to_phone=?", num(b.id), p); return json({ ok: true }); }
+
+  if (op === 'respond') {
+    const from = await arenaPhoneOf(env, b.uid);
+    return await friendRequestRespond(arenaInner(req, { phone: p, from_phone: from, action: b.action === 'reject' ? 'reject' : 'accept' }), env);
+  }
+  if (op === 'report') {
+    const to = await arenaPhoneOf(env, b.uid);
+    const m = await arenaOne(env, 'SELECT name FROM arena_members WHERE room=? AND phone=?', num(b.room), p);
+    if (!m) throw bad('لست في هذه الغرفة', 403);
+    return await userReportCreate(arenaInner(req, { reporter_phone: p, reporter_name: m.name, reported_phone: to, reason: b.reason, context: 'Theniet Games #' + num(b.room) }), env);
+  }
+
+  if (op === 'friend' || op === 'gift') {
+    await lim('s', 40);
+    await blockGuard(env, p);
+    const id = Math.floor(num(b.room));
+    const to = await arenaPhoneOf(env, b.uid);
+    if (to === p) throw bad('لا يمكنك الإرسال لنفسك');
+    if (arenaGuest(to)) throw bad('هذا زائر بلا حساب');
+    // Membership rows survive leaving, so the action still lands after the recipient left or switched rooms.
+    const me = await arenaOne(env, 'SELECT * FROM arena_members WHERE room=? AND phone=?', id, p);
+    const them = await arenaOne(env, 'SELECT * FROM arena_members WHERE room=? AND phone=?', id, to);
+    if (!me || !them) throw bad('هذا اللاعب لم يكن في غرفتك', 403);
+    if (await isBlockedPair(env, p, to)) throw bad('تعذّر الإرسال', 403);
+    const room = await arenaOne(env, 'SELECT game FROM arena_rooms WHERE id=?', id);
+    const game = room ? room.game : '';
+    const where = 'من غرفة ' + (ARENA_NAMES[game] || 'اللعب') + ' #' + id;
+    let rel = await friendRel(env, p, to);
+    let kind = 'friend', title, body, gift = null, price = 0, recv = 0, out = {};
+    if (op === 'friend') {
+      if (rel === 'friends') return json({ ok: true, rel });
+      if (rel === 'pending_out') return json({ ok: true, rel });
+      rel = await arenaFriendReq(env, req, p, to);
+      if (rel === 'friends') return json({ ok: true, rel });
+      title = 'طلب صداقة من ' + me.name;
+      body = me.name + ' أرسل لك طلب صداقة ' + where + '.';
+    } else {
+      gift = String(b.gift || '');
+      const g = Object.prototype.hasOwnProperty.call(GIFT_CATALOG, gift) ? GIFT_CATALOG[gift] : null;
+      if (!g) throw bad('هدية غير معروفة');
+      const d = await (await giftSend(arenaInner(req, { from_phone: p, from_name: me.name, to_phone: to, to_name: them.name, gift_key: gift, context: 'game', game, room_no: id }), env)).json();
+      price = g.price; recv = num(d.received); out = { jewels: d.jewels, unlimited: d.unlimited };
+      kind = 'gift'; title = me.name + ' أهداك ' + g.name;
+      body = me.name + ' أرسل لك هدية «' + g.name + '» بقيمة ' + price + ' مجوهرة (وصلك ' + recv + ' مجوهرة) ' + where + '.';
+      if (rel === 'none') { try { rel = await arenaFriendReq(env, req, p, to); } catch { } }
+      if (rel === 'pending_out') { kind = 'both'; body += ' ومعها طلب صداقة.'; title = me.name + ' أهداك ' + g.name + ' وأرسل طلب صداقة'; }
+      await arenaEv(env, id, me.uid, me.name, 'gift', { k: gift, to: them.uid, tn: them.name, n: g.name });
+    }
+    // game_social renders the accept button in the main chat; plain text is used when no request is pending.
+    await arenaDM(env, p, me.name, to, body, kind === 'gift' && rel === 'friends' ? 'text' : 'game_social');
+    await arenaRun(env, 'INSERT INTO arena_inbox(to_phone,from_phone,from_name,kind,gift,price,recv,body,game,room,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)', to, p, me.name, kind, gift, price, recv, body, game, id, Date.now());
+    await pushCustomer(env, to, 'game_social', title, body, '/games.html?inbox=1', p);
+    if (kind !== 'gift') await arenaEv(env, id, me.uid, me.name, 'freq', body, them.uid);
+    return json({ ok: true, rel, ...out });
+  }
+  throw bad('مسار غير موجود', 404);
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), path = url.pathname.replace(/(.)\/+$/, '$1');
@@ -16426,6 +17585,7 @@ export default {
         if (path === '/api/friends/groups/send' && req.method === 'POST') return await friendGroupChatSend(req, env);      // 💬 إرسال داخل مجموعة
         if (path === '/api/friends/groups/messages' && req.method === 'GET') return await friendGroupChatMessages(req, env, url); // 📜 رسائل المجموعة
         // 🎮 صالة الألعاب العامة: غرف عامة + مطابقة أونلاين + مزامنة حالة اللعب (لودو · 8 بول · أونو)
+        if (path.startsWith('/api/games/arena/')) return await arenaRoute(req, env, url, path);
         if (path === '/api/games/join' && req.method === 'POST') return await gameJoin(req, env);
         if (path === '/api/games/switch' && req.method === 'POST') return await gameSwitch(req, env);
         if (path === '/api/games/leave' && req.method === 'POST') return await gameLeave(req, env);
