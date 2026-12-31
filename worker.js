@@ -1171,6 +1171,97 @@ async function applyDriverCommission(env, d, amt, order) {
 }
 
 // 📡 الرادار الذكي: أقرب السائقين/الطاكسيات المتصلة (is_online=1) إلى موقع الزبون، مرتّبين بالمسافة (بالأمتار)
+
+const CITY_CENTER = { lat: 35.8711, lng: 2.0281 };
+const CITY_LANDMARKS = [
+  { id: 'center', name: 'وسط المدينة', lat: 35.8711, lng: 2.0281 },
+  { id: 'hospital', name: 'المستشفى', lat: 35.8748, lng: 2.0316 },
+  { id: 'market', name: 'السوق المغطى', lat: 35.8694, lng: 2.0262 },
+  { id: 'station', name: 'محطة المسافرين', lat: 35.8662, lng: 2.0338 },
+  { id: 'pole', name: 'القطب الحضري', lat: 35.8786, lng: 2.0214 },
+  { id: 'townhall', name: 'البلدية', lat: 35.8702, lng: 2.0294 }
+];
+function cityEtaMin(meters) { return Math.max(1, Math.round(Math.max(0, meters) / 380)); }
+function cityVehicle(role, service) {
+  const k = service || role || 'both';
+  return k === 'taxi' ? 'طاكسي' : k === 'delivery' ? 'توصيل' : 'طاكسي وتوصيل';
+}
+async function cityDriverRating(env, id) {
+  const r = await env.DB.prepare('SELECT AVG((manners + speed) / 2.0) AS avg, COUNT(*) AS n FROM driver_ratings WHERE driver_id=?').bind(id).first();
+  const n = Math.floor(num(r && r.n, 0));
+  return { rating: n ? Math.round(num(r.avg, 0) * 10) / 10 : 5, votes: n };
+}
+async function cityDriversOnline(req, env, url) {
+  if (!(await limit(env, 'cityon:' + ipOf(req), 120, 60))) throw bad('محاولات كثيرة، انتظر قليلاً', 429);
+  const service = String(url.searchParams.get('service') || 'taxi') === 'delivery' ? 'delivery' : 'taxi';
+  const lat = Number(url.searchParams.get('lat')), lng = Number(url.searchParams.get('lng'));
+  const hasMe = Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180;
+  const S = await getSettings(env), t = now(), wantTaxi = service === 'taxi';
+  const rows = (await env.DB.prepare(
+    `SELECT id,name,role,active_service,last_lat,last_lng,last_loc_at FROM drivers
+       WHERE is_active=1 AND is_online=1 AND online_until>? AND gps_frozen=0
+         AND last_lat IS NOT NULL AND last_lng IS NOT NULL
+         AND last_loc_at IS NOT NULL AND last_loc_at >= ?`).bind(t, t - GPS_STALE).all()).results || [];
+  const me = hasMe ? { lat, lng } : CITY_CENTER;
+  const drivers = [];
+  for (const d of rows) {
+    if (d.active_service && d.active_service !== 'both' && (wantTaxi ? d.active_service !== 'taxi' : d.active_service !== 'delivery')) continue;
+    const distance_m = Math.max(0, Math.round(km(me, { lat: d.last_lat, lng: d.last_lng }, S) * 1000));
+    const rate = await cityDriverRating(env, d.id);
+    drivers.push({
+      id: d.id, name: d.name, vehicle: cityVehicle(d.role, d.active_service),
+      lat: d.last_lat, lng: d.last_lng, distance_m, eta_min: cityEtaMin(distance_m),
+      rating: rate.rating, votes: rate.votes
+    });
+  }
+  drivers.sort((a, b) => a.distance_m - b.distance_m);
+  return json({
+    ok: true, count: drivers.length, service, center: CITY_CENTER,
+    local_fee: Math.max(0, Math.floor(num(S.local_fee_dzd, 100))),
+    far_fee: Math.max(0, Math.floor(num(S.far_fee_dzd, 200))),
+    landmarks: CITY_LANDMARKS, drivers
+  });
+}
+async function cityRideQuote(req, env, url) {
+  if (!(await limit(env, 'cityq:' + ipOf(req), 80, 60))) throw bad('محاولات كثيرة، انتظر قليلاً', 429);
+  const plat = Number(url.searchParams.get('plat')), plng = Number(url.searchParams.get('plng'));
+  const dlat = Number(url.searchParams.get('dlat')), dlng = Number(url.searchParams.get('dlng'));
+  if (![plat, plng, dlat, dlng].every(Number.isFinite)) throw bad('حدّد نقطة الانطلاق والوجهة');
+  const S = await getSettings(env);
+  const trip_m = Math.max(0, Math.round(km({ lat: plat, lng: plng }, { lat: dlat, lng: dlng }, S) * 1000));
+  const far = km(CITY_CENTER, { lat: dlat, lng: dlng }, S) > 2.4 || trip_m > 3500;
+  const fee = Math.max(0, Math.floor(num(far ? S.far_fee_dzd : S.local_fee_dzd, far ? 200 : 100)));
+  const online = await cityDriversOnline(req, env, new URL('https://city.local/api/drivers/online?service=' + (url.searchParams.get('service') === 'delivery' ? 'delivery' : 'taxi') + '&lat=' + plat + '&lng=' + plng));
+  const pack = await online.json();
+  const nearest = (pack.drivers || [])[0] || null;
+  return json({ ok: true, trip_m, zone: far ? 'far' : 'local', fee, nearest, count: pack.count || 0 });
+}
+async function cityRideStatus(req, env, url) {
+  const o = await customerOrder(env, req, url.searchParams.get('id'), url.searchParams.get('k'), url.searchParams.get('phone'));
+  const S = await getSettings(env);
+  let driver = null;
+  if (o.assigned_driver_id) {
+    const d = await env.DB.prepare('SELECT id,name,phone,role,active_service,last_lat,last_lng FROM drivers WHERE id=?').bind(o.assigned_driver_id).first();
+    if (d) {
+      const rate = await cityDriverRating(env, d.id);
+      driver = {
+        id: d.id, name: d.name, phone: d.phone, vehicle: cityVehicle(d.role, d.active_service),
+        rating: rate.rating, lat: o.driver_lat != null ? o.driver_lat : d.last_lat, lng: o.driver_lng != null ? o.driver_lng : d.last_lng
+      };
+    }
+  }
+  return json({ ok: true, order: publicOrder(o, S, true), driver, can_cancel: o.status === 'pending' ? 1 : 0 });
+}
+async function cityRideMessage(req, env) {
+  if (!(await limit(env, 'citym:' + ipOf(req), 40, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const o = await customerOrder(env, req, b.id, b.k, b.phone);
+  if (!o.assigned_driver_id) throw bad('لم يُقبل الطلب بعد');
+  const body = String(b.body || '').trim().slice(0, 240);
+  if (body.length < 1) throw bad('اكتب رسالتك');
+  await driverNotify(env, o.assigned_driver_id, 'chat', 'رسالة من زبون الرحلة ' + o.code, body, o.code);
+  return json({ ok: true });
+}
 async function radarNearby(req, env, url) {
   if (!(await limit(env, 'radar:' + ipOf(req), 120, 60))) throw bad('محاولات كثيرة، انتظر قليلاً', 429);
   const lat = Number(url.searchParams.get('lat')), lng = Number(url.searchParams.get('lng'));
@@ -17607,6 +17698,7 @@ const ARENA_BOTS = ['روبوت أرز', 'روبوت صقر', 'روبوت نجم
 const ARENA_CHEERS = ['clap', 'fire', 'heart', 'wow', 'star', 'laugh'];
 const ARENA_TTL = 25000;
 let arenaSchemaDone = false;
+let arenaReadyCol = false;
 
 async function arenaSchema(env) {
   if (arenaSchemaDone) return;
@@ -17625,6 +17717,11 @@ async function arenaSchema(env) {
   ];
   await env.DB.batch(q.map(s => env.DB.prepare(s)));
   arenaSchemaDone = true;
+}
+async function arenaReadyEnsure(env) {
+  if (arenaReadyCol) return;
+  try { await env.DB.prepare('ALTER TABLE arena_members ADD COLUMN ready INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { }
+  arenaReadyCol = true;
 }
 const arenaRun = (env, sql, ...b) => env.DB.prepare(sql).bind(...b).run();
 const arenaOne = (env, sql, ...b) => env.DB.prepare(sql).bind(...b).first();
@@ -17729,6 +17826,7 @@ async function arenaSit(env, r, phone, prof, role) {
     const res = await arenaRun(env, "UPDATE arena_members SET role='play', seat=?, name=?, lvl=?, seen=? WHERE room=? AND phone=? AND (SELECT COUNT(*) FROM arena_members x WHERE x.room=? AND x.role='play' AND x.phone<>?)<?",
       t, prof.name, prof.lvl, t, r.id, phone, r.id, phone, r.cap);
     if (!arenaChanged(res)) return false;
+    await arenaRun(env, 'UPDATE arena_members SET ready=0 WHERE room=? AND phone=?', r.id, phone);
   } else {
     await arenaRun(env, "INSERT INTO arena_members(room,phone,uid,name,role,seat,lvl,seen) VALUES(?,?,?,?,'watch',-1,?,?) ON CONFLICT(room,phone) DO UPDATE SET role='watch', seat=-1, name=excluded.name, lvl=excluded.lvl, seen=excluded.seen", r.id, phone, uid, prof.name, prof.lvl, t);
   }
@@ -17747,6 +17845,33 @@ function arenaApply(r, i, a, t) {
   if (r.S.win >= 0) { r.status = 'end'; r.award = true; }
 }
 // Advances timers, bots and stale members. Returns true if the room changed.
+async function arenaReadyResolve(env, r, members) {
+  const players = members.filter(m => m.role === 'play');
+  const ready = players.filter(m => num(m.ready));
+  for (const m of players) {
+    if (num(m.ready)) continue;
+    await arenaRun(env, "UPDATE arena_members SET role='left', mic=0, ready=0 WHERE room=? AND phone=?", r.id, m.phone);
+    m.role = 'left';
+  }
+  if (ready.length >= 2) {
+    const nr = await arenaCreate(env, r.game, r.priv, r.cap, ready[0].phone);
+    for (const m of ready) {
+      await arenaRun(env, "UPDATE arena_members SET role='left', ready=0 WHERE room=? AND phone=?", r.id, m.phone);
+      m.role = 'left';
+      await arenaSit(env, nr, m.phone, { name: m.name, lvl: m.lvl }, 'play');
+    }
+    const seated = (await arenaMembers(env, nr.id)).filter(m => m.role === 'play');
+    arenaStart(nr, seated, false);
+    await arenaSave(env, nr);
+    r.S = { goto: nr.id, k: r.priv ? nr.play_key : '' };
+    r.auto_at = 0;
+    r.status = 'wait';
+    return;
+  }
+  if (ready.length === 1) { arenaStart(r, ready, true); return; }
+  r.auto_at = 0;
+  r.status = 'closed';
+}
 async function arenaTick(env, r, members) {
   const t = Date.now(); let dirty = false;
   for (const m of members) {
@@ -17758,10 +17883,15 @@ async function arenaTick(env, r, members) {
     }
   }
   const players = members.filter(m => m.role === 'play');
-  if (!players.length) { r.status = 'closed'; return true; }
+  if (!players.length) {
+    if (r.status === 'wait' && r.S && r.S.goto) return dirty;
+    r.status = 'closed'; return true;
+  }
   if (!players.some(m => m.phone === r.host)) { r.host = players[0].phone; dirty = true; }
-  if (r.status === 'wait' && !r.priv) {
-    if (players.length >= r.cap || (r.auto_at && t >= r.auto_at && players.length >= 2)) { arenaStart(r, players, false); return true; }
+  if (r.status === 'wait' && players.length >= 2) {
+    if (!r.auto_at) { r.auto_at = t + 15000; dirty = true; }
+    if (players.every(m => num(m.ready))) { arenaStart(r, players, false); return true; }
+    if (r.auto_at && t >= r.auto_at) { await arenaReadyResolve(env, r, members); return true; }
   }
   if (r.status === 'play' && !r.solo) {
     const S = r.S, cur = r.P[S.turn];
@@ -17784,7 +17914,7 @@ async function arenaView(env, r, members, phone, since) {
   const t = Date.now();
   const seat = r.status !== 'wait' ? r.P.findIndex(p => p.phone === phone && !p.gone) : -1;
   const playing = me && me.role === 'play';
-  const pub = m => ({ uid: m.uid, name: m.name, lvl: m.lvl, mic: m.mic, guest: arenaGuest(m.phone) ? 1 : 0, me: m.phone === phone ? 1 : 0, host: m.phone === r.host ? 1 : 0 });
+  const pub = m => ({ uid: m.uid, name: m.name, lvl: m.lvl, mic: m.mic, ready: num(m.ready), guest: arenaGuest(m.phone) ? 1 : 0, me: m.phone === phone ? 1 : 0, host: m.phone === r.host ? 1 : 0 });
   const live = members.filter(m => m.role !== 'left');
   const evs = await arenaAll(env, 'SELECT id,uid,name,kind,data,target,created FROM arena_events WHERE room=? AND id>? AND (target IS NULL OR target=?) ORDER BY id DESC LIMIT 40', r.id, since, me.uid);
   evs.reverse();
@@ -17794,7 +17924,9 @@ async function arenaView(env, r, members, phone, since) {
     ok: true, now: t, room: r.id, game: r.game, priv: r.priv, cap: r.cap, status: r.status, rev: r.rev, round: r.round, auto_at: r.auto_at,
     me: me.uid, role: me.role, host: r.host === phone ? 1 : 0, seat,
     solo: r.solo && playing && r.status === 'play' ? 1 : 0,
-    state: r.S ? ((r.solo && playing && r.status === 'play') ? r.S : ARENA.view(r.S, seat)) : null,
+    goto: r.status === 'wait' && r.S && r.S.goto ? r.S.goto : 0,
+    goto_key: r.status === 'wait' && r.S && r.S.goto ? (r.S.k || '') : '',
+    state: r.status !== 'wait' && r.S ? ((r.solo && playing && r.status === 'play') ? r.S : ARENA.view(r.S, seat)) : null,
     seats, watchers: live.filter(m => m.role === 'watch').map(pub),
     keys: playing ? { play: r.play_key, watch: r.watch_key } : null,
     events: evs.map(e => ({ id: e.id, uid: e.uid, name: e.name, kind: e.kind, data: e.data, at: e.created }))
@@ -17828,9 +17960,11 @@ async function arenaAfterJoin(env, id, phone, name, bots) {
     const r = await arenaRoomRow(env, id);
     const players = (await arenaMembers(env, id)).filter(m => m.role === 'play');
     if (r.status === 'wait') {
-      if (players.length >= r.cap) arenaStart(r, players, false);
-      else if (bots && !r.priv) arenaStart(r, players, true);
-      else if (!r.priv && players.length >= 2 && !r.auto_at) r.auto_at = Date.now() + 10000;
+      if (bots && !r.priv) arenaStart(r, players, true);
+      else if (players.length >= 2) {
+        await arenaRun(env, "UPDATE arena_members SET ready=0 WHERE room=? AND role='play'", id);
+        r.auto_at = Date.now() + 15000;
+      } else r.auto_at = 0;
     }
     if (await arenaSave(env, r)) break;
   }
@@ -17856,6 +17990,7 @@ async function arenaFriendReq(env, req, from, to) {
 
 async function arenaRoute(req, env, url, path) {
   await arenaSchema(env);
+  await arenaReadyEnsure(env);
   const op = path.slice('/api/games/arena/'.length);
   const post = req.method === 'POST';
   const b = post ? await req.json().catch(() => ({})) : Object.fromEntries(url.searchParams);
@@ -17950,7 +18085,10 @@ async function arenaRoute(req, env, url, path) {
       const r = await arenaRoomRow(env, id);
       const members = await arenaMembers(env, id);
       const me = members.find(m => m.phone === p);
-      if (!me) throw bad('انتهت جلستك في هذه الغرفة', 403);
+      if (!me) {
+        if (r.status === 'wait' && r.S && r.S.goto) return json({ ok: true, goto: r.S.goto, goto_key: r.S.k || '', game: r.game, now: Date.now() });
+        throw bad('انتهت جلستك في هذه الغرفة', 403);
+      }
       const t = Date.now();
       if (t - me.seen > 6000) { await arenaRun(env, 'UPDATE arena_members SET seen=? WHERE room=? AND phone=?', t, id, p); me.seen = t; }
       if (await arenaTick(env, r, members)) {
@@ -18054,6 +18192,22 @@ async function arenaRoute(req, env, url, path) {
   }
 
   const p = arenaWho(b);
+
+  if (op === 'ready') {
+    const m = await arenaMember(env, b.room, p);
+    if (m.role !== 'play') throw bad('المشاهد لا يستطيع الاستعداد', 403);
+    for (let k = 0; k < 4; k++) {
+      const r = await arenaRoomRow(env, m.room);
+      if (r.status !== 'wait') return json(await arenaView(env, r, await arenaMembers(env, r.id), p, num(b.since)));
+      await arenaRun(env, 'UPDATE arena_members SET ready=1, seen=? WHERE room=? AND phone=?', Date.now(), r.id, p);
+      const members = await arenaMembers(env, r.id);
+      const players = members.filter(x => x.role === 'play');
+      if (players.length >= 2 && players.every(x => num(x.ready))) arenaStart(r, players, false);
+      else if (players.length >= 2 && !r.auto_at) r.auto_at = Date.now() + 15000;
+      if (await arenaSave(env, r)) return json(await arenaView(env, r, await arenaMembers(env, r.id), p, num(b.since)));
+    }
+    throw bad('الغرفة مشغولة، أعد المحاولة', 409);
+  }
 
   if (op === 'start' || op === 'act' || op === 'push' || op === 'again') {
     const m = await arenaMember(env, b.room, p);
@@ -18621,6 +18775,10 @@ export default {
         if (path === '/api/driver/deliver' && req.method === 'POST') return await driverDeliver(req, env);
         // 📡 الرادار الذكي (البحث عن الأقرب) + 🤝 سلفلي (سائق التوصيل/الطاكسي المحلي)
         if (path === '/api/radar/drivers' && req.method === 'GET') return await radarNearby(req, env, url);
+        if (path === '/api/drivers/online' && req.method === 'GET') return await cityDriversOnline(req, env, url);
+        if (path === '/api/city/quote' && req.method === 'GET') return await cityRideQuote(req, env, url);
+        if (path === '/api/city/ride' && req.method === 'GET') return await cityRideStatus(req, env, url);
+        if (path === '/api/city/message' && req.method === 'POST') return await cityRideMessage(req, env);
         if (path === '/api/driver/salefni' && req.method === 'POST') return await driverSalefni(req, env);
         // 🤝 سلفلي لصاحب سيارة الأجرة عبر الولايات (بوابة الشريك)
         if (path === '/api/partner/salefni' && req.method === 'POST') return await partnerSalefni(req, env);
