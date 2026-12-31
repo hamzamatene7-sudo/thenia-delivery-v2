@@ -48,6 +48,8 @@ body.inroom{overflow:hidden}
 .mut{color:var(--mut);font-size:12.5px}.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 6px;border-radius:99px;background:rgba(0,0,0,.35)!important;border:1px solid var(--line)!important;font-weight:800;font-size:13px;white-space:nowrap}
 .lv{display:inline-block;padding:0 7px;border-radius:8px;background:linear-gradient(#ffd866,#e89a0c);color:#3d2000;font-size:11px;font-weight:900;direction:ltr}
+.takebot{display:block;width:100%;margin-top:6px;border:0;border-radius:10px;padding:7px 8px;font:inherit;font-weight:900;font-size:11px;cursor:pointer;color:#3d2000;background:linear-gradient(#ffe680,#ffb81c);box-shadow:0 0 14px rgba(255,184,28,.85);animation:takeGlow 1.1s ease-in-out infinite}
+@keyframes takeGlow{50%{filter:brightness(1.15);box-shadow:0 0 20px rgba(255,210,70,.95)}}
 
 /* lobby */
 #lobby{max-width:980px;margin:0 auto;padding:0 14px 90px}
@@ -237,7 +239,7 @@ body.inroom{overflow:hidden}
 </div>
 <div class="tg-layer tg-ui"><div id="fx"></div><div id="modals"></div><div id="toasts" aria-live="polite"></div></div>
 <script>try{sessionStorage.setItem('soc_gate_shown','1')}catch(e){}</script>
-<script src="/js/social.js?v=20261231up3" defer></script>
+<script src="/js/social.js?v=20261231up6" defer></script>
 <script>
 (function(){'use strict';
 function arenaEngineFactory() {
@@ -1615,7 +1617,7 @@ function mount(d) {
     <button class="btn blue sm" id="bSwitch" title="تبديل الغرفة">${ic('switch', 18)}تبديل الغرفة</button>
     <button class="ib" id="bHelp" aria-label="القواعد">${ic('help', 22)}</button></div>
     <div class="wbar"><button class="wstack" id="bW" aria-label="المشاهدون"></button><span class="grow"></span>
-    ${d.role === 'play' ? `<button class="btn sm" id="bInv">${ic('invite', 18)}دعوة للعب</button><button class="btn sm" id="bInvW">${ic('watch', 18)}دعوة للمشاهدة</button>` : `<span class="pill">${ic('eye', 16)}وضع المشاهدة</span>`}</div>
+    ${d.role === 'play' ? `<button class="btn sm" id="bInv">${ic('invite', 18)}دعوة للعب</button><button class="btn sm" id="bInvW">${ic('watch', 18)}دعوة للمشاهدة</button>` : `<span class="pill">${ic('eye', 16)}وضع المشاهدة</span><button class="btn gold sm" id="bTakeBot" hidden>انضم مكان الروبوت (Take Bot's Seat)</button>`}</div>
     <div class="rbody"><div class="stage" id="stage"><div class="seats" id="seats"></div><div class="boardwrap" id="bw"><canvas id="cv"></canvas></div><div class="status" id="status"></div><div class="ctrl" id="ctrl"></div><div class="hand" id="hand"></div><div id="vs"></div></div>
     <aside id="chat"><div class="chead"><span>دردشة الغرفة</span><button class="ib" id="cX" aria-label="إغلاق">${ic('close', 14)}</button></div><div class="msgs" id="msgs"></div>
     <div class="quick">${Object.entries(CHEERS).map(([k, t]) => `<button data-ch="${k}" aria-label="${t}">${ic(k, 22)}${t}</button>`).join('')}${['السلام عليكم', 'لعبة حلوة', 'حظ أوفر', 'أسرع من فضلك'].map(t => `<button data-q="${t}">${t}</button>`).join('')}</div>
@@ -1627,6 +1629,7 @@ function mount(d) {
   setUnread(unread);
   const bind = (id, fn) => { if ($(id)) $(id).onclick = guard(fn); };
   bind('bExit', askExit); bind('bSwitch', switchRoom); bind('bW', openWatchers); bind('bGift', () => openGifts());
+  bind('bTakeBot', () => takeBot(-1));
   bind('bInv', () => openInvite('play')); bind('bInvW', () => openInvite('watch')); bind('bMic', () => Voice.toggle());
   bind('bHelp', () => modal('قواعد ' + g.n, `<ul class="rules">${g.rules.map(r => `<li>${r}</li>`).join('')}<li>مهلة كل دور 15 ثانية، وبعدها يلعب النظام عنك.</li></ul>`, 'help'));
   bind('bSnd', () => { SFX.set(!SFX.on); $('bSnd').innerHTML = ic(SFX.on ? 'sound' : 'mute', 24); Voice.deafen(!SFX.on); });
@@ -1635,7 +1638,7 @@ function mount(d) {
   bind('bCheer', () => { const m = modal('شجّع اللاعبين', `<div class="ggrid">${Object.entries(CHEERS).map(([k, t]) => `<button class="gitem" data-c="${k}">${ic(k, 40)}${t}</button>`).join('')}</div>`, 'fire'); on(m.b, '[data-c]', b => { m.close(); return say('cheer', b.dataset.c); }); });
   on(room, '[data-ch]', b => say('cheer', b.dataset.ch)); on(room, '[data-q]', b => say('chat', b.dataset.q));
   $('cf').onsubmit = guard(async e => { e.preventDefault(); const i = $('cf').querySelector('input'), t = i.value.trim(); if (!t) return; i.value = ''; await say('chat', t); });
-  $('seats').onclick = guard(e => { const b = e.target.closest('[data-i]'); if (b) return openCard(R.seats[+b.dataset.i]); });
+  $('seats').onclick = guard(e => { const tb = e.target.closest('[data-take]'); if (tb) return takeBot(+tb.dataset.take); const b = e.target.closest('[data-i]'); if (!b) return; const p = R.seats[+b.dataset.i]; if (R.role !== 'play' && p && p.bot) return takeBot(+b.dataset.i); return openCard(p); });
   view = VIEWS[d.game](V);
   const cv = $('cv'), pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * V.w, (e.clientY - r.top) / r.height * V.h]; };
   cv.onpointerdown = e => { if (!V.s) return; cv.setPointerCapture(e.pointerId); view.down(...pt(e)); };
@@ -1822,8 +1825,17 @@ function paintSeats() {
     if (s.cnt) sub = `<span class="cnt">${s.cnt[i]}</span> ${s.g === 'uno' && s.cnt[i] === 1 ? '<b style="color:#ffd24a">UNO</b>' : 'أوراق'}`;
     if (s.g === 'ludo') sub = `${s.p[i].filter(v => v === 56).length}/4`;
     if (s.g === 'pool') { const g = s.gr[i % 2]; if (g) { const ids = []; for (let k = 1; k < 16; k++) if (s.b[k] && ENG.G.pool.grp(k) === g) ids.push(k); if (!ids.length) ids.push(8); sub = `<span class="balls">${ids.map(k => `<i style="background:${k > 8 ? `linear-gradient(#fff 25%,${ballCol(k)} 25% 75%,#fff 75%)` : ballCol(k)}"></i>`).join('')}</span>`; } }
-    return `<button class="seat ${s.turn === i && s.win < 0 ? 'turn' : ''}" data-i="${i}" data-u="${p.uid}" style="--c:${seatCol(i)}"><span class="ring">${av(p.uid, p.name)}<span class="tm"></span>${p.mic ? `<span class="mk">${ic('mic', 16)}</span>` : ''}</span><span class="grow"><div class="nm ell">${esc(nameOf(i))}</div><div class="sub">${sub}</div></span></button>`;
+    const take = R.role !== 'play' && p.bot ? `<span class="takebot" data-take="${i}" role="button">انضم مكان الروبوت (Take Bot's Seat)</span>` : '';
+    return `<button class="seat ${s.turn === i && s.win < 0 ? 'turn' : ''}" data-i="${i}" data-u="${p.uid}" style="--c:${seatCol(i)}"><span class="ring">${av(p.uid, p.name)}<span class="tm"></span>${p.mic ? `<span class="mk">${ic('mic', 16)}</span>` : ''}</span><span class="grow"><div class="nm ell">${esc(nameOf(i))}</div><div class="sub">${sub}</div>${take}</span></button>`;
   }).join('');
+  const tb = $('bTakeBot');
+  if (tb) tb.hidden = !(R.role !== 'play' && R.status === 'play' && R.seats.some(p => p.bot));
+}
+async function takeBot(seat) {
+  if (!R || R.role === 'play') return;
+  const d = await A('takebot', { room: R.room, seat: seat, name: myName() });
+  mount(d);
+  toast('انضممت مكان الروبوت — أكمل المباراة من نفس النقطة');
 }
 function banner(t) { const b = document.createElement('div'); b.className = 'banner'; b.textContent = t; $('stage').appendChild(b); setTimeout(() => b.remove(), 1300); }
 function announce(s, e) {

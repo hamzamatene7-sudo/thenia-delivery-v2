@@ -211,7 +211,7 @@
 
 <script src="/js/common.js?v=20261229f"></script>
 <script src="https://cdn.jsdelivr.net/npm/zego-express-engine-webrtc@3.13.0/ZegoExpressWebRTC.js" defer></script>
-<script src="/js/social.js?v=20261231up3" defer></script>
+<script src="/js/social.js?v=20261231up6" defer></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -373,7 +373,7 @@
       if (!box.children.length) box.innerHTML = '<div class="sf-empty">جارٍ التحميل…</div>';
       try {
         const [th, gr] = await Promise.all([window.api('messages/threads?phone=' + encodeURIComponent(ph)), window.api('friends/groups?phone=' + encodeURIComponent(ph)).catch(() => ({}))]);
-        const rows = (th.threads || []).map(t => { const o = t.other_info || {}; return { at: t.pinned ? Infinity : t.last_at || 0, k: 'dm', id: t.other, name: o.name || 'مستخدم', av: o.avatar_fid, on: o.online && !o.official, sub: (t.last_mine ? 'أنت: ' : '') + (t.last_body || ''), un: t.unread }; })
+        const rows = (th.threads || []).map(t => { const o = t.other_info || {}; const sub0 = t.last_kind === 'location' ? '📍 موقع على الخريطة' : t.last_kind === 'lux_gift' ? '🎁 هدية فاخرة' : (t.last_body || ''); return { at: t.pinned ? Infinity : t.last_at || 0, k: 'dm', id: t.other, name: o.name || 'مستخدم', av: o.avatar_fid, on: o.online && !o.official, sub: (t.last_mine ? 'أنت: ' : '') + sub0, un: t.unread }; })
           .concat((gr.groups || []).map(g => ({ at: g.last_at || 0, k: 'g', id: g.id, name: g.name || 'مجموعة', sub: g.last_body || 'مجموعة', un: g.unread })))
           .sort((a, b) => b.at - a.at).slice(0, 8);
         box.innerHTML = rows.length ? rows.map((r, i) => `<button type="button" class="sf-card" data-i="${i}"><span class="sf-av">${avatar(r.av, r.name)}${r.on ? '<i class="sf-dot"></i>' : ''}</span><span class="sf-nm">${esc(r.name)}<small>${esc(r.sub)}</small></span>${r.un ? `<span class="sf-un">${Number(r.un)}</span>` : ''}</button>`).join('') : '<div class="sf-empty">لا توجد محادثات بعد.</div>';
@@ -393,8 +393,13 @@
         const fr = (d.friends||[]).filter(f=>f.online);
         cnt.textContent = String(d.online!=null?d.online:fr.length);
         if(!fr.length){ box.innerHTML='<div class="sf-empty">لا أصدقاء متصلون الآن.</div>'; return; }
-        box.innerHTML = fr.map(f=>'<button class="sf-card" type="button" data-f="'+esc(f.phone)+'"><span class="sf-av">'+avatar(f.avatar_fid,f.name)+'<i class="sf-dot"></i></span><span class="sf-nm">'+esc(f.name||'صديق')+'</span></button>').join('');
-        box.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>SOC.openChat(b.dataset.f));
+        const GN = { ludo: 'لودو', jackaroo: 'جاكارو', uno: 'أونو', pool: '8 بول' };
+        box.innerHTML = fr.map(f=>{
+          const live = f.playing && !f.playing_private ? '<button type="button" class="soc-playlive" data-live="'+esc(f.phone)+'" data-g="'+esc(f.playing)+'" data-r="'+(Number(f.room_no)||0)+'" data-a="'+(f.playing_arena?1:0)+'">يلعب '+(GN[f.playing]||'لعبة')+' الآن</button>' : '';
+          return '<button class="sf-card" type="button" data-f="'+esc(f.phone)+'"><span class="sf-av">'+avatar(f.avatar_fid,f.name)+'<i class="sf-dot"></i></span><span class="sf-nm">'+esc(f.name||'صديق')+live+'</span></button>';
+        }).join('');
+        box.querySelectorAll('[data-f]').forEach(b=>b.onclick=e=>{ if(e.target.closest('.soc-playlive')) return; SOC.openChat(b.dataset.f); });
+        box.querySelectorAll('.soc-playlive').forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); SOC.joinPublicLive({ game: b.dataset.g, room_no: Number(b.dataset.r)||0, arena: b.dataset.a==='1' }); });
       }catch(e){ box.innerHTML='<div class="sf-empty">'+esc(e.message||'تعذّر التحميل')+'</div>'; }
     }
     // 🔍 محرّك البحث عن أصدقاء جدد
