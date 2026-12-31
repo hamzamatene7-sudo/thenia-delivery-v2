@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Theniet Go">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   :root { --bg:#0a0f0d; --card:rgba(255,255,255,.045); --line:rgba(212,175,55,.22); --gold:#d4af37; --gold2:#f5d76e; --txt:#f4f4f0; --mut:#9aa8a0; }
   * { box-sizing: border-box; }
@@ -67,6 +68,34 @@
     <div class="brand-sub">الولايات الـ 58 + الدوائر — اختر نوع الرحلة وسيارتك واحجز عبر إدارة Theniet Go</div>
   </div>
 
+  <section id="cityTaxi" class="card2">
+    <h3>🚖 طاكسي وسط المدينة وخارجها</h3>
+    <div class="msg2">داخل وسط ثنية الحد 100 دج — خارج المدينة والضواحي 200 دج. سفر الولايات يبقى في القسم أسفله.</div>
+    <div id="vtcMap" style="width:100%;height:360px;min-height:360px;margin-top:10px;border-radius:14px;z-index:1"></div>
+    <button class="btn-g" type="button" id="vtcGps">📍 موقعي الحالي</button>
+    <label>اكتب اسم الحي أو المعلم</label>
+    <input id="vtcPlace" maxlength="80" placeholder="مثال: المستشفى أو السوق المغطى">
+    <div class="msg2" id="vtcPickLab">نقطة الانطلاق: غير محدّدة</div>
+    <div class="msg2" id="vtcDropLab">نقطة الوصول: المس الخريطة أو اكتب المعلم</div>
+    <label>عدد المقاعد</label>
+    <div class="opts" id="vtcSeats">
+      <button type="button" class="btn-o" data-seat="1" style="width:auto;margin:0">1</button>
+      <button type="button" class="btn-o" data-seat="2" style="width:auto;margin:0">2</button>
+      <button type="button" class="btn-o" data-seat="3" style="width:auto;margin:0">3</button>
+      <button type="button" class="btn-o" data-seat="4" style="width:auto;margin:0">4</button>
+    </div>
+    <div class="msg2" id="vtcFee">السعر: حدّد الانطلاق والوصول</div>
+    <input id="vtcName" maxlength="60" placeholder="الاسم">
+    <input id="vtcPhone" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+    <button class="btn-g" type="button" id="vtcGo">اطلب الطاكسي الآن</button>
+    <div class="msg2" id="vtcMsg"></div>
+    <div id="vtcTrack" class="hidden">
+      <div class="msg2" id="vtcTrackMsg"></div>
+      <button class="btn-g" type="button" id="vtcShare" style="background:#1877f2;color:#fff">مشاركة مسار الرحلة على فيسبوك (Facebook)</button>
+      <a class="btn-o" href="/track.html" style="display:block;text-align:center;text-decoration:none">تتبع الآن</a>
+    </div>
+  </section>
+
   <!-- 🚖 سيارات الأجرة عبر الولايات (قسم موحّد: ذهاب فقط | يوم كامل | توقف في ولاية أخرى) -->
   <section id="p-taxi">
     <div class="card2">
@@ -90,6 +119,7 @@
   <div class="card2 hidden" id="favCard"></div>
 </main>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="/js/common.js?v=20261229f"></script>
 <script src="/js/social.js?v=20261231up7" defer></script>
 <script>
@@ -287,6 +317,89 @@ $('at-d').addEventListener('keydown', e => { if (e.key === 'Enter') atLoad(); })
   window.__loadFavDrivers = () => { lastPh = ''; loadFav(); };
   setTimeout(loadFav, 700);
   setInterval(() => { const ph = custPhone(); if (ph && ph !== lastPh && !busy) loadFav(); }, 4000);
+})();
+</script>
+<script>
+(function () {
+  const CENTER = [35.8711, 2.0281];
+  const LANDS = [
+    ['وسط المدينة', 35.8711, 2.0281], ['المستشفى', 35.8748, 2.0316], ['السوق المغطى', 35.8694, 2.0262],
+    ['محطة المسافرين', 35.8662, 2.0338], ['القطب الحضري', 35.8786, 2.0214], ['البلدية', 35.8702, 2.0294]
+  ];
+  const $id = id => document.getElementById(id);
+  let pick = null, drop = null, seats = 1, pinMode = 'drop', ride = null, quote = null;
+  const map = L.map('vtcMap').setView(CENTER, 15);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 }).addTo(map);
+  setTimeout(() => map.invalidateSize(), 300);
+  let pickMark = null, dropMark = null;
+  function setPick(lat, lng, label) {
+    pick = { lat, lng, label: label || 'موقعي الحالي' };
+    $id('vtcPickLab').textContent = 'نقطة الانطلاق: ' + pick.label;
+    if (pickMark) pickMark.setLatLng([lat, lng]); else pickMark = L.marker([lat, lng]).addTo(map);
+    refreshFee();
+  }
+  function setDrop(lat, lng, label) {
+    drop = { lat, lng, label: label || 'وجهة على الخريطة' };
+    $id('vtcDropLab').textContent = 'نقطة الوصول: ' + drop.label;
+    if (dropMark) dropMark.setLatLng([lat, lng]); else dropMark = L.marker([lat, lng]).addTo(map);
+    refreshFee();
+  }
+  map.on('click', e => {
+    if (pinMode === 'pick' || !pick) { setPick(e.latlng.lat, e.latlng.lng, 'انطلاق على الخريطة'); pinMode = 'drop'; }
+    else setDrop(e.latlng.lat, e.latlng.lng, $id('vtcPlace').value.trim() || 'وصول على الخريطة');
+  });
+  $id('vtcGps').onclick = () => {
+    if (!navigator.geolocation) { setPick(CENTER[0], CENTER[1], 'وسط مدينة ثنية الحد'); return; }
+    navigator.geolocation.getCurrentPosition(p => { setPick(p.coords.latitude, p.coords.longitude, 'موقعي الحالي'); map.setView([p.coords.latitude, p.coords.longitude], 16); }, () => setPick(CENTER[0], CENTER[1], 'وسط مدينة ثنية الحد'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+  };
+  $id('vtcPlace').addEventListener('change', () => {
+    const q = $id('vtcPlace').value.trim();
+    if (!q) return;
+    const hit = LANDS.find(x => x[0].includes(q) || q.includes(x[0]));
+    if (hit) setDrop(hit[1], hit[2], hit[0]);
+    else if (pick) setDrop(pick.lat, pick.lng, q);
+    else setDrop(CENTER[0], CENTER[1], q);
+  });
+  document.querySelectorAll('#vtcSeats button').forEach(b => b.onclick = () => {
+    seats = Number(b.dataset.seat) || 1;
+    document.querySelectorAll('#vtcSeats button').forEach(x => x.style.borderColor = x === b ? '#d4af37' : '');
+  });
+  async function refreshFee() {
+    if (!pick || !drop) return;
+    try {
+      quote = await api('city/quote?service=taxi&plat=' + pick.lat + '&plng=' + pick.lng + '&dlat=' + drop.lat + '&dlng=' + drop.lng);
+      $id('vtcFee').textContent = (quote.zone === 'far' ? 'خارج المدينة / الضواحي: 200 دج' : 'داخل وسط المدينة: 100 دج') + ' — ' + quote.fee + ' دج';
+    } catch (e) { $id('vtcFee').textContent = e.message; }
+  }
+  $id('vtcName').value = localStorage.getItem('th_cust_name') || '';
+  $id('vtcPhone').value = localStorage.getItem('th_cust_phone') || '';
+  $id('vtcGo').onclick = async () => {
+    const msg = $id('vtcMsg'); msg.className = 'msg2';
+    const name = $id('vtcName').value.trim(), phone = $id('vtcPhone').value.trim();
+    if (!pick || !drop) { msg.className = 'msg2 err'; msg.textContent = 'حدّد الانطلاق والوصول'; return; }
+    if (name.length < 2 || !/^0\d{9}$/.test(phone)) { msg.className = 'msg2 err'; msg.textContent = 'اكتب الاسم ورقم هاتف صحيح'; return; }
+    try {
+      if (!quote) await refreshFee();
+      const d = await api('order', { json: { service: 'taxi', phone, name, seats, zone: (quote && quote.zone) || 'local', pickup: pick, drop, note: 'طاكسي ثنية الحد — ' + seats + ' مقاعد' } });
+      localStorage.setItem('th_cust_phone', phone); localStorage.setItem('th_cust_name', name);
+      ride = { code: d.code, k: d.k, name: '', vehicle: 'طاكسي', pickup: pick.label, drop: drop.label };
+      $id('vtcTrack').classList.remove('hidden');
+      $id('vtcTrackMsg').className = 'msg2 ok';
+      $id('vtcTrackMsg').textContent = 'تم تسجيل طلبيتك بنجاح! ادخل الآن إلى قسم (تتبع الآن) لمتابعة المندوب خطوة بخطوة';
+    } catch (e) { msg.className = 'msg2 err'; msg.textContent = e.message; }
+  };
+  $id('vtcShare').onclick = async () => {
+    if (!ride) return;
+    try {
+      const d = await api('city/ride?id=' + encodeURIComponent(ride.code) + '&k=' + encodeURIComponent(ride.k));
+      const dr = d.driver || {};
+      const link = location.origin + '/track?id=' + encodeURIComponent(ride.code) + '&k=' + encodeURIComponent(ride.k);
+      const text = 'أنا في رحلة طاكسي. السائق: ' + (dr.name || 'قيد التعيين') + ' — السيارة: ' + (dr.vehicle || 'طاكسي') + ' — من ' + ride.pickup + ' إلى ' + ride.drop + '. تابع المسار: ' + link;
+      window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(link) + '&quote=' + encodeURIComponent(text), '_blank', 'noopener');
+    } catch (e) { $id('vtcTrackMsg').textContent = e.message; }
+  };
+  setPick(CENTER[0], CENTER[1], 'وسط مدينة ثنية الحد');
+  if (location.hash === '#cityTaxi') $id('cityTaxi').scrollIntoView();
 })();
 </script>
 <script src="/js/install-bubble.js" defer></script>

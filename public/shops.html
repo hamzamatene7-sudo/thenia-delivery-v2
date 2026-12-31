@@ -702,6 +702,11 @@ document.getElementById('o-go').onclick = async () => {
         '\n📩 استُلم لدى إدارة المنصة وسيتواصل معك الفريق لتأكيد الطلب.';
       clearF();
     }
+    const cf2 = document.getElementById('o-confirm');
+    if (cf2) {
+      cf2.classList.remove('hide');
+      cf2.insertAdjacentHTML('beforeend', '<div class="conf-card" style="margin-top:10px"><div class="ch">تم تسجيل طلبيتك بنجاح! ادخل الآن إلى قسم (تتبع الآن) لمتابعة المندوب خطوة بخطوة</div><a class="conf-btn home" href="/track.html">📍 تتبع الآن</a></div>');
+    }
   } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; btn.disabled = false; }
 };
 

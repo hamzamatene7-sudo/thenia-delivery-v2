@@ -279,7 +279,13 @@
           if (o.pickup && o.service !== 'delivery') c.append(elO('div', '', `📍 الاستلام: ${o.pickup.label || 'على الخريطة'}`));
           if (o.customer_loc) c.append(elO('div', { style: 'color:#5fe08f;font-weight:700' }, `📍 الزبون شارك موقعه الدقيق (${o.customer_loc.lat.toFixed(5)}, ${o.customer_loc.lng.toFixed(5)})`));
           if (o.note) c.append(elO('div', { style: 'color:#9fb0c7' }, '📝 ' + o.note));
+          if (o.phone_visible === 0) c.append(elO('div', { style: 'color:#f5d76e;font-weight:800' }, '🔒 الزبون أخفى رقمه — المحادثة داخل التطبيق فقط'));
+          else if (o.customer_phone) c.append(elO('div', { style: 'color:#5fe08f;font-weight:700' }, '📞 هاتف الزبون: ' + o.customer_phone));
           c.append(elO('div', { style: 'margin-top:6px;color:#e9c86a;font-weight:800' }, `💰 نصيبك: ${o.share} دج (من ${o.fee} دج)`));
+          const price = Math.max(0, Math.round(Number(o.items_total) || 0));
+          const qty = Math.max(1, Math.floor(Number(o.items_qty) || 1));
+          c.append(elO('div', { style: 'margin-top:6px;padding:8px;border-radius:10px;background:rgba(212,175,55,.1);font-weight:800' }, `🧮 ${price} × ${qty} + 100 دج توصيل = ${price * qty + 100} دج`));
+          c.append(driverChatBox(o, pin));
           const acts = elO('div', 'acts');
           if (o.pickup) { const a = elA('🏪 موقع المحل — استلام الطلب', gmaps(o.pickup)); a.style.background = '#8a6a1d'; acts.append(a); }
           const dinfo = o.customer_loc || o.drop;
@@ -526,6 +532,75 @@
         loadDash(savedPin);
       } catch { }
     }, 10000);
+
+    const DRV_DRAFT = {};
+    async function compressDriverImage(file) {
+      const bmp = await createImageBitmap(file);
+      let w = bmp.width, h = bmp.height, max = 720;
+      if (w > max || h > max) { const s = max / Math.max(w, h); w = Math.round(w * s); h = Math.round(h * s); }
+      const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+      let q = 0.72, data = '';
+      for (let i = 0; i < 10; i++) {
+        canvas.width = w; canvas.height = h; ctx.drawImage(bmp, 0, 0, w, h);
+        data = canvas.toDataURL('image/jpeg', q);
+        const bytes = Math.ceil((data.length - data.indexOf(',') - 1) * 3 / 4);
+        if (bytes < 55 * 1024) return data;
+        q -= 0.08;
+        if (q < 0.32) { w = Math.max(240, Math.round(w * 0.8)); h = Math.max(240, Math.round(h * 0.8)); q = 0.58; }
+      }
+      return data;
+    }
+    function driverChatBox(o, pin) {
+      const box = elO('div', 'ocard');
+      box.style.marginTop = '8px';
+      box.append(elO('b', '', '📷 مراسلة الزبون بالصور'));
+      const list = elO('div', '');
+      list.style.cssText = 'max-height:180px;overflow:auto;margin:6px 0';
+      const txt = elO('input', '');
+      txt.placeholder = 'رسالة أو تأكيد المنتج';
+      txt.value = DRV_DRAFT[o.code] || '';
+      txt.oninput = () => { DRV_DRAFT[o.code] = txt.value; };
+      const cam = elO('input', ''); cam.type = 'file'; cam.accept = 'image/*'; cam.capture = 'environment'; cam.style.display = 'none';
+      const gal = elO('input', ''); gal.type = 'file'; gal.accept = 'image/*'; gal.style.display = 'none';
+      const msg = elO('div', '');
+      const paint = async () => {
+        try {
+          const r = await fetch('/api/orders/chat?id=' + encodeURIComponent(o.code) + '&pin=' + encodeURIComponent(pin));
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) return;
+          list.textContent = '';
+          (d.messages || []).forEach(m => {
+            const row = elO('div', '');
+            row.style.cssText = 'margin:4px 0;padding:6px;border-radius:8px;background:rgba(255,255,255,.05)';
+            row.append(elO('b', '', m.sender === 'driver' ? 'أنت' : 'الزبون'));
+            if (m.body) row.append(elO('div', '', m.body));
+            if (m.has_image) {
+              const img = elO('img', '');
+              img.src = '/api/orders/chat/photo?id=' + encodeURIComponent(o.code) + '&pin=' + encodeURIComponent(pin) + '&mid=' + m.id;
+              img.alt = 'صورة'; img.style.cssText = 'max-width:100%;border-radius:8px;margin-top:4px';
+              row.append(img);
+            }
+            list.append(row);
+          });
+        } catch (e) { }
+      };
+      const send = async (image) => {
+        msg.textContent = '';
+        try {
+          const r = await fetch('/api/orders/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: o.code, pin, body: txt.value, image: image || '' }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || 'تعذّر الإرسال');
+          txt.value = ''; DRV_DRAFT[o.code] = ''; await paint();
+        } catch (e) { msg.textContent = '❌ ' + e.message; }
+      };
+      cam.onchange = async () => { if (cam.files[0]) { msg.textContent = '⏳ ضغط الصورة…'; try { await send(await compressDriverImage(cam.files[0])); } catch (e) { msg.textContent = '❌ تعذّر تجهيز الصورة'; } cam.value = ''; } };
+      gal.onchange = async () => { if (gal.files[0]) { msg.textContent = '⏳ ضغط الصورة…'; try { await send(await compressDriverImage(gal.files[0])); } catch (e) { msg.textContent = '❌ تعذّر تجهيز الصورة'; } gal.value = ''; } };
+      const acts = elO('div', 'acts');
+      acts.append(elB('📷 كاميرا', () => cam.click(), '#8a6a1d'), elB('🖼️ المعرض', () => gal.click(), '#334155'), elB('إرسال', () => send(''), '#1c6b45'));
+      box.append(list, txt, acts, cam, gal, msg);
+      paint();
+      return box;
+    }
 
     // مساعدات بناء العناصر
     function elO(tag, cls, text) {

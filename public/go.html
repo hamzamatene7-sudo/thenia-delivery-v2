@@ -39,7 +39,9 @@
   body.city-ride header.top, body.city-ride main { display: none; }
   #cityRide { display: none; }
   body.city-ride #cityRide { display: block; position: fixed; inset: 0; }
-  #cityMap { position: absolute; inset: 0; background: #0b1210; }
+  #cityMap { position: relative; width: 100%; height: 360px; min-height: 360px; z-index: 1; background: #0b1210; }
+  body.city-ride #cityRide { display: flex; flex-direction: column; }
+  body.city-ride .city-sheet { position: relative; max-height: none; flex: 1; }
   .city-badge { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 500; display: flex; justify-content: center; pointer-events: none; }
   .city-badge span { pointer-events: auto; background: rgba(8,14,12,.82); border: 1px solid rgba(52,211,153,.45); color: #d1fae5; border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: 13px; backdrop-filter: blur(12px); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
   .city-back { position: absolute; top: 12px; right: 12px; z-index: 520; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(212,175,55,.4); background: rgba(8,14,12,.86); color: #f5d76e; font-size: 20px; }
@@ -139,17 +141,24 @@ $('got-go').onclick = async () => {
   <div class="city-badge"><span id="cityBadge">🟢 0 سائق طاكسي متصل الآن في وسط المدينة</span></div>
   <div class="city-pop" id="cityPop"></div>
   <div class="city-sheet" id="citySheet">
-    <div class="city-tabs">
-      <button type="button" class="on" data-svc="taxi">طاكسي وسط المدينة</button>
-      <button type="button" data-svc="delivery">توصيل أغراض سريعة</button>
+    <div class="city-tabs" id="cityTabs">
+      <button type="button" data-svc="taxi">طاكسي وسط المدينة</button>
+      <button type="button" class="on" data-svc="delivery">التوصيل السريع بالدراجة النارية</button>
     </div>
     <div id="cityBook">
-      <div class="city-field"><b>نقطة الانطلاق</b><span id="cityPick">موقعي الحالي</span></div>
-      <div class="city-field"><b>نقطة الوصول</b><span id="cityDropLab">المس الخريطة أو اختر معلماً</span><input id="cityDropIn" maxlength="80" placeholder="أو اكتب العنوان يدوياً"></div>
+      <div class="city-field"><b>موقعك</b><span id="cityPick">موقعي الحالي</span></div>
+      <button class="city-go" type="button" id="cityGps" style="margin-top:8px">📍 موقعي الحالي</button>
+      <div class="city-field"><b>العنوان</b><span id="cityDropLab">المس الخريطة أو اكتب العنوان</span><input id="cityDropIn" maxlength="80" placeholder="اكتب الحي أو العنوان"></div>
+      <div class="city-field"><b>تفاصيل الطلبية</b><textarea id="cityNote" maxlength="1000" placeholder="أغراض، أكل، دواء، أو طرد — اكتب كل ما تريده" style="width:100%;min-height:72px;margin-top:6px;border:0;background:transparent;color:#fff;font-family:inherit"></textarea></div>
+      <label class="city-field" style="display:block"><b>صورة توضيحية (اختياري)</b><input id="cityPhoto" type="file" accept="image/*" style="margin-top:6px;color:#fff"></label>
+      <div class="city-field"><b>خصوصية رقم الهاتف</b>
+        <label style="display:block;margin-top:6px"><input type="radio" name="cityPhoneVis" value="1" checked> إظهار رقم هاتفي للمندوب</label>
+        <label style="display:block;margin-top:4px"><input type="radio" name="cityPhoneVis" value="0"> إخفاء رقمي والاكتفاء بالمحادثة داخل التطبيق</label>
+      </div>
       <div class="city-lands" id="cityLands"></div>
       <div class="city-row"><input id="cityName" maxlength="60" placeholder="الاسم"><input id="cityPhone" type="tel" maxlength="10" placeholder="05XXXXXXXX"></div>
       <div class="city-quote"><div><b id="cityDist">—</b><small>المسافة</small></div><div><b id="cityFee">—</b><small>السعر</small></div><div><b id="cityEta">—</b><small>وصول أقرب سائق</small></div></div>
-      <button class="city-go" type="button" id="cityGo">اطلب أقرب طاكسي الآن</button>
+      <button class="city-go" type="button" id="cityGo">اطلب التوصيل بالدراجة النارية الآن</button>
       <div class="msg2" id="cityMsg"></div>
     </div>
     <div id="cityTrack" hidden>
@@ -158,6 +167,16 @@ $('got-go').onclick = async () => {
         <a id="cityCall" href="#">اتصال</a>
         <button type="button" id="cityChat">محادثة</button>
         <button type="button" id="cityCancel">إلغاء الطلب</button>
+      </div>
+      <div id="cityChatBox" hidden>
+        <div id="cityChatList" style="max-height:160px;overflow:auto;margin-top:8px"></div>
+        <input id="cityChatIn" maxlength="400" placeholder="رسالة أو صورة للتأكيد" style="width:100%;margin-top:6px;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.28);color:#fff">
+        <div class="city-acts">
+          <button type="button" id="cityChatCam">📷 كاميرا</button>
+          <button type="button" id="cityChatGal">🖼️ المعرض</button>
+          <button type="button" id="cityChatSend">إرسال</button>
+        </div>
+        <input id="cityChatFile" type="file" accept="image/*" hidden>
       </div>
       <div class="msg2" id="cityTrackMsg"></div>
     </div>
@@ -170,16 +189,30 @@ $('got-go').onclick = async () => {
   if (q.get('ride') !== 'city') return;
   document.body.classList.add('city-ride');
   const CENTER = [35.8711, 2.0281];
-  let service = 'taxi', map, me = null, drop = null, drivers = [], markers = {}, pickMark, dropMark, carMark;
+  let service = 'delivery', map, me = null, drop = null, drivers = [], markers = {}, pickMark, dropMark, carMark;
   let ride = null, poll = null, quote = null;
   const $id = id => document.getElementById(id);
   const savedPhone = () => { try { return localStorage.getItem('th_cust_phone') || ''; } catch (e) { return ''; } };
   const savedName = () => { try { return localStorage.getItem('th_cust_name') || ''; } catch (e) { return ''; } };
   $id('cityPhone').value = savedPhone();
   $id('cityName').value = savedName();
+  const taxiTab = document.querySelector('.city-tabs button[data-svc="taxi"]');
+  if (taxiTab) taxiTab.hidden = true;
   $id('cityBack').onclick = () => { location.href = '/'; };
-  map = L.map('cityMap', { zoomControl: false }).setView(CENTER, 15);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 }).addTo(map);
+  map = L.map('cityMap', { zoomControl: false }).setView([35.8711, 2.0281], 15);
+  const darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 });
+  let tilesFellBack = false;
+  const showOsm = () => {
+    if (tilesFellBack) return;
+    tilesFellBack = true;
+    if (map.hasLayer(darkTiles)) map.removeLayer(darkTiles);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 }).addTo(map);
+    setTimeout(() => map.invalidateSize(), 300);
+  };
+  darkTiles.on('tileerror', showOsm);
+  darkTiles.addTo(map);
+  showOsm();
+  setTimeout(() => map.invalidateSize(), 300);
   const icon = (cls) => L.divIcon({ className: '', html: '<div class="' + cls + '"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
   function setPick(lat, lng, label) {
     me = { lat, lng, label: label || 'موقعي الحالي' };
@@ -195,14 +228,29 @@ $('got-go').onclick = async () => {
     if (dropMark) dropMark.setLatLng([lat, lng]); else dropMark = L.marker([lat, lng]).addTo(map);
     refreshQuote();
   }
-  map.on('click', e => { if (ride) return; setDrop(e.latlng.lat, e.latlng.lng, $id('cityDropIn').value.trim() || 'وجهة على الخريطة'); });
+  map.on('click', e => {
+    if (ride) return;
+    const label = $id('cityDropIn').value.trim() || 'موقع محدّد على الخريطة';
+    setPick(e.latlng.lat, e.latlng.lng, label);
+    setDrop(e.latlng.lat, e.latlng.lng, label);
+  });
+  $id('cityGps').onclick = () => {
+    if (!navigator.geolocation) { setPick(CENTER[0], CENTER[1], 'وسط مدينة ثنية الحد'); return; }
+    navigator.geolocation.getCurrentPosition(p => { setPick(p.coords.latitude, p.coords.longitude, 'موقعي الحالي'); setDrop(p.coords.latitude, p.coords.longitude, $id('cityDropIn').value.trim() || 'موقعي الحالي'); map.setView([p.coords.latitude, p.coords.longitude], 16); }, () => setPick(CENTER[0], CENTER[1], 'وسط مدينة ثنية الحد'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+  };
   document.querySelectorAll('.city-tabs button').forEach(b => b.onclick = () => {
     service = b.dataset.svc;
     document.querySelectorAll('.city-tabs button').forEach(x => x.classList.toggle('on', x === b));
-    $id('cityGo').textContent = service === 'taxi' ? 'اطلب أقرب طاكسي الآن' : 'اطلب أقرب سائق توصيل الآن';
+    $id('cityGo').textContent = service === 'taxi' ? 'اطلب أقرب طاكسي الآن' : 'اطلب التوصيل بالدراجة النارية الآن';
     loadDrivers(); refreshQuote();
   });
-  $id('cityDropIn').addEventListener('change', () => { if (drop) { drop.label = $id('cityDropIn').value.trim() || drop.label; $id('cityDropLab').textContent = drop.label; } });
+  $id('cityDropIn').addEventListener('change', () => {
+    const label = $id('cityDropIn').value.trim();
+    if (!label) return;
+    const lat = me ? me.lat : CENTER[0], lng = me ? me.lng : CENTER[1];
+    setPick(lat, lng, label);
+    setDrop(lat, lng, label);
+  });
   async function loadDrivers() {
     const lat = me ? me.lat : CENTER[0], lng = me ? me.lng : CENTER[1];
     try {
@@ -212,7 +260,7 @@ $('got-go').onclick = async () => {
       const lands = d.landmarks || [];
       if (!$id('cityLands').children.length) lands.forEach(lm => {
         const b = document.createElement('button'); b.type = 'button'; b.textContent = lm.name;
-        b.onclick = () => setDrop(lm.lat, lm.lng, lm.name);
+        b.onclick = () => { if (service === 'delivery') setPick(lm.lat, lm.lng, lm.name); setDrop(lm.lat, lm.lng, lm.name); };
         $id('cityLands').append(b);
       });
       Object.keys(markers).forEach(id => { if (!drivers.some(x => String(x.id) === id)) { map.removeLayer(markers[id]); delete markers[id]; } });
@@ -243,23 +291,33 @@ $('got-go').onclick = async () => {
   $id('cityGo').onclick = async () => {
     const msg = $id('cityMsg'); msg.className = 'msg2';
     const name = $id('cityName').value.trim(), phone = $id('cityPhone').value.trim();
-    if (!me) { msg.className = 'msg2 err'; msg.textContent = 'حدّد موقع الانطلاق أولاً'; return; }
-    if (!drop) { msg.className = 'msg2 err'; msg.textContent = 'حدّد الوجهة على الخريطة أو من المعالم'; return; }
+    if (!me) { msg.className = 'msg2 err'; msg.textContent = 'حدّد موقعك أولاً'; return; }
+    if (!drop) setDrop(me.lat, me.lng, me.label);
     if (name.length < 2 || !/^0\d{9}$/.test(phone)) { msg.className = 'msg2 err'; msg.textContent = 'اكتب الاسم ورقم هاتف صحيح'; return; }
+    const note = ($id('cityNote') && $id('cityNote').value.trim()) || '';
+    if (service === 'delivery' && note.length < 2 && !($id('cityPhoto') && $id('cityPhoto').files[0])) { msg.className = 'msg2 err'; msg.textContent = 'اكتب تفاصيل الطلبية أو أرفق صورة'; return; }
     msg.textContent = 'جارٍ طلب أقرب سائق…';
     try {
       if (!quote) await refreshQuote();
+      const vis = document.querySelector('input[name="cityPhoneVis"]:checked');
       const body = {
         service, phone, name, zone: (quote && quote.zone) || 'local',
         pickup: { lat: me.lat, lng: me.lng, label: me.label },
         drop: { lat: drop.lat, lng: drop.lng, label: drop.label },
-        note: service === 'delivery' ? 'توصيل أغراض سريعة من خريطة وسط المدينة' : 'طاكسي وسط المدينة',
+        note: note || (service === 'delivery' ? 'توصيل سريع بالدراجة النارية' : 'طاكسي وسط المدينة'),
+        phone_visible: vis && vis.value === '0' ? 0 : 1,
         driver_id: quote && quote.nearest ? quote.nearest.id : 0
       };
-      const d = await api('order', { json: body });
+      const fd = new FormData();
+      fd.append('data', JSON.stringify(body));
+      const photo = $id('cityPhoto') && $id('cityPhoto').files[0];
+      if (photo) fd.append('photo', photo, 'photo.jpg');
+      const d = await api('order', { body: fd });
       try { localStorage.setItem('th_cust_phone', phone); localStorage.setItem('th_cust_name', name); } catch (e) { }
       ride = { code: d.code, k: d.k };
-      $id('cityBook').hidden = true; $id('cityTrack').hidden = false;
+      $id('cityBook').hidden = true; $id('cityTrack').hidden = false; $id('cityChatBox').hidden = false;
+      $id('cityTrackMsg').className = 'msg2 ok';
+      $id('cityTrackMsg').innerHTML = 'تم تسجيل طلبيتك بنجاح! ادخل الآن إلى قسم (تتبع الآن) لمتابعة المندوب خطوة بخطوة <a href="/track.html" style="color:#f5d76e;font-weight:900">تتبع الآن</a>';
       startTrack();
     } catch (e) { msg.className = 'msg2 err'; msg.textContent = e.message; }
   };
@@ -273,6 +331,7 @@ $('got-go').onclick = async () => {
         const st = { pending: 'بانتظار قبول السائق', accepted: 'قبل السائق الطلب', on_the_way: 'السائق في الطريق إليك', delivered: 'اكتملت الرحلة', cancelled: 'أُلغي الطلب' }[o.status] || o.status;
         $id('cityTrackTitle').textContent = st;
         $id('cityTrackSub').textContent = dr ? (dr.name + ' · ' + dr.vehicle + ' · ★ ' + dr.rating) : 'نبحث عن أقرب سائق متصل';
+        paintCityChat();
         $id('cityCall').href = dr && dr.phone ? ('tel:' + dr.phone) : '#';
         $id('cityCancel').hidden = !d.can_cancel;
         if (dr && dr.lat != null) {
@@ -283,11 +342,58 @@ $('got-go').onclick = async () => {
     };
     tick(); poll = setInterval(tick, 4000);
   }
-  $id('cityChat').onclick = async () => {
+  async function compressCityImage(file) {
+    const bmp = await createImageBitmap(file);
+    let w = bmp.width, h = bmp.height, max = 720;
+    if (w > max || h > max) { const s = max / Math.max(w, h); w = Math.round(w * s); h = Math.round(h * s); }
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+    let q = 0.72, data = '';
+    for (let i = 0; i < 10; i++) {
+      canvas.width = w; canvas.height = h; ctx.drawImage(bmp, 0, 0, w, h);
+      data = canvas.toDataURL('image/jpeg', q);
+      const bytes = Math.ceil((data.length - data.indexOf(',') - 1) * 3 / 4);
+      if (bytes < 55 * 1024) return data;
+      q -= 0.08;
+      if (q < 0.32) { w = Math.max(240, Math.round(w * 0.8)); h = Math.max(240, Math.round(h * 0.8)); q = 0.58; }
+    }
+    return data;
+  }
+  async function paintCityChat() {
     if (!ride) return;
-    const text = prompt('رسالتك للسائق'); if (!text || !text.trim()) return;
-    try { await api('city/message', { json: { id: ride.code, k: ride.k, body: text.trim() } }); $id('cityTrackMsg').className = 'msg2 ok'; $id('cityTrackMsg').textContent = 'وصلت رسالتك إلى السائق'; }
-    catch (e) { $id('cityTrackMsg').className = 'msg2 err'; $id('cityTrackMsg').textContent = e.message; }
+    try {
+      const d = await api('orders/chat?id=' + encodeURIComponent(ride.code) + '&k=' + encodeURIComponent(ride.k));
+      const list = $id('cityChatList'); list.textContent = '';
+      (d.messages || []).forEach(m => {
+        const row = document.createElement('div');
+        row.style.cssText = 'margin:4px 0;padding:6px;border-radius:8px;background:rgba(255,255,255,.06)';
+        row.textContent = (m.sender === 'customer' ? 'أنت: ' : 'المندوب: ') + (m.body || '');
+        if (m.has_image) {
+          const img = document.createElement('img');
+          img.src = '/api/orders/chat/photo?id=' + encodeURIComponent(ride.code) + '&k=' + encodeURIComponent(ride.k) + '&mid=' + m.id;
+          img.alt = 'صورة'; img.style.cssText = 'max-width:100%;border-radius:8px;margin-top:4px';
+          row.append(img);
+        }
+        list.append(row);
+      });
+    } catch (e) { }
+  }
+  async function sendCityChat(image) {
+    if (!ride) return;
+    try {
+      await api('orders/chat', { json: { id: ride.code, k: ride.k, body: $id('cityChatIn').value, image: image || '' } });
+      $id('cityChatIn').value = '';
+      await paintCityChat();
+    } catch (e) { $id('cityTrackMsg').className = 'msg2 err'; $id('cityTrackMsg').textContent = e.message; }
+  }
+  $id('cityChat').onclick = () => { $id('cityChatBox').hidden = false; paintCityChat(); };
+  $id('cityChatSend').onclick = () => sendCityChat('');
+  $id('cityChatCam').onclick = () => { $id('cityChatFile').setAttribute('capture', 'environment'); $id('cityChatFile').click(); };
+  $id('cityChatGal').onclick = () => { $id('cityChatFile').removeAttribute('capture'); $id('cityChatFile').click(); };
+  $id('cityChatFile').onchange = async () => {
+    const f = $id('cityChatFile').files[0];
+    if (!f) return;
+    try { await sendCityChat(await compressCityImage(f)); } catch (e) { $id('cityTrackMsg').textContent = 'تعذّر تجهيز الصورة'; }
+    $id('cityChatFile').value = '';
   };
   $id('cityCancel').onclick = async () => {
     if (!ride) return;
