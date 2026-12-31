@@ -563,13 +563,13 @@ function publicOrder(o, S, withToken) {
     shop_name: o.shop_name || null, item_type: o.item_type || null, drop_text: o.drop_label || null,
     customer_loc: (o.customer_lat != null && o.customer_lng != null)
       ? { lat: o.customer_lat, lng: o.customer_lng, at: o.customer_loc_at || null } : null,
-    note: o.note, items_total: t.items_total, fee: t.fee, fee_base: o.fee_base, fee_overridden: o.fee_override != null,
+    note: o.note, items_total: t.items_total, items_qty: Math.max(1, Math.floor(num(o.items_qty, 1))), fee: t.fee, fee_base: o.fee_base, fee_overridden: o.fee_override != null,
     free_delivery: !!t.free_delivery && o.fee_override == null, total: t.total,
     has_photo: !!o.photo_file_id,
     alt: { state: o.alt_state, name: o.alt_name, price: o.alt_price, note: o.alt_note, has_photo: !!o.alt_file_id, new_total: altT ? altT.total : null, new_fee: altT ? altT.fee : null },
     driver_loc: (o.assigned_driver_id && o.status === 'on_the_way' && o.driver_lat != null)
       ? { lat: o.driver_lat, lng: o.driver_lng, at: o.driver_loc_at } : null,
-    can_edit: o.status === 'pending', created_at: o.created_at, updated_at: o.updated_at
+    can_edit: o.status === 'pending' || o.status === 'accepted', phone_visible: o.phone_visible == null ? 1 : (o.phone_visible ? 1 : 0), created_at: o.created_at, updated_at: o.updated_at
   };
 }
 
@@ -656,6 +656,13 @@ async function createOrder(req, env, url) {
   const id = ins.meta.last_row_id;
   const code = 'TH-' + (100 + id);
   await env.DB.prepare('UPDATE orders SET code=? WHERE id=?').bind(code, id).run();
+  const qtyIn = Math.max(1, Math.min(99, Math.floor(num(data.items_qty, 1)) || 1));
+  await orderTrackEnsure(env);
+  if (qtyIn !== 1) {
+    try { await env.DB.prepare('UPDATE orders SET items_qty=? WHERE id=?').bind(qtyIn, id).run(); } catch (e) { }
+  }
+  const phoneVisible = data.phone_visible === 0 || data.phone_visible === false || data.phone_visible === '0' ? 0 : 1;
+  try { await env.DB.prepare('UPDATE orders SET phone_visible=? WHERE id=?').bind(phoneVisible, id).run(); } catch (e) { }
 
   // 📡 طلب الرادار الذكي: الزبون اختار سائقاً بعينه من قائمة الأقرب → إرسال مباشر فوري له + نسخة كاملة للإدارة
   const radarDriverId = Math.floor(num(data.driver_id, 0));
@@ -762,7 +769,7 @@ async function customerUpdate(req, env) {
   const act = b.action;
 
   if (act === 'edit') {
-    if (o.status !== 'pending') throw bad('لا يمكن تعديل الطلب بعد مراجعته');
+    if (o.status !== 'pending' && o.status !== 'accepted') throw bad('يمكن تعديل الطلبية قبل الشراء فقط');
     const note = b.note != null ? String(b.note).trim().slice(0, 1000) : o.note;
     let items = o.items_total;
     if (o.service === 'delivery' && b.items_total != null) {
@@ -774,6 +781,7 @@ async function customerUpdate(req, env) {
     await ev(env, o.id, 'customer', 'edited', note.slice(0, 200));
     o = await getOrder(env, o.code);
     await notifyTg(env, o, `✏️ <b>الزبون عدّل الطلب ${esc(o.code)}</b>\n📝 ${esc(note || '—')}\n${o.service === 'delivery' ? `🛍 المنتجات: ${money(items)}\n` : ''}💰 الإجمالي الجديد: ${money(t.total)}`);
+    if (o.assigned_driver_id) await driverNotify(env, o.assigned_driver_id, 'order', 'تعديل الطلبية ' + o.code, note || 'عدّل الزبون قائمة المشتريات', o.code);
     await refreshTg(env, o, S, base);
   } else if (act === 'cancel') {
     if (o.status !== 'pending') throw bad('لا يمكن إلغاء الطلب بعد قبوله، اتصل بنا');
@@ -1010,7 +1018,8 @@ async function driverDashboard(req, env) {
   const t = now(), today = algiers(t).date;
   const S = await getSettings(env);
   const feeOf = o => orderFee(o, S);
-  const cols = `id, code, service, status, items_total, fee_base, fee_override, free_delivery, seats,
+  await orderTrackEnsure(env);
+  const cols = `id, code, service, status, items_total, items_qty, phone_visible, fee_base, fee_override, free_delivery, seats,
             pickup_lat, pickup_lng, pickup_label, drop_lat, drop_lng, drop_label, note, driver_lat, driver_lng,
             shop_name, item_type, customer_phone, customer_name, customer_lat, customer_lng, customer_loc_at, created_at`;
   const done = (await env.DB.prepare(
@@ -1025,7 +1034,7 @@ async function driverDashboard(req, env) {
     drop: o.drop_lat != null ? { lat: o.drop_lat, lng: o.drop_lng, label: o.drop_label } : null,
     drop_text: o.drop_label || null, shop_name: o.shop_name || null, item_type: o.item_type || null,
     customer_loc: (o.customer_lat != null && o.customer_lng != null) ? { lat: o.customer_lat, lng: o.customer_lng, at: o.customer_loc_at || null } : null,
-    note: o.note, fee: feeOf(o), share: Math.round(feeOf(o) * DRIVER_SHARE), driver_loc: o.driver_lat != null ? { lat: o.driver_lat, lng: o.driver_lng } : null });
+    note: o.note, items_total: o.items_total, items_qty: Math.max(1, Math.floor(num(o.items_qty, 1))), phone_visible: o.phone_visible == null ? 1 : (o.phone_visible ? 1 : 0), customer_phone: (o.phone_visible == null || o.phone_visible) ? (o.customer_phone || null) : null, fee: feeOf(o), share: Math.round(feeOf(o) * DRIVER_SHARE), driver_loc: o.driver_lat != null ? { lat: o.driver_lat, lng: o.driver_lng } : null });
   // 🔒 قفل الاشتراك الذكي: عند تفعيل الاشتراك المدفوع وانتهائه تُموّه هوية الزبون في الطلبيات المنجزة
   const sub = subLockFor(S, d.sub_expires_at);
   const pubDone = o => ({ ...pub(o),
@@ -1261,6 +1270,107 @@ async function cityRideMessage(req, env) {
   if (body.length < 1) throw bad('اكتب رسالتك');
   await driverNotify(env, o.assigned_driver_id, 'chat', 'رسالة من زبون الرحلة ' + o.code, body, o.code);
   return json({ ok: true });
+}
+
+let orderTrackReady = false;
+async function orderTrackEnsure(env) {
+  if (orderTrackReady) return;
+  try { await env.DB.prepare('ALTER TABLE orders ADD COLUMN items_qty INTEGER NOT NULL DEFAULT 1').run(); } catch (e) { }
+  try { await env.DB.prepare('ALTER TABLE orders ADD COLUMN phone_visible INTEGER NOT NULL DEFAULT 1').run(); } catch (e) { }
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS order_chat (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, sender TEXT NOT NULL,
+    body TEXT, image TEXT, created_at INTEGER NOT NULL)`).run();
+  orderTrackReady = true;
+}
+async function ordersMyHistory(req, env, url) {
+  if (!(await limit(env, 'ohist:' + ipOf(req), 40, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  await orderTrackEnsure(env);
+  const phone = normPhone(url.searchParams.get('phone'));
+  if (!phone) throw bad('سجّل الدخول برقم هاتفك أولاً', 401);
+  const S = await getSettings(env);
+  const rows = (await env.DB.prepare('SELECT * FROM orders WHERE customer_phone=? ORDER BY id DESC LIMIT 40').bind(phone).all()).results || [];
+  const orders = rows.map(o => publicOrder(o, S, true));
+  const active = orders.find(o => !['delivered', 'cancelled'].includes(o.status)) || null;
+  return json({ ok: true, active, history: orders.filter(o => !active || o.code !== active.code) });
+}
+async function orderChatActor(req, env, b) {
+  await orderTrackEnsure(env);
+  if (b.pin) {
+    const d = await driverByPin(req, env, b.pin);
+    const o = await getOrder(env, b.id);
+    if (!o || o.assigned_driver_id !== d.id) throw bad('هذه الطلبية ليست مسندة إليك', 403);
+    return { o, sender: 'driver' };
+  }
+  const o = await customerOrder(env, req, b.id, b.k, b.phone);
+  return { o, sender: 'customer' };
+}
+async function orderChatList(req, env, url) {
+  const b = { id: url.searchParams.get('id'), k: url.searchParams.get('k'), phone: url.searchParams.get('phone'), pin: url.searchParams.get('pin') };
+  const { o } = await orderChatActor(req, env, b);
+  const rows = (await env.DB.prepare('SELECT id,sender,body,created_at, CASE WHEN image IS NULL OR image=\'\' THEN 0 ELSE 1 END AS has_image FROM order_chat WHERE order_id=? ORDER BY id ASC LIMIT 80').bind(o.id).all()).results || [];
+  return json({ ok: true, messages: rows });
+}
+async function orderChatSend(req, env) {
+  if (!(await limit(env, 'ochat:' + ipOf(req), 40, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const { o, sender } = await orderChatActor(req, env, b);
+  const body = String(b.body || '').trim().slice(0, 400);
+  let image = String(b.image || '');
+  if (image && (!image.startsWith('data:image/') || image.length > 78000)) throw bad('الصورة كبيرة أو غير صالحة');
+  if (!body && !image) throw bad('اكتب رسالة أو أرفق صورة');
+  await env.DB.prepare('INSERT INTO order_chat(order_id,sender,body,image,created_at) VALUES(?,?,?,?,?)').bind(o.id, sender, body || null, image || null, now()).run();
+  return json({ ok: true });
+}
+async function orderChatPhoto(req, env, url) {
+  const b = { id: url.searchParams.get('id'), k: url.searchParams.get('k'), phone: url.searchParams.get('phone'), pin: url.searchParams.get('pin') };
+  const { o } = await orderChatActor(req, env, b);
+  const row = await env.DB.prepare('SELECT image FROM order_chat WHERE id=? AND order_id=?').bind(Math.floor(num(url.searchParams.get('mid'))), o.id).first();
+  if (!row || !row.image) throw bad('الصورة غير موجودة', 404);
+  const m = String(row.image).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!m) throw bad('صورة غير صالحة');
+  const bin = Uint8Array.from(atob(m[2]), c => c.charCodeAt(0));
+  return new Response(bin, { headers: { 'content-type': m[1], 'cache-control': 'private, max-age=60' } });
+}
+const GAME_OG = {
+  ludo: { title: 'تحدّي لودو مباشر في Theniet Go', desc: 'صديقك يدعوك إلى طاولة لودو. ادخل الآن وابدأ التحدي.' },
+  jackaroo: { title: 'دعوة جاكارو مجنونة — ادخل الطاولة الآن', desc: 'طاولة جاكارو مجنونة بانتظارك في Theniet Go.' },
+  pool: { title: 'تحدّي 8 بول بلياردو مباشر', desc: 'مباراة 8 بول بلياردو مباشرة. اضغط للانضمام إلى الطاولة.' },
+  uno: { title: 'مباراة أونو حماسية بانتظارك', desc: 'أوراق أونو جاهزة. ادخل الغرفة والعب الآن.' }
+};
+function gameCoverSvg(game) {
+  const g = GAME_OG[game] ? game : 'ludo';
+  const art = {
+    ludo: '<rect x="70" y="70" width="180" height="180" rx="18" fill="#e23b3b"/><rect x="350" y="70" width="180" height="180" rx="18" fill="#2fbf5b"/><rect x="70" y="350" width="180" height="180" rx="18" fill="#f0c230"/><rect x="350" y="350" width="180" height="180" rx="18" fill="#2f6fe0"/><circle cx="300" cy="300" r="46" fill="#fff"/>',
+    jackaroo: '<circle cx="300" cy="300" r="210" fill="#8a5226"/><circle cx="300" cy="300" r="150" fill="none" stroke="#f0c230" stroke-width="18"/><circle cx="220" cy="250" r="22" fill="#e23b3b"/><circle cx="380" cy="250" r="22" fill="#2f6fe0"/><circle cx="250" cy="360" r="22" fill="#2fbf5b"/><circle cx="350" cy="360" r="22" fill="#f0c230"/>',
+    pool: '<rect x="60" y="140" width="480" height="300" rx="28" fill="#0d4eae"/><circle cx="180" cy="250" r="28" fill="#f4f1e8"/><circle cx="300" cy="300" r="28" fill="#111"/><circle cx="400" cy="230" r="28" fill="#e23b3b"/><circle cx="250" cy="340" r="28" fill="#f0c230"/>',
+    uno: '<rect x="150" y="90" width="150" height="220" rx="16" fill="#e3262e" transform="rotate(-16 225 200)"/><rect x="230" y="80" width="150" height="220" rx="16" fill="#1f6fe0" transform="rotate(8 305 190)"/><rect x="300" y="100" width="150" height="220" rx="16" fill="#f2b705" transform="rotate(18 375 210)"/><text x="300" y="430" text-anchor="middle" font-size="64" font-family="Arial" font-weight="700" fill="#fff">UNO</text>'
+  }[g];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600"><rect width="600" height="600" fill="#12081f"/>${art}<text x="300" y="560" text-anchor="middle" font-size="36" font-family="Arial" fill="#f5d76e">Theniet Go</text></svg>`;
+}
+async function gameOgResponse(req, env, url) {
+  let game = '', room = '', key = '', mode = 'play';
+  const m = url.pathname.match(/^\/game-invite\/(ludo|jackaroo|pool|uno)\/([A-Za-z0-9_-]+)$/);
+  if (m) { game = m[1]; room = m[2]; key = url.searchParams.get('k') || ''; mode = url.searchParams.get('mode') === 'watch' ? 'watch' : 'play'; }
+  else if ((url.pathname === '/games.html' || url.pathname === '/games') && url.searchParams.get('game') && url.searchParams.get('room')) {
+    game = String(url.searchParams.get('game')); room = String(url.searchParams.get('room')); key = url.searchParams.get('k') || '';
+  } else return null;
+  const metaG = GAME_OG[game];
+  if (!metaG) return null;
+  const title = metaG.title, desc = metaG.desc;
+  const img = new URL('/game-cover/' + game + '.jpg', url).href;
+  const dest = '/games.html?room=' + encodeURIComponent(room) + '&mode=' + mode + (key ? '&k=' + encodeURIComponent(key) : '');
+  const maybeQuote = s => esc(s).replace(/"/g, '&quot;');
+  const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${maybeQuote(title)}</title>
+<meta property="og:type" content="website"><meta property="og:site_name" content="Theniet Go">
+<meta property="og:title" content="${maybeQuote(title)}"><meta property="og:description" content="${maybeQuote(desc)}">
+<meta property="og:image" content="${maybeQuote(img)}"><meta property="og:url" content="${maybeQuote(url.href)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${maybeQuote(title)}">
+<meta name="twitter:description" content="${maybeQuote(desc)}"><meta name="twitter:image" content="${maybeQuote(img)}">
+<meta http-equiv="refresh" content="0;url=${maybeQuote(dest)}"></head>
+<body style="font-family:sans-serif;background:#12081f;color:#fff;text-align:center;padding:40px">
+<p>${maybeQuote(title)}</p><p><a href="${maybeQuote(dest)}" style="color:#f5d76e">ادخل الطاولة</a></p>
+<script>location.replace(${JSON.stringify(dest)})<\/script></body></html>`;
+  return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
 async function radarNearby(req, env, url) {
   if (!(await limit(env, 'radar:' + ipOf(req), 120, 60))) throw bad('محاولات كثيرة، انتظر قليلاً', 429);
@@ -4215,6 +4325,7 @@ async function customerRate(req, env) {
   const o = await customerOrder(env, req, b.id, b.k, b.phone);
   if (o.status !== 'delivered') throw bad('يمكن التقييم بعد التسليم فقط');
   const clamp = v => Math.min(5, Math.max(1, Math.round(Number(v))));
+  if (b.stars != null && b.manners == null) { b.manners = b.stars; b.speed = b.stars; }
   const manners = clamp(b.manners), speed = clamp(b.speed);
   if (!Number.isFinite(Number(b.manners)) || !Number.isFinite(Number(b.speed))) throw bad('قيّم بالنجوم من 1 إلى 5');
   const item_match = b.item_match === 'note' ? 'note' : 'yes';
@@ -18756,6 +18867,10 @@ export default {
           return json(c ? { found: true, name: c.name, neighborhood_id: c.neighborhood_id, lat: c.last_lat, lng: c.last_lng } : { found: false });
         }
         if (path === '/api/order' && req.method === 'POST') return await createOrder(req, env, url);
+        if (path === '/api/orders/my-history' && req.method === 'GET') return await ordersMyHistory(req, env, url);
+        if (path === '/api/orders/chat' && req.method === 'GET') return await orderChatList(req, env, url);
+        if (path === '/api/orders/chat' && req.method === 'POST') return await orderChatSend(req, env);
+        if (path === '/api/orders/chat/photo' && req.method === 'GET') return await orderChatPhoto(req, env, url);
         if (path === '/api/track' && req.method === 'GET') {
           const o = await customerOrder(env, req, url.searchParams.get('id'), url.searchParams.get('k'), url.searchParams.get('phone'));
           const S2 = await getSettings(env);
@@ -19186,6 +19301,14 @@ export default {
         ctx.waitUntil(recordPageView(env, path));
       }
       // 💌 بطاقة الدعوة: حقن وسوم Open Graph الديناميكية ليظهر الرابط كبطاقة رسالة أنيقة في ماسنجر/واتساب/فيسبوك/سناب شات
+      if (req.method === 'GET' && path.startsWith('/game-cover/') && path.endsWith('.svg')) {
+        const game = path.slice('/game-cover/'.length, -4);
+        return new Response(gameCoverSvg(game), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
+      }
+      if (req.method === 'GET' && (path.startsWith('/game-invite/') || path === '/games.html' || path === '/games')) {
+        const og = await gameOgResponse(req, env, url);
+        if (og) return og;
+      }
       if (req.method === 'GET' && (path === '/invite.html' || path === '/invite')) {
         const og = await inviteOgResponse(req, env, url);
         if (og) return og;
