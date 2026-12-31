@@ -616,14 +616,176 @@
   /* 🛟 احتياطي (onerror): إن تعذّر تحميل صورة الإشهار فلا تظهر أيقونة صورة مكسورة أبداً — خلفية ذهبية أنيقة بدل الصورة */
   .hero-promo .hp-fallback{background:linear-gradient(135deg,#1a1408,#0a0f0d 55%,#1a1408)}
   .hero-promo .hp-fallback::after{content:'👑 Theniet Go — ثنية الحد';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#f5d876;font-weight:900;font-size:16px;letter-spacing:.3px;padding:0 10px;text-align:center}
+
+  /* ===================== ✨ التصميم الجديد للصفحة الرئيسية ===================== */
+  :root { --bg: #0b0c10; --bg2: #12141b; --line: rgba(212,175,55,.2); --mut: #a3a8b5; --hm-glass: linear-gradient(155deg, rgba(255,255,255,.075), rgba(255,255,255,.022)); }
+  body { background: radial-gradient(700px 420px at 80% -80px, rgba(212,175,55,.13), transparent 70%), radial-gradient(600px 400px at 0% 10%, rgba(124,58,237,.10), transparent 70%), var(--bg); background-repeat: no-repeat; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  main { padding-top: 12px; }
+  main [id] { scroll-margin-top: 84px; }
+  .hm-ico { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .hm-legacy { display: none !important; }
+
+  /* الشريط العلوي */
+  header.top.hm-bar { position: sticky; top: 0; z-index: 60; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 14px 8px; min-height: 64px; background: rgba(11,12,16,.94); border-bottom: 1px solid rgba(212,175,55,.16); text-align: start; }
+  .hm-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  header.top.hm-bar #socUserMount { flex: none; }
+  header.top.hm-bar .soc-ubtn { width: 42px; height: 42px; padding: 2px; border: 0; background: conic-gradient(from 200deg, #fff1b8, #d4af37, #8a6414, #f5d76e, #fff1b8); box-shadow: 0 4px 14px rgba(212,175,55,.28); overflow: hidden; }
+  header.top.hm-bar .soc-ubtn img { border-radius: 50%; border: 2px solid #0b0c10; }
+  header.top.hm-bar .soc-ubtn > svg { width: 100%; height: 100%; padding: 8px; border-radius: 50%; background: #171922; border: 2px solid #0b0c10; }
+  header.top.hm-bar #socUserName { display: none; }
+  header.top.hm-bar .brand-mini { border: 0; background: none; padding: 10px 0 4px; font-size: 19px; gap: 5px; letter-spacing: .2px; }
+  .hm-acts { display: flex; align-items: center; gap: 8px; flex: none; }
+  .hm-ibtn { position: relative; width: 44px; height: 44px; padding: 7px; border-radius: 15px; border: 1px solid rgba(212,175,55,.26); background: var(--hm-glass); cursor: pointer; transition: transform .15s, border-color .15s; }
+  .hm-ibtn:hover { border-color: rgba(245,215,110,.6); }
+  .hm-ibtn:active, .hm-svc:active, .hm-room:active, .hm-cta:active, .hm-chip:active { transform: scale(.95); }
+  .hm-bdg { position: absolute; top: -5px; left: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: linear-gradient(180deg, #ff5a6a, #d61f3c); border: 1.5px solid #f5d76e; color: #fff; font: 800 11px/17px Cairo, system-ui, sans-serif; text-align: center; box-shadow: 0 2px 8px rgba(214,31,60,.55); direction: ltr; }
+  .hm-bdg[hidden] { display: none; }
+  .hm-ibtn.ring .hm-ico { animation: hmRing 1.2s ease; transform-origin: 50% 10%; }
+  @keyframes hmRing { 15% { transform: rotate(16deg) } 30% { transform: rotate(-14deg) } 45% { transform: rotate(10deg) } 60% { transform: rotate(-7deg) } 75% { transform: rotate(3deg) } }
+  @media (max-width: 360px) { header.top.hm-bar { padding-inline: 10px; gap: 6px; } header.top.hm-bar .brand-mini { font-size: 16px; } .hm-acts { gap: 5px; } .hm-ibtn { width: 40px; height: 40px; } }
+
+  /* البحث والاختصارات */
+  .hm-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; position: relative; z-index: 20; }
+  .hm-tools #gsearch { flex: 1; min-width: 0; margin: 0; }
+  .hm-tools #gsearch.gs-compact:not(.open) { padding: 0; border: 0; background: none; }
+  @supports (overflow: clip) { html, body:not(.hm-lockscroll) { overflow-x: clip; } }
+  .hm-tools:has(#gsearch.open) .hm-quick { display: none; }
+  .hm-quick { display: flex; gap: 6px; flex: none; }
+  .hm-quick .hm-ibtn { width: 42px; height: 42px; border-radius: 14px; }
+  main .duty-bar { text-align: center; margin: 0 0 12px; }
+
+  /* الغرف الصوتية */
+  .hm-live { position: relative; border-radius: 24px; padding: 16px 14px 14px; margin-bottom: 24px; background: radial-gradient(320px 180px at 100% 0%, rgba(236,72,153,.20), transparent 70%), radial-gradient(300px 200px at 0% 100%, rgba(212,175,55,.14), transparent 70%), linear-gradient(160deg, #1a1428, #11121a 60%); border: 1px solid rgba(212,175,55,.32); box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.07); overflow: hidden; }
+  .hm-live-h { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .hm-live-h > i { width: 42px; height: 42px; flex: none; }
+  .hm-live-h h2 { margin: 0; font-size: 17px; font-weight: 900; line-height: 1.35; color: #fff; }
+  .hm-live-h h2 span { display: block; text-align: right; font-size: 12px; font-weight: 700; color: #f5d76e; letter-spacing: .3px; }
+  .hm-more { margin-inline-start: auto; flex: none; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #f4f4f0; font: 700 12px Cairo, inherit; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+  .hm-strip { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -14px 14px; padding: 2px 14px 4px; scroll-padding: 14px; scrollbar-width: none; }
+  .hm-strip::-webkit-scrollbar { display: none; }
+  .hm-room { position: relative; flex: 0 0 132px; height: 168px; border: 1px solid rgba(255,255,255,.14); border-radius: 18px; overflow: hidden; padding: 0; cursor: pointer; scroll-snap-align: start; color: #fff; font-family: inherit; text-align: start; background: linear-gradient(150deg, var(--c1, #7c3aed), var(--c2, #1e1b4b)); transition: transform .15s; }
+  .hm-room img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .hm-room .ph { position: absolute; top: 38px; left: 50%; width: 58px; height: 58px; transform: translateX(-50%); opacity: .9; }
+  .hm-room::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.15) 30%, rgba(8,8,12,.92)); }
+  .hm-tag { position: absolute; z-index: 2; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; direction: ltr; background: linear-gradient(135deg, #ff3d71, #e11d48); color: #fff; font: 900 10px/1 system-ui, sans-serif; letter-spacing: .6px; padding: 4px 7px; border-radius: 7px; animation: hmGlow 1.8s ease-in-out infinite; }
+  .hm-tag::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #fff; }
+  @keyframes hmGlow { 0%, 100% { box-shadow: 0 0 6px rgba(255,61,113,.6) } 50% { box-shadow: 0 0 16px 3px rgba(255,61,113,.85) } }
+  .hm-cnt { position: absolute; z-index: 2; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 3px; background: rgba(0,0,0,.55); backdrop-filter: blur(6px); font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; }
+  .hm-cnt svg, .hm-lock svg { width: 12px; height: 12px; }
+  .hm-room .meta { position: absolute; z-index: 2; inset-inline: 10px; bottom: 9px; }
+  .hm-room .meta b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; line-height: 1.35; font-weight: 800; }
+  .hm-room .meta small { display: flex; align-items: center; gap: 5px; color: #d6d3e0; font-size: 11px; white-space: nowrap; overflow: hidden; }
+  .hm-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; flex: none; }
+  .hm-eq i { width: 2.5px; background: #f5d76e; border-radius: 2px; animation: hmEq .9s ease-in-out infinite alternate; }
+  .hm-eq i:nth-child(2) { animation-delay: -.3s } .hm-eq i:nth-child(3) { animation-delay: -.6s }
+  @keyframes hmEq { from { height: 3px } to { height: 10px } }
+  .hm-lock { display: inline-flex; color: #f5d76e; }
+  .hm-skel { flex: 0 0 132px; height: 168px; border-radius: 18px; background: linear-gradient(100deg, rgba(255,255,255,.05) 30%, rgba(255,255,255,.11) 50%, rgba(255,255,255,.05) 70%) 0 0/200% 100%; animation: hmSk 1.3s linear infinite; }
+  @keyframes hmSk { to { background-position: -200% 0 } }
+  .hm-empty { flex: 1; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.14); color: var(--mut); font-size: 13px; line-height: 1.6; }
+  .hm-empty b { display: block; color: #fff; font-size: 14px; }
+  .hm-ctas { display: grid; gap: 8px; }
+  .hm-cta { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 8px 14px; border-radius: 14px; font: 800 14px/1.4 Cairo, system-ui, sans-serif; text-decoration: none; text-align: center; cursor: pointer; transition: transform .15s; }
+  .hm-cta.gold { border: 0; color: #1c1404; background: linear-gradient(180deg, #fbe38a, #d4af37 60%, #b98d22); box-shadow: 0 6px 18px rgba(212,175,55,.3), inset 0 1px 0 rgba(255,255,255,.6); }
+  .hm-cta.glass { color: #f4f4f0; background: rgba(255,255,255,.06); border: 1px solid rgba(212,175,55,.35); font-size: 13px; }
+  .hm-cta i { width: 24px; height: 24px; flex: none; }
+
+  /* شبكة الخدمات */
+  .hm-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 26px 2px 12px; }
+  .hm-h h2 { margin: 0; font-size: 18px; font-weight: 900; color: #fff; display: flex; align-items: center; gap: 9px; }
+  .hm-h h2::before { content: ''; width: 4px; height: 18px; border-radius: 4px; background: linear-gradient(#fbe38a, #b98d22); }
+  .hm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .hm-svc { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; min-height: 128px; padding: 14px 6px 12px; border-radius: 20px; border: 1px solid rgba(212,175,55,.24); background: radial-gradient(90px 70px at 50% 0%, rgba(212,175,55,.13), transparent), var(--hm-glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 8px 20px rgba(0,0,0,.25); color: #f4f4f0; text-decoration: none; text-align: center; font-family: inherit; cursor: pointer; transition: transform .18s, border-color .18s; }
+  .hm-svc:hover { transform: translateY(-3px); border-color: rgba(245,215,110,.65); }
+  .hm-svc i { width: 54px; height: 54px; flex: none; filter: drop-shadow(0 6px 8px rgba(0,0,0,.4)); }
+  .hm-svc b { font-size: 12.5px; font-weight: 800; line-height: 1.45; text-wrap: balance; }
+  @media (max-width: 350px) { .hm-grid { gap: 7px; } .hm-svc b { font-size: 11.5px; } .hm-svc i { width: 46px; height: 46px; } .hm-nav > a, .hm-nav > button { font-size: 10.5px; } .hm-live-h h2 { font-size: 15px; } }
+
+  /* خدمات إضافية */
+  .hm-extra { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .hm-chip { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 15px; border: 1px solid rgba(212,175,55,.18); background: var(--hm-glass); color: #f4f4f0; text-decoration: none; text-align: start; font: 700 12.5px/1.4 Cairo, system-ui, sans-serif; cursor: pointer; }
+  .hm-chip i { width: 34px; height: 34px; flex: none; }
+  .hm-chip small { display: block; color: #6ee7b7; font-size: 11px; font-weight: 700; }
+
+  /* توحيد الأقسام القديمة */
+  main .sec-title { margin: 26px 2px 12px; font-size: 17px; }
+  main .hub-bar { gap: 6px; }
+  main .hub-btn { background: var(--hm-glass); border-color: rgba(212,175,55,.2); border-radius: 15px; }
+  main .hub-btn.open { border-color: #f5d76e; background: rgba(212,175,55,.16); }
+  main .hub-btn { min-height: 44px; gap: 6px; }
+  main .hub-btn .hb-ico { display: block; width: 24px; height: 24px; flex: none; }
+  main .hub-btn .hb-thumb { width: 24px; height: 24px; border-radius: 8px; }
+  main .hub-btn.danger { border-color: rgba(225,29,72,.55); background: rgba(225,29,72,.14); }
+  main .vip-sec, main .artisans-sec, main .find-sec, main .cmp-cta { margin-top: 24px; }
+
+  /* التنقل السفلي */
+  .hm-nav { position: fixed; z-index: 70; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 520px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: rgba(13,14,19,.96); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid rgba(212,175,55,.22); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
+  .hm-nav > a, .hm-nav > button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 4px; border: 0; background: none; color: #9da2b0; text-decoration: none; font: 700 11.5px/1.3 Cairo, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+  .hm-nav svg { width: 25px; height: 25px; }
+  .hm-nav .on { color: #f5d76e; }
+  .hm-nav .on::before { content: ''; position: absolute; top: -7px; width: 28px; height: 3px; border-radius: 0 0 4px 4px; background: #f5d76e; box-shadow: 0 0 10px #d4af37; }
+  .hm-nav .hm-bdg { left: calc(50% - 24px); top: 1px; }
+  body .th-ib-wrap { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  body .th-ib-toast { bottom: 164px; }
+  body.hm-lockscroll .th-ib-wrap, body.hm-lockscroll .tg-scrolldown { display: none !important; }
+  body.hm-lockscroll { overflow: hidden; }
+  body.vr-active .hm-nav { display: none; }
+
+  /* النوافذ */
+  .hm-ov { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.66); display: flex; align-items: flex-end; justify-content: center; animation: hmFade .18s ease; }
+  .hm-sheet { width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto; background: #12141b; border: 1px solid rgba(212,175,55,.28); border-bottom: 0; border-radius: 24px 24px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); animation: hmUp .22s ease; color: #f4f4f0; }
+  @keyframes hmFade { from { opacity: 0 } } @keyframes hmUp { from { transform: translateY(30px); opacity: .4 } }
+  .hm-sh { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .hm-sh h3 { margin: 0; flex: 1; font-size: 17px; font-weight: 900; }
+  .hm-x { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: #ddd; cursor: pointer; padding: 0; }
+  .hm-x svg { width: 18px; height: 18px; }
+  .hm-opts { display: grid; gap: 8px; }
+  .hm-opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border-radius: 16px; border: 1px solid rgba(212,175,55,.2); background: var(--hm-glass); color: #f4f4f0; text-decoration: none; text-align: start; font-family: inherit; cursor: pointer; }
+  .hm-opt i { width: 42px; height: 42px; flex: none; }
+  .hm-opt span { flex: 1; min-width: 0; }
+  .hm-opt b { display: block; font-size: 14.5px; font-weight: 800; }
+  .hm-opt small { display: block; color: var(--mut); font-size: 12px; line-height: 1.5; }
+  .hm-opt em { font-style: normal; background: #e11d48; color: #fff; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 1px 8px; }
+  .hm-note { color: var(--mut); font-size: 13px; line-height: 1.7; text-align: center; padding: 14px 6px; margin: 0; }
+  .hm-sub { margin: 16px 2px 8px; color: #f5d76e; font-size: 13.5px; font-weight: 800; }
+
+  /* لوحة الإشعارات */
+  .hm-notif { position: fixed; inset: 0; z-index: 99999; background: rgba(0,0,0,.7); display: flex; justify-content: center; align-items: flex-start; animation: hmFade .15s ease; }
+  .hm-panel { width: 100%; max-width: 520px; height: 100%; display: flex; flex-direction: column; background: #0b0c10; z-index: 99999; position: relative; color: #f4f4f0; isolation: isolate; }
+  @media (min-width: 560px) { .hm-notif { padding: 24px; } .hm-panel { height: auto; max-height: calc(100vh - 48px); min-height: 420px; border: 1px solid rgba(212,175,55,.3); border-radius: 22px; overflow: hidden; } }
+  .hm-panel .hm-sh { margin: 0; padding: calc(14px + env(safe-area-inset-top)) 16px 10px; }
+  .hm-panel .hm-sh > i { width: 32px; height: 32px; }
+  .hm-link { border: 0; background: none; color: #f5d76e; font: 700 12.5px Cairo, system-ui, sans-serif; cursor: pointer; padding: 6px; }
+  .hm-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 16px 12px; border-bottom: 1px solid rgba(255,255,255,.08); scrollbar-width: none; flex: none; }
+  .hm-tabs button { flex: none; border: 1px solid rgba(255,255,255,.12); background: #15171e; color: #c4c8d2; border-radius: 999px; padding: 5px 13px; font: 700 12.5px Cairo, system-ui, sans-serif; cursor: pointer; }
+  .hm-tabs button.on { background: #d4af37; border-color: #d4af37; color: #1c1404; }
+  .hm-list { flex: 1; overflow-y: auto; padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; overscroll-behavior: contain; }
+  .hm-n { display: flex; gap: 11px; padding: 12px; border-radius: 16px; background: #14161d; border: 1px solid rgba(255,255,255,.06); flex: none; }
+  .hm-n.unread { background: #1b1a17; border-color: rgba(212,175,55,.35); }
+  .hm-n.tap { cursor: pointer; }
+  .hm-av { width: 44px; height: 44px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: linear-gradient(145deg, #3b3220, #1d1a14); color: #f5d76e; font-weight: 900; font-size: 17px; }
+  .hm-av img { width: 100%; height: 100%; object-fit: cover; }
+  .hm-av.ic { background: none; overflow: visible; border-radius: 0; padding: 2px; }
+  .hm-nb { flex: 1; min-width: 0; }
+  .hm-nb > b { display: block; font-size: 14px; font-weight: 800; line-height: 1.45; }
+  .hm-nb p { margin: 2px 0 0; color: #c4c8d2; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+  .hm-nb time { display: block; color: #80869a; font-size: 11.5px; margin-top: 3px; }
+  .hm-na { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .hm-btn { flex: 1; min-width: 90px; min-height: 38px; border-radius: 11px; border: 1px solid rgba(255,255,255,.14); background: #22252f; color: #e5e7eb; font: 800 13px Cairo, system-ui, sans-serif; cursor: pointer; padding: 4px 14px; }
+  .hm-btn.ok { border: 0; color: #1c1404; background: linear-gradient(180deg, #fbe38a, #d4af37); }
+  .hm-btn.no { color: #fca5a5; }
+  .hm-btn.sm { flex: none; }
+  .hm-btn:disabled { opacity: .55; cursor: default; }
+  .hm-find { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; border-radius: 14px; border: 1px dashed rgba(212,175,55,.4); background: #121318; color: #f5d76e; font: 700 13px Cairo, system-ui, sans-serif; cursor: pointer; }
+  .hm-toast { position: fixed; z-index: 100002; left: 50%; top: 76px; transform: translateX(-50%); width: max-content; max-width: min(92vw, 460px); background: #1c1a14; border: 1px solid #d4af37; color: #fff; padding: 10px 16px; border-radius: 14px; font: 700 13.5px/1.5 Cairo, system-ui, sans-serif; box-shadow: 0 10px 30px rgba(0,0,0,.6); cursor: pointer; animation: hmFade .2s; }
+  :is(.hm-bar, .hm-nav, .hm-live, .hm-grid, .hm-extra, .hm-ov, .hm-notif) :focus-visible { outline: 2px solid #f5d76e; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .hm-tag, .hm-eq i, .hm-skel, .hm-ibtn.ring .hm-ico { animation: none; } .hm-eq i { height: 8px; } }
 </style>
 </head>
 <body>
 <!-- 👑 الهيدر الرسمي (3 صفوف، أيقونات SVG ذهبية فقط بلا إيموجي كيبورد): [🛒 السلة + 🏪 متابَعاتي | الشعار | 👤 حسابي + 💳 الشحن] ثم [💬 الرسائل + 🔔 الإشعارات + 🌐 تواصل وسطاً] ثم شريط البحث الذكي -->
-<header class="top">
-  <!-- 🛒 السلة + 🏪 متابَعاتي (يميناً) -->
-  <div class="head-start"><div id="tbCartSlot"></div><div id="socFollowMount"></div></div>
-  <!-- 👑 شعار Theniet Go الفخم (وسطاً): خط ذهبي متدرّج + تاج ذهبي متلاصق بحرفي Go بلمعان ناعم -->
+<header class="top hm-bar">
+  <div class="hm-id"><div id="socUserMount"></div>
   <a class="brand-mini" href="/" title="Theniet Go — الرئيسية" aria-label="Theniet Go">
     <span class="bm-txt">Theniet</span>
     <span class="bm-go">
@@ -631,18 +793,55 @@
       <span class="bm-go-txt">Go</span>
     </span>
   </a>
-  <!-- 👤 حسابي + 💳 الشحن/المحفظة (يساراً) — أيقونتان متناظرتان مع 🛒 السلة و ❤️ متابَعاتي يميناً -->
-  <div class="head-right"><div id="socUserMount"></div><div id="socTopupMount"></div></div>
-  <!-- 💬 الرسائل + 🔔 الإشعارات + 🌐 تواصل (وسط الشاشة) -->
-  <div class="head-mid"><div id="socMsgMount"></div><div id="socBellMount"></div><div id="socSocialMount"></div></div>
-  <div id="gsearch" data-scope="all" data-compact="1"></div>
-  <div class="duty-bar" id="dutyBar"></div>
+  </div>
+  <div class="hm-acts"><button type="button" class="hm-ibtn" id="hmMsg" data-act="msg" aria-label="الرسائل" title="الرسائل"><span data-ico="msg" style="display:block;height:100%"></span><span class="hm-bdg" id="hmMsgBdg" hidden>0</span></button><button type="button" class="hm-ibtn" id="hmBell" data-act="notif" aria-label="الإشعارات" title="الإشعارات"><span data-ico="bell" style="display:block;height:100%"></span><span class="hm-bdg" id="hmBellBdg" hidden>0</span></button></div>
 </header>
+<!-- العناصر الأصلية محفوظة وتُستدعى من الواجهة الجديدة -->
+<div class="hm-legacy" aria-hidden="true"><div class="head-start"><div id="tbCartSlot"></div><div id="socFollowMount"></div></div><div class="head-right"><div id="socTopupMount"></div></div><div class="head-mid"><div id="socMsgMount"></div><div id="socBellMount"></div><div id="socSocialMount"></div></div></div>
 
 <main>
   <!-- 🌐 جدار النشر والمنشورات والستوريات نُقل بالكامل إلى منصة «التواصل الاجتماعي — ثنية الحد» (اضغط أيقونة 🌐 في الشريط العلوي) -->
+  <div class="hm-tools">
+    <div id="gsearch" data-scope="all" data-compact="1"></div>
+    <div class="hm-quick"><button type="button" class="hm-ibtn" id="hmCart" data-act="cart" aria-label="سلة المشتريات" title="سلة المشتريات"><span data-ico="cart" style="display:block;height:100%"></span><span class="hm-bdg" id="hmCartBdg" hidden>0</span></button><button type="button" class="hm-ibtn" id="hmTopup" data-act="topup" aria-label="الشحن والرصيد" title="الشحن والرصيد"><span data-ico="wallet" style="display:block;height:100%"></span></button></div>
+  </div>
+  <div class="duty-bar" id="dutyBar"></div>
+
+  <section class="hm-live" id="hmLive" aria-labelledby="hmLiveT">
+    <div class="hm-live-h"><i data-ico="mic"></i><h2 id="hmLiveT">الغرف الصوتية المباشرة <span dir="ltr">(Live Voice Rooms)</span></h2><button type="button" class="hm-more" data-act="hall">عرض الكل</button></div>
+    <div class="hm-strip" id="hmRooms"><div class="hm-skel"></div><div class="hm-skel"></div><div class="hm-skel"></div></div>
+    <div class="hm-ctas">
+      <button type="button" class="hm-cta gold" data-act="create">+ افتح غرفتك الصوتية</button>
+      <a class="hm-cta glass" href="/social.html"><i data-ico="social"></i>استكشف التواصل والمنشورات (Social Hub)</a>
+    </div>
+  </section>
+
+  <div class="hm-h"><h2>الخدمات والرواقات</h2></div>
+  <nav class="hm-grid" id="hmGrid" aria-label="الخدمات والرواقات">
+    <a class="hm-svc" href="/social.html"><i data-ico="social"></i><b>التواصل والمنشورات</b></a>
+    <a class="hm-svc" href="/games.html"><i data-ico="games"></i><b>صالة الألعاب (Games)</b></a>
+    <a class="hm-svc" href="/shops.html" data-act="shops"><i data-ico="shop"></i><b>المحلات والتوصيل</b></a>
+    <a class="hm-svc" href="/order.html?s=delivery" data-act="food"><i data-ico="food"></i><b>المطاعم والأكل</b></a>
+    <a class="hm-svc" href="/vtc.html" data-act="taxi"><i data-ico="taxi"></i><b>طاكسي 58 ولاية (VTC)</b></a>
+    <a class="hm-svc" href="/market.html"><i data-ico="market"></i><b>السوق والبيع والشراء</b></a>
+    <a class="hm-svc" href="/estate.html"><i data-ico="estate"></i><b>العقارات وكراء السيارات</b></a>
+    <a class="hm-svc" href="/clinics.html" data-act="health"><i data-ico="clinic"></i><b>العيادات والصيدليات</b></a>
+    <a class="hm-svc" href="/artisans.html"><i data-ico="tools"></i><b>الحرفيون والمهنيون</b></a>
+    <a class="hm-svc" href="/invite.html"><i data-ico="invite"></i><b>بطاقات الدعوة الذكية</b></a>
+    <a class="hm-svc" href="/news" data-act="news"><i data-ico="news"></i><b>الأخبار والوفيات</b></a>
+    <a class="hm-svc" href="/social.html" data-act="charity"><i data-ico="charity"></i><b>المبادرات الخيرية</b></a>
+  </nav>
+
+  <div class="hm-h"><h2>خدمات أخرى</h2></div>
+  <div class="hm-extra">
+    <a class="hm-chip" href="https://matene-ps.hamzamatene7.workers.dev/"><i data-ico="ps"></i><span>كراء البلاي ستيشن<small id="hmPs"></small></span></a>
+    <a class="hm-chip" href="#agySec" data-act="travel"><i data-ico="plane"></i><span>السياحة والرحلات</span></a>
+    <a class="hm-chip" href="#busBoard" data-act="bus"><i data-ico="bus"></i><span>مواقيت النقل</span></a>
+    <a class="hm-chip" href="/track.html"><i data-ico="pin"></i><span>تتبع طلبيتك</span></a>
+  </div>
+
   <!-- 🏘️ الرواق المجتمعي لثنية الحد — صفّ 5 أزرار سريعة مطوية افتراضياً (المحتوى يظهر عند الضغط فقط) -->
-  <div class="sec-title">🏘️ الرواق المجتمعي لثنية الحد</div>
+  <div class="hm-h"><h2>مجتمع ثنية الحد</h2></div>
   <section class="hub">
 
     <!-- 🎛️ الصفّ المضغوط للأزرار السريعة — الأقسام مغلقة افتراضياً ومربعات الخدمات تبقى الواجهة البارزة -->
@@ -893,6 +1092,18 @@
 
   </section>
 
+  <!-- 🔥 العروض الخاصة والتخفيضات (PROMO) — عارض شرائح تلقائي يتبدّل كل 10 ثوانٍ + تقليب يدوي بالأسهم + توقّف عند اللمس -->
+  <section class="vip-sec">
+    <div class="vip-head">🔥 العروض الخاصة والتخفيضات (PROMO)</div>
+    <div class="vip-sub">عروض حصرية من المحلات المتعاقدة — تتبدّل تلقائياً كل 10 ثوانٍ 🎞️ (قلّب بالأسهم، ويتوقّف التبديل مؤقتاً عند لمسك للعرض)</div>
+    <div class="vip-carousel" id="vipCarousel">
+      <button class="vip-arrow vip-prev" id="vipPrev" type="button" aria-label="العرض السابق">›</button>
+      <div class="vip-viewport"><div class="vip-track" id="vipGrid"><div class="vip-empty">⏳ جاري تحميل العروض…</div></div></div>
+      <button class="vip-arrow vip-next" id="vipNext" type="button" aria-label="العرض التالي">‹</button>
+      <div class="vip-dots" id="vipDots"></div>
+    </div>
+  </section>
+
   <!-- 💬 نافذة المحادثة الآمنة داخل التطبيق (Private Chat Modal) -->
   <div class="chat-modal hide" id="chatModal">
     <div class="chat-box">
@@ -914,29 +1125,7 @@
     </div>
   </div>
 
-  <!-- 📥 زرّ تحميل تطبيقنا الرسمي على أندرويد + تثبيت سريع لآيفون -->
-  <section class="pwa-install" id="pwaInstall">
-    <button class="pwa-btn dload" type="button" id="pwaDownloadBtn" onclick="downloadThenietGoApk()">
-      <span class="pwa-ico">📥</span>
-      <span class="pwa-txt">حمّل تطبيقنا على أندرويد<small>تطبيق Theniet Go الرسمي (APK) — مجاناً وبضغطة واحدة لكل خدمات ثنية الحد</small></span>
-    </button>
-    <button class="pwa-ios-btn" type="button" id="pwaIosBtn" onclick="installThenietGoApp()">
-      <span>📲</span> تثبيت سريع على آيفون (iOS)
-    </button>
-  </section>
-
-  <!-- 🔥 العروض الخاصة والتخفيضات (PROMO) — عارض شرائح تلقائي يتبدّل كل 10 ثوانٍ + تقليب يدوي بالأسهم + توقّف عند اللمس -->
-  <section class="vip-sec">
-    <div class="vip-head">🔥 العروض الخاصة والتخفيضات (PROMO)</div>
-    <div class="vip-sub">عروض حصرية من المحلات المتعاقدة — تتبدّل تلقائياً كل 10 ثوانٍ 🎞️ (قلّب بالأسهم، ويتوقّف التبديل مؤقتاً عند لمسك للعرض)</div>
-    <div class="vip-carousel" id="vipCarousel">
-      <button class="vip-arrow vip-prev" id="vipPrev" type="button" aria-label="العرض السابق">›</button>
-      <div class="vip-viewport"><div class="vip-track" id="vipGrid"><div class="vip-empty">⏳ جاري تحميل العروض…</div></div></div>
-      <button class="vip-arrow vip-next" id="vipNext" type="button" aria-label="العرض التالي">‹</button>
-      <div class="vip-dots" id="vipDots"></div>
-    </div>
-  </section>
-
+<div class="hm-legacy" aria-hidden="true">
   <!-- 🗂 خدماتنا — شبكة مربعات الخدمات الكبيرة والبارزة -->
   <div class="sec-title">🗂 خدماتنا</div>
   <!-- 🗂 شبكة الرواقات والخدمات — مربعات مضغوطة أنيقة (بدون أسطر وصفية) وظهور فوري إجباري -->
@@ -952,6 +1141,8 @@
     <a class="s8-card" href="#agySec"><span class="s8-ico"><span class="gi-box"><svg viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></span></span><b>الوكالات السياحية والرحلات</b></a>
     <a class="s8-card" href="#phmCard"><span class="s8-ico"><span class="gi-box"><svg viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5a5 5 0 0 1-7-7l6-6a5 5 0 0 1 7 7z"/><path d="M8.5 8.5l7 7"/></svg></span></span><b>الصيدلية المناوبة ومواقيت النقل</b></a>
   </div>
+
+</div>
 
   <!-- 🛠️ الحرفيون والمهنيون — قسم مستقل (مكان البطاقات السفلية المكرّرة المحذوفة) -->
   <section class="artisans-sec" id="artisansSec">
@@ -976,6 +1167,17 @@
       <span>اختر تخصص المحل، اكتب ما تبحث عنه، ويصل طلبك فوراً للمحلات المسجّلة في نفس التخصص — ويظهر لك عدد المحلات في كل تخصص.</span>
     </div>
     <div class="find-grid" id="findGrid"><div class="find-empty">⏳ جاري تحميل التخصصات…</div></div>
+  </section>
+
+  <!-- 📥 زرّ تحميل تطبيقنا الرسمي على أندرويد + تثبيت سريع لآيفون -->
+  <section class="pwa-install" id="pwaInstall">
+    <button class="pwa-btn dload" type="button" id="pwaDownloadBtn" onclick="downloadThenietGoApk()">
+      <span class="pwa-ico">📥</span>
+      <span class="pwa-txt">حمّل تطبيقنا على أندرويد<small>تطبيق Theniet Go الرسمي (APK) — مجاناً وبضغطة واحدة لكل خدمات ثنية الحد</small></span>
+    </button>
+    <button class="pwa-ios-btn" type="button" id="pwaIosBtn" onclick="installThenietGoApp()">
+      <span>📲</span> تثبيت سريع على آيفون (iOS)
+    </button>
   </section>
 
   <!-- 🛡️ حماية الزبون — تقديم شكوى (زرّ واضح في الصفحة الرئيسية) -->
@@ -2709,7 +2911,7 @@ document.getElementById('bloodPublish').onclick = async () => {
 <script src="/js/global-search.js?v=20261225" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/zego-express-engine-webrtc@3.13.0/ZegoExpressWebRTC.js" defer></script>
-<script src="/js/social.js?v=20261231santa" defer></script>
+<script src="/js/social.js?v=20261231home" defer></script>
 <script>
 // 👁️ عدّاد الزوار الحيّ (§2): طلب تلقائي خفيف غير محظور لتسجيل الزيارة عند فتح أي زائر للمنصة
 (function () {
@@ -3042,6 +3244,440 @@ window.addEventListener('appinstalled', function () { try { window.thPingInstall
   function boot() { place(); setTimeout(place, 200); setTimeout(place, 700); setTimeout(place, 1600); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   window.addEventListener('load', place);
+})();
+</script>
+<nav class="hm-nav" aria-label="التنقل الرئيسي">
+  <a href="/" class="on" data-act="home" data-line="home" aria-current="page">الرئيسية</a>
+  <button type="button" data-act="hall" data-line="mic">الغرف الصوتية</button>
+  <a href="/games.html" data-line="pad">الألعاب</a>
+  <button type="button" data-act="me" data-line="me">الرسائل وحسابي<span class="hm-bdg" id="hmNavBdg" hidden>0</span></button>
+</nav>
+<script>
+// ============================================================
+//  ✨ واجهة الصفحة الرئيسية الجديدة: الشريط العلوي · مركز الإشعارات · الغرف الصوتية · الخدمات · التنقل السفلي
+// ============================================================
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const store = (s, k) => { try { return window[s].getItem(k) || ''; } catch (e) { return ''; } };
+  const phone = () => (window.SOC ? SOC.phone() : store('localStorage', 'th_cust_phone')) || '';
+  const token = () => store('sessionStorage', 'th_admin');
+  const avUrl = f => { const s = String(f || ''); return !s ? '' : /^data:image\//i.test(s) ? s : '/api/user-avatar?fid=' + encodeURIComponent(s); };
+  const coverUrl = f => { const s = String(f || ''); return !s ? '' : /^data:image\//i.test(s) ? s : '/api/contact/media?fid=' + encodeURIComponent(s); };
+
+  // ---------- أيقونات SVG ثلاثية الأبعاد ----------
+  const PAL = {
+    gold: ['#fff0a8', '#f2c23e', '#b07a12'], red: ['#ff9a9a', '#f0444f', '#a3122c'], blue: ['#9fd4ff', '#3b8cf5', '#1d4bb8'],
+    violet: ['#d8b8ff', '#9150f0', '#5521a8'], green: ['#9af2c4', '#22c07a', '#0b7a50'], cyan: ['#a5f3fc', '#22b8d8', '#0e6f91'],
+    orange: ['#ffd29a', '#fb8a2e', '#c24a0c'], pink: ['#ffc0e0', '#f0509a', '#a81a62'], white: ['#ffffff', '#e6e9f2', '#aab1c4'],
+    dark: ['#5b6275', '#2c303d', '#14161d'], cream: ['#fffaf0', '#f6e3bf', '#d4b27a']
+  };
+  const defs = Object.keys(PAL).map(k => `<linearGradient id="hmg-${k}" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="${PAL[k][0]}"/><stop offset=".5" stop-color="${PAL[k][1]}"/><stop offset="1" stop-color="${PAL[k][2]}"/></linearGradient>`).join('')
+    + '<linearGradient id="hmg-shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>';
+  document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>${defs}</defs></svg>`);
+  const F = k => `fill="url(#hmg-${k})"`;
+  // شكل بعمق: نسخة داكنة مزاحة للأسفل ثم الوجه الملوّن
+  const D = (shape, k, d = 3) => `<g transform="translate(0 ${d})" fill="${PAL[k][2]}" style="filter:brightness(.72)">${shape}</g><g ${F(k)}>${shape}</g>`;
+  const S = (d, o = .8) => `<path d="${d}" fill="url(#hmg-shine)" opacity="${o}"/>`;
+  const W = (d, w = 3, c = '#fff', o = 1) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${o}"/>`;
+  const C = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" ${f[0] === '#' || f === 'none' ? `fill="${f}"` : F(f)}/>`;
+  const R = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+  const P = d => `<path d="${d}"/>`;
+  const O = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+  const ICONS = {
+    msg: D(P('M30 14h20a8 8 0 0 1 8 8v12a8 8 0 0 1-8 8h-2v8l-9-8h-9a8 8 0 0 1-8-8V22a8 8 0 0 1 8-8z'), 'gold')
+      + D(P('M16 8h24a11 11 0 0 1 11 11v10a11 11 0 0 1-11 11H26l-11 9v-9.5A11 11 0 0 1 6 29V19A10.5 10.5 0 0 1 16 8z'), 'blue')
+      + S('M16 11h24a8 8 0 0 1 7 4c-12 5-26 5-38 2a8 8 0 0 1 7-6z') + C(19, 25, 3.4, '#fff') + C(28.5, 25, 3.4, '#fff') + C(38, 25, 3.4, '#fff'),
+    bell: D(O(32, 51, 6), 'orange', 2) + D(O(32, 10, 4.5), 'gold', 1)
+      + D(P('M32 10c10 0 16 8 16 18v8c0 4 3 6 5 8 1.5 1.6.5 4-2 4H13c-2.5 0-3.5-2.4-2-4 2-2 5-4 5-8v-8c0-10 6-18 16-18z'), 'gold')
+      + S('M29 14c-6 2-9 8-9 15v6c4-8 8-14 12-21z', .95) + W('M14 44h36', 2, '#fff3c0', .6),
+    mic: W('M16 30a16 16 0 0 0 32 0', 5, '#8a5a0c') + W('M16 29a16 16 0 0 0 32 0M32 45v9M23 55h18', 4.5, '#f2c23e')
+      + D(R(22, 5, 20, 33, 10), 'pink') + W('M27 17h10M27 23h10M27 29h10', 2.4, '#fff', .55) + S('M27 9c2-2 6-2 8-1-5 3-8 9-9 16-2-5-2-12 1-15z'),
+    social: D(O(43, 20, 9), 'violet', 2) + D(P('M28 50c0-10 6-17 15-17s15 7 15 17z'), 'violet')
+      + D(O(24, 22, 11), 'blue', 2) + D(P('M6 54c0-12 8-18 18-18s18 6 18 18z'), 'blue')
+      + S('M18 15c3-3 8-3 10-1-5 1-9 5-10 10-2-3-2-7 0-9z') + D(P('M46 36c-2-4-8-2-7 2 .6 3 7 7 7 7s6.4-4 7-7c1-4-5-6-7-2z'), 'red', 1.5),
+    games: D(P('M18 16h28c7 0 11 6 12 14l2 12c1 7-7 10-11 5l-6-7H21l-6 7c-4 5-12 2-11-5l2-12c1-8 5-14 12-14z'), 'violet', 4)
+      + S('M18 19h28c4 0 7 2 8 5-14 4-30 4-44 0 1-3 4-5 8-5z', .6) + W('M19 24v12M13 30h12', 4.5)
+      + C(43, 26, 3.6, 'gold') + C(49, 32, 3.6, 'red') + C(41, 34, 3.6, 'green'),
+    shop: D(R(11, 24, 42, 30, 4), 'cream') + D(R(26, 36, 12, 18, 2), 'blue', 0) + D(R(15, 35, 8, 9, 2), 'cyan', 0) + D(R(41, 35, 8, 9, 2), 'cyan', 0)
+      + D(P('M12 10h40l6 14c0 7-10 7-10.4 0 0 7-10.4 7-10.4 0 0 7-10.4 7-10.4 0 0 7-10.4 7-10.4 0C16.4 31 6 31 6 24z'), 'orange')
+      + `<path d="M20 10h8l-1.2 14c0 7-10.4 7-10.4 0zM36 10h8l4.4 14c0 7-10.4 7-10.4 0z" ${F('white')}/>` + S('M13 12h38l2 5H11z', .6),
+    food: D(R(5, 44, 54, 7, 3.5), 'white') + D(O(32, 15, 4.5), 'gold', 1)
+      + D(P('M9 42c0-14 10-24 23-24s23 10 23 24z'), 'gold', 2) + S('M15 37c1-8 7-14 14-15-5 5-8 10-9 16z', .95)
+      + `<rect x="9" y="39" width="46" height="4" rx="2" fill="#b07a12"/>`,
+    taxi: D(R(24, 8, 16, 9, 3), 'dark', 1) + `<rect x="27" y="11" width="10" height="3" rx="1.5" fill="#f5d76e"/>`
+      + D(R(11, 44, 10, 11, 3) + R(43, 44, 10, 11, 3), 'dark', 1)
+      + D(P('M18 16h28c3 0 5 2 6 5l3 10H9l3-10c1-3 3-5 6-5z'), 'gold', 0) + `<path d="M19 20h26c1.5 0 2.5 1 3 2.5L50 30H14l2-7.5c.5-1.5 1.5-2.5 3-2.5z" ${F('cyan')}/>`
+      + S('M20 21h10l-8 8h-6z', .7) + D(R(6, 29, 52, 20, 7), 'gold') + C(15, 38, 4, '#fffbe6') + C(49, 38, 4, '#fffbe6')
+      + `<path d="M24 35h4v4h-4zM32 35h4v4h-4zM28 39h4v4h-4zM36 39h4v4h-4z" fill="#2c303d"/>`,
+    market: W('M22 22v-5a10 10 0 0 1 20 0v5', 4.5, '#f2c23e') + D(P('M13 19h38l4 31a5 5 0 0 1-5 5.5H14A5 5 0 0 1 9 50z'), 'green')
+      + S('M15 22h34l.6 5c-12 4-24 4-35.4 0z', .6) + W('M22 34h20l-5-5M42 44H22l5 5', 3.6),
+    estate: D(R(12, 26, 40, 28, 3), 'cream') + D(R(27, 38, 10, 16, 2), 'orange', 0) + D(R(16, 34, 8, 8, 1.5) + R(40, 34, 8, 8, 1.5), 'cyan', 0)
+      + D(R(42, 10, 7, 14, 1.5), 'red', 0) + D(P('M29 8a4.5 4.5 0 0 1 6 0l23 20c2 2 .5 5-2 5H8c-2.5 0-4-3-2-5z'), 'red') + S('M31 11 10 29h8l15-16z', .7),
+    clinic: W('M25 18v-4a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4', 4.5, '#aab1c4') + D(R(7, 17, 50, 36, 9), 'white')
+      + D(P('M28 24h8v7h7v8h-7v7h-8v-7h-7v-8h7z'), 'red', 2) + S('M14 20h36c3 0 5 2 5 4H9c0-2 2-4 5-4z'),
+    tools: `<g transform="rotate(-45 32 32)">${D(R(28.5, 18, 7, 40, 3.5), 'orange', 2)}${D(P('M18 8h24l6 5v6H18a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z'), 'blue', 2)}</g>`
+      + `<g transform="rotate(45 32 32)">${D(P('M27 6a12 12 0 0 0 1 22v26a4 4 0 0 0 8 0V28a12 12 0 0 0 1-22v10l-5 3-5-3z'), 'white', 2)}</g>`,
+    invite: D(R(14, 7, 36, 34, 4), 'cream', 1) + D(P('M32 18c-2.5-4.5-9-2.5-8 2 .7 3.5 8 8 8 8s7.3-4.5 8-8c1-4.5-5.5-6.5-8-2z'), 'red', 1)
+      + D(P('M6 28l26 16 26-16v22a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z'), 'pink') + W('M9 52l17-13M55 52 38 39', 2, '#ffd6ea', .6)
+      + `<path d="M54 6l1.8 4.2L60 12l-4.2 1.8L54 18l-1.8-4.2L48 12l4.2-1.8z" ${F('gold')}/>`,
+    news: D(R(6, 20, 14, 34, 4), 'blue') + D(P('M18 9h36a4 4 0 0 1 4 4v35a6 6 0 0 1-6 6H12c3 0 4-3 4-6V11a2 2 0 0 1 2-2z'), 'white')
+      + D(R(22, 16, 30, 7, 2), 'dark', 0) + D(R(22, 28, 13, 13, 2), 'cyan', 0) + W('M40 30h11M40 35h11M40 40h8M23 47h28', 3, '#8b93a8'),
+    charity: D(P('M32 17c-5-10-21-6-19 6 1.5 9 19 20 19 20s17.5-11 19-20c2-12-14-16-19-6z'), 'red') + S('M18 16c3-3 8-2 9 1-5 0-9 4-10 9-2-3-2-7 1-10z', .9)
+      + D(P('M8 44c6-3 12-3 18 1h10a4 4 0 0 1 0 8H26l12 0 14-9a4 4 0 0 1 5 6l-15 9H8z'), 'gold', 2),
+    home: D(R(13, 27, 38, 28, 5), 'gold') + D(P('M32 7 59 30c2 2 .5 5-2 5H7c-2.5 0-4-3-2-5z'), 'gold') + D(R(27, 40, 10, 15, 3), 'dark', 0),
+    wallet: D(R(12, 10, 36, 16, 5), 'green', 0) + D(R(6, 17, 52, 36, 9), 'gold') + D(R(38, 28, 22, 14, 6), 'dark', 1) + C(45, 35, 3, 'gold') + S('M13 20h38c3 0 5 2 5 4H8c0-2 2-4 5-4z', .6),
+    gem: D(P('M18 10h28l12 15-26 30L6 25z'), 'cyan') + `<path d="M18 10l4 15L6 25zM46 10l-4 15h16z" fill="#fff" opacity=".3"/><path d="M22 25h20L32 55z" fill="#0e6f91" opacity=".35"/>` + S('M20 12h24l-3 11H23z', .6),
+    cart: W('M6 10h7l7 30h30', 5, '#f2c23e') + D(P('M15 17h42l-6 18H19z'), 'orange') + W('M27 22l1.5 8M36 22v8M45 22l-1.5 8', 2.6, '#fff', .6) + D(O(25, 51, 5) + O(46, 51, 5), 'white', 1.5),
+    star: D(P('M32 6l7.6 16.4 18 2.2-13.3 12.4 3.5 17.8L32 46l-15.8 8.8 3.5-17.8L6.4 24.6l18-2.2z'), 'gold') + S('M32 11l5 12-14 3 4-1z', .8),
+    user: D(O(32, 21, 12), 'gold', 2) + D(P('M10 55c0-12 10-19 22-19s22 7 22 19z'), 'gold') + S('M25 14c3-3 9-3 11-1-6 1-10 5-11 11-2-3-2-8 0-10z'),
+    delivery: D(R(5, 14, 34, 30, 5), 'orange') + D(P('M39 22h10l10 11v11H39z'), 'blue') + `<path d="M43 26h5l6 7H43z" fill="#d9f3ff"/>` + S('M10 17h24c2 0 3 1 3 3H7c0-2 1-3 3-3z', .6)
+      + D(O(17, 46, 7) + O(48, 46, 7), 'dark', 1) + C(17, 46, 2.8, 'white') + C(48, 46, 2.8, 'white'),
+    pill: `<g transform="rotate(-40 32 32)">${D(R(8, 21, 48, 22, 11), 'white', 0)}<path d="M32 21H19a11 11 0 0 0 0 22h13z" ${F('green')}/>${S('M18 24h28c3 0 5 2 5 3H13c0-1 2-3 5-3z')}</g>`,
+    pin: D(P('M32 5c11 0 19 8 19 19 0 13-19 33-19 33S13 37 13 24C13 13 21 5 32 5z'), 'red') + C(32, 24, 8, 'white') + S('M19 20c2-7 8-11 14-11-7 3-11 9-12 16-2-1-2-3-2-5z'),
+    search: W('M40 40l15 15', 8, '#b07a12') + W('M40 39l14 14', 5, '#f2c23e') + D(O(26, 26, 18), 'gold', 2) + C(26, 26, 12.5, 'cyan') + S('M17 25c1-6 6-9 11-9-5 3-8 7-9 12z'),
+    ps: D(R(8, 14, 48, 34, 14), 'blue', 4) + S('M20 17h24c6 0 9 3 10 6-14 4-30 4-44 0 1-3 4-6 10-6z', .6) + W('M20 25v12M14 31h12', 4.5) + `<path d="M44 23l4 6h-8z" fill="none" stroke="#7ef0b8" stroke-width="2.4" stroke-linejoin="round"/><circle cx="38" cy="35" r="3" fill="none" stroke="#ff8a8a" stroke-width="2.4"/>` + W('M47 33l5 5M52 33l-5 5', 2.4, '#ffe08a'),
+    plane: D(P('M54 8c3 0 4 3 2 6L42 28l6 22-6 5-10-18-10 9 1 8-4 3-5-9-9-5 3-4 8 1 9-10L7 20l5-6 22 6L48 10c2-1.5 4-2 6-2z'), 'cyan') + W('M50 13 30 33', 2.5, '#fff', .6),
+    bus: D(R(14, 46, 9, 10, 3) + R(41, 46, 9, 10, 3), 'dark', 1) + D(R(10, 7, 44, 43, 9), 'green') + D(R(15, 15, 34, 17, 4), 'cyan', 0) + S('M18 17h12l-10 13h-3z', .6) + C(19, 41, 3.6, '#fff6c8') + C(45, 41, 3.6, '#fff6c8') + W('M26 11h12', 2.5, '#fff', .7),
+    gift: D(R(11, 28, 42, 27, 4), 'red') + D(R(7, 20, 50, 11, 3), 'red', 2) + `<rect x="28" y="20" width="8" height="35" ${F('gold')}/>` + W('M32 20c-4-10-16-10-14-4 1 3 8 4 14 4zM32 20c4-10 16-10 14-4-1 3-8 4-14 4z', 4, '#f2c23e'),
+    comment: D(P('M14 9h36a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H28l-12 10V47h-2a8 8 0 0 1-8-8V17a8 8 0 0 1 8-8z'), 'cyan') + S('M14 12h36c3 0 5 2 5 4-16 5-30 5-46 1 0-3 2-5 5-5z', .6) + W('M17 24h30M17 33h20', 4),
+    box: D(P('M32 6l24 12v27L32 57 8 45V18z'), 'orange') + `<path d="M32 30l24-12v27L32 57z" fill="#7a2c05" opacity=".35"/><path d="M8 18l24-12 24 12-24 12z" fill="#fff" opacity=".25"/>` + `<path d="M18 13l24 12v10l-6 3V28L12 16z" ${F('cream')}/>`,
+    door: D(R(12, 6, 32, 50, 4), 'gold') + `<rect x="17" y="11" width="22" height="45" ${F('dark')}/><path d="M17 11l14 5v42l-14-4z" ${F('orange')}/>` + D(P('M36 27h12v-7l12 12-12 12v-7H36z'), 'green', 2),
+    swords: `<g transform="rotate(45 32 32)">${D(P('M32 2l5 7v31h-10V9z'), 'white', 1)}${D(R(21, 39, 22, 6, 3), 'gold', 1)}${D(R(29, 45, 6, 12, 2), 'red', 0)}</g><g transform="rotate(-45 32 32)">${D(P('M32 2l5 7v31h-10V9z'), 'white', 1)}${D(R(21, 39, 22, 6, 3), 'gold', 1)}${D(R(29, 45, 6, 12, 2), 'blue', 0)}</g>`,
+    adduser: D(O(25, 20, 11), 'blue', 2) + D(P('M6 54c0-12 8-19 19-19s19 7 19 19z'), 'blue') + D(O(47, 40, 12), 'green', 2) + W('M47 34v12M41 40h12', 4),
+    sun: D(O(24, 22, 14), 'gold', 1) + D(P('M20 52a11 11 0 0 1-1-22 14 14 0 0 1 27-2 12 12 0 0 1 2 24z'), 'white'),
+    moon: D(P('M38 7a25 25 0 1 0 19 36A21 21 0 0 1 38 7z'), 'gold') + `<path d="M47 14l2.4 5.6L55 22l-5.6 2.4L47 30l-2.4-5.6L39 22l5.6-2.4z" ${F('gold')}/>`,
+    work: W('M24 18v-5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v5', 4.5, '#b07a12') + D(R(6, 17, 52, 36, 8), 'orange') + W('M7 33h50', 3, '#8a3406', .6) + D(R(27, 28, 10, 11, 2.5), 'gold', 1),
+    drop: D(P('M32 5s20 22 20 35a20 20 0 0 1-40 0C12 27 32 5 32 5z'), 'red') + S('M20 36c1-6 5-11 8-15-1 7-3 13-3 20-4 0-6-2-5-5z', .9),
+    down: D(O(32, 31, 25), 'green') + W('M32 18v22M23 32l9 9 9-9M22 46h20', 4.5)
+  };
+  const ico = k => `<svg class="hm-ico" viewBox="0 0 64 64" aria-hidden="true" focusable="false">${ICONS[k] || ICONS.bell}</svg>`;
+  const line = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const L = {
+    x: line('<path d="M6 6l12 12M18 6 6 18"/>'),
+    users: line('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6.5 6.5-6.5s6.5 2.5 6.5 6.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14c2.2.8 3.5 3 3.5 6"/>'),
+    lock: line('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+    home: line('<path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z" fill="currentColor" fill-opacity=".18"/>'),
+    mic: line('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
+    pad: line('<path d="M7 7h10a4 4 0 0 1 4 3.4l1 6.2a2.8 2.8 0 0 1-4.8 2.3L15 16.5H9l-2.2 2.4A2.8 2.8 0 0 1 2 16.6l1-6.2A4 4 0 0 1 7 7z"/><path d="M8 10v4M6 12h4"/><circle cx="15.5" cy="11" r=".6"/><circle cx="17.5" cy="13" r=".6"/>'),
+    me: line('<path d="M20.5 12a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1-4.4A8.5 8.5 0 1 1 20.5 12z"/><circle cx="12" cy="10" r="2.4"/><path d="M8 16c.8-1.8 2.2-2.6 4-2.6s3.2.8 4 2.6"/>')
+  };
+  document.querySelectorAll('[data-ico]').forEach(e => { e.innerHTML = ico(e.dataset.ico); });
+  document.querySelectorAll('[data-line]').forEach(e => { e.insertAdjacentHTML('afterbegin', L[e.dataset.line]); });
+  const HUB_ICO = { wx: 'sun', pry: 'moon', news: 'news', jobs: 'work', blood: 'drop' };
+  document.querySelectorAll('.hub-btn[data-hub]').forEach(b => { const e = b.querySelector('.hb-ico'); if (e && HUB_ICO[b.dataset.hub]) e.innerHTML = ico(HUB_ICO[b.dataset.hub]); });
+
+  // ---------- أدوات ----------
+  let toastT;
+  function toast(msg, fn) {
+    const old = document.querySelector('.hm-toast'); if (old) old.remove();
+    const t = document.createElement('div'); t.className = 'hm-toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+    t.onclick = () => { t.remove(); if (fn) fn(); };
+    document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), fn ? 5000 : 3200);
+  }
+  function soc(fn) {
+    if (window.SOC) { try { const r = fn(window.SOC); if (r && r.catch) r.catch(e => toast((e && e.message) || 'حدث خطأ')); } catch (e) { console.error(e); toast('تعذّر فتح هذا القسم'); } return; }
+    toast('جارٍ التحميل، لحظة من فضلك…');
+    let n = 0; const iv = setInterval(() => { if (window.SOC) { clearInterval(iv); soc(fn); } else if (++n > 40) { clearInterval(iv); toast('تعذّر التحميل، تحقق من الإنترنت'); } }, 250);
+  }
+  function ago(ts) {
+    const s = Math.max(0, Date.now() / 1000 - (ts || 0));
+    if (s < 60) return 'الآن'; if (s < 3600) return 'منذ ' + Math.floor(s / 60) + ' د'; if (s < 86400) return 'منذ ' + Math.floor(s / 3600) + ' س';
+    if (s < 7 * 86400) return 'منذ ' + Math.floor(s / 86400) + ' ي';
+    return new Date(ts * 1000).toLocaleDateString('ar-DZ');
+  }
+  function badge(id, n) { const b = $(id); if (!b) return; b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || 0); }
+  let modal = null, lastFocus = null;
+  function closeModal() {
+    if (!modal) return;
+    modal.remove(); modal = null; panel = null;
+    document.body.classList.remove('hm-lockscroll');
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+  function openModal(cls, title, html) {
+    if (modal) closeModal();
+    lastFocus = document.activeElement;
+    modal = document.createElement('div'); modal.className = cls;
+    modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', title);
+    modal.innerHTML = html;
+    modal.addEventListener('click', e => { if (e.target === modal || e.target.closest('[data-close]')) closeModal(); });
+    document.body.appendChild(modal); document.body.classList.add('hm-lockscroll');
+    const x = modal.querySelector('[data-close]'); if (x) x.focus({ preventScroll: true });
+    return modal;
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+  const head = (t, extra = '', pre = '') => `<div class="hm-sh">${pre}<h3>${esc(t)}</h3>${extra}<button type="button" class="hm-x" data-close aria-label="إغلاق">${L.x}</button></div>`;
+  const sheet = (t, html) => openModal('hm-ov', t, `<div class="hm-sheet">${head(t)}<div class="hm-body">${html}</div></div>`).querySelector('.hm-body');
+  // opts: [icon, title, sub, href|fn, count]
+  function options(box, opts) {
+    box.innerHTML = '<div class="hm-opts">' + opts.map((o, i) => {
+      const inner = `<i>${ico(o[0])}</i><span><b>${esc(o[1])}</b>${o[2] ? `<small>${esc(o[2])}</small>` : ''}</span>${o[4] ? `<em>${o[4]}</em>` : ''}`;
+      return typeof o[3] === 'string' ? `<a class="hm-opt" href="${esc(o[3])}">${inner}</a>` : `<button type="button" class="hm-opt" data-o="${i}">${inner}</button>`;
+    }).join('') + '</div>';
+    box.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { closeModal(); opts[+b.dataset.o][3](); });
+  }
+  const choose = (t, opts) => options(sheet(t, ''), opts);
+  function jump(id) {
+    if (id === 'phmCard' && window.phmShow) window.phmShow();
+    const t = $(id); if (!t) return;
+    t.classList.remove('hide');
+    setTimeout(() => t.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  }
+  function openHub(k) {
+    const b = document.querySelector(`.hub-btn[data-hub="${k}"]`), p = document.querySelector(`[data-hub-panel="${k}"]`);
+    if (!b || !p) return;
+    if (!b.classList.contains('open')) b.click();
+    setTimeout(() => p.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  }
+  const legacyCount = id => { const b = $(id); return b && !b.classList.contains('hide') ? (parseInt(b.textContent, 10) || 0) : 0; };
+  const legacyClick = id => () => { const b = $(id); if (b) b.click(); else toast('جارٍ التحميل، حاول بعد لحظة'); };
+  const enterRoom = id => soc(S => { try { S.unlockMedia(); } catch (e) { } return S.voiceEnter(Number(id)); });
+
+  // ---------- مركز الإشعارات ----------
+  let panel = null, data = { items: [], unread: 0, pending: 0, msg_unread: 0 }, tab = 'all', known = null, fresh = new Set(), busy = false, sig = '', gen = 0, failed = false;
+  const TABS = [['all', 'الكل'], ['join', 'الانضمام'], ['friend', 'الصداقة'], ['invite', 'الدعوات'], ['gift', 'الهدايا'], ['comment', 'التعليقات'], ['order', 'الطلبات']];
+  const CAT_ICO = { gift: 'gift', comment: 'comment', order: 'box', social: 'msg', other: 'bell' };
+  const catOf = n => n.type === 'note' ? n.cat : n.type;
+  const isNew = n => n.type !== 'note' || !n.is_read || fresh.has(n.id);
+
+  function paintBadges() {
+    badge('hmBellBdg', data.unread || 0); badge('hmMsgBdg', data.msg_unread || 0); badge('hmNavBdg', data.msg_unread || 0);
+    $('hmBell').setAttribute('aria-label', 'الإشعارات' + (data.unread ? ' (' + data.unread + ' جديدة)' : ''));
+    $('hmMsg').setAttribute('aria-label', 'الرسائل' + (data.msg_unread ? ' (' + data.msg_unread + ' غير مقروءة)' : ''));
+  }
+  function markRead() {
+    const p = phone(); if (!p) return;
+    data.items.forEach(n => { if (n.type === 'note' && !n.is_read) { fresh.add(n.id); n.is_read = 1; } });
+    data.unread = data.pending || 0; paintBadges();
+    api('notifications/read', { json: { phone: p } }).catch(() => { });
+  }
+  async function loadNotifs() {
+    const p = phone(), tk = token(), g = ++gen;
+    if (!p && !tk) { data = { items: [], unread: 0, pending: 0, msg_unread: 0 }; known = null; paintBadges(); renderNotifs(); return; }
+    let d;
+    try { d = await api('notifications/hub?phone=' + encodeURIComponent(p), tk ? { token: tk } : {}); failed = false; }
+    catch (e) {
+      // احتياط: القائمة القديمة إن لم يتوفر المركز الجديد
+      try {
+        const o = await api('notifications?phone=' + encodeURIComponent(p));
+        d = { items: (o.items || []).map(n => ({ ...n, id: 'n:' + n.id, type: 'note', cat: /gift|donation/.test(n.kind) ? 'gift' : /comment|post_/.test(n.kind) ? 'comment' : (n.seller_code || /order|track/.test(n.kind)) ? 'order' : 'other' })), unread: o.unread || 0, pending: 0, msg_unread: 0 };
+        failed = false;
+      } catch (e2) { failed = true; renderNotifs(); return; }
+    }
+    if (g !== gen || busy) return;
+    data = d; data.items = (d.items || []).slice().sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
+    const ids = new Set(data.items.map(n => n.id));
+    if (known) {
+      const nw = data.items.find(n => !known.has(n.id) && (n.type !== 'note' || !n.is_read));
+      if (nw) {
+        const b = $('hmBell'); b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring');
+        if (!panel) toast(clean(nw.title) + (nw.body ? ' — ' + String(nw.body).slice(0, 70) : ''), openNotifs);
+      }
+    }
+    known = ids;
+    if (panel && data.unread > data.pending) markRead();
+    paintBadges(); renderNotifs();
+  }
+  const clean = s => String(s || '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '') || 'إشعار';
+  function noteHTML(n, i) {
+    const av = n.avatar_fid ? `<div class="hm-av"><img src="${esc(avUrl(n.avatar_fid))}" alt="" loading="lazy"></div>`
+      : `<div class="hm-av ic">${ico(n.type === 'join' ? 'door' : n.type === 'friend' ? 'adduser' : n.type === 'invite' ? (n.kind === 'pk' || /PK/.test(n.title) ? 'swords' : n.kind === 'voice' ? 'mic' : 'games') : (CAT_ICO[n.cat] || 'bell'))}</div>`;
+    let acts = '';
+    const btn = (a, t, c) => `<button type="button" class="hm-btn ${c}" data-a="${a}">${t}</button>`;
+    if (n.type === 'join') acts = btn('accept', 'قبول', 'ok') + btn('reject', 'رفض', 'no');
+    else if (n.type === 'friend') acts = btn('accept', 'قبول', 'ok') + btn('reject', 'حذف', 'no');
+    else if (n.type === 'invite') acts = btn('go', 'انضمام الآن', 'ok') + btn('dismiss', 'تجاهل', 'sm');
+    else if (n.kind === 'join_ok' && n.link) acts = btn('open', 'دخول الآن', 'ok');
+    return `<div class="hm-n${isNew(n) ? ' unread' : ''}${n.type === 'note' ? ' tap' : ''}" data-i="${i}" data-type="${esc(n.type)}"${n.type === 'note' ? ' role="button" tabindex="0"' : ''}>${av}<div class="hm-nb"><b>${esc(clean(n.title))}</b>${n.body ? `<p>${esc(n.body)}</p>` : ''}<time>${ago(n.created_at)}${n.seller_name ? ' · ' + esc(n.seller_name) : ''}</time>${acts ? `<div class="hm-na">${acts}</div>` : ''}</div></div>`;
+  }
+  function renderNotifs(force) {
+    if (!panel) return;
+    const s = tab + failed + JSON.stringify(data.items) + (phone() || token());
+    if (!force && s === sig) return; sig = s;
+    panel.querySelector('.hm-tabs').innerHTML = TABS.map(([k, t]) => {
+      const c = ['join', 'friend', 'invite'].includes(k) ? data.items.filter(n => n.type === k).length : 0;
+      return `<button type="button" data-tab="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${t}${c ? ' (' + c + ')' : ''}</button>`;
+    }).join('');
+    const list = panel.querySelector('.hm-list');
+    if (!phone() && !token()) { list.innerHTML = '<p class="hm-note">سجّل الدخول لتصلك طلبات الصداقة والانضمام ودعوات اللعب.</p><button type="button" class="hm-cta gold" data-login>تسجيل الدخول</button>'; return; }
+    const rows = data.items.map((n, i) => (tab === 'all' || catOf(n) === tab) ? noteHTML(n, i) : '').join('');
+    const find = phone() && (tab === 'all' || tab === 'join') ? '<button type="button" class="hm-find" data-find>اطلب الانضمام إلى مجموعة أو غرفة خاصة</button>' : '';
+    list.innerHTML = (tab === 'join' ? find : '') + (rows || `<p class="hm-note">${failed ? 'تعذّر تحميل الإشعارات، تحقق من الإنترنت.' : !known ? 'جارٍ التحميل…' : 'لا توجد إشعارات هنا حالياً.'}</p>`) + (tab === 'all' ? find : '');
+  }
+  function openNotifs() {
+    tab = 'all'; fresh = new Set();
+    panel = openModal('hm-notif', 'الإشعارات', `<div class="hm-panel" style="background:#0b0c10;z-index:99999">${head('الإشعارات', '', `<i>${ico('bell')}</i>`)}<div class="hm-tabs"></div><div class="hm-list"></div></div>`);
+    panel.addEventListener('click', onNotifClick);
+    panel.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('tap')) onNotifClick(e); });
+    if (known) markRead();
+    renderNotifs(true); loadNotifs();
+  }
+  async function onNotifClick(e) {
+    const t = e.target.closest('[data-tab]');
+    if (t) { tab = t.dataset.tab; renderNotifs(true); return; }
+    if (e.target.closest('[data-login]')) { closeModal(); soc(S => S.openProfile()); return; }
+    if (e.target.closest('[data-find]')) { discover(); return; }
+    const row = e.target.closest('[data-i]'); if (!row) return;
+    const n = data.items[+row.dataset.i]; if (!n) return;
+    const a = (e.target.closest('[data-a]') || { dataset: {} }).dataset.a;
+    if (n.type === 'note') { closeModal(); route(n); return; }
+    if (!a || busy) return;
+    if (a === 'go') {
+      closeModal();
+      if (n.kind !== 'arena' || !n.arena_id) { if (n.kind !== 'pk') api('notifications/hub/act', { json: { phone: phone(), type: 'dismiss', id: n.id } }).catch(() => { }); }
+      if (n.kind === 'voice') enterRoom(n.room);
+      else if (n.kind === 'pk') soc(S => S.pkHandleCode(n.code));
+      else if (n.kind === 'legacy') soc(S => S.joinInvitedGame ? S.joinInvitedGame(n.game, n.room) : S.openGame(n.game));
+      else location.href = n.link;
+      return;
+    }
+    busy = true; gen++;
+    row.querySelectorAll('button').forEach(b => b.disabled = true);
+    try {
+      const body = a === 'dismiss' ? { phone: phone(), type: 'dismiss', id: n.id, arena_id: n.arena_id || 0 } : { phone: phone(), type: n.type, kind: n.kind, target: n.target, action: a };
+      await api('notifications/hub/act', { json: body, token: n.kind === 'platform' ? token() : undefined });
+      data.items = data.items.filter(x => x.id !== n.id); data.pending = Math.max(0, data.pending - 1); data.unread = Math.max(0, data.unread - 1);
+      if (a !== 'dismiss') toast(n.type === 'friend' ? (a === 'accept' ? 'أصبحتما صديقين الآن' : 'تم حذف طلب الصداقة') : (a === 'accept' ? 'تم قبول طلب الانضمام' : 'تم رفض طلب الانضمام'));
+      if (n.type === 'friend' && window.SOC) SOC.refreshFriends();
+    } catch (err) { toast(err.message || 'تعذّر تنفيذ الإجراء'); }
+    busy = false; paintBadges(); renderNotifs(true); loadNotifs();
+  }
+  function route(n) {
+    const k = n.kind || '', u = String(n.link || ''), ref = String(n.ref_id || '');
+    let m;
+    if (k === 'story') return soc(S => S.openStory(null));
+    if ((m = /^#group=(\d+)$/.exec(u))) return soc(S => S.openGroupChat(+m[1]));
+    if ((m = /^#room=(\d+)$/.exec(u))) return enterRoom(m[1]);
+    if ((k === 'group_msg' || k === 'group_new') && /^\d+$/.test(ref)) return soc(S => S.openGroupChat(+ref));
+    if (k === 'friend_msg') { const o = ref.indexOf('F:') === 0 ? ref.slice(2).split('~').filter(x => x && x !== phone())[0] : null; return soc(S => o ? S.openChat(o) : S.openFriends()); }
+    if (u === '#messages' || k === 'official_msg' || k === 'official_welcome' || k === 'call') return soc(S => S.openMessages());
+    if (k === 'friend_req' || k === 'friend_accept' || u === '#friends') return soc(S => S.openFriends());
+    if (u === '#wall') return soc(S => S.openPosts());
+    if (u === '#wallet') return soc(S => S.openWallet());
+    if (u === '#account') return soc(S => S.openProfile());
+    if (u === '#contact' && ref) return soc(S => S.openContact(ref));
+    if (u === '#voice') return k === 'voice_report' && ref ? enterRoom(ref) : soc(S => S.openVoiceHall());
+    if (u === '#admin') { location.href = '/admin.html'; return; }
+    if ((m = /[?&]pk_challenge=([^&]+)/.exec(u))) return soc(S => S.pkHandleCode(decodeURIComponent(m[1])));
+    if (u) { if (/^(\/(?!\/)|https?:\/\/)/i.test(u)) location.href = u; return; }
+    if (n.seller_code) location.href = '/shops.html';
+    else if (n.cat === 'order') location.href = '/track.html';
+    else toast(clean(n.title) + (n.body ? ' — ' + n.body : ''));
+  }
+  async function discover() {
+    const box = sheet('طلب الانضمام', '<p class="hm-note">جارٍ البحث…</p>');
+    let items = [];
+    try { items = (await api('notifications/hub/discover?phone=' + encodeURIComponent(phone()))).items || []; }
+    catch (e) { box.innerHTML = `<p class="hm-note">${esc(e.message)}</p>`; return; }
+    const I = { group: 'social', arena: 'games', voice: 'mic' };
+    box.innerHTML = (items.length ? '<div class="hm-opts">' + items.map((x, i) => `<div class="hm-opt" style="cursor:default"><i>${ico(I[x.kind])}</i><span><b>${esc(x.name)}</b><small>${esc(x.sub)}</small></span><button type="button" class="hm-btn sm ok" data-d="${i}"${x.status === 'pending' ? ' disabled' : ''}>${x.status === 'pending' ? 'قيد الانتظار' : x.status === 'accepted' ? 'دخول' : 'طلب'}</button></div>`).join('') + '</div>'
+      : '<p class="hm-note">لا توجد حالياً مجموعات لأصدقائك أو غرف خاصة متاحة للانضمام.</p>') + '<div class="hm-sub">الانضمام إلى المنصة</div><div id="hmJoinPl"></div>';
+    options(box.querySelector('#hmJoinPl'), [['shop', 'انضم كتاجر أو حرفيّ أو شريك', 'افتح حسابك على منصة Theniet Go', '/partner.html#register']]);
+    box.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
+      const x = items[+b.dataset.d];
+      if (x.status === 'accepted') { closeModal(); route({ link: x.kind === 'voice' ? '#room=' + x.target : x.kind === 'group' ? '#group=' + x.target : '/games.html?room=' + x.target + '&mode=play' }); return; }
+      b.disabled = true;
+      try { await api('notifications/hub/join', { json: { phone: phone(), name: window.SOC ? SOC.name() : '', kind: x.kind, target: x.target } }); b.textContent = 'قيد الانتظار'; toast('أُرسل طلب الانضمام'); }
+      catch (e) { b.disabled = false; toast(e.message); }
+    });
+  }
+
+  // ---------- الغرف الصوتية ----------
+  const TONES = [['#7c3aed', '#1e1b4b'], ['#db2777', '#4a0d2e'], ['#0891b2', '#0b2a3d'], ['#d97706', '#3d1d06'], ['#059669', '#062e24']];
+  let roomSig = '';
+  async function loadRooms() {
+    const box = $('hmRooms'); let d;
+    try { d = await api('voice/rooms?phone=' + encodeURIComponent(phone())); }
+    catch (e) { if (!roomSig) box.innerHTML = '<div class="hm-empty"><div><b>تعذّر تحميل الغرف</b>سنعيد المحاولة تلقائياً.</div></div>'; return; }
+    const cnt = r => Math.max(Number(r.online) || 0, Number(r.viewers) || 0);
+    const rooms = (d.rooms || []).slice().sort((a, b) => cnt(b) - cnt(a)).slice(0, 20);
+    const s = JSON.stringify(rooms.map(r => [r.id, r.name, r.topic, cnt(r), r.is_private, String(r.cover_fid || '').length]));
+    if (s === roomSig) return; roomSig = s;
+    const left = box.scrollLeft;
+    box.innerHTML = rooms.length ? rooms.map(r => {
+      const host = (r.seats || []).find(x => x.is_host) || (r.seats || [])[0];
+      const img = coverUrl(r.cover_fid) || avUrl(host && host.avatar_fid);
+      const c = TONES[(Number(r.id) || 0) % TONES.length], n = cnt(r);
+      return `<button type="button" class="hm-room" data-room="${Number(r.id)}" style="--c1:${c[0]};--c2:${c[1]}" aria-label="ادخل غرفة ${esc(r.name)}، ${n} متواجد"><span class="ph">${ico('mic')}</span>${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="hm-tag">LIVE</span><span class="hm-cnt">${L.users}${n}</span><span class="meta"><b>${esc(r.name || 'غرفة صوتية')}</b><small>${Number(r.is_private) ? `<span class="hm-lock">${L.lock}</span>` : '<span class="hm-eq"><i></i><i></i><i></i></span>'}${esc(r.topic || r.owner_name || 'مباشر الآن')}</small></span></button>`;
+    }).join('') : '<div class="hm-empty"><div><b>لا توجد غرف مفتوحة الآن</b>كن أول من يفتح غرفة وادعُ أصدقاءك للحديث.</div></div>';
+    box.scrollLeft = left;
+  }
+  $('hmRooms').addEventListener('click', e => { const r = e.target.closest('[data-room]'); if (r) enterRoom(r.dataset.room); });
+
+  // ---------- المطاعم ----------
+  const FOOD = /مطعم|مطاعم|أكل|اكل|مأكولات|ماكلة|بيتزا|بيزا|برغر|برجر|بورغر|شاورما|تاكوس|طاكوس|سندويش|ساندويتش|مشاوي|مشوي|وجبات|حلويات|مخبز|مرطبات|مقهى|كافيتيريا|كسكس|restau|resto|pizz|burger|snack|fast.?food|tacos|food|grill|shawarma|chawarma|boulang|p[aâ]tisser|caf[eé]/i;
+  const orderUrl = (s) => '/order.html?s=delivery&item=' + encodeURIComponent('طلب أكل') + (s ? '&shop=' + encodeURIComponent(s.name) + (s.lat != null && s.lng != null ? `&pickup_lat=${s.lat}&pickup_lng=${s.lng}` : '') : '');
+  async function food() {
+    const box = sheet('المطاعم والأكل', '<div id="hmFoodA"></div><div class="hm-sub">مطاعم ومحلات الأكل</div><div id="hmFoodB"><p class="hm-note">جارٍ البحث…</p></div>');
+    options(box.querySelector('#hmFoodA'), [['delivery', 'اطلب أكلاً من أي مطعم', 'اكتب اسم المطعم وطلبك ويصلك إلى باب منزلك', orderUrl()]]);
+    const [a, b] = await Promise.all([api('shops').catch(() => ({})), api('sellers').catch(() => ({}))]);
+    const seen = new Set(), list = [];
+    (a.shops || []).concat(b.sellers || []).forEach(s => { const k = String(s.name || '').trim(); if (k && !seen.has(k) && FOOD.test(k)) { seen.add(k); list.push(s); } });
+    const out = box.querySelector('#hmFoodB');
+    if (list.length) options(out, list.slice(0, 30).map(s => ['food', s.name, [s.area, s.street].filter(Boolean).join(' · ') || 'اطلب التوصيل من هنا', orderUrl(s)]));
+    else out.innerHTML = '<p class="hm-note">لا توجد مطاعم مسجّلة بعد. يمكنك الطلب من أي مطعم عبر خدمة التوصيل أعلاه.</p>';
+  }
+
+  // ---------- الإجراءات ----------
+  const ACT = {
+    notif: openNotifs,
+    msg: () => soc(S => S.openMessages()),
+    hall: () => soc(S => S.openVoiceHall()),
+    create: () => soc(S => S.voiceCreateFlow()),
+    cart: legacyClick('tgCartBtn'),
+    topup: () => soc(S => S.openTopup()),
+    home: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
+    news: () => openHub('news'),
+    food,
+    charity: () => soc(S => S.openCharityWall ? S.openCharityWall() : S.openPosts()),
+    shops: () => choose('المحلات والتوصيل', [['shop', 'المحلات والتجار', 'تصفّح المتاجر واطلب منتجاتك', '/shops.html'], ['delivery', 'طلب توصيل', 'نجلب لك ما تحتاجه إلى باب منزلك', '/order.html?s=delivery'], ['search', 'لم تجد ما تبحث عنه؟', 'اطلبه من محلات نفس التخصص', () => jump('find')], ['pin', 'تتبع طلبيتك', 'شاهد السائق على الخريطة', '/track.html']]),
+    taxi: () => choose('طاكسي 58 ولاية (VTC)', [['taxi', 'طاكسي 58 ولاية (VTC)', 'رحلات بين الولايات', '/vtc.html'], ['pin', 'طاكسي داخل ثنية الحد', 'اطلب سيارة أجرة الآن', '/order.html?s=taxi'], ['bus', 'مواقيت الحافلات وسيارات الأجرة', 'أوقات الانطلاق المباشرة', () => jump('busBoard')]]),
+    health: () => choose('العيادات والصيدليات', [['clinic', 'العيادات ومخابر التحاليل', 'احجز موعدك بسهولة', '/clinics.html'], ['pill', 'الصيدلية المناوبة', 'الصيدلية المفتوحة الليلة', () => jump('phmCard')]]),
+    bus: () => jump('busBoard'),
+    travel: () => jump('agySec'),
+    me: () => {
+      const inst = document.querySelector('.th-ib-silent');
+      const o = [
+        ['msg', 'الرسائل', 'محادثاتك الخاصة', ACT.msg, data.msg_unread],
+        ['user', 'حسابي', 'الملف الشخصي والإعدادات', () => soc(S => S.openProfile())],
+        ['social', 'الأصدقاء والمجموعات', 'إدارة الأصدقاء وإنشاء المجموعات', () => soc(S => S.openFriends())],
+        ['door', 'طلب الانضمام', 'مجموعات أصدقائك والغرف الخاصة', () => soc(async S => { if (await S.ensurePhone({ title: 'طلب الانضمام' })) discover(); })],
+        ['wallet', 'الشحن والرصيد', 'رصيد Go والمجوهرات', ACT.topup],
+        ['gem', 'محفظة المجوهرات', 'رصيدك وسجل الهدايا', () => soc(S => S.openWallet())],
+        ['cart', 'سلة المشتريات', '', ACT.cart, legacyCount('tgCartBdg')],
+        ['star', 'متابَعاتي', 'المحلات والمهنيون الذين تتابعهم', () => soc(S => S.openFollowing())]
+      ];
+      if (inst) o.push(['down', 'تثبيت التطبيق', 'أضف Theniet Go إلى هاتفك', () => inst.click()]);
+      choose('الرسائل وحسابي', o);
+    }
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b || !ACT[b.dataset.act]) return;
+    if (e.ctrlKey || e.metaKey) return;
+    e.preventDefault(); ACT[b.dataset.act]();
+  });
+
+  // ---------- المزامنة الحية ----------
+  function syncLegacy() {
+    badge('hmCartBdg', legacyCount('tgCartBdg'));
+    const ps = $('live-ps'), out = $('hmPs');
+    if (ps && out) { const t = ps.textContent.trim(); out.textContent = t === '…' ? '' : t; }
+  }
+  let who = phone(), tick = 0, hadOv = false;
+  setInterval(() => {
+    tick++;
+    const p = phone(), ov = !!document.querySelector('.soc-ov,.vr-ov');
+    if (p !== who) { who = p; known = null; roomSig = ''; loadNotifs(); loadRooms(); }
+    else if (hadOv && !ov) { loadNotifs(); loadRooms(); }
+    else if (!document.hidden && !busy) {
+      if (tick % (panel ? 3 : 6) === 0) loadNotifs();
+      if (tick % 10 === 0 && !ov) loadRooms();
+    }
+    hadOv = ov; syncLegacy();
+  }, 2000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadNotifs(); loadRooms(); } });
+  loadNotifs(); loadRooms(); syncLegacy();
 })();
 </script>
 </body>
