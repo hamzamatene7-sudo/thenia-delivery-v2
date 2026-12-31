@@ -12319,7 +12319,17 @@ async function postsFeed(req, env, url) {
   const onlyId = Math.floor(num(url.searchParams.get('id')));
   const saleOnly = url.searchParams.get('sale') === '1';
   if (saleOnly && !salePostsReady) return json({ ok: true, posts: [] });
-  const saleW = saleOnly ? ' AND is_sale=1' : '';
+  let saleW = saleOnly ? ' AND is_sale=1' : '';
+  const feedKind = url.searchParams.get('kind');   // 🗂️ تبويبات صفحة التواصل
+  if (!saleOnly && (feedKind === 'public' || feedKind === 'care')) {
+    const pf = await flags(env);
+    if (feedKind === 'public') saleW = (salePostsReady ? ' AND COALESCE(is_sale,0)=0 AND sale_src IS NULL' : '') + (pf.postCharity ? ' AND COALESCE(is_charity,0)=0' : '');
+    else {
+      const any = [pf.postCharity && 'is_charity=1', pf.postMissing && 'is_missing=1'].filter(Boolean);
+      if (!any.length) return json({ ok: true, posts: [] });
+      saleW = ' AND (' + any.join(' OR ') + ')';
+    }
+  }
   const rows = onlyId
     ? await safeAll(env, sel + 'id=? AND is_deleted=0', onlyId)
     : who
