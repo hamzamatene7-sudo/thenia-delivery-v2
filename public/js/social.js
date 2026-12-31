@@ -2246,7 +2246,7 @@
         const d = await api('friends/chat/messages?phone=' + encodeURIComponent(me) + '&with=' + encodeURIComponent(other));
         head = d.other || head;
         // 🎮 رسائل التعارف من غرفة اللعب (هدية + طلب صداقة) تبقى مرئية حتى قبل قبول الصداقة
-        if (d.rel !== 'friends' && d.rel !== 'game_social') { body.innerHTML = '<div class="soc-empty">🔒 المحادثة متاحة بين الأصدقاء المقبولين فقط.</div>'; return; }
+        if (d.rel !== 'friends' && d.rel !== 'game_social' && !d.sale_chat) { body.innerHTML = '<div class="soc-empty">🔒 المحادثة متاحة بين الأصدقاء المقبولين فقط.</div>'; return; }
         paintHead();
         const list = d.messages || [];
         const newest = list.length ? list[list.length - 1].id : 0;
@@ -8696,12 +8696,545 @@
         inp.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
       }
     });
+    fbDecorate(root, posts || []);
   }
-  async function loadPosts(me, who, charity) {
-    const q = 'posts?' + (charity ? 'charity=1&' : '') + (me ? 'me=' + encodeURIComponent(me) + '&' : '') + (who ? 'phone=' + encodeURIComponent(who) : '');
+  async function loadPosts(me, who, charity, extra) {
+    const q = 'posts?' + (extra || '') + (charity ? 'charity=1&' : '') + (me ? 'me=' + encodeURIComponent(me) + '&' : '') + (who ? 'phone=' + encodeURIComponent(who) : '');
     const d = await api(q);
     return d.posts || [];
   }
+  // ===============================================================
+  //  📰 واجهة المنشورات العصرية + 🏷️ منشورات التجار والبيع + 🩸 نداءات الدم
+  // ===============================================================
+  const fbSvg = (d, fill) => `<svg viewBox="0 0 24 24" fill="${fill || 'none'}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const FB_I = {
+    like: '<path d="M7 10.5V21H4a1 1 0 0 1-1-1v-8.5a1 1 0 0 1 1-1z"/><path d="M7 10.5 11.2 3a2.3 2.3 0 0 1 3.3 2.6L13.8 9H19a2 2 0 0 1 2 2.4l-1.5 7.8A2.2 2.2 0 0 1 17.3 21H7"/>',
+    cmt: '<path d="M21 11.5c0 4.4-4 8-9 8-1.3 0-2.6-.3-3.7-.7L3.5 20.5l1.3-4A7.6 7.6 0 0 1 3 11.5c0-4.4 4-8 9-8s9 3.6 9 8z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" stroke-width="2.6"/>',
+    gift: '<rect x="3" y="8" width="18" height="4.5" rx="1"/><path d="M5 12.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5M12 8v13"/><path d="M12 8C10.5 4 6 3.5 6.5 6.2 6.8 7.8 9.5 8 12 8zM12 8c1.5-4 6-4.5 5.5-1.8C17.2 7.8 14.5 8 12 8z"/>',
+    share: '<path d="M14 4.5 21.5 11 14 17.5v-4c-5 0-8.5 1.5-11 5.5 1-5.5 4-10.5 11-11z"/>',
+    photo: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="m21 15.5-5-5L6 20"/>',
+    tag: '<path d="M3 4v7.2a2 2 0 0 0 .6 1.4l8 8a2 2 0 0 0 2.8 0l6.2-6.2a2 2 0 0 0 0-2.8l-8-8A2 2 0 0 0 11.2 3H4a1 1 0 0 0-1 1z"/><circle cx="8" cy="8" r="1.5"/>',
+    heart: '<path d="M12 20.5S3.5 15.4 3.5 9.3A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 8.5 2.9c0 6.1-8.5 11.2-8.5 11.2z"/>',
+    drop: '<path d="M12 3s7 7.6 7 12a7 7 0 0 1-14 0c0-4.4 7-12 7-12z"/><path d="M9 15.5a3 3 0 0 0 3 3"/>',
+    feed: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+    more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18-3-3.5-3-14.5 0-18"/>',
+    people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6.5 6.5-6.5s6.5 2.5 6.5 6.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14c2.2.8 3.5 3 3.5 6"/>',
+    pin: '<path d="M12 21.5s7-6.6 7-12a7 7 0 0 0-14 0c0 5.4 7 12 7 12z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+    prev: '<path d="m9 5 7 7-7 7"/>', next: '<path d="m15 5-7 7 7 7"/>',
+    check: '<path d="m12 2 2.4 2 3.1-.3.9 3 2.7 1.6-.9 3 .9 3-2.7 1.6-.9 3-3.1-.3L12 22l-2.4-2-3.1.3-.9-3-2.7-1.6.9-3-.9-3 2.7-1.6.9-3 3.1.3z"/>'
+  };
+  const fbI = k => fbSvg(FB_I[k]);
+  const fbVerified = '<svg class="fb-ver" viewBox="0 0 24 24" aria-label="موثّق"><g fill="#3b8cf5">' + FB_I.check + '</g><path d="m8 12.3 2.7 2.7L16 9.6" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const fbSrc = u => String(window.API_BASE || '').replace(/\/+$/, '') + u;
+
+  function fbCSS() {
+    if ($('fbFeedCSS')) return;
+    const st = document.createElement('style'); st.id = 'fbFeedCSS';
+    st.textContent = `
+    .fb-wall,.fb-card{--fb-card:#151a1f;--fb-soft:#222931;--fb-line:rgba(255,255,255,.09);--fb-mut:#a0a9b4;--fb-blue:#4b9bff;color:#eef1f4;direction:rtl}
+    .fb-wall{max-width:680px;margin:0 auto;width:100%}
+    .fb-card .soc-vid{width:auto}
+    .fb-extra{display:flex;justify-content:center;gap:6px;margin-top:6px}.fb-extra button{border:0;background:none;color:var(--fb-mut);font:700 12px Cairo,system-ui,sans-serif;cursor:pointer;padding:3px 8px}
+    .fb-wall>svg,.fb-i{flex:none}
+    .fb-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:12px;background:var(--fb-card);border:1px solid var(--fb-line);border-radius:14px}
+    .fb-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border:0;border-radius:10px;background:none;color:var(--fb-mut);font:800 14px Cairo,system-ui,sans-serif;cursor:pointer;padding:4px 6px}
+    .fb-tabs svg{width:19px;height:19px;flex:none}
+    .fb-tabs button.on{background:rgba(75,155,255,.16);color:#8cc0ff}
+    .fb-tabs button[data-fbtab=sale].on{background:rgba(212,175,55,.18);color:#f5d76e}
+    .fb-box{background:var(--fb-card);border:1px solid var(--fb-line);border-radius:16px;padding:14px;margin-bottom:12px}
+    .fb-row{display:flex;align-items:center;gap:10px}
+    .fb-av,.fb-card .soc-post-top .soc-u-av{width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(145deg,#3a4656,#232b35);color:#fff;font-weight:800;font-size:18px;border:0}
+    .fb-av img{width:100%;height:100%;object-fit:cover}
+    .fb-card.own .soc-post-top .soc-u-av{box-shadow:0 0 0 2px #d4af37}
+    .fb-ask{flex:1;min-width:0;text-align:right;border:0;border-radius:999px;background:var(--fb-soft);color:var(--fb-mut);padding:10px 16px;font:600 15px Cairo,system-ui,sans-serif;cursor:pointer}
+    .fb-ask:hover{background:#2b333d}
+    .fb-kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:12px;padding-top:10px;border-top:1px solid var(--fb-line)}
+    .fb-kinds button{display:flex;flex-direction:column;align-items:center;gap:5px;border:0;border-radius:10px;background:none;color:#d5dae0;padding:7px 2px;font:700 12px/1.35 Cairo,system-ui,sans-serif;cursor:pointer}
+    .fb-kinds button:hover{background:var(--fb-soft)}
+    .fb-kinds svg{width:24px;height:24px;fill:currentColor;fill-opacity:.18}
+    .fb-wall #socComposer.fb-comp{background:var(--fb-card);border:1px solid rgba(75,155,255,.4);border-radius:16px;padding:14px}
+    .fb-comp-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-weight:800;font-size:16px}
+    .fb-ib{width:36px;height:36px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.07);color:#c9d0d8;cursor:pointer;padding:0}
+    .fb-ib svg{width:19px;height:19px}
+    .fb-card.soc-post{background:var(--fb-card);border:1px solid var(--fb-line);border-radius:16px;padding:14px 0 6px;margin-bottom:12px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+    .fb-card>*{margin-inline:14px}
+    .fb-card.sale{border-color:rgba(212,175,55,.4)}
+    .fb-card .soc-post-top{position:relative;margin-bottom:10px}
+    .fb-card .soc-post-nm{display:flex;align-items:center;flex-wrap:wrap;gap:5px;color:#f5f7fa;font-size:15px;line-height:1.4}
+    .fb-ver{width:17px;height:17px;flex:none}
+    .fb-badge{font-size:10.5px;font-weight:800;line-height:1.7;padding:0 8px;border-radius:999px;background:rgba(255,255,255,.08);color:#b9c2cc}
+    .fb-badge.g{background:rgba(212,175,55,.18);color:#f5d76e}.fb-badge.b{background:rgba(75,155,255,.18);color:#8cc0ff}.fb-badge.r{background:rgba(244,63,94,.18);color:#fda4af}.fb-badge.e{background:rgba(16,185,129,.16);color:#6ee7b7}
+    .fb-card .soc-post-t{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--fb-mut);margin-top:2px}
+    .fb-card .soc-post-t svg{width:13px;height:13px}
+    .fb-menu{position:absolute;z-index:30;top:42px;left:0;min-width:170px;padding:6px;background:#232a32;border:1px solid rgba(255,255,255,.12);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.55);display:none}
+    .fb-menu.open{display:block}
+    .fb-menu button{display:block;width:100%;text-align:right;border:0;background:none;color:#eef1f4;padding:9px 12px;border-radius:8px;font:700 13.5px Cairo,system-ui,sans-serif;cursor:pointer}
+    .fb-menu button:hover{background:rgba(255,255,255,.08)}
+    .fb-card .soc-post-body{font-size:15.5px;line-height:1.8;color:#eef1f4;margin-bottom:12px}
+    .fb-card .soc-post-body.big{font-size:21px;font-weight:700;line-height:1.6}
+    .fb-card .soc-post-body.clamp{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:2px}
+    .fb-moretxt{border:0;background:none;color:var(--fb-mut);font:800 14px Cairo,system-ui,sans-serif;padding:0 0 10px;cursor:pointer}
+    .fb-card .soc-post-img{display:block;margin:0 0 10px;border:0;border-radius:0;max-height:560px;object-fit:contain;background:#0b0e11;cursor:zoom-in}
+    .fb-stats{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;color:var(--fb-mut);font-size:13px}
+    .fb-stats button{display:flex;align-items:center;gap:5px;border:0;background:none;color:inherit;font:600 13px Cairo,system-ui,sans-serif;cursor:pointer;padding:2px 0}
+    .fb-bar{position:relative;display:grid;grid-template-columns:1fr 1fr 1.25fr 1fr;gap:2px;border-top:1px solid var(--fb-line);padding-top:5px}
+    .fb-card .fb-bar{margin-inline:8px}
+    .fb-act{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;border:0!important;border-radius:9px!important;background:none!important;color:#b8c0c9!important;font:700 13.5px Cairo,system-ui,sans-serif!important;cursor:pointer;padding:4px 2px!important;white-space:nowrap}
+    .fb-act:hover{background:rgba(255,255,255,.06)!important}
+    .fb-act svg{width:21px;height:21px;flex:none;fill:currentColor;fill-opacity:.12}
+    .fb-act.g svg{color:#f472b6}
+    .fb-act.on{color:var(--fb-blue)!important}.fb-act.on svg{fill-opacity:.9;animation:fbPop .35s ease}
+    @keyframes fbPop{50%{transform:scale(1.3)}}
+    @media(max-width:520px){.fb-act{flex-direction:column;gap:2px;font-size:12px!important;min-height:50px}}
+    .fb-card .soc-react.fb-pick{position:absolute;z-index:30;bottom:calc(100% + 4px);right:4px;margin:0;padding:6px;gap:2px;flex-wrap:nowrap;background:#262d36;border:1px solid rgba(255,255,255,.12);border-radius:999px;box-shadow:0 10px 28px rgba(0,0,0,.6);display:none}
+    .fb-card .soc-react.fb-pick.open{display:flex}
+    .fb-pick button{font-size:22px!important;border:0!important;background:none!important;padding:4px 7px!important;transition:transform .15s}
+    .fb-pick button:hover{transform:scale(1.25)}.fb-pick button.on{background:rgba(75,155,255,.25)!important}
+    .fb-card .soc-cmt .row>div:last-child{background:var(--fb-soft);border-radius:16px;padding:6px 12px}
+    .fb-card .soc-cmt .row .av{width:32px;height:32px}
+    .fb-card .soc-cmt-in input{border-radius:999px;background:var(--fb-soft);border-color:transparent;min-width:0}
+    .fb-gridw{position:relative;margin:0 0 12px!important}
+    .fb-grid{display:grid;gap:3px;grid-template-columns:1fr 1fr;background:#0b0e11}
+    .fb-grid button{position:relative;padding:0;border:0;overflow:hidden;cursor:zoom-in;aspect-ratio:1;background:#1c2229}
+    .fb-grid img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .3s}
+    .fb-grid button:hover img{transform:scale(1.03)}
+    .fb-grid.n1{grid-template-columns:1fr}.fb-grid.n1 button{aspect-ratio:4/3}
+    .fb-grid.n2 button{aspect-ratio:3/4}
+    .fb-grid.n4 button{aspect-ratio:4/3}
+    .fb-grid.n3 button:first-child{grid-column:1/-1;aspect-ratio:2/1}
+    .fb-sale{position:absolute;z-index:2;top:10px;right:10px;display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:9px;background:linear-gradient(135deg,#ff4d5e,#c8102e);color:#fff;font-weight:900;font-size:13px;box-shadow:0 4px 14px rgba(200,16,46,.45);pointer-events:none}
+    .fb-sale svg{width:15px;height:15px}
+    .fb-cnt{position:absolute;z-index:2;bottom:10px;left:10px;display:flex;gap:5px;align-items:center;background:rgba(0,0,0,.65);color:#fff;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;pointer-events:none}
+    .fb-cnt svg{width:14px;height:14px}
+    .fb-price{display:inline-block;padding:3px 14px;border-radius:10px;background:linear-gradient(180deg,#fbe38a,#d4af37);color:#1c1404;font-weight:900;font-size:18px}
+    .fb-price.na{background:rgba(212,175,55,.12);border:1px solid rgba(212,175,55,.45);color:#f5d76e;font-size:14px;font-weight:800}
+    .fb-info{margin-bottom:12px!important;padding:12px;border-radius:13px;background:var(--fb-soft);display:grid;gap:9px}
+    .fb-loc{display:flex;align-items:center;gap:7px;font-weight:700;font-size:14px}
+    .fb-loc svg{width:19px;height:19px;color:#f87171;flex:none}
+    .fb-loc small{color:var(--fb-mut);font-weight:600}
+    .fb-btns{display:flex;gap:8px;flex-wrap:wrap}
+    .fb-btn{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:6px 12px;border:0;border-radius:10px;background:#2f3843;color:#f1f4f7;text-decoration:none;text-align:center;font:800 13.5px Cairo,system-ui,sans-serif;cursor:pointer}
+    .fb-btn:disabled{opacity:.55}
+    .fb-btn.blue{background:#2374e1;color:#fff}.fb-btn.green{background:#15803d;color:#fff}.fb-btn.wa{background:#128c4a;color:#fff}.fb-btn.ms{background:linear-gradient(135deg,#0a7cff,#a033ff);color:#fff}.fb-btn.red{background:#be123c;color:#fff}.fb-btn.map{background:#e8eef6;color:#16202c}
+    .fb-lb{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.96);display:flex;flex-direction:column;font-family:Cairo,system-ui,sans-serif;color:#fff;direction:rtl}
+    .fb-lb-t{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;font-weight:800}
+    .fb-lb .fb-ib{width:42px;height:42px;background:rgba(255,255,255,.14);color:#fff}
+    .fb-lb-s{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+    .fb-lb-s::-webkit-scrollbar{display:none}
+    .fb-lb-s>div{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .fb-lb-s img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;transition:transform .2s;margin:auto}
+    .fb-lb-s>div.z{overflow:auto;align-items:flex-start;justify-content:flex-start}
+    .fb-lb-s>div.z img{max-width:none;max-height:none;width:200%;cursor:zoom-out}
+    .fb-lb .nav{position:absolute;top:50%;transform:translateY(-50%)}.fb-lb .nav.p{right:10px}.fb-lb .nav.n{left:10px}
+    .fb-lb-d{display:flex;justify-content:center;gap:8px;padding:12px}
+    .fb-lb-d button{width:54px;height:54px;padding:0;border:2px solid transparent;border-radius:9px;overflow:hidden;opacity:.55;cursor:pointer;background:none}
+    .fb-lb-d button.on{border-color:#f5d76e;opacity:1}.fb-lb-d img{width:100%;height:100%;object-fit:cover}
+    .fb-form .soc-sheet{max-width:520px;background:#151a1f}
+    .fb-lbl{display:block;font-weight:800;font-size:14px;margin:12px 0 2px;color:#eef1f4}.fb-lbl small{color:#a0a9b4;font-weight:600}
+    .fb-hint{font-size:12px;color:#a0a9b4;line-height:1.6;margin:-4px 0 8px}
+    .fb-err{min-height:18px;color:#fca5a5;font-size:13px;font-weight:700;margin:8px 0}
+    .fb-up{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+    .fb-up>div,.fb-up>label{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#222931}
+    .fb-up img{width:100%;height:100%;object-fit:cover;display:block}
+    .fb-up>div button{position:absolute;top:4px;left:4px;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.75);color:#fff;display:grid;place-items:center;cursor:pointer}
+    .fb-up>div svg{width:14px;height:14px}
+    .fb-up>label{display:flex;flex-direction:column;align-items:center;justify-content:center;border:1.5px dashed rgba(212,175,55,.6);color:#f5d76e;font-size:12px;font-weight:800;cursor:pointer}
+    .fb-up>label svg{width:24px;height:24px}
+    .fb-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .fb-form .soc-map-pick{height:210px;isolation:isolate;z-index:0}
+    .fb-blood{border-color:rgba(244,63,94,.5)!important;background:linear-gradient(160deg,#2a141b,#151a1f 70%)!important;padding:14px!important}
+    .fb-blood h4{margin:0 0 10px;color:#fda4af;font-size:14px}
+    .fb-bt{width:64px;height:64px;flex:none;display:grid;place-items:center;border-radius:18px;background:linear-gradient(145deg,#f43f5e,#9f1239);color:#fff;font:900 22px system-ui,sans-serif;direction:ltr}
+    .fb-bm{font-size:14px;line-height:1.8;color:#eef1f4}.fb-bm small{color:#a0a9b4}
+    .fb-types{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 4px;direction:ltr}
+    .fb-types button.on{background:#e11d48;color:#fff}
+    .fb-sec{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 2px 12px}
+    .fb-sec b{font-size:16px}.fb-sec .fb-btn{flex:none}
+    .fb-empty{text-align:center;padding:30px 16px;color:var(--fb-mut);background:var(--fb-card);border-radius:16px;border:1px dashed rgba(255,255,255,.15)}
+    .fb-empty .fb-btn{margin-top:12px}
+    `;
+    document.head.appendChild(st);
+  }
+  function fbAvatar(fid, name) {
+    const u = userAvatarUrl(fid), ch = esc((String(name || '').trim()[0]) || '؟');
+    return u ? `<img src="${esc(u)}" alt="" data-ch="${ch}" onerror="this.parentNode.textContent=this.dataset.ch">` : ch;
+  }
+  function fbCopy(text, done) {
+    const fail = () => {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0;top:0'; document.body.appendChild(ta); ta.select();
+      let done2 = false; try { done2 = document.execCommand('copy'); } catch (e) { }
+      ta.remove(); if (done2) done(); else prompt('انسخ النص:', text);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fail); else fail();
+  }
+  // ماسنجر لا يقبل نصاً جاهزاً في الرابط: على الهاتف نفتح قائمة المشاركة بالنص، وعلى الحاسوب ننسخ النص ونفتح ماسنجر
+  SOC.shareMessenger = function (title, text) {
+    const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    const fallback = () => {
+      fbCopy(text, () => toast('تم نسخ الرسالة، الصقها في محادثة ماسنجر'));
+      if (mobile) location.href = 'fb-messenger://share/?link=' + encodeURIComponent(location.origin + '/');
+      else window.open('https://www.messenger.com/', '_blank', 'noopener');
+    };
+    if (mobile && navigator.share) navigator.share({ title, text }).catch(e => { if (!e || e.name !== 'AbortError') fallback(); });
+    else fallback();
+  };
+  SOC.bloodShareText = c => `🩸 نداء إنساني عاجل للتبرع بالدم\n\nمريض بحاجة إلى تبرعكم، وتبرعكم قد ينقذ حياة.\n\n• فصيلة الدم المطلوبة: ${c.blood_type}\n• المكان: ${c.place || 'ثنية الحد'}\n• رقم الهاتف للتواصل: ${c.phone}\n\nإن لم تستطع التبرع فشارك النداء، فالدال على الخير كفاعله. 🤲\nعبر منصة Theniet Go\n${location.origin}/`;
+
+  // 🔍 عارض الصور
+  function fbViewer(list, start) {
+    fbCSS();
+    const ov = document.createElement('div'); ov.className = 'fb-lb'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'عرض الصور');
+    const many = list.length > 1;
+    ov.innerHTML = `<div class="fb-lb-t"><span data-c></span><button type="button" class="fb-ib" data-x aria-label="إغلاق">${fbI('x')}</button></div>
+      <div class="fb-lb-s">${list.map((u, i) => `<div><img src="${esc(u)}" alt="صورة ${i + 1}"></div>`).join('')}</div>
+      ${many ? `<button type="button" class="fb-ib nav p" data-p aria-label="السابقة">${fbI('prev')}</button><button type="button" class="fb-ib nav n" data-n aria-label="التالية">${fbI('next')}</button><div class="fb-lb-d">${list.map((u, i) => `<button type="button" data-d="${i}" aria-label="صورة ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : '<div style="height:20px"></div>'}`;
+    document.body.appendChild(ov);
+    const prevOv = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    const s = ov.querySelector('.fb-lb-s'), slides = [...s.children];
+    let cur = start || 0;
+    const paint = () => { ov.querySelector('[data-c]').textContent = (cur + 1) + ' / ' + list.length; ov.querySelectorAll('[data-d]').forEach((b, i) => b.classList.toggle('on', i === cur)); slides.forEach((d, i) => { if (i !== cur) d.classList.remove('z'); }); };
+    const go = (i, smooth) => { cur = (i + list.length) % list.length; paint(); s.scrollTo({ left: -cur * s.clientWidth, behavior: smooth ? 'smooth' : 'auto' }); };
+    s.addEventListener('scroll', () => { const i = Math.round(Math.abs(s.scrollLeft) / (s.clientWidth || 1)); if (i !== cur && slides[i]) { cur = i; paint(); } }, { passive: true });
+    slides.forEach(d => d.onclick = e => {
+      if (e.target.tagName !== 'IMG') { close(); return; }
+      d.classList.toggle('z');
+      if (d.classList.contains('z')) { d.scrollLeft = -(d.scrollWidth - d.clientWidth) / 2; d.scrollTop = (d.scrollHeight - d.clientHeight) / 2; }
+    });
+    const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') go(cur + 1, true); else if (e.key === 'ArrowRight') go(cur - 1, true); };
+    function close() { ov.remove(); document.body.style.overflow = prevOv; document.removeEventListener('keydown', key); }
+    document.addEventListener('keydown', key);
+    ov.querySelector('[data-x]').onclick = close;
+    if (many) { ov.querySelector('[data-p]').onclick = () => go(cur - 1, true); ov.querySelector('[data-n]').onclick = () => go(cur + 1, true); ov.querySelectorAll('[data-d]').forEach(b => b.onclick = () => go(+b.dataset.d, true)); }
+    go(cur, false);
+  }
+
+  const fbPrice = v => { const n = Number(v); return v && n > 0 ? n.toLocaleString('en-US') + ' دج' : ''; };
+  const fbMap = p => `https://www.google.com/maps?q=${Number(p.lat)},${Number(p.lng)}`;
+  function fbSaleHTML(p) {
+    const im = (p.images || []).map(fbSrc);
+    return `<div class="fb-gridw"><span class="fb-sale">${fbI('tag')}للبيع (FOR SALE)</span><div class="fb-grid n${im.length}">${im.map((u, i) => `<button type="button" data-img="${i}" aria-label="تكبير الصورة ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>${im.length > 1 ? `<span class="fb-cnt">${fbI('photo')}${im.length}</span>` : ''}</div>`;
+  }
+  function fbInfoHTML(p) {
+    const pr = fbPrice(p.price);
+    return `<div class="fb-pricew" style="margin-bottom:8px"><span class="fb-price${pr ? '' : ' na'}">${pr ? esc(pr) : 'السعر عند التواصل'}</span></div>`;
+  }
+  function fbContactHTML(p) {
+    return `<div class="fb-info"><div class="fb-loc">${fbI('pin')}<span><small>مكان الالتقاء: </small>${esc(p.location_name || 'موقع محدد على الخريطة')}</span></div>
+      <a class="fb-btn map" href="${esc(fbMap(p))}" target="_blank" rel="noopener">📍 الذهاب للموقع عبر الخريطة (Google Maps)</a>
+      ${p.sale_mine ? '' : `<div class="fb-btns"><button type="button" class="fb-btn blue" data-seller>💬 مراسلة البائع</button>${p.contact_phone ? `<a class="fb-btn green" href="tel:${esc(p.contact_phone)}">📞 اتصال مباشر</a>` : ''}</div>`}</div>`;
+  }
+  function fbShare(p, orig) {
+    const link = location.origin + '/social.html?post=' + p.id;
+    const text = [p.is_sale ? '🏷️ للبيع' : '', String(p.body || '').slice(0, 300), p.is_sale ? (fbPrice(p.price) || 'السعر عند التواصل') + (p.location_name ? ' · ' + p.location_name : '') : '', link].filter(Boolean).join('\n');
+    const s = sheet('مشاركة المنشور', `<div style="display:grid;gap:8px"><button type="button" class="fb-btn blue" data-s="me">مشاركة في حسابي</button><a class="fb-btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">مشاركة عبر واتساب</a><button type="button" class="fb-btn ms" data-s="ms">مشاركة عبر ماسنجر</button><button type="button" class="fb-btn" data-s="cp">نسخ الرابط</button></div>`);
+    s.ov.classList.add('fb-form');
+    s.body.querySelector('[data-s=me]').onclick = () => { s.close(); orig.disabled = false; orig.onclick(); };
+    s.body.querySelector('[data-s=ms]').onclick = () => { s.close(); SOC.shareMessenger('منشور على Theniet Go', text); };
+    s.body.querySelector('[data-s=cp]').onclick = () => { s.close(); fbCopy(link, () => toast('تم نسخ الرابط')); };
+  }
+  const fbClosePops = () => document.querySelectorAll('.fb-menu.open,.fb-pick.open').forEach(e => e.classList.remove('open'));
+  document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('.fb-menu,.fb-pick,[data-pop]')) fbClosePops(); });
+
+  function fbDecorate(root, posts) {
+    fbCSS();
+    const byId = {}; posts.forEach(p => byId[p.id] = p);
+    root.querySelectorAll('.soc-post[data-pid]').forEach(card => {
+      const p = byId[card.dataset.pid]; if (!p) return;
+      const q = s => card.querySelector(s);
+      card.classList.add('fb-card');
+      if (p.author_owner) card.classList.add('own');
+      if (p.is_sale) card.classList.add('sale');
+      const top = q('.soc-post-top'), bar = q('.soc-react');
+      q('.soc-u-av').innerHTML = fbAvatar(p.author_avatar, p.author_name);
+      top.children[1].style.minWidth = '0';
+      let badge = p.author_owner ? fbVerified + '<span class="fb-badge g">رسمي</span>' : p.author_mod ? '<span class="fb-badge b">مراقب</span>' : '';
+      if (p.is_sale && !p.shared_from_id) badge += '<span class="fb-badge g">بائع</span>';
+      if (p.is_charity) badge += '<span class="fb-badge e">مبادرة خيرية</span>';
+      if (p.is_missing) badge += '<span class="fb-badge r">بلاغ مفقود</span>';
+      q('.soc-post-nm').innerHTML = `<span>${esc(p.author_name || 'مستخدم')}</span>` + (badge || '<span class="fb-badge">عضو</span>');
+      const pol = p.comment_policy === 'none' ? ' · التعليقات مغلقة' : p.comment_policy === 'friends' ? ' · التعليق للأصدقاء' : '';
+      q('.soc-post-t').innerHTML = `<span title="${esc(new Date(p.created_at * 1000).toLocaleString('ar-DZ'))}">${relTime(p.created_at)}</span>·${fbI(p.audience === 'friends' ? 'people' : 'globe')}<span>${p.audience === 'friends' ? 'الأصدقاء' : 'عام'}${pol}</span>`;
+      // قائمة الخيارات
+      const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'fb-ib'; mb.dataset.pop = '1'; mb.setAttribute('aria-label', 'خيارات المنشور'); mb.innerHTML = fbI('more');
+      const menu = document.createElement('div'); menu.className = 'fb-menu';
+      [q('[data-reportg]'), q('[data-del]')].forEach(b => { if (b) { b.className = ''; menu.appendChild(b); } });
+      menu.addEventListener('click', fbClosePops);
+      mb.onclick = () => { const o = menu.classList.contains('open'); fbClosePops(); menu.classList.toggle('open', !o); };
+      top.append(mb, menu);
+
+      let body = q('.soc-post-body');
+      if (body && !p.is_sale && !p.photo && !p.video && !p.is_charity && !p.is_missing && p.body.length <= 80) body.classList.add('big');
+      if (body && (p.body.length > 320 || p.body.split('\n').length > 6)) {
+        body.classList.add('clamp');
+        body.insertAdjacentHTML('afterend', '<button type="button" class="fb-moretxt">عرض المزيد</button>');
+        const mt = q('.fb-moretxt'); mt.onclick = () => { body.classList.remove('clamp'); mt.remove(); };
+      }
+      const img = q('.soc-post-img');
+      if (img) img.onclick = () => fbViewer([img.src], 0);
+      if (p.is_sale) {
+        const anchor = body || top.nextSibling;
+        const tmp = document.createElement('div'); tmp.innerHTML = fbSaleHTML(p) + fbInfoHTML(p);
+        [...tmp.children].forEach(c => card.insertBefore(c, anchor));
+        const after = q('.soc-gift-strip') || bar;
+        after.insertAdjacentHTML('beforebegin', fbContactHTML(p));
+        card.querySelectorAll('[data-img]').forEach(b => b.onclick = () => fbViewer(p.images.map(fbSrc), +b.dataset.img));
+        const sl = q('[data-seller]');
+        if (sl) sl.onclick = async () => {
+          if (!SOC.phone()) await SOC.askPhone({ title: '💬 مراسلة البائع', note: 'سجّل الدخول لمراسلة البائع.' });
+          const phone = SOC.phone(); if (!phone) return;
+          sl.disabled = true;
+          try {
+            const d = await api('posts/sale-contact', { json: { phone, post_id: p.sale_id } });
+            await SOC.openChat(d.with);
+            const inp = [...document.querySelectorAll('#chIn')].pop();
+            if (inp && !inp.value) { inp.value = 'مرحباً، هل ما زال هذا متوفراً؟ (' + String(p.body || '').split('\n')[0].slice(0, 60) + ')'; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+          } catch (e) { toast('⚠️ ' + e.message); }
+          sl.disabled = false;
+        };
+      }
+      // شريط التفاعل
+      const stats = document.createElement('div'); stats.className = 'fb-stats';
+      stats.innerHTML = '<button type="button" data-pop="1" data-st="r"></button><button type="button" data-st="c"></button>';
+      const nb = document.createElement('div'); nb.className = 'fb-bar';
+      nb.innerHTML = `<button type="button" class="fb-act" data-like>${fbI('like')}<span>إعجاب</span></button>`;
+      const like = nb.firstChild, cm = q('[data-cmtg]'), gf = q('[data-giftg]'), sh = q('[data-share]');
+      cm.className = 'fb-act'; cm.innerHTML = fbI('cmt') + '<span>تعليق</span>';
+      gf.className = 'fb-act g'; gf.innerHTML = fbI('gift') + '<span>إرسال هدية</span>';
+      const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'fb-act'; sb.dataset.fbshare = '1'; sb.innerHTML = fbI('share') + '<span>مشاركة</span>';
+      sb.onclick = () => fbShare(p, sh);
+      sh.remove();
+      card.insertBefore(stats, bar); card.insertBefore(nb, bar);
+      nb.append(cm, gf, sb, bar); bar.classList.add('fb-pick');
+      const rS = stats.querySelector('[data-st=r]'), cS = stats.querySelector('[data-st=c]');
+      const paint = () => {
+        const r = p.reactions || {}, ks = REACT_KINDS.filter(k => r[k.k] > 0).sort((a, b) => r[b.k] - r[a.k]);
+        const tot = ks.reduce((a, k) => a + r[k.k], 0), mine = REACT_KINDS.find(k => k.k === p.my_reaction);
+        rS.innerHTML = tot ? `<span>${ks.slice(0, 3).map(k => k.e).join('')}</span>${tot}` : '🙂 أضف تفاعلاً';
+        cS.textContent = (p.comments || 0) + ' تعليق';
+        like.classList.toggle('on', !!mine); like.setAttribute('aria-pressed', !!mine);
+        like.innerHTML = (mine && mine.k !== 'like' ? `<b style="font-size:18px;line-height:21px">${mine.e}</b>` : fbI('like')) + `<span>${mine ? mine.t : 'إعجاب'}</span>`;
+      };
+      paint();
+      card.querySelectorAll('[data-react]').forEach(b => { const o = b.onclick; b.onclick = async () => { fbClosePops(); await o(); paint(); }; });
+      const openPick = () => { const o = bar.classList.contains('open'); fbClosePops(); bar.classList.toggle('open', !o); };
+      rS.onclick = openPick;
+      cS.onclick = () => cm.click();
+      let hold = null, held = false;
+      like.addEventListener('pointerdown', () => { held = false; hold = setTimeout(() => { held = true; fbClosePops(); bar.classList.add('open'); }, 450); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => like.addEventListener(ev, () => clearTimeout(hold)));
+      like.addEventListener('contextmenu', e => { e.preventDefault(); fbClosePops(); bar.classList.add('open'); });
+      like.onclick = async () => {
+        if (held) { held = false; return; }
+        const b = bar.querySelector(`[data-react="${p.my_reaction || 'like'}"]`);
+        like.disabled = true; await b.onclick(); like.disabled = false;
+      };
+      const cl = q('[data-cmtlist]');
+      new MutationObserver(() => { cS.textContent = (p.comments || 0) + ' تعليق'; }).observe(cl, { childList: true });
+    });
+  }
+
+  // 🗜️ ضغط الصورة عبر canvas إلى أقل من 55KB
+  async function fbCompress(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('تعذّر قراءة إحدى الصور')); i.src = url; });
+      const c = document.createElement('canvas'), x = c.getContext('2d');
+      let side = Math.min(900, Math.max(img.naturalWidth, img.naturalHeight));
+      for (let round = 0; round < 8; round++) {
+        const k = side / Math.max(img.naturalWidth, img.naturalHeight);
+        c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        for (const q of [.82, .7, .58, .46]) {
+          const d = c.toDataURL('image/jpeg', q);
+          if (Math.ceil((d.length - d.indexOf(',') - 1) * 3 / 4) < 55 * 1000) return d;
+        }
+        side = Math.round(side * .78);
+      }
+      throw new Error('تعذّر ضغط إحدى الصور');
+    } finally { URL.revokeObjectURL(url); }
+  }
+  const fbDigits = s => String(s || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.');
+
+  SOC.openSaleComposer = async function (onDone) {
+    fbCSS();
+    if (!SOC.phone()) await SOC.askPhone({ title: '🏷️ منشور بيع', note: 'سجّل الدخول لنشر سلعتك.' });
+    const phone = SOC.phone(); if (!phone) return;
+    const s = sheet('منشور بيع وتجارة', `<form novalidate>
+      <label class="fb-lbl" style="margin-top:0">صور السلعة <small>(من 1 إلى 4 صور)</small></label>
+      <div class="fb-up"></div><input type="file" accept="image/*" multiple hidden data-f="files">
+      <label class="fb-lbl" for="fbBody">وصف السلعة</label>
+      <textarea class="soc-field" id="fbBody" rows="3" maxlength="2000" placeholder="مثال: دراجة هوائية بحالة ممتازة، مقاس 26"></textarea>
+      <label class="fb-lbl" for="fbPrice">السعر بالدينار (دج) <small>(اختياري)</small></label>
+      <input class="soc-field" id="fbPrice" inputmode="numeric" maxlength="15" placeholder="مثال: 15000">
+      <div class="fb-hint">إذا تركته فارغاً سيظهر «السعر عند التواصل».</div>
+      <label class="fb-lbl">موقع الالتقاء أو المحل <small>(مطلوب)</small></label>
+      <button type="button" class="fb-btn blue" style="width:100%;margin-top:6px" data-f="gps">📍 تحديد موقعي الحالي بالـ GPS</button>
+      <div class="fb-hint" data-f="st" style="margin:6px 0" role="status">أو اكتب اسم المكان وحدّد النقطة على الخريطة أو أدخل الإحداثيات.</div>
+      <input class="soc-field" id="fbLoc" list="fbHoods" maxlength="120" placeholder="اسم المكان أو الحي" aria-label="اسم المكان أو الحي"><datalist id="fbHoods"></datalist>
+      <div class="soc-map-pick" data-f="map"></div>
+      <div class="fb-two"><input class="soc-field" id="fbLat" dir="ltr" inputmode="decimal" placeholder="lat" aria-label="خط العرض lat"><input class="soc-field" id="fbLng" dir="ltr" inputmode="decimal" placeholder="lng" aria-label="خط الطول lng"></div>
+      <label class="fb-lbl" for="fbTel">رقم الاتصال المباشر <small>(اختياري)</small></label>
+      <input class="soc-field" id="fbTel" type="tel" dir="ltr" maxlength="16" value="${esc(phone)}">
+      <div class="fb-hint">سيتمكن الزوار من الاتصال بهذا الرقم ورؤية الموقع المحدد. امسح الرقم إن أردت الاكتفاء بالمراسلة.</div>
+      <div class="fb-err" role="alert"></div>
+      <button class="soc-prime" type="submit">نشر للبيع</button></form>`);
+    s.ov.classList.add('fb-form');
+    const q = x => s.body.querySelector(x), f = k => q(`[data-f=${k}]`);
+    const imgs = [], up = q('.fb-up'), err = q('.fb-err'), go = q('[type=submit]'), st = f('st'), latI = q('#fbLat'), lngI = q('#fbLng'), locI = q('#fbLoc');
+    let working = false, map = null, mk = null, hoods = [];
+    const paint = () => {
+      up.innerHTML = imgs.map((d, i) => `<div><img src="${d}" alt=""><button type="button" data-rm="${i}" aria-label="حذف الصورة">${fbI('x')}</button></div>`).join('') + (imgs.length < 4 ? `<label>${fbI('plus')}${working ? 'جارٍ الضغط' : imgs.length + '/4'}</label>` : '');
+      up.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { imgs.splice(+b.dataset.rm, 1); paint(); });
+      const add = up.querySelector('label'); if (add) add.onclick = () => { if (!working) f('files').click(); };
+    };
+    paint();
+    f('files').onchange = async () => {
+      const files = [...f('files').files]; f('files').value = ''; err.textContent = '';
+      if (files.length + imgs.length > 4) err.textContent = 'الحد الأقصى 4 صور، أُضيفت الصور الأولى فقط.';
+      working = true; go.disabled = true; paint();
+      for (const file of files.slice(0, 4 - imgs.length)) { try { imgs.push(await fbCompress(file)); } catch (e) { err.textContent = e.message; } paint(); }
+      working = false; go.disabled = false; paint();
+    };
+    const coords = () => {
+      const a = fbDigits(latI.value).trim(), b = fbDigits(lngI.value).trim(), la = Number(a), ln = Number(b);
+      return a && b && Number.isFinite(la) && Number.isFinite(ln) && Math.abs(la) <= 90 && Math.abs(ln) <= 180 && (la || ln) ? [la, ln] : null;
+    };
+    const pin = (center) => {
+      const c = coords(); if (!c || !map) return;
+      if (mk) mk.setLatLng(c); else { mk = window.L.marker(c, { draggable: true }).addTo(map); mk.on('dragend', () => { const g = mk.getLatLng(); set(g.lat, g.lng, false); }); }
+      if (center) map.setView(c, 16);
+    };
+    const set = (la, ln, center) => { latI.value = (+la).toFixed(6); lngI.value = (+ln).toFixed(6); st.textContent = '✅ تم تحديد الموقع'; st.style.color = '#6ee7b7'; pin(center); };
+    ensureLeaflet().then(L => {
+      if (!document.body.contains(s.ov)) return;
+      map = L.map(f('map')).setView([SOC_CENTER.lat, SOC_CENTER.lng], 14);
+      L.tileLayer(SOC_TILES, { attribution: '&copy; Esri', maxZoom: 19 }).addTo(map);
+      map.on('click', e => set(e.latlng.lat, e.latlng.lng, false));
+      pin(true); setTimeout(() => { try { map.invalidateSize(); } catch (e) { } }, 150);
+    }).catch(() => { f('map').style.display = 'none'; });
+    api('config').then(d => { hoods = (d.neighborhoods || []).filter(h => h.lat != null && h.lng != null); q('#fbHoods').innerHTML = hoods.map(h => `<option value="${esc(h.name)}">`).join(''); }).catch(() => { });
+    locI.addEventListener('change', () => { const h = hoods.find(x => x.name === locI.value.trim()); if (h && !coords()) set(h.lat, h.lng, true); });
+    latI.addEventListener('input', () => { const m = /^\s*(-?\d+\.\d+)\s*[,،]\s*(-?\d+\.\d+)\s*$/.exec(fbDigits(latI.value)); if (m) set(m[1], m[2], true); });
+    [latI, lngI].forEach(i => i.addEventListener('change', () => pin(true)));
+    f('gps').onclick = () => {
+      if (!navigator.geolocation) { st.textContent = 'جهازك لا يدعم تحديد الموقع، حدّده على الخريطة.'; return; }
+      const b = f('gps'); b.disabled = true; st.style.color = ''; st.textContent = 'جارٍ تحديد موقعك…';
+      navigator.geolocation.getCurrentPosition(pos => { b.disabled = false; set(pos.coords.latitude, pos.coords.longitude, true); },
+        () => { b.disabled = false; st.style.color = '#fca5a5'; st.textContent = 'تعذّر تحديد موقعك. اسمح بالوصول للموقع أو حدّد النقطة على الخريطة.'; }, { enableHighAccuracy: true, timeout: 12000 });
+    };
+    q('form').onsubmit = async e => {
+      e.preventDefault(); if (working) return;
+      const body = q('#fbBody').value.trim(), price = fbDigits(q('#fbPrice').value).replace(/[\s,،]/g, ''), c = coords();
+      const bad = !imgs.length ? 'أضف صورة واحدة على الأقل للسلعة.' : !body ? 'اكتب وصف السلعة.' : (price && !(/^\d{1,12}(\.\d{1,2})?$/.test(price) && +price > 0)) ? 'أدخل السعر بالأرقام أو اتركه فارغاً.' : !c ? 'حدّد موقع الالتقاء بالـ GPS أو على الخريطة أو بإدخال الإحداثيات.' : '';
+      err.textContent = bad; if (bad) return;
+      go.disabled = true; go.textContent = 'جارٍ النشر…';
+      try {
+        await api('posts/create', { json: { phone, body, is_sale: 1, price, images: imgs, location_name: locI.value.trim(), lat: c[0], lng: c[1], contact_phone: fbDigits(q('#fbTel').value).trim(), audience: 'public', comment_policy: 'all' } });
+        s.close(); toast('✅ تم نشر إعلانك'); if (onDone) onDone();
+      } catch (er) { err.textContent = er.message || 'تعذّر النشر'; go.disabled = false; go.textContent = 'نشر للبيع'; }
+    };
+  };
+
+  SOC.openBloodComposer = function (onDone) {
+    fbCSS();
+    const T = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
+    const s = sheet('🩸 نداء تبرع بالدم', `<form novalidate><label class="fb-lbl" style="margin-top:0">فصيلة الدم المطلوبة</label>
+      <div class="fb-types">${T.map(t => `<button type="button" class="fb-btn" data-t="${t}">${t}</button>`).join('')}</div>
+      <label class="fb-lbl" for="fbBTel">رقم الهاتف للتواصل</label><input class="soc-field" id="fbBTel" type="tel" dir="ltr" maxlength="14" placeholder="05XXXXXXXX" value="${esc(SOC.phone() || '')}">
+      <label class="fb-lbl" for="fbBPl">المكان</label><input class="soc-field" id="fbBPl" maxlength="120" placeholder="مثال: مستشفى ثنية الحد">
+      <div class="fb-hint">سيظهر الرقم والمكان لجميع زوار المنصة.</div><div class="fb-err" role="alert"></div>
+      <button type="submit" class="fb-btn red" style="width:100%">نشر النداء الآن</button></form>`);
+    s.ov.classList.add('fb-form');
+    let type = ''; const q = x => s.body.querySelector(x), err = q('.fb-err'), go = q('[type=submit]');
+    s.body.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { type = b.dataset.t; s.body.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b)); });
+    q('form').onsubmit = async e => {
+      e.preventDefault();
+      const phone = fbDigits(q('#fbBTel').value).trim();
+      err.textContent = !type ? 'اختر فصيلة الدم.' : !phone ? 'اكتب رقم الهاتف.' : ''; if (err.textContent) return;
+      go.disabled = true;
+      try { await api('blood/create', { json: { blood_type: type, phone, place: q('#fbBPl').value.trim() } }); s.close(); toast('✅ تم نشر نداء التبرع'); if (onDone) onDone(); }
+      catch (er) { err.textContent = er.message; go.disabled = false; }
+    };
+  };
+  function fbBloodHTML(c, i) {
+    return `<div class="fb-box fb-blood" data-bl="${i}"><h4>نداء عاجل للتبرع بالدم</h4><div class="fb-row" style="margin-bottom:12px"><div class="fb-bt">${esc(c.blood_type)}</div><div class="fb-bm">📍 ${esc(c.place || 'ثنية الحد')}<br>📞 <span dir="ltr">${esc(c.phone)}</span><br><small>${relTime(c.created_at)}</small></div></div>
+      <div class="fb-btns"><a class="fb-btn red" href="tel:${esc(c.phone)}">اتصال</a><a class="fb-btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(SOC.bloodShareText(c))}">مشاركة واتساب</a><button type="button" class="fb-btn ms" data-ms>مشاركة ماسنجر</button></div></div>`;
+  }
+
+  function fbEnhanceWall(el, ctx) {
+    fbCSS();
+    el.classList.add('fb-wall');
+    const q = s => el.querySelector(s), comp = q('#socComposer'), list = q('#socWallList');
+    const st = { tab: 'all', seq: 0, only: 0 };
+    if (el.dataset.charity) return st;
+    const head = q('.soc-st-head'); if (head) head.style.display = 'none';
+    const full = !el.dataset.user;
+    if (full && el.id === 'socWallMount') { const sp = new URLSearchParams(location.search); st.only = parseInt(sp.get('post'), 10) || 0; if (sp.get('tab') === 'sale') st.tab = 'sale'; }
+    comp.insertAdjacentHTML('beforebegin', `<div class="fb-tabs" role="tablist"><button type="button" role="tab" data-fbtab="all">${fbI('feed')}كل المنشورات</button><button type="button" role="tab" data-fbtab="sale">${fbI('tag')}منشورات التجار والبيع</button></div>`);
+    const sec = document.createElement('div'); list.parentNode.insertBefore(sec, list);
+    const paintTabs = () => {
+      el.querySelectorAll('[data-fbtab]').forEach(b => { const on = b.dataset.fbtab === st.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+      sec.innerHTML = st.only ? '<div class="fb-sec"><b>المنشور المُشارَك</b><button type="button" class="fb-btn" data-all>عرض كل المنشورات</button></div>' : (st.tab === 'sale' && full ? '<div class="fb-sec"><b>معروضات للبيع</b><button type="button" class="fb-btn blue" data-sell>+ أضف إعلاناً</button></div>' : '');
+      const a = sec.querySelector('[data-all]'); if (a) a.onclick = () => setTab('all');
+      const sl = sec.querySelector('[data-sell]'); if (sl) sl.onclick = sell;
+    };
+    const setTab = t => { st.tab = t; if (st.only) { st.only = 0; try { history.replaceState({}, '', location.pathname); } catch (e) { } } paintTabs(); ctx.refresh(); };
+    const sell = () => SOC.openSaleComposer(() => ctx.refresh());
+    el.querySelectorAll('[data-fbtab]').forEach(b => b.onclick = () => setTab(b.dataset.fbtab));
+    st.empty = () => {
+      if (st.only) { list.innerHTML = '<div class="fb-empty">هذا المنشور لم يعد متاحاً.</div>'; return true; }
+      if (st.tab !== 'sale') return false;
+      list.innerHTML = `<div class="fb-empty">لا توجد منشورات بيع حالياً.${full ? '<br><button type="button" class="fb-btn blue">انشر أول إعلان</button>' : ''}</div>`;
+      const b = list.querySelector('button'); if (b) b.onclick = sell; return true;
+    };
+    paintTabs(); st.setTab = setTab;
+    if (!full) return st;
+    el._fbTab = setTab;
+
+    // صندوق الإنشاء: يفتح النموذج الأصلي بكل خياراته
+    comp.classList.add('fb-comp'); comp.style.borderStyle = ''; comp.style.display = 'none';
+    comp.insertAdjacentHTML('afterbegin', `<div class="fb-comp-h"><span>إنشاء منشور</span><button type="button" class="fb-ib" aria-label="إغلاق">${fbI('x')}</button></div>`);
+    const box = document.createElement('div'); box.className = 'fb-box fb-new';
+    const K = [['photo', 'photo', 'منشور عادي بصورة', '#4ade80'], ['sale', 'tag', 'منشور بيع وتجارة', '#f5c542'], ['charity', 'heart', 'مبادرة خيرية', '#f472b6'], ['blood', 'drop', 'نداء دم', '#fb4d6d']];
+    box.innerHTML = `<div class="fb-row"><div class="fb-av"></div><button type="button" class="fb-ask">بماذا تفكر؟</button></div><div class="fb-kinds">${K.map(k => `<button type="button" data-k="${k[0]}"><span style="color:${k[3]};display:block">${fbI(k[1])}</span>${k[2]}</button>`).join('')}</div><div class="fb-extra"><button type="button" data-x="v">🎬 مشاركة فيديو</button><button type="button" data-x="m">🚨 بلاغ اختفاء</button></div>`;
+    box.querySelector('[data-x=v]').onclick = () => { open(false); q('#socCompVideo').focus(); };
+    box.querySelector('[data-x=m]').onclick = () => { ctx.charity(false); ctx.missing(true); show(true); };
+    comp.parentNode.insertBefore(box, comp);
+    const me = () => { let fid = (PROFILE && PROFILE.avatar_fid) || ''; if (!fid && SOC.phone()) { try { fid = localStorage.getItem(LS_AV) || ''; } catch (e) { } } box.querySelector('.fb-av').innerHTML = fbAvatar(fid, (PROFILE && PROFILE.name) || SOC.name()); };
+    me(); if (SOC.phone() && !PROFILE) setTimeout(me, 1500);
+    const show = on => { comp.style.display = on ? '' : 'none'; box.style.display = on ? 'none' : ''; };
+    el._fbOpen = () => show(true);
+    st.posted = () => { show(false); me(); if (st.tab === 'sale' || st.only) { st.tab = 'all'; st.only = 0; paintTabs(); } };
+    st.painted = me;
+    comp.querySelector('.fb-comp-h button').onclick = () => show(false);
+    const open = charity => { ctx.missing(false); ctx.charity(charity); show(true); };
+    box.querySelector('.fb-ask').onclick = () => { show(true); q('#socCompBody').focus(); };
+    box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      if (k === 'photo') { open(false); q('#socCompImg').click(); }
+      else if (k === 'sale') sell();
+      else if (k === 'charity') { open(true); q('#socCompBody').focus(); }
+      else SOC.openBloodComposer(() => setTab('all'));
+    });
+    // دمج نداءات الدم المفتوحة في الخلاصة حسب وقتها
+    st.blood = async (seq, posts) => {
+      let calls = [];
+      try { calls = ((await api('blood')).calls || []).slice(0, 10); } catch (e) { return; }
+      if (seq !== st.seq || !calls.length) return;
+      if (!posts.length) list.innerHTML = '';
+      const cards = [...list.querySelectorAll('.soc-post[data-pid]')];
+      calls.forEach((c, i) => {
+        const t = document.createElement('div'); t.innerHTML = fbBloodHTML(c, i); const n = t.firstChild;
+        n.querySelector('[data-ms]').onclick = () => SOC.shareMessenger('🩸 نداء تبرع بالدم', SOC.bloodShareText(c));
+        const j = posts.findIndex(p => p.created_at < c.created_at);
+        list.insertBefore(n, j >= 0 ? cards[j] : null);
+      });
+    };
+    return st;
+  }
+
   // 🧱 تركيب الجدار داخل عنصر (index.html: #socWallMount — ونحوه)، مع إمكانية منشورات مستخدم بعينه (data-user)
   SOC.mountWall = function (el) {
     if (!el) return;
@@ -8819,15 +9352,22 @@
       setMissingMode(willOn);
     };
     const listEl = el.querySelector('#socWallList');
+    el._fbOpen = el._fbTab = null;
+    const fb = fbEnhanceWall(el, { refresh, charity: setCharityMode, missing: setMissingMode });
     async function refresh() {
-      const me = SOC.phone();
+      const me = SOC.phone(), seq = ++fb.seq;
       listEl.innerHTML = '<div class="soc-empty">⏳ جارٍ التحميل…</div>';
       let posts = [];
-      try { posts = await loadPosts(me, who, el.dataset.charity); } catch (e) { listEl.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; return; }
+      try { posts = await loadPosts(me, who, el.dataset.charity, fb.only ? 'id=' + fb.only + '&' : fb.tab === 'sale' ? 'sale=1&' : ''); } catch (e) { if (seq !== fb.seq) return; listEl.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; return; }
+      if (seq !== fb.seq) return;
+      if (fb.painted) fb.painted();
+      if (fb.tab === 'sale') posts = posts.filter(p => p.is_sale);
       if (el.dataset.charity) { posts = posts.filter(p => p.is_charity); if (!posts.length) { listEl.innerHTML = '<div class="soc-empty">لا توجد مبادرات خيرية منشورة حالياً.</div>'; return; } }
-      if (!posts.length) { listEl.innerHTML = '<div class="soc-empty">لا منشورات بعد — كن أول من ينشر على جدار ثنية الحد! 🧱</div>'; return; }
+      const withBlood = fb.blood && fb.tab === 'all' && !fb.only;
+      if (!posts.length) { if (fb.empty && fb.empty()) return; listEl.innerHTML = '<div class="soc-empty">لا منشورات بعد — كن أول من ينشر على جدار ثنية الحد! 🧱</div>'; if (withBlood) fb.blood(seq, posts); return; }
       listEl.innerHTML = posts.map(postHTML).join('');
       wirePosts(listEl, me, posts, refresh);
+      if (withBlood) fb.blood(seq, posts);
     }
     el.querySelector('#socCompGo').onclick = async () => {
       const bodyEl = el.querySelector('#socCompBody'), msg = el.querySelector('#socCompMsg');
@@ -8881,7 +9421,7 @@
         if (missFields) missFields.classList.add('hide');
         if (charityRow) charityRow.classList.remove('hide');
         charityKindSel = null;
-        toast('✅ تم نشر منشورك'); refresh();
+        toast('✅ تم نشر منشورك'); if (fb.posted) fb.posted(); refresh();
       } catch (e) { msg.textContent = '⚠️ ' + (e.message || 'تعذّر النشر'); }
       finally { btn.disabled = false; btn.textContent = '📤 نشر'; }
     };
@@ -8914,6 +9454,7 @@
     SOC.openPosts();
     setTimeout(() => {
       const v = $('socCompVideo'), b = $('socCompBody'), c = $('socComposer');
+      if (c && c.parentNode && c.parentNode._fbOpen) c.parentNode._fbOpen();
       if (v && sh.url) v.value = sh.url;
       if (b && !b.value && sh.text && (!sh.url || sh.text.indexOf(sh.url) < 0)) b.value = sh.text;
       if (c && c.scrollIntoView) { try { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { } }
