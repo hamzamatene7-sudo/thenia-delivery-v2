@@ -237,7 +237,7 @@ body.inroom{overflow:hidden}
 </div>
 <div class="tg-layer tg-ui"><div id="fx"></div><div id="modals"></div><div id="toasts" aria-live="polite"></div></div>
 <script>try{sessionStorage.setItem('soc_gate_shown','1')}catch(e){}</script>
-<script src="/js/social.js?v=20261230i" defer></script>
+<script src="/js/social.js?v=20261231santa" defer></script>
 <script>
 (function(){'use strict';
 function arenaEngineFactory() {
@@ -842,7 +842,7 @@ const ICONS = (() => {
     salam: plaque('السلام عليكم', '#0f3a2c'), marhaba: plaque('مرحباً', '#1c2a5a'),
     treasure: '<path d="M14 46c0-30 72-30 72 0z" fill="url(#gf-b)" stroke="#f5b921" stroke-width="4"/><g fill="url(#gf-g)"><circle cx="32" cy="46" r="9"/><circle cx="50" cy="42" r="10"/><circle cx="68" cy="46" r="9"/></g><rect x="14" y="50" width="72" height="36" rx="5" fill="url(#gf-b)" stroke="#f5b921" stroke-width="4"/><rect x="43" y="54" width="14" height="18" rx="3" fill="url(#gf-g)"/>'
   };
-  const gift = (k, s) => `<svg class="gf" viewBox="0 0 100 100" width="${s || 56}" height="${s || 56}" aria-hidden="true">${ART[k] || ART.heart}</svg>`;
+  const gift = (k, s) => k === 'hamza_santa' && window.SOC && SOC.santaGift ? SOC.santaGift.thumb(s || 56) : `<svg class="gf" viewBox="0 0 100 100" width="${s || 56}" height="${s || 56}" aria-hidden="true">${ART[k] || ART.heart}</svg>`;
 
   const COVER = {
     ludo: '<svg viewBox="0 0 160 120"><g transform="rotate(-8 80 60)"><rect x="34" y="14" width="92" height="92" rx="10" fill="#fff" stroke="#ffd866" stroke-width="4"/><rect x="38" y="18" width="34" height="34" rx="5" fill="#ef3b3b"/><rect x="88" y="18" width="34" height="34" rx="5" fill="#22b455"/><rect x="88" y="68" width="34" height="34" rx="5" fill="#f5b921"/><rect x="38" y="68" width="34" height="34" rx="5" fill="#2f7bff"/><path d="M72 52h16v16H72z" fill="#333"/></g><g transform="translate(104 62) rotate(14)"><rect width="40" height="40" rx="9" fill="#fff" stroke="#c9cfe0" stroke-width="3"/><g fill="#222"><circle cx="11" cy="11" r="4"/><circle cx="20" cy="20" r="4"/><circle cx="29" cy="29" r="4"/></g></g><path d="M40 112c-4-14-20-26-20-42a20 20 0 0140 0c0 16-16 28-20 42z" fill="url(#gf-r)" stroke="#fff" stroke-width="3"/><circle cx="40" cy="70" r="8" fill="#fff"/></svg>',
@@ -877,6 +877,7 @@ const SFX = (() => {
   const knock = (at, v) => { noise(1800 + Math.random() * 1500, 4, 0.04, 0.5 * v, at); tone(500 + Math.random() * 300, 0.04, 0.12 * v, 'triangle', at); };
   const L = {
     unlock() { ctx(); },
+    ctx,
     dice() { [0, .05, .11, .16, .24, .33, .44].forEach((t, i) => knock(t + Math.random() * .02, 1 - i * .1)); },
     step() { tone(620, .07, .12, 'sine', 0, 900); },
     marble() { tone(2400, .05, .08); noise(900, 3, .06, .35); },
@@ -1503,6 +1504,16 @@ async function needAcct() {
   if (R) { const id = R.room; await api('games/arena/leave', { guest }).catch(() => { }); mount(await A('join', { room: id, mode: 'watch', name: myName() })); toast('تم تسجيل الدخول'); }
   return false;
 }
+/* Exclusive Santa gift: shared with the voice rooms through social.js */
+const santa = k => k === 'hamza_santa' && window.SOC && SOC.santaGift || null;
+const santaQ = []; let santaBusy = false;
+function santaNext() {
+  const it = santaQ.shift(); santaBusy = !!it;
+  if (!it) return;
+  if (!R || R.room !== it.room) return santaNext();
+  const S = SOC.santaGift, f = S.show($('fx'), it.from, it.to, '', SFX.ctx());
+  setTimeout(() => { f.remove(); santaNext(); }, S.ms);
+}
 async function openGifts(target) {
   if (!(await needAcct())) return;
   const room = R.room;
@@ -1511,9 +1522,9 @@ async function openGifts(target) {
   if (!list.length) return toast('لا يوجد لاعب حقيقي في الغرفة لإهدائه');
   let to = (target || list[0]).uid, key = null;
   await loadGems();
-  const cat = Object.entries(LOBBY.catalog || {}).sort((a, b) => a[1].price - b[1].price);
+  const cat = Object.entries(LOBBY.catalog || {}).sort((a, b) => (santa(b[0]) ? 1 : 0) - (santa(a[0]) ? 1 : 0) || a[1].price - b[1].price);
   const m = modal('الهدايا الفاخرة', `<div class="recv">${list.map(p => `<button data-u="${p.uid}" class="${p.uid === to ? 'on' : ''}">${av(p.uid, p.name)}<span class="ell" style="max-width:60px">${esc(clean(p.name))}</span></button>`).join('')}</div>
-    <div class="ggrid">${cat.map(([k, g]) => `<button class="gitem" data-k="${k}">${ICONS.gift(k, 52)}<span>${esc(g.name)}</span><em>${ic('gem', 13)}${g.price}</em></button>`).join('')}</div>
+    <div class="ggrid">${cat.map(([k, g]) => santa(k) ? santa(k).card('gitem', `<em>${ic('gem', 15)}${g.price}</em>`) : `<button class="gitem" data-k="${k}">${ICONS.gift(k, 52)}<span>${esc(g.name)}</span><em>${ic('gem', 13)}${g.price}</em></button>`).join('')}</div>
     <div class="mut" style="margin:10px 0">تُحفظ الهدية في رسائل المستلم حتى لو غادر الغرفة، ويُرفق بها طلب صداقة إن لم تكونا صديقين.</div>
     <div style="position:sticky;bottom:-20px;background:#1c0c48;padding:8px 0 14px"><div class="sig" style="margin:0 0 8px">by matene hamza</div><div class="row"><button class="pill" id="gT">${ic('gem', 18)}<span data-gems>${gemTxt()}</span>${ic('topup', 18)}</button><button class="btn pink grow" id="gS" disabled>${ic('gift', 22)}إرسال</button></div></div>`, 'gift');
   const sel = (a, fn) => on(m.b, `[data-${a}]`, b => { m.b.querySelectorAll(`[data-${a}]`).forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset[a]); });
@@ -2011,7 +2022,8 @@ function handleEv(e) {
     addMsg('sys', `${who} ${ic(e.data, 18)} ${CHEERS[e.data] || ''}`, nm + ': ' + (CHEERS[e.data] || ''));
   } else if (e.kind === 'gift') {
     const g = JSON.parse(e.data), t = `${nm} أهدى ${clean(g.tn)} ${g.n}`; addMsg('gift', `${ICONS.gift(g.k, 22)} ${esc(t)}`, t);
-    if (!e.old) { const f = document.createElement('div'); f.className = 'gfx'; f.innerHTML = `${ICONS.gift(g.k, 200)}<div class="cap">${esc(t)}</div><div class="sig">by matene hamza</div>`; $('fx').appendChild(f); setTimeout(() => f.remove(), 3000); SFX.gift(); }
+    if (!e.old && santa(g.k)) { if (santaQ.length < 6) santaQ.push({ room: R.room, from: nm, to: clean(g.tn) }); if (!santaBusy) santaNext(); }
+    else if (!e.old) { const f = document.createElement('div'); f.className = 'gfx'; f.innerHTML = `${ICONS.gift(g.k, 200)}<div class="cap">${esc(t)}</div><div class="sig">by matene hamza</div>`; $('fx').appendChild(f); setTimeout(() => f.remove(), 3000); SFX.gift(); }
   } else if (e.kind === 'freq') {
     notif(`${av(e.uid, nm)}<div class="grow">${esc(clean(e.data))}</div><button class="btn green sm" data-y>قبول</button><button class="btn sm" data-n>لاحقاً</button>`, (el, kill) => {
       el.dataset.box = 1;
@@ -2081,6 +2093,7 @@ const Voice = {
 /* ---------- boot ---------- */
 // The hall shortcut inside the shared messages panel leads back to this lounge.
 addEventListener('DOMContentLoaded', () => {
+  if (window.SOC && SOC.santaGift) SOC.santaGift.init();
   if (window.SOC) SOC.openHall = () => { document.querySelectorAll('.soc-ov').forEach(x => x.remove()); document.body.style.overflow = ''; if (R) askExit(); };
 });
 document.body.insertAdjacentHTML('afterbegin', ICONS.defs);
