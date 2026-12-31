@@ -2759,6 +2759,16 @@
     catch (e) { toast('⚠️ ' + (e.message || 'تعذّر دخول الغرفة')); return; }
     SOC.openGame(gid, { mode: 'room', room_no: d.room_no, seat: d.seat, rev: d.rev, turn: d.turn, state: d.state, players: d.players });
   };
+  // 🎟️ الدخول مباشرة إلى طاولة دعوة صديق
+  SOC.joinInvitedGame = async function (gid, roomNo) {
+    const me = SOC.phone(); if (!me) { toast('⚠️ أدخل رقمك أولاً'); return; }
+    if (!GAMES[gid]) return;
+    if (!(await SOC.showCharter())) return;
+    let d;
+    try { d = await gameNetJoin(gid, roomNo); }
+    catch (e) { toast('⚠️ ' + (e.message || 'تعذّر دخول الغرفة')); return; }
+    SOC.openGame(gid, { mode: 'room', private: !!d.private, room_no: d.room_no, seat: d.seat, rev: d.rev, turn: d.turn, state: d.state, players: d.players });
+  };
   // 👁️ المشاهدة الحيّة: مشاهدة صديق يلعب الآن (Spectator) — يرى اللعب ويرسل الهدايا، وينضمّ للجولة القادمة تلقائياً
   SOC.spectateGame = async function (gid, roomNo) {
     const me = SOC.phone(); if (!me) { toast('⚠️ أدخل رقمك أولاً'); return; }
@@ -5680,7 +5690,9 @@
       catch (e) {
         const msg = String(e.message || '');
         if (msg.indexOf('كود') >= 0 || msg.indexOf('PIN') >= 0 || msg.indexOf('الغرفة السري') >= 0) {
-          const p = await new Promise(res => { const sx = sheet('🔑 غرفة خاصة', '<div style="font-size:12.5px;color:#b9c6dd">أدخل الكود السري للدخول. (تجاوزه الإدارة والمراقبون تلقائياً)</div><input class="vr-pin-in" id="vpv" maxlength="6" inputmode="numeric" placeholder="0000"><button class="soc-prime" id="vpvGo" style="margin-top:10px">دخول</button>'); sx.body.querySelector('#vpvGo').onclick = () => { const v = (sx.body.querySelector('#vpv').value || '').replace(/\D/g, ''); sx.close(); res(v); }; sx.ov.addEventListener('click', e => { if (e.target === sx.ov) { sx.close(); res(null); } }); });
+          const p = await new Promise(res => { const sx = sheet('🔑 غرفة خاصة', '<div style="font-size:12.5px;color:#b9c6dd">أدخل الكود السري للدخول. (تجاوزه الإدارة والمراقبون تلقائياً)</div><input class="vr-pin-in" id="vpv" maxlength="6" inputmode="numeric" placeholder="0000"><button class="soc-prime" id="vpvGo" style="margin-top:10px">دخول</button>'); sx.body.querySelector('#vpvGo').onclick = () => { const v = (sx.body.querySelector('#vpv').value || '').replace(/\D/g, ''); sx.close(); res(v); }; sx.ov.addEventListener('click', e => { if (e.target === sx.ov) { sx.close(); res(null); } }); sx.ov.querySelector('.x').addEventListener('click', () => res(null));
+            const ask = document.createElement('button'); ask.type = 'button'; ask.className = 'soc-prime'; ask.id = 'vpvAsk'; ask.style.cssText = 'margin-top:8px;background:transparent;border:1px solid #d4af37;color:#f5d76e'; ask.textContent = 'طلب الانضمام من صاحب الغرفة'; sx.body.appendChild(ask);
+            ask.onclick = async () => { ask.disabled = true; try { const q = await api('notifications/hub/join', { json: { phone: me, name: SOC.name(), kind: 'voice', target: roomId } }); sx.close(); if (q.status === 'accepted') { res(''); return; } res(null); setTimeout(() => toast('أُرسل طلب الانضمام، سيصلك إشعار عند القبول'), 50); } catch (er) { ask.disabled = false; toast('⚠️ ' + er.message); } }; });
           if (p == null) { tries = 3; break; }
           pin = p; tries++;
         } else { vrEntering = false; toast('⚠️ ' + (msg || 'تعذّر الدخول')); return; }
@@ -8685,8 +8697,8 @@
       }
     });
   }
-  async function loadPosts(me, who) {
-    const q = 'posts?' + (me ? 'me=' + encodeURIComponent(me) + '&' : '') + (who ? 'phone=' + encodeURIComponent(who) : '');
+  async function loadPosts(me, who, charity) {
+    const q = 'posts?' + (charity ? 'charity=1&' : '') + (me ? 'me=' + encodeURIComponent(me) + '&' : '') + (who ? 'phone=' + encodeURIComponent(who) : '');
     const d = await api(q);
     return d.posts || [];
   }
@@ -8811,7 +8823,8 @@
       const me = SOC.phone();
       listEl.innerHTML = '<div class="soc-empty">⏳ جارٍ التحميل…</div>';
       let posts = [];
-      try { posts = await loadPosts(me, who); } catch (e) { listEl.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; return; }
+      try { posts = await loadPosts(me, who, el.dataset.charity); } catch (e) { listEl.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; return; }
+      if (el.dataset.charity) { posts = posts.filter(p => p.is_charity); if (!posts.length) { listEl.innerHTML = '<div class="soc-empty">لا توجد مبادرات خيرية منشورة حالياً.</div>'; return; } }
       if (!posts.length) { listEl.innerHTML = '<div class="soc-empty">لا منشورات بعد — كن أول من ينشر على جدار ثنية الحد! 🧱</div>'; return; }
       listEl.innerHTML = posts.map(postHTML).join('');
       wirePosts(listEl, me, posts, refresh);
@@ -8873,6 +8886,20 @@
       finally { btn.disabled = false; btn.textContent = '📤 نشر'; }
     };
     refresh();
+  };
+  SOC.openCharityWall = function () {
+    const s = sheet('🤝 المبادرات الخيرية', '<div id="socWallModal" data-charity="1"></div>');
+    const mount = s.body.querySelector('#socWallModal');
+    SOC.mountWall(mount);
+    const h = mount.querySelector('.soc-st-head'); if (h) h.innerHTML = '🤝 المبادرات الخيرية <span>ساهم أو انشر مبادرة جديدة</span>';
+    const comp = mount.querySelector('#socComposer'), miss = mount.querySelector('#socCompKindMissing'), kc = mount.querySelector('#socCompKindCharity');
+    if (miss) miss.classList.add('hide');
+    if (kc) kc.click();
+    if (comp) {
+      const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'soc-prime'; tg.style.marginBottom = '12px'; tg.textContent = '+ انشر مبادرة خيرية';
+      comp.style.display = 'none'; comp.parentNode.insertBefore(tg, comp);
+      tg.onclick = () => { comp.style.display = ''; tg.remove(); };
+    }
   };
   SOC.openWall = function (who, title) {
     const s = sheet(title || '🧱 جدار المنشورات', '<div id="socWallModal"></div>');
