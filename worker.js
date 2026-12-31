@@ -6477,6 +6477,8 @@ async function adminRoutes(req, env, url, path) {
   // ---- 🔍 خدمة التوريد «مالقيتش حاجتك؟» (مراجعة المدير · توجيه · ضمان · السلعة مفقودة · تحديد موقع الاستلام)
   if (path === '/api/admin/shop-requests' && method === 'GET') return adminShopRequests(env);
   if ((m = path.match(/^\/api\/admin\/shop-requests\/(\d+)\/decide$/)) && method === 'POST') return adminShopRequestDecide(req, env, Number(m[1]));
+  if (path === '/api/admin/sourcing' && method === 'GET') return adminSourcing(env);
+  if ((m = path.match(/^\/api\/admin\/sourcing\/(\d+)\/decide$/)) && method === 'POST') return adminSourcingDecide(req, env, Number(m[1]));
   if ((m = path.match(/^\/api\/admin\/shop-requests\/(\d+)\/pickup$/)) && method === 'POST') return adminShopRequestPickup(req, env, Number(m[1]));
   // ---- 🛡️ شكاوى الزبائن والرقابة (عرض/تحقيق · 🚫 تجميد المخالف · 📞 متابعة الزبون)
   if (path === '/api/admin/complaints' && method === 'GET') return adminComplaints(env);
@@ -11051,7 +11053,7 @@ async function sendOfficialWelcome(env, phone, name) {
 
 async function userProfileRow(env, phone) {
   const f = await flags(env);
-  const cols = ['phone', 'display_name', 'avatar_fid', 'bio', 'last_seen'];
+  const cols = ['phone', 'display_name', 'avatar_fid', 'bio', 'last_seen', 'created_at'];
   if (f.userOfficial) cols.push('is_official');
   if (f.userModerator) cols.push('is_moderator');
   if (f.userMeta) cols.push('gender', 'birthdate', 'show_phone', 'show_birthdate');
@@ -12221,7 +12223,12 @@ async function postView(env, p, me, t) {
     for (const r of rs) if (r.kind in counts) counts[r.kind] = r.n || 0;
     if (me) { const m = await safeFirst(env, 'SELECT kind FROM post_reactions WHERE post_id=? AND phone=?', p.id, me); my = m ? m.kind : null; }
   }
-  if (f.postComments) { const c = await safeFirst(env, 'SELECT COUNT(*) AS n FROM post_comments WHERE post_id=?', p.id); comments = c ? (c.n || 0) : 0; }
+  if (f.postComments) {
+    const socialCols = await postSocialSchema(env);
+    const vis = socialCols ? commentVisibleSql(me, p.phone) : { sql: '', binds: [] };
+    const c = await safeFirst(env, 'SELECT COUNT(*) AS n FROM post_comments WHERE post_id=?' + vis.sql, p.id, ...vis.binds);
+    comments = c ? (c.n || 0) : 0;
+  }
   const prof = await userProfileRow(env, p.phone);
   // 🎁 الهدايا المستلمة على المنشور (أيقونة + اسم وصورة المُرسِل) — أحدث 30
   let gifts = [];
@@ -12514,10 +12521,23 @@ async function postCommentCreate(req, env) {
   const prof = await userProfileRow(env, phone);
   const nm = (prof && prof.display_name) || null, av = (prof && prof.avatar_fid) || null;
   const txt = body || (isSighting ? '📍 رأيته هنا!' : '');
+  const socialCols = await postSocialSchema(env);
+  let parentId = socialCols ? Math.floor(num(b.parent_id, 0)) : 0;
+  let isPrivate = socialCols && (num(b.is_private) || b.is_private === true) ? 1 : 0;
+  if (parentId) {
+    const parent = await safeFirst(env, 'SELECT id,phone,parent_id,is_private FROM post_comments WHERE id=? AND post_id=?', parentId, postId);
+    if (!parent) throw bad('التعليق الأصلي غير موجود', 404);
+    if (num(parent.is_private) && parent.phone !== phone && post.phone !== phone && !isOfficial(phone)) throw bad('لا يمكنك الردّ على هذا التعليق', 403);
+    if (num(parent.is_private)) isPrivate = 1;
+    if (parent.parent_id) parentId = parent.parent_id;
+  } else parentId = null;
   let r;
   if (isSighting && f.postSighting) {
     r = await env.DB.prepare('INSERT INTO post_comments(post_id,phone,name,avatar_fid,body,sighting_lat,sighting_lng,sighting_time,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
       .bind(postId, phone, nm, av, txt, sightLat, sightLng, sightTime, now()).run();
+  } else if (socialCols) {
+    r = await env.DB.prepare('INSERT INTO post_comments(post_id,phone,name,avatar_fid,body,parent_id,is_private,created_at) VALUES(?,?,?,?,?,?,?,?)')
+      .bind(postId, phone, nm, av, txt, parentId, isPrivate, now()).run();
   } else {
     r = await env.DB.prepare('INSERT INTO post_comments(post_id,phone,name,avatar_fid,body,created_at) VALUES(?,?,?,?,?,?)')
       .bind(postId, phone, nm, av, txt, now()).run();
@@ -12532,6 +12552,262 @@ async function postCommentCreate(req, env) {
   return json({ ok: true, id: r.meta.last_row_id, sighting: isSighting ? 1 : 0 }, 201);
 }
 
+// =====================================================================
+//  🛒 «لم تجد ما تبحث عنه؟ اطلبها ونجيبوهالك» — جدول sourcing_requests
+//   أول 24 ساعة: الطلب لدى الإدارة فقط · بعدها يُوجَّه تلقائياً لمحلات نفس التخصص
+// =====================================================================
+let sourcingReady = false;
+const SOURCING_CATS = { phones: '📱 هواتف وإلكترونيات', clothes: '👕 ملابس وأحذية', parts: '⚙️ قطع غيار', appliances: '🔌 أجهزة كهرومنزلية', build: '🧱 مواد بناء', other: '📦 أخرى' };
+const SOURCING_SPECS = { phones: ['phones'], clothes: ['clothes', 'shoes'], parts: ['parts'], appliances: ['furniture'], build: ['build'], other: ['other', 'perfume', 'books', 'superette', 'pharmacy'] };
+const SOURCING_WAIT = 86400;
+const SOURCING_IMG_RE = /^data:image\/(jpeg|webp|png);base64,([A-Za-z0-9+/]+={0,2})$/;
+const SOURCING_COLS = 'id,user_id,user_name,user_phone,category,title,description,color,size,status,assigned_shop_id,shop_ref,shop_name,shop_phone,shop_lat,shop_lng,delivery_date,created_at,routed_at,approved_by,approved_at,CASE WHEN image_url IS NOT NULL THEN 1 ELSE 0 END AS has_image';
+
+async function sourcingSchema(env) {
+  if (sourcingReady) return true;
+  try {
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS sourcing_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, user_name TEXT, user_phone TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, description TEXT, image_url TEXT, color TEXT, size TEXT, status TEXT NOT NULL DEFAULT 'pending', assigned_shop_id INTEGER, shop_name TEXT, shop_phone TEXT, shop_lat REAL, shop_lng REAL, delivery_date TEXT, created_at INTEGER NOT NULL, routed_at INTEGER, approved_by TEXT, approved_at INTEGER, shop_ref TEXT)`).run();
+    try { await env.DB.prepare('ALTER TABLE sourcing_requests ADD COLUMN shop_ref TEXT').run(); } catch { }
+    await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_sourcing_status ON sourcing_requests(status, created_at)').run();
+    await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_sourcing_user ON sourcing_requests(user_phone, id)').run();
+    sourcingReady = true;
+  } catch { }
+  return sourcingReady;
+}
+// 🏪 محلات التخصص النشطة المسجّلة في go_partners
+async function sourcingShops(env, category) {
+  const specs = SOURCING_SPECS[category] || [];
+  if (!specs.length) return [];
+  const marks = specs.map(() => '?').join(',');
+  const partners = await safeAll(env, `SELECT id,ref,name,phone,shop_lat AS lat,shop_lng AS lng,specialization FROM go_partners WHERE active=1 AND COALESCE(frozen,0)=0 AND specialization IN (${marks})`, ...specs);
+  return partners.map(s => ({ ...s, key: 'p' + s.id }));
+}
+async function sourcingNotifyShops(env, r) {
+  const shops = await sourcingShops(env, r.category);
+  const seen = new Set();
+  for (const s of shops) {
+    const ph = normPhone(s.phone);
+    if (!ph || seen.has(ph)) continue;
+    seen.add(ph);
+    try { await pushCustomer(env, ph, 'sourcing_shop', '🛒 طلب زبون في تخصص محلك', `زبون يبحث عن: ${r.title} — إن كانت متوفرة عندك اقبل الطلب وحدّد موعد التوفير.`, '/partner.html', String(r.id)); } catch { }
+  }
+  return seen.size;
+}
+// ⏳ بعد 24 ساعة دون ردّ الإدارة: توجيه تلقائي لكل محلات التخصص
+async function sourcingSweep(env) {
+  if (!(await sourcingSchema(env))) return 0;
+  const t = now();
+  const rows = await safeAll(env, "SELECT id,category,title FROM sourcing_requests WHERE status='pending' AND created_at<=? LIMIT 50", t - SOURCING_WAIT);
+  let n = 0;
+  for (const r of rows) {
+    const u = await env.DB.prepare("UPDATE sourcing_requests SET status='routed', routed_at=? WHERE id=? AND status='pending'").bind(t, r.id).run();
+    if (!u.meta || !u.meta.changes) continue;
+    n++;
+    await sourcingNotifyShops(env, r);
+    const full = await safeFirst(env, 'SELECT user_phone FROM sourcing_requests WHERE id=?', r.id);
+    if (full) { try { await pushCustomer(env, full.user_phone, 'sourcing', '🛒 طلبك وصل للمحلات المختصة', `لم يصل ردّ من الإدارة خلال 24 ساعة، فوُجِّه طلبك «${r.title}» تلقائياً إلى محلات نفس التخصص.`, '/shops.html#sourcing', String(r.id)); } catch { } }
+  }
+  return n;
+}
+function sourcingView(r, admin) {
+  return {
+    id: r.id, category: r.category, category_label: SOURCING_CATS[r.category] || r.category, title: r.title, description: r.description || '',
+    color: r.color || '', size: r.size || '', status: r.status, shop_name: r.shop_name || null, shop_phone: r.shop_phone || null,
+    shop_lat: r.shop_lat, shop_lng: r.shop_lng, shop_ref: r.shop_ref || null, delivery_date: r.delivery_date || null, created_at: r.created_at, routed_at: r.routed_at || null,
+    approved_by: r.approved_by || null, image: r.has_image ? '/api/sourcing/image?id=' + r.id : null,
+    ...(admin ? { user_name: r.user_name, user_phone: r.user_phone, assigned_shop_id: r.assigned_shop_id || null } : {})
+  };
+}
+async function sourcingCreate(req, env) {
+  if (!(await limit(env, 'src:' + ipOf(req), 10, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  if (!(await sourcingSchema(env))) throw bad('خدمة الطلبات غير مفعّلة بعد', 503);
+  const b = await req.json().catch(() => ({}));
+  const phone = normPhone(b.phone);
+  if (!phone) throw bad('رقم الهاتف غير صالح');
+  await blockGuard(env, phone);
+  const category = SOURCING_CATS[String(b.category)] ? String(b.category) : null;
+  if (!category) throw bad('اختر الفئة أو التخصص');
+  const title = String(b.title || '').trim().slice(0, 120);
+  if (title.length < 3) throw bad('اكتب اسم السلعة المطلوبة');
+  const description = String(b.description || '').trim().slice(0, 1000) || null;
+  const color = String(b.color || '').trim().slice(0, 40) || null;
+  const size = String(b.size || '').trim().slice(0, 60) || null;
+  let image = null;
+  if (b.image) {
+    const m = typeof b.image === 'string' && b.image.length < 80000 ? SOURCING_IMG_RE.exec(b.image) : null;
+    if (!m || m[2].length * 3 / 4 > 56 * 1024) throw bad('الصورة غير صالحة أو حجمها كبير، أعد اختيارها');
+    image = b.image;
+  }
+  const prof = await userProfileRow(env, phone);
+  const name = String(b.name || '').trim().slice(0, 60) || (prof && prof.display_name) || null;
+  const r = await env.DB.prepare("INSERT INTO sourcing_requests(user_id,user_name,user_phone,category,title,description,image_url,color,size,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,'pending',?)")
+    .bind(phone, name, phone, category, title, description, image, color, size, now()).run();
+  try { await notifyStaff(env, 'sourcing', '🛒 طلب جديد: لم تجد ما تبحث عنه', `${name || maskPhone(phone)} يطلب: ${title} (${SOURCING_CATS[category]})`, '#sourcing', String(r.meta.last_row_id)); } catch { }
+  return json({ ok: true, id: r.meta.last_row_id }, 201);
+}
+async function sourcingMine(req, env, url) {
+  if (!(await sourcingSchema(env))) return json({ ok: true, requests: [] });
+  await sourcingSweep(env);
+  const phone = normPhone(url.searchParams.get('phone'));
+  if (!phone) return json({ ok: true, requests: [] });
+  const rows = await safeAll(env, 'SELECT ' + SOURCING_COLS + ' FROM sourcing_requests WHERE user_phone=? ORDER BY id DESC LIMIT 50', phone);
+  return json({ ok: true, requests: rows.map(r => sourcingView(r)) });
+}
+async function sourcingImage(req, env, url) {
+  const id = Math.floor(num(url.searchParams.get('id')));
+  const row = id ? await safeFirst(env, 'SELECT image_url FROM sourcing_requests WHERE id=?', id) : null;
+  const m = row && SOURCING_IMG_RE.exec(String(row.image_url || ''));
+  if (!m) throw bad('الصورة غير موجودة', 404);
+  const bin = atob(m[2]), bytes = new Uint8Array(bin.length);
+  for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+  return new Response(bytes, { headers: { 'content-type': 'image/' + m[1], 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', ...CORS } });
+}
+async function sourcingApprove(env, r, shop, date, by) {
+  const t = now();
+  const lat = shop.lat != null && shop.lat !== '' ? Number(shop.lat) : null, lng = shop.lng != null && shop.lng !== '' ? Number(shop.lng) : null;
+  const u = await env.DB.prepare("UPDATE sourcing_requests SET status='approved', assigned_shop_id=?, shop_ref=?, shop_name=?, shop_phone=?, shop_lat=?, shop_lng=?, delivery_date=?, approved_by=?, approved_at=? WHERE id=? AND status IN ('pending','routed')")
+    .bind(shop.id || null, shop.ref || null, shop.name || null, normPhone(shop.phone) || null, Number.isFinite(lat) ? lat : null, Number.isFinite(lng) ? lng : null, date, by, t, r.id).run();
+  if (!u.meta || !u.meta.changes) throw bad('هذا الطلب تمت معالجته من قبل', 409);
+  const maps = Number.isFinite(lat) && Number.isFinite(lng) ? `https://www.google.com/maps?q=${lat},${lng}` : '';
+  const body = `سلعتك «${r.title}» متوفرة لدى ${shop.name || 'المحل'}.\n📅 موعد التوفير: ${date}\n📞 هاتف المحل: ${normPhone(shop.phone) || '—'}${maps ? '\n📍 موقع المحل على الخريطة: ' + maps : ''}\n💬 يمكنك مراسلة المحل مباشرة عبر التطبيق.`;
+  try { await pushCustomer(env, r.user_phone, 'sourcing_ok', '✅ تمت الموافقة على طلبك', body, '/shops.html#sourcing', String(r.id)); } catch { }
+}
+const sourcingDate = v => { const s = String(v || '').trim().slice(0, 40); if (!s) throw bad('حدّد موعد التوفير'); return s; };
+async function adminSourcing(env) {
+  if (!(await sourcingSchema(env))) return json({ ok: true, requests: [] });
+  await sourcingSweep(env);
+  const rows = await safeAll(env, "SELECT " + SOURCING_COLS + " FROM sourcing_requests ORDER BY (status='pending') DESC, (status='routed') DESC, id DESC LIMIT 300");
+  const shops = {};
+  for (const c of Object.keys(SOURCING_CATS)) shops[c] = (await sourcingShops(env, c)).map(s => ({ key: s.key, name: s.name, phone: s.phone, lat: s.lat, lng: s.lng, ref: s.ref }));
+  return json({ ok: true, now: now(), wait: SOURCING_WAIT, shops, requests: rows.map(r => sourcingView(r, true)) });
+}
+async function adminSourcingDecide(req, env, id) {
+  await sourcingSchema(env);
+  const b = await req.json().catch(() => ({}));
+  const r = await safeFirst(env, 'SELECT * FROM sourcing_requests WHERE id=?', id);
+  if (!r) throw bad('الطلب غير موجود', 404);
+  if (b.action === 'reject') {
+    if (!['pending', 'routed'].includes(r.status)) throw bad('لا يمكن رفض هذا الطلب في حالته الحالية', 409);
+    await env.DB.prepare("UPDATE sourcing_requests SET status='rejected', approved_by='admin', approved_at=? WHERE id=?").bind(now(), id).run();
+    try { await pushCustomer(env, r.user_phone, 'sourcing', '🛒 بخصوص طلبك', `تعذّر توفير «${r.title}» حالياً. يمكنك إرسال طلب جديد في أي وقت.`, '/shops.html#sourcing', String(id)); } catch { }
+    return json({ ok: true });
+  }
+  if (b.action === 'route') {
+    if (r.status !== 'pending') throw bad('هذا الطلب ليس بانتظار الإدارة', 409);
+    await env.DB.prepare("UPDATE sourcing_requests SET status='routed', routed_at=? WHERE id=? AND status='pending'").bind(now(), id).run();
+    const n = await sourcingNotifyShops(env, r);
+    return json({ ok: true, shops: n });
+  }
+  if (b.action !== 'approve') throw bad('إجراء غير معروف');
+  const date = sourcingDate(b.delivery_date);
+  const key = String(b.shop_key || '');
+  let shop = (await sourcingShops(env, r.category)).find(s => s.key === key);
+  if (!shop && String(b.shop_name || '').trim()) shop = { id: null, ref: String(b.shop_ref || '').trim().toUpperCase() || null, name: String(b.shop_name).trim().slice(0, 80), phone: b.shop_phone, lat: b.shop_lat, lng: b.shop_lng };
+  if (!shop) throw bad('اختر المحل الذي ستتوفّر فيه السلعة');
+  if (!normPhone(shop.phone)) throw bad('رقم هاتف المحل غير صالح');
+  await sourcingApprove(env, r, shop, date, 'admin');
+  return json({ ok: true });
+}
+async function partnerSourcingShop(env, code) {
+  if (!SHOP_CODE.test(code)) throw bad('كود المحل غير صالح');
+  const s = await env.DB.prepare('SELECT id,ref,name,phone,shop_lat AS lat,shop_lng AS lng,specialization FROM go_partners WHERE ref=? AND active=1').bind(code).first();
+  if (!s) throw bad('كود غير صالح — تواصل مع إدارة Theniet Go', 404);
+  const fz = await frozenShopMsg(env, code); if (fz) throw bad(fz, 403);
+  const cats = Object.keys(SOURCING_SPECS).filter(c => SOURCING_SPECS[c].includes(s.specialization || ''));
+  return { ...s, cats };
+}
+async function partnerSourcingList(req, env) {
+  if (!(await sourcingSchema(env))) return json({ ok: true, requests: [] });
+  await sourcingSweep(env);
+  const b = await req.json().catch(() => ({}));
+  const s = await partnerSourcingShop(env, String(b.code || '').trim().toUpperCase());
+  if (!s.cats.length) return json({ ok: true, requests: [] });
+  const marks = s.cats.map(() => '?').join(',');
+  const rows = await safeAll(env, `SELECT ${SOURCING_COLS} FROM sourcing_requests WHERE (status='routed' AND category IN (${marks})) OR (status='approved' AND approved_by=?) ORDER BY id DESC LIMIT 100`, ...s.cats, 'shop:' + s.ref);
+  return json({ ok: true, requests: rows.map(r => ({ ...sourcingView(r), mine: r.status === 'approved' ? 1 : 0 })) });
+}
+async function partnerSourcingAccept(req, env) {
+  if (!(await limit(env, 'psa:' + ipOf(req), 30, 300))) throw bad('محاولات كثيرة، انتظر قليلاً', 429);
+  await sourcingSchema(env);
+  const b = await req.json().catch(() => ({}));
+  const s = await partnerSourcingShop(env, String(b.code || '').trim().toUpperCase());
+  const r = await safeFirst(env, 'SELECT * FROM sourcing_requests WHERE id=?', Math.floor(num(b.id)));
+  if (!r) throw bad('الطلب غير موجود', 404);
+  if (r.status !== 'routed' || !s.cats.includes(r.category)) throw bad('هذا الطلب لم يعد متاحاً لمحلك', 409);
+  await sourcingApprove(env, r, s, sourcingDate(b.delivery_date), 'shop:' + s.ref);
+  return json({ ok: true });
+}
+
+// =====================================================================
+//  💬 ردود التعليقات + 🔒 التعليق الخاص · 🎙️ كلمة سرّ الغرفة وإغلاقها · 👤 بطاقة الملف الشخصي
+// =====================================================================
+let postSocialReady = false;
+async function postSocialSchema(env) {
+  if (postSocialReady) return true;
+  for (const c of ['parent_id INTEGER', 'is_private INTEGER DEFAULT 0']) { try { await env.DB.prepare('ALTER TABLE post_comments ADD COLUMN ' + c).run(); } catch { } }
+  postSocialReady = await colOk(env, 'post_comments', 'parent_id,is_private');
+  return postSocialReady;
+}
+// 🔒 التعليق الخاص وردوده: يراها كاتبها وصاحب المنشور والإدارة فقط
+function commentVisibleSql(me, owner) {
+  return me && (me === owner || isOfficial(me)) ? { sql: '', binds: [] } : { sql: ' AND (COALESCE(is_private,0)=0 OR phone=?)', binds: [me || ''] };
+}
+// 🎙️ كلمة سرّ الغرفة: وضعها أو تغييرها أو إزالتها في أي وقت (صاحب الغرفة أو الإدارة)
+async function voiceRoomPassword(req, env) {
+  if (!(await limit(env, 'vrp:' + ipOf(req), 20, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  if (!roomId || !phone) throw bad('معطيات ناقصة');
+  const room = await safeFirst(env, 'SELECT id,owner_phone,is_closed FROM voice_rooms WHERE id=?', roomId);
+  if (!room) throw bad('الغرفة غير موجودة', 404);
+  if (num(room.is_closed)) throw bad('🔚 أُغلقت هذه الغرفة', 410);
+  if (officialId(room.owner_phone) !== phone && !(await voiceStaff(env, phone))) throw bad('صاحب الغرفة فقط يمكنه تغيير كلمة السرّ', 403);
+  const remove = b.remove === true || b.remove === 1 || b.remove === '1' || String(b.pin || '') === '';
+  let pin = null;
+  if (!remove) { pin = String(b.pin || '').replace(/\D/g, '').slice(0, 6); if (pin.length < 4) throw bad('🔑 كلمة السرّ يجب أن تكون 4 أرقام على الأقل'); }
+  await env.DB.prepare('UPDATE voice_rooms SET is_private=?, pin=?, updated_at=? WHERE id=?').bind(remove ? 0 : 1, pin, now(), roomId).run();
+  const nm = isOfficial(phone) ? OFFICIAL_NAME : (await userDisplayName(env, phone, maskPhone(phone)));
+  try { await env.DB.prepare('INSERT INTO voice_room_messages(room_id,from_phone,from_name,kind,payload,created_at) VALUES(?,?,?,?,?,?)').bind(roomId, phone, nm, 'sys', remove ? '🔓 فُتحت الغرفة للجميع' : '🔒 أصبحت الغرفة مقفلة بكلمة سرّ', now()).run(); } catch { }
+  return json({ ok: true, is_private: remove ? 0 : 1 });
+}
+// 🔚 إغلاق الغرفة (صاحبها أو الإدارة)
+async function voiceRoomClose(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  if (!roomId || !phone) throw bad('معطيات ناقصة');
+  const room = await safeFirst(env, 'SELECT id,owner_phone FROM voice_rooms WHERE id=?', roomId);
+  if (!room) throw bad('الغرفة غير موجودة', 404);
+  if (officialId(room.owner_phone) !== phone && !(await voiceStaff(env, phone))) throw bad('صاحب الغرفة فقط يمكنه إغلاقها', 403);
+  await env.DB.prepare('UPDATE voice_rooms SET is_closed=1, updated_at=? WHERE id=?').bind(now(), roomId).run();
+  return json({ ok: true });
+}
+// 👤 بطاقة الملف الشخصي: العضوية · آخر ظهور · الإحصائيات · الغرفة الصوتية
+async function userCard(req, env, url) {
+  const raw = String(url.searchParams.get('phone') || '');
+  const phone = isOfficial(raw) ? OFFICIAL_PHONE : normPhone(raw);
+  if (!phone) throw bad('معطيات ناقصة');
+  const me = officialId(normPhone(url.searchParams.get('me')));
+  const t = now();
+  const p = await userProfileRow(env, phone);
+  const created = p ? num(p.created_at) : 0;
+  const days = created ? Math.max(0, Math.floor((t - created) / 86400)) : 0;
+  const fr = await safeFirst(env, "SELECT COUNT(*) AS n FROM friend_requests WHERE status='accepted' AND (from_phone=? OR to_phone=?)", phone, phone);
+  const pc = await safeFirst(env, 'SELECT COUNT(*) AS n FROM user_posts WHERE phone=? AND is_deleted=0', phone);
+  const gf = await safeFirst(env, 'SELECT COUNT(*) AS n FROM post_gifts WHERE to_phone=?', phone);
+  const room = await safeFirst(env, 'SELECT id,name,is_private FROM voice_rooms WHERE owner_phone=? AND is_closed=0 ORDER BY id DESC LIMIT 1', phone);
+  const last = p ? num(p.last_seen) : 0;
+  const online = last >= t - USER_ONLINE_TTL ? 1 : 0;
+  const rel = me && me !== phone ? await friendRel(env, me, phone) : 'self';
+  return json({
+    ok: true, phone, rel, created_at: created || null, days, is_new: created && days < 7 ? 1 : 0,
+    last_seen: last || null, online: isOfficial(phone) ? 1 : online,
+    friends: fr ? num(fr.n) : 0, posts: pc ? num(pc.n) : 0, gifts: gf ? num(gf.n) : 0,
+    room: room ? { id: room.id, name: room.name, is_private: num(room.is_private) ? 1 : 0 } : null
+  });
+}
+
 // 📜 قائمة تعليقات منشور
 async function postCommentsList(req, env, url) {
   const f = await flags(env);
@@ -12542,13 +12818,16 @@ async function postCommentsList(req, env, url) {
   const post = await safeFirst(env, 'SELECT phone FROM user_posts WHERE id=?', postId);
   const ownerPhone = post ? post.phone : null;
   const isOwner = !!(me && ownerPhone && (me === ownerPhone || isOfficial(me)));   // 📞 صاحب البلاغ/الإدارة فقط يقدر يتصل بالشاهد
-  const cols = f.postSighting
+  const socialCols = await postSocialSchema(env);
+  const cols = (f.postSighting
     ? 'id,phone,name,avatar_fid,body,sighting_lat,sighting_lng,sighting_time,created_at'
-    : 'id,phone,name,avatar_fid,body,created_at';
-  const rows = await safeAll(env, 'SELECT ' + cols + ' FROM post_comments WHERE post_id=? ORDER BY id ASC LIMIT 200', postId);
+    : 'id,phone,name,avatar_fid,body,created_at') + (socialCols ? ',parent_id,is_private' : '');
+  const vis = socialCols ? commentVisibleSql(me, ownerPhone) : { sql: '', binds: [] };
+  const rows = await safeAll(env, 'SELECT ' + cols + ' FROM post_comments WHERE post_id=?' + vis.sql + ' ORDER BY id ASC LIMIT 200', postId, ...vis.binds);
   return json({
     ok: true, is_owner: isOwner ? 1 : 0, comments: rows.map(c => ({
       id: c.id, name: c.name || maskPhone(c.phone), avatar_fid: c.avatar_fid, body: c.body, created_at: c.created_at,
+      parent_id: c.parent_id || null, is_private: num(c.is_private) ? 1 : 0,
       mine: me ? (c.phone === me ? 1 : 0) : 0,
       phone: isOwner ? c.phone : null,                        // 📞 كشف رقم الشاهد لصاحب البلاغ/الإدارة للاتصال المباشر فقط
       sighting_lat: (c.sighting_lat != null ? c.sighting_lat : null),
@@ -14406,7 +14685,8 @@ async function voiceRoomCreate(req, env) {
   const coverData = (/^data:image\//i.test(String(b.cover_data || '')) ? String(b.cover_data).slice(0, 300000) : null);
   const storedCover = coverFid || coverData || null;
   const t = now();
-  await env.DB.prepare('UPDATE voice_rooms SET is_closed=1, updated_at=? WHERE owner_phone=? AND is_closed=0').bind(t, owner).run();  // غرفة واحدة لكل مستخدم
+  const openRoom = await safeFirst(env, 'SELECT id,name FROM voice_rooms WHERE owner_phone=? AND is_closed=0 ORDER BY id DESC LIMIT 1', owner);
+  if (openRoom) return json({ ok: false, error: 'لديك غرفة صوتية مفتوحة بالفعل', room_id: openRoom.id, room_name: openRoom.name || '', existing: 1 }, 409);
   const r = await env.DB.prepare('INSERT INTO voice_rooms(name,topic,cover_fid,cover_image,is_private,pin,owner_phone,owner_name,stage,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
     .bind(name, topic, storedCover, coverData, is_private, pin, owner, ownerName, 'none', t, t).run();
   const roomId = r.meta.last_row_id;
@@ -18292,6 +18572,7 @@ export default {
         if (path === '/api/jobs/chat/messages' && req.method === 'GET') return await jobChatMessages(req, env, url);
         // 👥 منظومة تواصل الزبائن: الحساب الشخصي + الأصدقاء + المحادثة الخاصة + البلاغات (مع الحماية والرقابة)
         if (path === '/api/users/profile' && req.method === 'GET') return await userProfileGet(req, env, url);
+        if (path === '/api/users/card' && req.method === 'GET') return await userCard(req, env, url);
         if (path === '/api/users/profile' && req.method === 'POST') return await userProfileSave(req, env);
         // 🔐 نظام الحساب السحابي: إنشاء حساب جديد + تسجيل الدخول برقم الهاتف وكلمة السر (SHA-256)
         if (path === '/api/users/register' && req.method === 'POST') return await userRegister(req, env);
@@ -18331,6 +18612,8 @@ export default {
         // 🎙️ الغرف الصوتية المباشرة: مقاعد 8 + مايك WebRTC + يوتيوب + ألعاب تحدّي + هدايا + تبليغ
         if (path === '/api/voice/rooms' && req.method === 'GET') return await voiceRoomsList(req, env, url);
         if (path === '/api/voice/create' && req.method === 'POST') return await voiceRoomCreate(req, env);
+        if (path === '/api/voice/room/password' && req.method === 'POST') return await voiceRoomPassword(req, env);
+        if (path === '/api/voice/close' && req.method === 'POST') return await voiceRoomClose(req, env);
         if (path === '/api/voice/join' && req.method === 'POST') return await voiceRoomJoin(req, env);
         if (path === '/api/voice/leave' && req.method === 'POST') return await voiceRoomLeave(req, env);
         if (path === '/api/voice/state' && req.method === 'GET') return await voiceRoomState(req, env, url);
@@ -18466,6 +18749,11 @@ export default {
       // 🔍 «مالقيتش حاجتك؟ كوموندي ونجيبوهالك!» — طلبات الزبائن بالتخصص (عدد محلات كل تخصص + إرسال + عرض للمحل)
       if (path === '/api/shop-requests/specs' && req.method === 'GET') return await shopRequestSpecs(req, env);
       if (path === '/api/shop-requests' && req.method === 'POST') return await shopRequestCreate(req, env);
+      if (path === '/api/sourcing' && req.method === 'POST') return await sourcingCreate(req, env);
+      if (path === '/api/sourcing' && req.method === 'GET') return await sourcingMine(req, env, url);
+      if (path === '/api/sourcing/image' && req.method === 'GET') return await sourcingImage(req, env, url);
+      if (path === '/api/partner/sourcing' && req.method === 'POST') return await partnerSourcingList(req, env);
+      if (path === '/api/partner/sourcing/accept' && req.method === 'POST') return await partnerSourcingAccept(req, env);
       if (path === '/api/partner/shop/requests' && req.method === 'POST') return await partnerShopRequests(req, env);
       if (path === '/api/partner/shop/requests/accept' && req.method === 'POST') return await partnerShopAccept(req, env);
       if (path === '/api/shop-request-photo' && req.method === 'GET') return await shopRequestPhoto(req, env, url);
@@ -18615,6 +18903,7 @@ export default {
       try { await supervisorDisciplineSweep(env); } catch (e) { console.log('cron supervisorSweep', e.message); }
       // ❄️ كل دقيقة: إجبارية الـ GPS — تجميد تلقائي لكل سائق «أونلاين» توقّف عن إرسال إحداثياته الحيّة وإخفاؤه من الرادار
       try { await gpsFreezeSweep(env); } catch (e) { console.log('cron gpsFreezeSweep', e.message); }
+      try { await sourcingSweep(env); } catch (e) { console.log('cron sourcingSweep', e.message); }
       // ⏳ كل دقيقة: إعادة سيارات الكراء التي انتهى وقت عودتها تلقائياً إلى 🟢 متاحة (وتصفير العدّاد)
       try { await env.DB.prepare("UPDATE properties SET available=1, return_at=NULL WHERE kind='car_rent' AND available=0 AND return_at IS NOT NULL AND return_at<=?").bind(t).run(); } catch (e) { console.log('cron carReturn', e.message); }
       // كل 15 دقيقة: تذكيرات استرجاع البلايستيشن (قبل 30 دقيقة + متأخرات)
