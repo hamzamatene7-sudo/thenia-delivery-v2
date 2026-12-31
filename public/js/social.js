@@ -4390,7 +4390,7 @@
   const MINI_HEART = '<svg class="gfxp" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-4.9-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.1-8 11-8 11z" fill="#ff4d6d" stroke="#a30f3c" stroke-width="1"/></svg>';
   const MINI_STAR = '<svg class="gfxp" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 7l7 .6l-5.3 4.6L18.3 22L12 18l-6.3 4l1.6-7.8L2 9.6L9 9z" fill="#f5d76e" stroke="#c9a227" stroke-width="1"/></svg>';
   const MINI_COIN = '<svg class="gfxp" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#d4af37" stroke="#8a6a10" stroke-width="1.6"/><circle cx="12" cy="12" r="6.4" fill="#f7e08a"/><path d="M12 7l4 5l-4 5l-4 -5z" fill="#8a6a10"/></svg>';
-  const giftIconOf = (key, fallback) => GIFT_FX_ICON[String(key || '')] || esc(fallback || '🎁');
+  const giftIconOf = (key, fallback) => key === 'hamza_santa' ? SANTA.thumb(24) : GIFT_FX_ICON[String(key || '')] || esc(fallback || '🎁');
   const GIFT_META = {
     rose:   { icon: '🌹', name: 'وردة فاخرة',            price: 50,    fx: 'rose' },
     heart:  { icon: '❤️', name: 'قلب متوهج',              price: 100,   fx: 'heart' },
@@ -4714,6 +4714,9 @@
     play: vIco('<path d="M7 4l13 8-13 8z" fill="currentColor"/>'),
     pause: vIco('<path d="M8 5v14M16 5v14" stroke-width="4"/>'),
     fwd: vIco('<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor"/>'),
+    swap: vIco('<path d="M7 7h13l-4-4M17 17H4l4 4"/>'),
+    down: vIco('<path d="M6 9l6 6 6-6"/>'),
+    up: vIco('<path d="M6 15l6-6 6 6"/>'),
     back: vIco('<path d="M20 6l-8 6 8 6zM12 6l-8 6 8 6z" fill="currentColor"/>')
   };
   const VR_YT_LOGO = w => '<svg viewBox="0 0 28 20" width="' + w + '" height="' + Math.round(w * 20 / 28) + '" aria-hidden="true" style="flex:0 0 auto"><rect x=".5" y=".5" width="27" height="19" rx="5.5" fill="#FF0000" stroke="#fff" stroke-width="1"/><path d="M11 5.5l8 4.5-8 4.5z" fill="#fff"/></svg>';
@@ -4898,7 +4901,7 @@
   .vr-micbig.on{background:linear-gradient(140deg,#22c55e,#059669);box-shadow:0 0 16px rgba(16,185,129,.6)}
   .vr-micbig:not(.on){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fca5a5}
   .vr-fb.gift{background:linear-gradient(140deg,#4a1d4f,#2a1030);border:1px solid rgba(255,211,77,.6);box-shadow:0 4px 14px rgba(255,180,60,.25)}
-  .vr-log>div>div{background:none;border:0;padding:0}
+  .vr-log>div>div.sys,.vr-log>div>div.giftline{background:none;border:0;padding:0}
   .vr-log>div:has(>.sys){background:rgba(59,130,246,.14);border-color:rgba(59,130,246,.28)}
   .vr-log>div:has(>.giftline){background:linear-gradient(100deg,rgba(245,215,110,.18),rgba(239,68,68,.16));border-color:rgba(245,215,110,.4)}
   .vr-av{width:54px;height:54px;overflow:visible;font-size:22px}
@@ -5029,6 +5032,89 @@
   .vr-fx-cap .vr-sign{font-size:12px}
   @media(min-width:700px){.vr-stage{max-width:560px}}
   @media(prefers-reduced-motion:reduce){.vr-fx-rays,.vr-fx-p,.vr-fx-ring{display:none}}
+  /* التوقيع الملكي */
+  .vr-royal{display:inline-block;direction:ltr;font-family:'Dancing Script','Brush Script MT','Segoe Script',cursive;font-weight:700;font-size:28px;line-height:1.3;padding:0 10px;letter-spacing:.6px;background:linear-gradient(100deg,#f0b429 0%,#ffe9a0 30%,#fffbe6 45%,#ffc93c 60%,#f0b429 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 5px rgba(255,200,60,.75)) drop-shadow(0 1px 1px rgba(80,40,0,.9));animation:vrShine 2.4s linear infinite}
+  @keyframes vrShine{from{background-position:120% 0}to{background-position:-100% 0}}
+  .vr-sigrow{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:2px}
+  .vr-sigrow:before,.vr-sigrow:after{content:'';flex:1;min-width:14px;height:1px;background:linear-gradient(90deg,transparent,#f5c542,transparent)}
+  .vr-gb-head .vr-royal{font-size:21px;padding:0 4px}
+  .vr-giftstrip .vr-royal{font-size:16px;padding:0 3px;flex:0 0 auto}
+  /* شريط المؤثرات والقلوب */
+  .vr-rbar{position:relative;z-index:5;display:flex;align-items:center;gap:6px;padding:6px 10px 0;max-width:820px;width:100%;margin:0 auto;background:rgba(20,7,16,.94);border-top:1px solid rgba(245,215,110,.25)}
+  .vr-tools{border-top:0}
+  .vr-rlist{flex:1;min-width:0;display:flex;gap:4px}
+  .vr-rbtn{flex:1 1 0;min-width:0;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;height:42px;padding:0 2px;line-height:14px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:#f3e8fa;font-family:inherit;font-weight:800;font-size:10.5px;white-space:nowrap;cursor:pointer}
+  @media(min-width:600px){.vr-rbtn{flex-direction:row;gap:5px;height:34px;font-size:12px}}
+  .vr-rbtn:active,.vr-hbtn:active{transform:scale(.9)}
+  .vr-rlist.cool .vr-rbtn{opacity:.5}
+  .vr-hgrp{display:none;align-items:center;gap:4px;flex:0 0 auto}
+  .vr-ov.pkon .vr-hgrp{display:flex}
+  .vr-hbtn{position:relative;width:44px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .vr-hbtn.blue{background:linear-gradient(135deg,#1e40af,#0f1f5c)}.vr-hbtn.red{background:linear-gradient(135deg,#9f1239,#4c0519)}
+  .vr-hsw{width:24px;height:30px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+  .vr-hsw .vr-ic{width:15px;height:15px}
+  .vr-hfly{position:fixed;left:0;top:0;z-index:8;pointer-events:none;will-change:transform,opacity}
+  .vr-hype{display:flex;align-items:center;gap:7px;margin-top:5px;font-size:10.5px;font-weight:800;color:#ffd9a8}
+  .vr-hype i{flex:1;height:5px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+  .vr-hype i b{display:block;height:100%;width:0;background:linear-gradient(270deg,#ffd34d,#ff5a2e);transition:width .4s}
+  .vr-hype span{display:inline-flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
+  /* اللحظات الحاسمة */
+  .vr-mood{display:none;position:absolute;inset:0;pointer-events:none;border-radius:50%}
+  .vr-team.laugh .vr-seat:not(.empty) .vr-mood,.vr-team.cry .vr-seat:not(.empty) .vr-mood{display:block}
+  .vr-mood>svg{position:absolute;top:-13px;right:50%;margin-right:-14px;width:28px;height:28px;z-index:3}
+  .vr-mood i{position:absolute;display:none}
+  .vr-team.laugh .vr-seat:not(.empty) .vr-av{animation:vrLaugh .42s ease-in-out infinite;border-color:#ffe08a;box-shadow:0 0 16px #ffc93c}
+  .vr-team.laugh .vr-seat:nth-child(even) .vr-av{animation-delay:-.2s}
+  .vr-team.laugh .vr-mood>svg{animation:vrHa .42s ease-in-out infinite}
+  .vr-team.laugh .vr-mood i{display:block;left:50%;top:50%;width:6px;height:6px;border-radius:1px;background:var(--pc);animation:vrConf 1.3s var(--dl) ease-out infinite}
+  @keyframes vrLaugh{0%,100%{transform:translateY(0) rotate(-7deg) scale(1)}50%{transform:translateY(-5px) rotate(7deg) scale(1.08)}}
+  @keyframes vrHa{50%{transform:scale(1.3)}}
+  @keyframes vrConf{0%{transform:translate(0,0);opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(400deg);opacity:0}}
+  .vr-team.cry .vr-seat:not(.empty) .vr-av{animation:vrSob .9s ease-in-out infinite;border-color:#8fb8e8}
+  .vr-team.cry .vr-mood{background:rgba(40,110,220,.28)}
+  .vr-team.cry .vr-mood i{display:block;z-index:2;top:40%;left:var(--l);width:9px;height:12px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:linear-gradient(#e6f7ff,#3aa8ff);box-shadow:0 0 5px #5cc0ff;animation:vrTear 1.1s var(--dl) ease-in infinite}
+  .vr-team.cry .vr-mood:before,.vr-team.cry .vr-mood:after{content:'';position:absolute;top:42%;width:6px;height:28px;border-radius:3px;background:linear-gradient(#bfe9ff,rgba(58,168,255,.2));opacity:.8}
+  .vr-team.cry .vr-mood:before{left:24%}.vr-team.cry .vr-mood:after{left:64%}
+  @keyframes vrSob{0%,100%{transform:translateY(2px) rotate(0)}15%{transform:translateY(4px) rotate(-3deg)}30%{transform:translateY(2px) rotate(3deg)}45%{transform:translateY(4px) rotate(-2deg)}}
+  @keyframes vrTear{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(34px) scale(1.1);opacity:0}}
+  /* المؤثرات الجانبية: محصورة داخل مسارها ولا تتجاوزه */
+  .vr-side{position:absolute;left:0;z-index:4;width:64px;overflow:hidden;pointer-events:none;contain:strict}
+  .vr-ov.lane .vr-side{width:46px}
+  .vr-ov.lane .vr-mid{padding-left:50px}
+  .vr-ov.lane .vr-seats{gap:5px}.vr-ov.lane .vr-av{width:46px;height:46px}
+  .vr-rx{position:absolute;left:0;right:0;bottom:4px;display:flex;flex-direction:column;align-items:center;animation:vrRxUp 2.8s ease-out forwards}
+  .vr-rx .va-svg{width:min(44px,86%);height:auto}
+  .vr-rx b{max-width:100%;font-size:9.5px;line-height:14px;padding:0 4px;border-radius:7px;background:rgba(10,5,16,.75);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vr-rx.r_laugh svg{animation:vrHa .3s infinite}.vr-rx.r_cry svg{animation:vrSob .6s infinite}.vr-rx.r_clap svg{animation:vrClap .22s infinite}.vr-rx.r_cheer svg,.vr-rx.r_whistle svg{animation:vrShake .35s infinite}
+  @keyframes vrRxUp{0%{transform:translate(-60px,0) scale(.4);opacity:0}12%{transform:translate(0,-6px) scale(1);opacity:1}80%{opacity:1}100%{transform:translate(0,calc(-1 * var(--up))) scale(.85);opacity:0}}
+  @keyframes vrClap{50%{transform:scaleX(.8) scaleY(1.08)}}
+  @keyframes vrShake{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+  /* التعليقات المضغوطة */
+  .vr-cline{display:none;position:relative;z-index:5;align-items:center;gap:8px;width:calc(100% - 20px);max-width:800px;margin:4px auto 6px;height:32px;padding:0 12px;border-radius:99px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);backdrop-filter:blur(8px);color:#f4e9ee;font-family:inherit;font-size:12.5px;text-align:right;cursor:pointer;flex:0 0 auto}
+  .vr-cline .vr-ic{width:16px;height:16px;color:#f5d76e}
+  .vr-cline>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vr-cline>span *{display:inline!important;background:none!important;border:0!important;padding:0!important;font-size:inherit!important}
+  .vr-cline>span svg{display:none!important}
+  .vr-cline em{font-style:normal;font-size:10.5px;font-weight:900;background:#e11d48;color:#fff;border-radius:99px;padding:0 7px}
+  .vr-cline em:empty{display:none}
+  .vr-chead{display:none}
+  .vr-ov.compact .vr-cline{display:flex}
+  .vr-ov.compact .vr-mid{padding-top:6px;padding-bottom:4px}
+  .vr-ov.compact .vr-stage{margin-bottom:8px}
+  .vr-ov.pkon .vr-mid{display:flex;flex-direction:column}
+  .vr-ov.pkon .vr-mid>*{flex-shrink:0}
+  .vr-ov.pkon .vr-stage{order:1;width:100%;margin-top:6px}
+  .vr-ov.pkon .vr-cap,.vr-ov.pkon .vr-listeners{order:2}
+  .vr-ov.pkon .vr-stage~.vr-seats{padding-bottom:4px}
+  .vr-ov.compact .vr-cap{margin:0 2px 4px}
+  .vr-ov.compact .vr-chat{display:none}
+  .vr-ov.compact.copen .vr-chat{display:flex;flex-direction:column;position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:var(--cb,170px);width:min(100% - 12px,800px);height:min(48vh,420px);margin:0;background:rgba(18,8,24,.96);border-color:rgba(245,215,110,.45);animation:vrCUp .2s ease}
+  .vr-ov.compact.copen .vr-chead{display:flex;align-items:center;justify-content:space-between;font-weight:900;font-size:13.5px;color:#f5d76e;padding-bottom:8px}
+  .vr-chead button{width:32px;height:32px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .vr-ov.compact.copen .vr-log{flex:1;max-height:none;min-height:0;overscroll-behavior:contain}
+  .vr-ov.copen .vr-side{visibility:hidden}
+  @keyframes vrCUp{from{opacity:0;margin-bottom:-20px}}
+  @media(prefers-reduced-motion:reduce){.vr-team .vr-av,.vr-royal{animation:none!important}}
   `;
   function vrInjectCSS() { if ($('soc-voice-css')) return; const s = document.createElement('style'); s.id = 'soc-voice-css'; s.textContent = VR_CSS; document.head.appendChild(s); }
   SOC.downloadApk = function () { try { location.href = VR_APK; } catch (e) { } };
@@ -5329,6 +5415,7 @@
     const wheel = (x, y) => `<circle cx="${x}" cy="${y}" r="12" fill="#15151c" stroke="#000" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="8" fill="${F('gold')}"/><path d="M${x} ${y - 8}v16M${x - 8} ${y}h16M${x - 5.6} ${y - 5.6}l11.2 11.2M${x + 5.6} ${y - 5.6}l-11.2 11.2" stroke="#3a2a10" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="2.4" fill="#222"/>`;
     const wingL = `<path d="M54 52C44 34 26 20 4 16c2 10 8 16 14 19-6 1-9 4-10 8 7 3 12 4 16 4-5 3-7 7-7 11 7 1 12 0 16-2-3 5-3 9-1 12 8-1 16-4 22-8z" fill="${F('wing')}" stroke="#3a1c06" stroke-width="1.6" stroke-linejoin="round"/><path d="M50 52C40 40 28 31 14 25M50 55C40 49 30 45 20 42M50 58c-7-2-14-3-22-4" fill="none" stroke="#4a2408" stroke-width="1.6" opacity=".6"/><path d="M52 50C42 35 27 24 10 20" fill="none" stroke="#fff3c8" stroke-width="2.4" stroke-linecap="round" opacity=".75"/>`;
     const tower = (x, w, top, domeH) => { const c = x + w / 2; return `<rect x="${x}" y="${top}" width="${w}" height="${100 - top}" fill="${F('ivory')}" stroke="#9c7440" stroke-width="1"/><path d="M${x - 2} ${top}c0-${domeH * .6} ${w / 2} -${domeH * .6} ${w / 2 + 2}-${domeH} 2 ${domeH * .4} ${w / 2 + 2} ${domeH * .4} ${w / 2 + 2} ${domeH}z" fill="${F('dome')}" stroke="#f5c542" stroke-width="1.6"/><path d="M${c} ${top - domeH}v-6" stroke="#f5c542" stroke-width="2"/><circle cx="${c}" cy="${top - domeH - 6}" r="2" fill="${F('coin')}"/><path d="M${c - 3} ${top + 16}v-6a3 3 0 016 0v6z" fill="#ffcf4a" stroke="#9c5a05" stroke-width=".8"/>`; };
+    const face = `<circle cx="60" cy="60" r="52" fill="${F('coin')}" stroke="#a8640a" stroke-width="3"/><ellipse cx="42" cy="28" rx="18" ry="9" transform="rotate(-20 42 28)" fill="#fff" opacity=".55"/>`;
     const ART = {
       lux_heart: shadow(110, 28) + `<path d="M60 104C40 88 10 68 10 42a25 25 0 0150-8 25 25 0 0150 8c0 26-30 46-50 62z" fill="${F('ruby')}" stroke="#f5c542" stroke-width="3"/><path d="M60 34L44 56l16 46 16-46zM12 44l32 12M108 44L76 56M44 56h32" fill="none" stroke="#ffd0d8" stroke-width="1.4" opacity=".45"/><path d="M22 40c0-10 8-16 16-15" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".75"/>` + star(92, 26, 9) + star(30, 70, 5, .7),
       lux_bouquet: shadow(112, 26) + `<g fill="${F('leaf')}" stroke="#0c4a22"><path d="M30 52C14 50 8 38 10 28c12 2 20 10 22 22z"/><path d="M90 52c16-2 22-14 20-24-12 2-20 10-22 22z"/><path d="M44 30C38 16 42 8 48 4c6 8 6 18 2 26z"/><path d="M76 30c6-14 2-22-4-26-6 8-6 18-2 26z"/></g>` +
@@ -5348,10 +5435,18 @@
         `<path d="M48 46c2-8 6-12 10-18" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6"/><rect x="36" y="50" width="48" height="6" rx="2" fill="${F('goldv')}" stroke="#7a4303"/><rect x="24" y="62" width="72" height="5" fill="${F('goldv')}"/><path d="M50 102V84a10 12 0 0120 0v18z" fill="${F('gold')}" stroke="#7a4303" stroke-width="1.8"/><path d="M60 73v29" stroke="#7a4303" stroke-width="1.4"/>` + [33, 87].map(x => `<path d="M${x - 4} 90V80a4 5 0 018 0v10z" fill="#ffcf4a" stroke="#9c5a05"/>`).join('') + `<rect x="4" y="100" width="112" height="8" rx="3" fill="${F('goldv')}" stroke="#7a4303" stroke-width="1.4"/>` + star(96, 26, 8) + star(24, 28, 6),
       pk: `<path d="M60 14L14 28v32c0 26 20 42 46 52z" fill="${F('blue')}" stroke="#0a1f70" stroke-width="3" stroke-linejoin="round"/><path d="M60 14l46 14v32c0 26-20 42-46 52z" fill="${F('red')}" stroke="#5c0410" stroke-width="3" stroke-linejoin="round"/><path d="M22 34l30-9v20L22 58z" fill="#fff" opacity=".3"/><path d="M68 25l30 9v10L68 40z" fill="#fff" opacity=".25"/><path d="M70 6L40 66h18l-8 50 32-64H64z" fill="${F('gold')}" stroke="#6e3f00" stroke-width="3.5" stroke-linejoin="round"/>`,
       box: `<rect x="16" y="54" width="88" height="54" rx="8" fill="${F('pink')}" stroke="#5e0638" stroke-width="3"/><rect x="10" y="36" width="100" height="22" rx="7" fill="${F('pink')}" stroke="#5e0638" stroke-width="3"/><path d="M52 36h16v72H52z" fill="${F('goldh')}"/><path d="M60 36C46 10 22 16 30 30c4 6 18 6 30 6zm0 0c14-26 38-20 30-6-4 6-18 6-30 6z" fill="none" stroke="#ffc93c" stroke-width="8" stroke-linejoin="round"/><path d="M18 43h28" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/>`,
+      hblue: `<path d="M60 108C38 90 8 70 8 42a26 26 0 0152-10 26 26 0 0152 10c0 28-30 48-52 66z" fill="${F('sapph')}" stroke="#bfe3ff" stroke-width="3"/><ellipse cx="34" cy="38" rx="12" ry="8" transform="rotate(-35 34 38)" fill="#fff" opacity=".7"/>`,
+      hred: `<path d="M60 108C38 90 8 70 8 42a26 26 0 0152-10 26 26 0 0152 10c0 28-30 48-52 66z" fill="${F('ruby')}" stroke="#ffc2cc" stroke-width="3"/><ellipse cx="34" cy="38" rx="12" ry="8" transform="rotate(-35 34 38)" fill="#fff" opacity=".7"/>`,
+      r_laugh: face + `<path d="M30 52q10-14 20 0M70 52q10-14 20 0" fill="none" stroke="#5a2c00" stroke-width="7" stroke-linecap="round"/><path d="M28 64h64c0 22-14 34-32 34S28 86 28 64z" fill="#6a1010"/><path d="M31 65h58l-3 8H34z" fill="#fff"/><ellipse cx="60" cy="90" rx="15" ry="7" fill="#ff6b7a"/><path d="M22 56c-10 10-10 20-2 20s10-10 2-20zM98 56c10 10 10 20 2 20s-10-10-2-20z" fill="${F('sea')}"/>`,
+      r_cry: face + `<path d="M28 40l20 8M92 40l-20 8" stroke="#5a2c00" stroke-width="6" stroke-linecap="round"/><path d="M32 56h16M72 56h16" stroke="#5a2c00" stroke-width="7" stroke-linecap="round"/><path d="M34 60h12v44l-12-6zM74 60h12v38l-12 6z" fill="${F('sea')}" opacity=".9"/><ellipse cx="60" cy="84" rx="11" ry="13" fill="#6a1010"/>`,
+      r_clap: `<path d="M60 6v14M30 12l8 12M90 12l-8 12M12 34l13 6M108 34l-13 6" stroke="#ffe08a" stroke-width="6" stroke-linecap="round"/><g transform="rotate(-18 50 80)"><rect x="30" y="40" width="36" height="66" rx="18" fill="${F('goldv')}" stroke="#8a4f04" stroke-width="3"/><path d="M40 44v26M49 42v28M58 45v25" stroke="#a8640a" stroke-width="3" stroke-linecap="round"/></g><g transform="rotate(16 70 80)"><rect x="52" y="38" width="38" height="68" rx="19" fill="${F('coin')}" stroke="#8a4f04" stroke-width="3"/><path d="M63 43v26M72 41v28M81 45v24" stroke="#a8640a" stroke-width="3" stroke-linecap="round"/><rect x="44" y="66" width="16" height="30" rx="8" transform="rotate(-25 52 80)" fill="${F('coin')}" stroke="#8a4f04" stroke-width="3"/></g>`,
+      r_cheer: `<path d="M22 48L86 18v84L22 72z" fill="${F('red')}" stroke="#5c0410" stroke-width="3" stroke-linejoin="round"/><ellipse cx="86" cy="60" rx="12" ry="42" fill="${F('gold')}" stroke="#7a4303" stroke-width="3"/><rect x="10" y="46" width="18" height="28" rx="6" fill="${F('goldv')}" stroke="#7a4303" stroke-width="3"/><path d="M36 78l8 26h14l-6-22z" fill="#3a2a50" stroke="#1a1028" stroke-width="3"/><path d="M30 52l48-22" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/><path d="M104 40l12-8M106 60h12M104 80l12 8" stroke="#ffe08a" stroke-width="5" stroke-linecap="round"/>`,
+      r_whistle: `<path d="M40 70C20 90 10 100 14 112" fill="none" stroke="#ff4f6a" stroke-width="6" stroke-linecap="round"/><path d="M46 40h64v26H84a34 34 0 11-38-26z" fill="${F('jet')}" stroke="#4a5674" stroke-width="3.5" stroke-linejoin="round"/><circle cx="50" cy="74" r="20" fill="${F('gold')}" stroke="#7a4303" stroke-width="3"/><circle cx="50" cy="74" r="8" fill="#7a4303"/><rect x="66" y="40" width="16" height="10" fill="#2a3248"/><path d="M70 30l-6-16M84 28l6-16M98 32l12-12" stroke="#7fe3ff" stroke-width="6" stroke-linecap="round"/>`,
       gem: `<path d="M32 18h56l24 28-52 60L8 46z" fill="${F('dia')}" stroke="#0a5a9a" stroke-width="4" stroke-linejoin="round"/><path d="M8 46h104M44 46l16 60 16-60" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/>`,
       cup: `<path d="M34 26H16v10c0 14 10 22 22 22M86 26h18v10c0 14-10 22-22 22" fill="none" stroke="#f5b921" stroke-width="7"/><path d="M32 14h56v30a28 28 0 01-56 0z" fill="${F('goldh')}" stroke="#7a4303" stroke-width="2.5"/><path d="M54 70h12v18H54zM38 88h44v16H38z" fill="${F('goldv')}" stroke="#7a4303" stroke-width="2.5"/>`
     };
     const GIFTS = {
+      hamza_santa: { name: 'بابا نويل والأرز — matene hamza', price: 100, fx: 'pop', snd: 'chime', c: '#ffd34d' },
       lux_heart: { name: 'قلب الياقوت', price: 50, fx: 'pop', snd: 'chime', c: '#ff4f7a' },
       lux_bouquet: { name: 'باقة ورد ملكية', price: 200, fx: 'rise', snd: 'harp', c: '#e05cff' },
       lux_ring: { name: 'خاتم الألماس', price: 500, fx: 'spin', snd: 'sparkle', c: '#6fd8ff' },
@@ -5365,8 +5460,9 @@
     };
     const LEGACY = { rose: 'lux_bouquet', heart: 'lux_heart', ring: 'lux_ring', car: 'lux_car', eagle: 'lux_falcon', crown: 'lux_crown', royalcrown: 'lux_crown', treasure: 'lux_treasure' };
     return {
-      GIFTS, mount() { if (!document.getElementById('va-defs')) { const d = document.createElement('div'); d.id = 'va-defs'; d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; d.innerHTML = defs; document.body.appendChild(d); } },
-      svg: (k, s) => `<svg class="va-svg" viewBox="0 0 120 120" width="${s || 48}" height="${s || 48}" aria-hidden="true">${ART[k] || ART[LEGACY[k]] || ART.box}</svg>`,
+      GIFTS, mount() { if (!document.getElementById('va-defs')) { const d = document.createElement('div'); d.id = 'va-defs'; d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; d.innerHTML = defs; document.body.appendChild(d);
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap&text=matenh%20z'; document.head.appendChild(l); } },
+      svg: (k, s) => k === SANTA.key ? SANTA.thumb(s || 48) : `<svg class="va-svg" viewBox="0 0 120 120" width="${s || 48}" height="${s || 48}" aria-hidden="true">${ART[k] || ART[LEGACY[k]] || ART.box}</svg>`,
       meta: k => GIFTS[k] || GIFTS[LEGACY[k]] || { fx: 'pop', snd: 'chime', c: '#ffc93c' }
     };
   })();
@@ -5423,12 +5519,147 @@
       horn: c => { noise(c, 0, 3, 400, 900, .18, 'lowpass'); [[0, 1.1], [1.3, 1.5]].forEach(h => [110, 138.6, 165].forEach(f => tone(c, f, h[0], h[1], { type: 'sawtooth', lp: 700, a: .15, v: .16 }))); bell(c, 880, 2.2, .14, 1.6); bell(c, 880, 2.6, .12, 1.6); sparkle(c, 2.8, 8); },
       royal: c => { boom(c, 0, .5); noise(c, 0, 1, 200, 5000, .2); [196, 262, 330, 392].forEach(f => tone(c, f, .1, 4.2, { type: 'triangle', a: .8, v: .1 })); fanfare(c, .6); [523, 659, 784, 1047].forEach((f, i) => bell(c, f, 2.9 + i * .12, .12, 1.8)); boom(c, 3.4, .5); sparkle(c, 3.4, 12); },
       battle: c => { boom(c, 0); boom(c, .25, .4); boom(c, .5); brass(c, 196, .5, 1.2, .14); brass(c, 294, .5, 1.2, .1); noise(c, .4, .8, 3000, 7000, .08); },
+      heart: c => { tone(c, 700 + Math.random() * 300, 0, .12, { to: 1300, v: .06 }); },
+      r_laugh: c => { for (let i = 0; i < 9; i++) { const at = i * .17, f = 330 - i * 16; voice(c, f, f * .82, at, .14, [800, 1250], .5); noise(c, at - .02 < 0 ? 0 : at - .02, .06, 1500, 2000, .12); } },
+      r_cry: c => { [[0, 420, 300, .7], [.75, 400, 280, .6], [1.4, 380, 240, 1]].forEach(n => voice(c, n[1], n[2], n[0], n[3], [600, 1000], .45, 9)); [2.45, 2.65].forEach(at => noise(c, at, .14, 2500, 4000, .15)); },
+      r_clap: c => { for (let i = 0; i < 70; i++) { const at = Math.random() * 2.1, k = at > 1.5 ? .5 : 1; burst(c, at, 900 + Math.random() * 1800, (.25 + Math.random() * .25) * k); } },
+      r_cheer: c => { noise(c, 0, 2.2, 700, 1400, .5); noise(c, .1, 2, 1800, 2600, .2); for (let i = 0; i < 8; i++) voice(c, 220 + i * 35, 300 + i * 40, .05 + i * .03, 1.7, [750, 1200], .1, 5); [[0, 523], [.15, 659], [.3, 784]].forEach(n => brass(c, n[1], n[0], n[0] > .2 ? .8 : .18, .08)); },
+      r_whistle: c => { whistle(c, 0, .25); whistle(c, .35, .25); whistle(c, .7, 1); },
       cheer: c => { tone(c, 520, 0, .18, { to: 880, type: 'triangle', v: .14 }); }
     };
+    // صوت شبه بشري عبر مرشّحات الرنين (Formants)
+    function voice(c, f1, f2, at, d, fm, v, vib) {
+      const t = c.currentTime + .03 + at, o = c.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + d);
+      if (vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = vib; lg.gain.value = f1 * .07; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + d + .05); }
+      const g = c.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + Math.min(.08, d * .3)); g.gain.setValueAtTime(v * .8, t + d * .65); g.gain.exponentialRampToValueAtTime(.0001, t + d); g.connect(out);
+      fm.forEach((f, i) => { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = i ? 6 : 4; o.connect(b); b.connect(g); });
+      o.start(t); o.stop(t + d + .05);
+    }
+    function burst(c, at, f, v) {
+      const t = c.currentTime + .03 + at, s = c.createBufferSource(); s.buffer = noiseBuf;
+      const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 1.5;
+      s.connect(b); b.connect(env(c, t, .003, .07, v)); s.start(t, Math.random()); s.stop(t + .1);
+    }
+    function whistle(c, at, d) {
+      const t = c.currentTime + .03 + at, o = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), g = c.createGain();
+      o.frequency.value = 2900; l.frequency.value = 32; lg.gain.value = 160; l.connect(lg); lg.connect(o.frequency);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + .02); g.gain.setValueAtTime(.12, t + d - .04); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.connect(g); g.connect(out); o.start(t); l.start(t); o.stop(t + d + .05); l.stop(t + d + .05);
+    }
     function fanfareShort(c, at) { [523, 659, 784, 1047].forEach((f, i) => brass(c, f, at + i * .08, .9, .06)); }
-    return { play(k) { try { const c = ctx(); if (c && c.state === 'running') (S[k] || S.chime)(c); } catch (e) { } } };
+    return { ctx() { try { return ctx(); } catch (e) { return null; } }, play(k) { try { const c = ctx(); if (c && c.state === 'running') (S[k] || S.chime)(c); } catch (e) { } } };
   })();
 
+  // =====================================================================
+  //  🎅 الهدية الحصرية «بابا نويل والأرز — matene hamza» (مشتركة بين الغرف الصوتية وصالة الألعاب)
+  // =====================================================================
+  const SANTA = SOC.santaGift = (() => {
+    const KEY = 'hamza_santa', SRC = '/hamza-santa-gift.png', NAME = 'بابا نويل والأرز — matene hamza', MS = 4000;
+    // رسم احتياطي يظهر فقط إذا تعذّر تحميل الصورة
+    const fb = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 200 200"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1d4a"/><stop offset="1" stop-color="#3a6fb0"/></linearGradient></defs><rect width="200" height="200" fill="url(#s)"/><rect x="92" y="150" width="16" height="30" fill="#6b3a12"/>' +
+      [[40, 30, 70], [58, 60, 105], [76, 92, 140], [90, 122, 165]].map(t => `<path d="M100 ${t[1]}L${100 - t[0] * .8} ${t[2]}H${100 + t[0] * .8}z" fill="#146b3a"/><path d="M100 ${t[1]}L${100 - t[0] * .4} ${(t[1] + t[2]) / 2}q${t[0] * .2} 8 ${t[0] * .4} 0t${t[0] * .4} 0z" fill="#fff"/>`).join('') +
+      '<path d="M100 14l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#ffd34d"/><g fill="#ff3b4a"><circle cx="80" cy="100" r="5"/><circle cx="122" cy="98" r="5"/><circle cx="66" cy="135" r="5"/><circle cx="136" cy="134" r="5"/><circle cx="100" cy="122" r="5"/></g><path d="M0 172q50-14 100 0t100 0v28H0z" fill="#f4faff"/></svg>';
+    const FALLBACK = 'data:image/svg+xml,' + encodeURIComponent(fb);
+    const flake = '<svg viewBox="-10 -10 20 20" width="100%" height="100%"><g stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none">' + [0, 60, 120].map(a => `<path transform="rotate(${a})" d="M0-9V9M-3-7L0-4 3-7M-3 7L0 4 3 7"/>`).join('') + '</g></svg>';
+    const css = `
+    .hsg-th{display:inline-block;flex:0 0 auto;vertical-align:middle;object-fit:cover;border-radius:22%;border:2px solid #ffd34d;box-shadow:0 0 8px rgba(255,211,77,.55);background:#0b1d4a;box-sizing:border-box}
+    .hsg-fx{position:absolute;inset:0;z-index:99999;pointer-events:none;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;direction:rtl;font-family:Cairo,system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 50% 45%,rgba(20,50,110,.5),rgba(4,10,30,.72));animation:hsgLife 4s ease forwards}
+    .hsg-fx *{box-sizing:border-box}
+    @keyframes hsgLife{0%{opacity:0}8%{opacity:1}90%{opacity:1}100%{opacity:0}}
+    .hsg-snow{position:absolute;inset:0;overflow:hidden}
+    .hsg-snow i{position:absolute;top:0;left:var(--x);width:var(--s);height:var(--s);opacity:var(--o);animation:hsgFall var(--t) linear var(--dl) infinite}
+    .hsg-snow i.dot{border-radius:50%;background:radial-gradient(circle,#fff 35%,rgba(255,255,255,0) 72%)}
+    @keyframes hsgFall{0%{transform:translate(0,-30px) rotate(0)}25%{transform:translate(var(--w),25vh) rotate(60deg)}50%{transform:translate(0,50vh) rotate(120deg)}75%{transform:translate(calc(var(--w) * -1),75vh) rotate(180deg)}100%{transform:translate(0,102vh) rotate(240deg)}}
+    .hsg-fr{position:relative;padding:7px;border-radius:26px;overflow:visible;background:linear-gradient(135deg,#8a5200,#ffe9a0,#d99a12,#fff6cf,#b8740a,#ffd34d,#8a5200);background-size:300% 300%;box-shadow:0 0 0 1px #fff3b0,0 0 28px rgba(255,205,70,.85),0 0 70px rgba(255,190,50,.45),0 18px 40px rgba(0,0,0,.6);animation:hsgIn .8s cubic-bezier(.2,.9,.3,1.25) both,hsgGold 2.4s ease-in-out infinite alternate}
+    .hsg-fr img{display:block;width:min(70vw,46vh,340px);height:min(70vw,46vh,340px);max-width:none;max-height:none;object-fit:contain;border-radius:20px;background:#0b1d4a}
+    .hsg-fr:after{content:'';position:absolute;inset:0;border-radius:26px;background:linear-gradient(115deg,transparent 42%,rgba(255,250,220,.32) 50%,transparent 58%);background-size:260% 100%;animation:hsgSweep 2s .5s ease-in-out infinite}
+    @keyframes hsgIn{from{transform:scale(.2) rotate(-8deg);opacity:0}}
+    @keyframes hsgGold{to{background-position:100% 100%}}
+    @keyframes hsgSweep{0%{background-position:130% 0}70%,100%{background-position:-30% 0}}
+    .hsg-fr b{position:absolute;width:26px;height:26px;z-index:2;background:#fffbe0;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:hsgTw 1.1s ease-in-out var(--dl) infinite}
+    @keyframes hsgTw{0%,100%{transform:scale(.2) rotate(0);opacity:.2}50%{transform:scale(1.2) rotate(45deg);opacity:1}}
+    .hsg-bar{position:relative;width:min(94vw,520px);padding:10px 18px 8px;text-align:center;border-radius:22px;background:linear-gradient(100deg,rgba(120,10,28,.96),rgba(70,8,30,.96) 50%,rgba(10,70,48,.96));border:2px solid #ffd34d;box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 22px rgba(255,211,77,.45);animation:hsgSlide .6s .25s cubic-bezier(.2,.9,.3,1.1) both}
+    @keyframes hsgSlide{from{transform:translateX(110%);opacity:0}}
+    .hsg-who{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;font-size:18px;font-weight:900;line-height:1.4}
+    .hsg-who strong{color:#ffe08a;overflow-wrap:anywhere}.hsg-who span{font-size:13px;font-weight:700;color:#f3e6ea}
+    .hsg-what{font-size:13.5px;font-weight:800}.hsg-ex{font-size:11.5px;color:#a7f3d0}
+    .hsg-sig{display:inline-block;direction:ltr;font-family:'Dancing Script','Brush Script MT','Segoe Script',cursive;font-weight:700;font-size:28px;line-height:1.3;padding:0 10px;background:linear-gradient(100deg,#f0b429,#ffe9a0 30%,#fffbe6 45%,#ffc93c 60%,#f0b429);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 5px rgba(255,200,60,.75));animation:hsgSig 2.4s linear infinite}
+    @keyframes hsgSig{from{background-position:120% 0}to{background-position:-100% 0}}
+    @media(max-height:560px){.hsg-fx{flex-direction:row}.hsg-bar{width:min(44vw,360px)}}
+    .hsg-card{grid-column:1/-1;position:relative;display:flex!important;flex-direction:row!important;align-items:center;gap:14px!important;padding:10px 12px!important;border-radius:18px;border:2px solid rgba(255,211,77,.6)!important;background:linear-gradient(110deg,rgba(150,16,40,.85),rgba(60,14,50,.9) 55%,rgba(10,90,60,.85))!important;color:#fff;font-family:inherit;cursor:pointer;text-align:right;overflow:hidden}
+    .hsg-card.on{border-color:#fff3b0!important;box-shadow:0 0 0 2px #ffd34d,0 0 22px rgba(255,211,77,.6)}
+    .hsg-card .hsg-ci{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;flex:1}
+    .hsg-card .hsg-ci u{position:static;text-decoration:none;font-size:11px;font-weight:900;line-height:1.6;background:linear-gradient(120deg,#ffe08a,#f0b93b);color:#3a1a05;border-radius:7px;padding:0 8px}
+    .hsg-card .hsg-ci span{font-size:15px;font-weight:900;line-height:1.45}
+    .hsg-card .hsg-ci small,.hsg-card .hsg-ci em{font-size:14px;font-weight:900;font-style:normal;color:#9fe3ff;display:inline-flex;align-items:center;gap:4px}
+    @media(prefers-reduced-motion:reduce){.hsg-snow{display:none}}`;
+    let ready = false, missing = false;
+    function init() {
+      if (ready) return; ready = true;
+      const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+      if (!document.getElementById('va-defs')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap&text=matenh%20z'; document.head.appendChild(l); }
+      const im = new Image(); im.onerror = () => { missing = true; }; im.src = SRC;
+    }
+    const img = (attr) => `<img ${attr} src="${missing ? FALLBACK : SRC}" alt="${NAME}" onerror="this.onerror=null;this.src=SOC.santaGift.fallback">`;
+    function melody(c) {
+      if (!c) return;
+      const t0 = c.currentTime + .05, out = c.createGain(), comp = c.createDynamicsCompressor();
+      out.gain.value = .9; out.connect(comp); comp.connect(c.destination);
+      const tone = (f, at, d, v, type) => { const o = c.createOscillator(), g = c.createGain(), t = t0 + at; o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .03); };
+      const bell = (f, at, d) => { tone(f, at, d, .26); tone(f * 2, at, d * .7, .1); tone(f * 3.01, at, d * .35, .05); tone(f * 4.2, at, .18, .03); };
+      const E = 659.25, G = 783.99, C = 523.25, D = 587.33, q = .2;
+      // لحن Jingle Bells (ملكية عامة)
+      let at = .1;
+      [[E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, .5], [E, 4]].forEach(n => { bell(n[0], at, Math.max(.6, n[1] * q + .4)); at += n[1] * q; });
+      [0, 4, 8, 12].forEach(n => { tone(261.63, .1 + n * q, .8, .12, 'triangle'); tone(392, .1 + n * q, .6, .05, 'triangle'); });
+      [C, E, G, 1046.5].forEach((f, i) => { tone(f * 2, 2.6 + i * .08, 1, .08); tone(f * 4, 2.6 + i * .08, .5, .03); });
+      setTimeout(() => { try { comp.disconnect(); } catch (e) { } }, 5000);
+      const len = Math.floor(c.sampleRate * .12), buf = c.createBuffer(1, len, c.sampleRate), dd = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) dd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      for (let i = 0; i < 32; i++) {   // أجراس الزلاجة
+        const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = buf; f.type = 'highpass'; f.frequency.value = 6500; g.gain.value = i % 2 ? .07 : .13;
+        s.connect(f); f.connect(g); g.connect(out); s.start(t0 + .1 + i * q / 2);
+      }
+    }
+    function sound(c) {
+      if (!c || c.state === 'closed') return;
+      if (c.state === 'running') { melody(c); return; }
+      const t = Date.now();
+      c.resume().then(() => { if (c.state === 'running' && Date.now() - t < 1500) melody(c); }).catch(() => { });
+    }
+    const TITLE = NAME.replace('matene hamza', '<bdi style="white-space:nowrap">matene hamza</bdi>');
+    const thumb = s => { init(); return img(`class="hsg-th" width="${s}" height="${s}" style="width:${s}px;height:${s}px${s < 30 ? ';border-width:1px' : ''}"`); };
+    return {
+      key: KEY, name: NAME, ms: MS, fallback: FALLBACK, init, thumb,
+      card(cls, priceHtml) { return `<button type="button" class="${cls} hsg-card" data-k="${KEY}">${thumb(76)}<div class="hsg-ci"><u>هدية حصرية مميزة</u><span>${TITLE}</span>${priceHtml}</div></button>`; },
+      show(host, from, to, extra, ac) {
+        init();
+        const el = document.createElement('div'); el.className = 'hsg-fx';
+        if (!host || host === document.body) el.style.position = 'fixed';
+        let snow = '';
+        for (let i = 0; i < 60; i++) {
+          const big = i % 5 === 0, s = big ? 12 + Math.random() * 10 : 4 + Math.random() * 7, t = 4 + Math.random() * 4;
+          snow += `<i class="${big ? '' : 'dot'}" style="--x:${(Math.random() * 100).toFixed(1)}%;--s:${s.toFixed(1)}px;--o:${(.5 + Math.random() * .5).toFixed(2)};--t:${t.toFixed(1)}s;--dl:-${(Math.random() * t).toFixed(1)}s;--w:${Math.round(10 + Math.random() * 25)}px">${big ? flake : ''}</i>`;
+        }
+        const tw = ['top:-10px;left:-10px', 'top:-8px;right:18%', 'top:40%;right:-12px', 'bottom:-10px;right:-8px', 'bottom:-10px;left:22%', 'top:55%;left:-12px'].map((p, i) => `<b style="${p};--dl:-${i * .19}s"></b>`).join('');
+        el.innerHTML = `<div class="hsg-snow">${snow}</div><div class="hsg-fr">${img('')}${tw}</div>` +
+          `<div class="hsg-bar"><div class="hsg-who"><strong>${esc(from || 'عضو')}</strong><span>أهدى إلى</span><strong>${esc(to || 'الجميع')}</strong></div><div class="hsg-what">${TITLE}</div>${extra ? `<div class="hsg-ex">${esc(extra)}</div>` : ''}<div class="hsg-sig">matene hamza</div></div>`;
+        (host || document.body).appendChild(el);
+        const im = el.querySelector('.hsg-fr img');
+        const fit = () => {   // تكبير واضح مع الحفاظ على أبعاد الصورة الأصلية
+          if (!im.naturalWidth || !im.naturalHeight) return;
+          const W = innerWidth, H = innerHeight, wide = H <= 560;
+          const k = Math.min(Math.min(W * (wide ? .46 : .78), 420) / im.naturalWidth, Math.min(H * (wide ? .72 : .5), 420) / im.naturalHeight);
+          im.style.width = Math.round(im.naturalWidth * k) + 'px'; im.style.height = Math.round(im.naturalHeight * k) + 'px';
+        };
+        im.addEventListener('load', fit); if (im.complete) fit();
+        try { sound(ac); } catch (e) { }
+        return el;
+      }
+    };
+  })();
+  const VR_REACTS = [['laugh', 'ضحكة'], ['clap', 'تصفيق'], ['cry', 'بكاء'], ['cheer', 'تشجيع'], ['whistle', 'صافرة']];
   let vrEntering = false;
   // 🎙️ الدخول إلى الغرفة الصوتية (النافذة الكاملة)
   SOC.voiceEnter = async function (roomId, opts) {
@@ -5463,7 +5694,7 @@
     window.myUserId = st.meId;
     st.zgOk = false; st.zgUids = {}; st.zid = String(st.meId || st.me);
     try { document.body.classList.add('vr-active'); } catch (e) { }
-    VRART.mount();
+    VRART.mount(); SANTA.init();
     const ov = document.createElement('div'); ov.className = 'vr-ov';
     ov.innerHTML = `
       <div class="vr-bg" id="vrBg"></div>
@@ -5476,8 +5707,7 @@
           <button class="vr-hd-btn red" id="vrReport" type="button" title="تبليغ">${VRI.report}</button>
           <button class="vr-hd-btn red" id="vrExit" type="button" title="خروج من الغرفة">${VRI.exit}</button>
         </div>
-        <div class="vr-pk" id="vrPkBox"><div class="vr-pk-top"><span class="b">الأزرق</span><span class="vr-pk-time" id="vrPkTime">00:00</span><span class="r">الأحمر</span></div><div class="vr-pk-bar"><i class="b" id="vrPkB" style="width:50%"></i><i class="r"></i><b class="b" id="vrPkBs">0</b><b class="r" id="vrPkRs">0</b></div></div>
-        <div class="vr-giftstrip" id="vrGiftStrip"><span class="em" id="vrGsEm"></span><span class="tx" id="vrGsTx"></span></div>
+        <div class="vr-pk" id="vrPkBox"><div class="vr-pk-top"><span class="b">الأزرق</span><span class="vr-pk-time" id="vrPkTime">00:00</span><span class="r">الأحمر</span></div><div class="vr-pk-bar"><i class="b" id="vrPkB" style="width:50%"></i><i class="r"></i><b class="b" id="vrPkBs">0</b><b class="r" id="vrPkRs">0</b></div><div class="vr-hype"><span>${VRART.svg('hblue', 13)}<b id="vrHb">0</b></span>حماس الغرفة<i><b id="vrHype"></b></i><span><b id="vrHr">0</b>${VRART.svg('hred', 13)}</span></div></div>
       </div>
       <div class="vr-mid">
         <button type="button" class="vr-unblock" id="vrUnblock">المتصفح أوقف الصوت — المس هنا للاستماع</button>
@@ -5491,7 +5721,13 @@
           </div>
         </div>
         <div class="vr-listeners" id="vrListeners"></div>
-        <div class="vr-chat"><div class="vr-log" id="vrLog"></div></div>
+        <div class="vr-chat" id="vrChat"><div class="vr-chead"><span>تعليقات الغرفة</span><button type="button" id="vrCClose" aria-label="إغلاق التعليقات">${VRI.down}</button></div><div class="vr-log" id="vrLog"></div></div>
+      </div>
+      <div class="vr-side" id="vrSide" aria-hidden="true"></div>
+      <button type="button" class="vr-cline" id="vrCLine" aria-label="فتح التعليقات">${VRI.msg}<span id="vrCLast">اكتب أول تعليق…</span><em id="vrCNew"></em>${VRI.up}</button>
+      <div class="vr-rbar" id="vrRBar" role="toolbar" aria-label="المؤثرات التفاعلية">
+        <div class="vr-hgrp"><button type="button" class="vr-hbtn red" id="vrHeart"></button><button type="button" class="vr-hsw" id="vrHSwap" title="تبديل الفريق" aria-label="تبديل فريق القلوب">${VRI.swap}</button></div>
+        <div class="vr-rlist" id="vrRList">${VR_REACTS.map(r => `<button type="button" class="vr-rbtn" data-rx="${r[0]}" title="${r[1]}">${VRART.svg('r_' + r[0], 22)}${r[1]}</button>`).join('')}</div>
       </div>
       <div class="vr-tools" role="toolbar" aria-label="أدوات الغرفة">
         <button type="button" class="vr-tool yt" id="vrYtBtn">${VR_YT_LOGO(30)}<span>YouTube</span></button>
@@ -5512,23 +5748,9 @@
     st.el = ov;
     const q = id => ov.querySelector('#' + id);
     const logEl = q('vrLog');
-    const logAdd = html => { const d = document.createElement('div'); d.innerHTML = html; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; while (logEl.childElementCount > 80) logEl.removeChild(logEl.firstChild); };
+    const logAdd = html => { const d = document.createElement('div'); d.innerHTML = html; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; while (logEl.childElementCount > 80) logEl.removeChild(logEl.firstChild); vrLastLine(html); };
     const isMe = p => st.meId && String(p) === String(st.meId);
 
-    // 🔊 مؤثرات صوتية تفاعلية (Soundboard) عبر Web Audio
-    function vrBeep(kind) {
-      try {
-        st.ac = st.ac || new (window.AudioContext || window.webkitAudioContext)();
-        const map = { clap: [880, .09, 'square'], laugh: [520, .12, 'sawtooth'], drum: [150, .18, 'triangle'], tada: [660, .32, 'sine'], wow: [300, .22, 'sine'], boom: [90, .26, 'square'] };
-        const m = map[kind] || [440, .12, 'sine'];
-        const o = st.ac.createOscillator(), g = st.ac.createGain();
-        o.type = m[2]; o.frequency.value = m[0];
-        g.gain.setValueAtTime(0.0001, st.ac.currentTime);
-        g.gain.exponentialRampToValueAtTime(.16, st.ac.currentTime + .02);
-        g.gain.exponentialRampToValueAtTime(.0001, st.ac.currentTime + m[1]);
-        o.connect(g); g.connect(st.ac.destination); o.start(); o.stop(st.ac.currentTime + m[1] + .03);
-      } catch (e) { }
-    }
 
     // 🎙️ WebRTC (Perfect Negotiation mesh) — كل متحدث يبثّ لمن في الغرفة عبر خادم إشارات الصوت المخصّص
     function vrSignal(to, obj) { try { obj.from = st.meId; obj.to = to; } catch (e) { } return api('voice/signal', { json: { scope: 'room', ref_id: String(st.roomId), from_phone: st.me, to_phone: to, kind: 'rtc', payload: JSON.stringify(obj) } }).catch(() => { }); }
@@ -5866,6 +6088,7 @@
       ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.removeEventListener(ev, vrGesture, true));
       document.removeEventListener('visibilitychange', vrVisible);
       window.removeEventListener('pagehide', vrLeaveBeacon);
+      window.removeEventListener('resize', vrLayout); if (st.hT) clearTimeout(st.hT);
       vrLeaveBeacon();
       try { document.body.classList.remove('vr-active'); } catch (e) { }
       ov.remove();
@@ -5890,7 +6113,7 @@
       const cls = 'vr-seat' + (mine ? ' me' : '') + (on ? ' speak' : '');
       return `<div class="${cls}" data-seat="${i}" data-ph="${esc(s.phone)}" role="button">` +
         `<span class="vr-num">${i}</span>` +
-        `<div class="vr-av">${vrAv(s)}` +
+        `<div class="vr-av">${vrAv(s)}` + (st.pk ? '<span class="vr-mood"></span>' : '') +
         (num0(s.is_host) ? `<span class="vr-tag crown">${VRI.crown}</span>` : ((num0(s.is_coh) || num0(s.is_mod)) ? `<span class="vr-tag coh">${VRI.shield}</span>` : '')) +
         (num0(s.hand) ? `<span class="vr-hand">${VRI.hand}</span>` : '') +
         (num0(s.yt_ctrl) ? `<span class="vr-ytbadge" title="يملك إذن التحكم في YouTube">${VR_YT_LOGO(20)}</span>` : '') +
@@ -5926,23 +6149,98 @@
         q('vrViewStack').querySelectorAll('[data-ph]').forEach(c => c.onclick = () => vrOpenMember(c.dataset.ph));
         q('vrListeners').querySelectorAll('[data-ph]').forEach(c => c.onclick = () => vrOpenMember(c.dataset.ph));
       }
-      paintMic(); paintPk();
+      paintMic(); paintPk(); vrLayout();
     }
     // ===== تحدي 50/50 داخل الغرفة =====
     function pkSet(pk) {
       const prev = st.pk;
       st.pk = pk || null;
+      if (st.pk) {
+        if (prev && prev.id === st.pk.id && st.pkSeen) ['blue', 'red'].forEach(tm => {
+          const diff = num0(st.pk[tm + '_hearts']) - num0(st.hSeen[tm]);
+          if (diff > 0) { hype(diff); for (let i = 0; i < Math.min(diff, 8); i++) setTimeout(() => flyHeart(tm), i * 110); }
+        });
+        ['blue', 'red'].forEach(tm => { st.hSeen[tm] = num0(st.pk[tm + '_hearts']); const pend = (st.hPend[tm] || 0) + (st.hFly[tm] || 0); st.pk[tm + '_hearts'] = st.hSeen[tm] + pend; st.pk[tm] = num0(st.pk[tm]) + pend; });
+      }
       if (st.pk) st.pkEnd = Date.now() + num0(st.pk.left_ms);
       if (st.pkSeen) {
         if (pkLive() && (!prev || prev.id !== st.pk.id)) VRSFX.play('battle');
-        else if (st.pk && !pkLive() && prev && prev.id === st.pk.id && num0(prev.live)) VRSFX.play('fanfare');
+        else if (st.pk && !pkLive() && prev && prev.id === st.pk.id && num0(prev.live)) { VRSFX.play('fanfare'); if (st.pk.winner !== 'draw') setTimeout(() => { if (!st.ended) VRSFX.play('r_laugh'); }, 1800); }
       }
       st.pkSeen = true;
       if (pkLive() && !st.pkTick) st.pkTick = setInterval(paintPkTime, 500);
       if (!pkLive() && st.pkTick) { clearInterval(st.pkTick); st.pkTick = null; }
     }
+    // 😂😢 اللحظات الحاسمة: ضحك للمتصدّر/الفائز وبكاء للمتأخر/الخاسر
+    function paintMood() {
+      const p = st.pk; let lead = null;
+      if (p && !pkLive()) lead = p.winner === 'draw' ? null : p.winner;
+      else if (p && st.pkEnd - Date.now() <= 10000 && num0(p.blue) !== num0(p.red)) lead = num0(p.blue) > num0(p.red) ? 'blue' : 'red';
+      q('vrSeats').querySelectorAll('.vr-team').forEach(t => {
+        const tm = t.classList.contains('blue') ? 'blue' : 'red', mood = !lead ? '' : (tm === lead ? 'laugh' : 'cry');
+        if ((t.dataset.mood || '') === mood) return;
+        t.dataset.mood = mood; t.classList.toggle('laugh', mood === 'laugh'); t.classList.toggle('cry', mood === 'cry');
+        let h = '';
+        if (mood) {
+          h = VRART.svg(mood === 'laugh' ? 'r_laugh' : 'r_cry', 24);
+          for (let i = 0; i < (mood === 'laugh' ? 8 : 4); i++) {
+            const a = i / 8 * 6.283;
+            h += mood === 'laugh' ? `<i style="--x:${Math.round(Math.cos(a) * 36)}px;--y:${Math.round(Math.sin(a) * 36)}px;--dl:${-(i * .17).toFixed(2)}s;--pc:${['#ffd34d', '#ff6fb5', '#7fe3ff', '#7dffb0'][i % 4]}"></i>` : `<i style="--l:${i % 2 ? 61 : 21}%;--dl:${-(i * .28).toFixed(2)}s"></i>`;
+          }
+        }
+        t.querySelectorAll('.vr-mood').forEach(m => m.innerHTML = h);
+      });
+    }
+    // ❤️💙 قلوب الدعم السريعة
+    st.hSeen = {}; st.hPend = { blue: 0, red: 0 }; st.hFly = { blue: 0, red: 0 }; st.hypeV = 0;
+    function hype(n) { st.hypeV = Math.min(100, st.hypeV + n * 4); const b = q('vrHype'); if (b) b.style.width = st.hypeV + '%'; }
+    function flyHeart(tm) {
+      if (st.ended || ov.querySelectorAll('.vr-hfly').length > 30) return;
+      const src = q('vrHeart').getBoundingClientRect(), box = q('vrSeats').querySelector('.vr-team.' + tm); if (!box || !src.width) return;
+      const r = box.getBoundingClientRect(), mid = ov.querySelector('.vr-mid').getBoundingClientRect();
+      const x0 = src.left + src.width / 2 - 14, y0 = src.top - 10;
+      const x1 = r.left + r.width * (.2 + Math.random() * .6) - 14, y1 = Math.min(mid.bottom - 40, Math.max(mid.top + 10, r.top + r.height * (.25 + Math.random() * .5)));
+      const el = document.createElement('div'); el.className = 'vr-hfly'; el.innerHTML = VRART.svg('h' + tm, 28); ov.appendChild(el);
+      if (!el.animate) { el.remove(); return; }
+      const sw = (Math.random() - .5) * 120, rot = (Math.random() - .5) * 50;
+      el.animate([
+        { transform: `translate(${x0}px,${y0}px) scale(.4)`, opacity: 0 },
+        { transform: `translate(${x0 + (x1 - x0) * .3 + sw}px,${y0 + (y1 - y0) * .35}px) scale(1.15) rotate(${rot}deg)`, opacity: 1, offset: .3 },
+        { transform: `translate(${x0 + (x1 - x0) * .75 - sw * .4}px,${y0 + (y1 - y0) * .75}px) scale(1) rotate(${-rot}deg)`, opacity: 1, offset: .7 },
+        { transform: `translate(${x1}px,${y1}px) scale(1.5)`, opacity: 0 }
+      ], { duration: 1300 + Math.random() * 500, easing: 'ease-out' }).onfinish = () => el.remove();
+    }
+    function heartTeam(tm) {
+      st.hTeam = tm; const b = q('vrHeart'); b.className = 'vr-hbtn ' + tm; b.innerHTML = VRART.svg('h' + tm, 26);
+      b.title = 'إرسال قلوب الدعم إلى ' + TEAM_AR[tm]; b.setAttribute('aria-label', b.title);
+    }
+    function tapHeart() {
+      if (!pkLive()) return;
+      const tm = st.hTeam; flyHeart(tm); hype(1); VRSFX.play('heart');
+      if (st.hCap === st.pk.id) return;
+      st.hPend[tm] = Math.min(20, st.hPend[tm] + 1); st.pk[tm]++; st.pk[tm + '_hearts'] = num0(st.pk[tm + '_hearts']) + 1;
+      st.pkVer = (st.pkVer || 0) + 1; paintPk();
+      if (!st.hT) st.hT = setTimeout(flushHearts, 900);
+    }
+    async function flushHearts() {
+      st.hT = null; if (st.ended || !pkLive()) { st.hPend = { blue: 0, red: 0 }; return; }
+      for (const tm of ['blue', 'red']) {
+        const n = st.hPend[tm]; if (!n) continue;
+        st.hPend[tm] = 0; st.hFly[tm] = n; st.pkVer++;
+        try {
+          const d = await pkApi({ action: 'hearts', team: tm, n });
+          st.hFly[tm] = 0; st.pkVer++;
+          if (d.team_pk) st.hSeen[tm] = num0(st.hSeen[tm]) + num0(d.added);
+          if (d.capped && d.team_pk && st.hCap !== d.team_pk.id) { st.hCap = d.team_pk.id; toast('بلغت الحد الأقصى لنقاط القلوب في هذا التحدي'); }
+          if (!st.cheering) pkSet(d.team_pk);
+        } catch (e) { st.hFly[tm] = 0; st.pkVer++; }
+        paintPk();
+      }
+    }
     function paintPkTime() {
       const el = q('vrPkTime'); if (!el || !st.pk) return;
+      paintMood();
+      if (st.hypeV > 0 && Date.now() - (st.hypeAt || 0) > 450) { st.hypeAt = Date.now(); st.hypeV = Math.max(0, st.hypeV - 1.5); q('vrHype').style.width = st.hypeV + '%'; }
       if (!pkLive()) { el.classList.remove('hot'); el.textContent = st.pk.winner === 'draw' ? 'تعادل' : 'فاز ' + TEAM_AR[st.pk.winner]; return; }
       const s = Math.max(0, Math.ceil((st.pkEnd - Date.now()) / 1000));
       el.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
@@ -5951,8 +6249,10 @@
     }
     function paintPk() {
       const box = q('vrPkBox'), p = st.pk;
-      box.classList.toggle('on', !!p); q('vrPkBtn').classList.toggle('on', pkLive());
+      box.classList.toggle('on', !!p); q('vrPkBtn').classList.toggle('on', pkLive()); ov.classList.toggle('pkon', pkLive());
       if (!p) return;
+      if (st.hFor !== p.id) { st.hFor = p.id; heartTeam(p.my_team || teamOf(st.mySeat) || 'red'); }
+      q('vrHb').textContent = num0(p.blue_hearts); q('vrHr').textContent = num0(p.red_hearts);
       const b = num0(p.blue), r = num0(p.red), pct = (b + r) ? Math.min(90, Math.max(10, b / (b + r) * 100)) : 50;
       q('vrPkB').style.width = pct + '%';
       q('vrPkBs').textContent = b.toLocaleString('en'); q('vrPkRs').textContent = r.toLocaleString('en');
@@ -5964,6 +6264,7 @@
       if (!pkLive() || st.cheering || st.pk.my_team === tm) return;
       const old = Object.assign({}, st.pk), pts = num0(st.pk.cheer_pts);
       st.cheering = true; st.pkVer = (st.pkVer || 0) + 1;
+      heartTeam(tm);
       if (old.my_team) { st.pk[old.my_team + '_fans']--; st.pk[old.my_team] -= pts; }
       st.pk[tm + '_fans']++; st.pk[tm] += pts; st.pk.my_team = tm;
       paintPk(); btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop'); VRSFX.play('cheer');
@@ -5973,7 +6274,7 @@
     }
     function openPk() {
       const can = st.canCtl || st.isCoh;
-      const hero = `<div class="vr-pkhero"><div class="vs"><span style="color:#7cb8ff">الفريق الأزرق</span>${VRART.svg('pk', 64)}<span style="color:#ff8a95">الفريق الأحمر</span></div>المقاعد 1–4 للفريق الأزرق والمقاعد 5–8 للفريق الأحمر.<br>كل هدية تُرسل لأحد الفريقين ترفع قوته وتُقسَّم مجوهراتها بالتساوي على أعضائه، وكل مشجّع يضغط «أنا معكم» يضيف 10 نقاط.</div>`;
+      const hero = `<div class="vr-pkhero"><div class="vs"><span style="color:#7cb8ff">الفريق الأزرق</span>${VRART.svg('pk', 64)}<span style="color:#ff8a95">الفريق الأحمر</span></div>المقاعد 1–4 للفريق الأزرق والمقاعد 5–8 للفريق الأحمر.<br>كل هدية تُرسل لأحد الفريقين ترفع قوته وتُقسَّم مجوهراتها بالتساوي على أعضائه، وكل مشجّع يضغط «أنا معكم» يضيف 10 نقاط، وكل قلب دعم يضيف نقطة.</div>`;
       let body = hero;
       if (pkLive()) body += `<div style="display:flex;gap:8px;margin-top:12px"><button class="vr-btn" style="flex:1;justify-content:center" data-s="blue">ادعم الأزرق</button><button class="vr-btn" style="flex:1;justify-content:center" data-s="red">ادعم الأحمر</button></div>` + (can ? `<button class="soc-mini no" id="pkStop" style="width:100%;margin-top:10px">إنهاء التحدي الآن</button>` : '');
       else if (can) body += `<div class="vr-pkpick">${[1, 3, 5, 10, 15].map(m => `<button type="button" data-m="${m}" class="${m === 5 ? 'on' : ''}">${m} د</button>`).join('')}</div><button class="vr-tool pk" id="pkGo" style="width:100%;height:48px">${VRART.svg('pk', 28)} ابدأ التحدي</button>`;
@@ -6262,14 +6563,6 @@
 
     // ===== 💎 الهدايا الفاخرة =====
     const giftTo = p => p.to_name || 'كل الجالسين';
-    function showGiftStrip(from, p) {
-      const strip = q('vrGiftStrip'); if (!strip) return;
-      q('vrGsEm').innerHTML = VRART.svg(p.key, 34);
-      q('vrGsTx').innerHTML = `<b>${esc(from || 'عضو')}</b> أهدى <b>${esc(p.name || 'هدية')}</b> إلى <b>${esc(giftTo(p))}</b>`;
-      strip.classList.remove('on'); void strip.offsetWidth; strip.classList.add('on');
-      if (st.gsT) clearTimeout(st.gsT);
-      st.gsT = setTimeout(() => strip.classList.remove('on'), 5000);
-    }
     function giftFx(from, p) {
       if (st.fxQ.length > 6) st.fxQ.shift();
       st.fxQ.push({ from, p });
@@ -6279,16 +6572,24 @@
       const it = st.fxQ.shift();
       if (!it || st.ended) { st.fxEl = null; return; }
       const p = it.p, m = VRART.meta(p.key), price = num0(p.price), lux = price >= 1000;
-      let d = price >= 6000 ? 5600 : lux ? 4200 : 2600;
+      if (p.key === SANTA.key) {
+        if (p.team) hype(8);
+        const sx = p.team ? `\u2066+${price.toLocaleString('en')}\u2069 نقطة قوة` + (num0(p.share) ? ` · ${num0(p.share)} مجوهرة لكل عضو` : '') : '';
+        const se = st.fxEl = SANTA.show(document.body, it.from, giftTo(p), sx, VRSFX.ctx());
+        st.fxT = setTimeout(() => { se.remove(); giftFxNext(); }, SANTA.ms);
+        return;
+      }
+      let d = price >= 6000 ? 5600 : lux ? 4200 : 3000;
       if (st.fxQ.length > 2) d = Math.min(d, 2200);
       const el = document.createElement('div'); el.className = 'vr-fx' + (lux ? ' lux' : '');
       el.style.cssText = `--d:${d}ms;--c:${m.c};--a:vfx-${m.fx}`;
       const cols = ['#ffd34d', '#fff3b0', m.c, '#ff6fb5', '#7fe3ff'];
       let parts = '';
       for (let i = 0, n = lux ? 34 : 12; i < n; i++) { const a = Math.random() * 6.283, r = 110 + Math.random() * (lux ? 170 : 70); parts += `<i class="vr-fx-p" style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;--dl:${(0.3 + Math.random() * 1.2).toFixed(2)}s;--pc:${cols[i % 5]}"></i>`; }
+      if (p.team) hype(8);
       const ex = p.team ? `\u2066+${price.toLocaleString('en')}\u2069 نقطة قوة` + (num0(p.share) ? ` · ${num0(p.share)} مجوهرة لكل عضو` : '') : '';
       el.innerHTML = `<div class="vr-fx-st">${lux ? '<div class="vr-fx-rays"></div><div class="vr-fx-ring"></div><div class="vr-fx-ring two"></div>' : ''}<div class="vr-fx-glow"></div>${parts}<div class="vr-fx-art">${VRART.svg(p.key, 280)}</div></div>` +
-        `<div class="vr-fx-cap"><div class="who"><b>${esc(it.from || 'عضو')}</b><i>أهدى إلى</i><b>${esc(giftTo(p))}</b></div><div class="what">${esc(p.name || 'هدية')}</div>${ex ? `<div class="ex">${ex}</div>` : ''}${lux ? '<div class="vr-sign">matene hamza</div>' : ''}</div>`;
+        `<div class="vr-fx-cap"><div class="who"><b>${esc(it.from || 'عضو')}</b><i>أهدى إلى</i><b>${esc(giftTo(p))}</b></div><div class="what">${esc(p.name || 'هدية')}</div>${ex ? `<div class="ex">${ex}</div>` : ''}<div class="vr-sigrow"><span class="vr-royal">matene hamza</span></div></div>`;
       document.body.appendChild(el); st.fxEl = el;
       VRSFX.play(m.snd);
       st.fxT = setTimeout(() => { el.remove(); giftFxNext(); }, d);
@@ -6307,10 +6608,10 @@
       if (!pre.team && !pre.phone && live && st.pk.my_team) pick = Math.max(0, opts.findIndex(o => o.team === st.pk.my_team));
       let key = null, sending = false, bal = null;
       const sx = sheet(`<span class="vr-i">${VRART.svg('box', 28)} صندوق الهدايا الفاخرة</span>`, `
-        <div class="vr-gb-head"><span class="vr-gb-bal">${VRART.svg('gem', 18)}<span id="gbBal">…</span><button type="button" id="gbTop">شحن</button></span><span class="vr-sign">matene hamza</span></div>
+        <div class="vr-gb-head"><span class="vr-gb-bal">${VRART.svg('gem', 18)}<span id="gbBal">…</span><button type="button" id="gbTop">شحن</button></span><span class="vr-royal">matene hamza</span></div>
         <div class="vr-gr"><div class="vr-gr-top"><span class="vr-gr-av" id="vrGrAv"></span><div><div class="vr-gr-nm" id="vrGrNm"></div><small class="vr-gr-sub" id="vrGrSub"></small></div></div>
         <div class="vr-gr-chips">${opts.map((o, i) => `<button type="button" class="vr-gr-chip ${o.team || o.side || ''}" data-i="${i}">${o.phone ? vrAv({ avatar_fid: o.av, name: o.name }) : ''} ${esc(o.name)}</button>`).join('')}</div></div>
-        <div class="vr-gb">${Object.keys(VRART.GIFTS).map(k => { const g = VRART.GIFTS[k]; return `<button type="button" class="vr-gi" data-k="${k}" style="--c:${g.c}">${g.price >= 3000 ? '<u>VIP</u>' : ''}${VRART.svg(k, 62)}<span>${g.name}</span><small>${VRART.svg('gem', 13)}${g.price.toLocaleString('en')}</small></button>`; }).join('')}</div>
+        <div class="vr-gb">${Object.keys(VRART.GIFTS).map(k => { const g = VRART.GIFTS[k]; if (k === SANTA.key) return SANTA.card('vr-gi', `<small>${VRART.svg('gem', 15)}${g.price}</small>`); return `<button type="button" class="vr-gi" data-k="${k}" style="--c:${g.c}">${g.price >= 3000 ? '<u>VIP</u>' : ''}${VRART.svg(k, 62)}<span>${g.name}</span><small>${VRART.svg('gem', 13)}${g.price.toLocaleString('en')}</small></button>`; }).join('')}</div>
         <button type="button" class="vr-gb-send" id="gbSend" disabled>اختر هدية</button>`);
       const g = id => sx.body.querySelector('#' + id);
       const paint = () => {
@@ -6350,6 +6651,70 @@
       } catch (e) { }
     }
 
+    // ===== التعليقات المضغوطة + مسار المؤثرات الجانبي =====
+    function vrLastLine(html) {
+      q('vrCLast').innerHTML = html;
+      if (ov.classList.contains('compact') && !ov.classList.contains('copen') && st.msgInit) { st.cNew = (st.cNew || 0) + 1; q('vrCNew').textContent = st.cNew > 99 ? '99+' : st.cNew; }
+    }
+    function chatOpen(on) {
+      ov.classList.toggle('copen', !!on);
+      st.cNew = 0; q('vrCNew').textContent = '';
+      vrLayout();
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+    // يحدد المنطقة الآمنة للمؤثرات بحيث لا تتقاطع أبداً مع شاشة يوتيوب أو ساحة التحدي
+    function vrLayout() {
+      if (st.ended) return;
+      const mid = ov.querySelector('.vr-mid'), side = q('vrSide');
+      const compact = String(st.stageSig || '').indexOf('yt:') === 0 || !!st.pk;
+      if (compact !== ov.classList.contains('compact')) { ov.classList.toggle('compact', compact); if (!compact) ov.classList.remove('copen'); }
+      const mr = mid.getBoundingClientRect(), orr = ov.getBoundingClientRect();
+      ov.style.setProperty('--cb', Math.round(orr.bottom - q('vrCLine').getBoundingClientRect().top + 6) + 'px');
+      const prot = [q('vrStage'), q('vrSeats')].filter(e => e.offsetParent !== null);
+      const cs = getComputedStyle(mid);
+      const leftGap = mr.left - orr.left + parseFloat(cs.paddingLeft) - (ov.classList.contains('lane') ? 40 : 0);
+      let low = 0; prot.forEach(e => { low = Math.max(low, e.offsetTop + e.offsetHeight); });   // موضع ثابت داخل المحتوى
+      const free = mr.height - low;
+      const lane = leftGap < 56 && free < 120;
+      if (lane !== ov.classList.contains('lane')) { ov.classList.toggle('lane', lane); low = 0; prot.forEach(e => { low = Math.max(low, e.offsetTop + e.offsetHeight); }); }
+      let top = mr.top, h = mr.height;
+      if (leftGap < 56 && !lane) { top = mr.top + low + 4; h = mr.bottom - top; }
+      h = Math.max(0, Math.min(h, 260)); top = mr.bottom - h;
+      side.style.top = Math.round(top - orr.top) + 'px'; side.style.height = Math.round(h) + 'px';
+      st.sideH = h;
+    }
+    function sideReact(kind, who) {
+      const k = ({ tada: 'cheer', wow: 'cheer', drum: 'clap', boom: 'whistle' })[kind] || kind;
+      if (!VR_REACTS.some(r => r[0] === k) || document.hidden) return;
+      const t = Date.now(); st.rxAt = st.rxAt || {};
+      if (t - (st.rxAt[k] || 0) > 1200) { st.rxAt[k] = t; VRSFX.play('r_' + k); }
+      hype(2); vrLayout();
+      const side = q('vrSide'); if (st.sideH < 60) return;
+      while (side.childElementCount > 3) side.removeChild(side.firstChild);
+      const el = document.createElement('div'); el.className = 'vr-rx r_' + k;
+      el.style.setProperty('--up', Math.max(0, st.sideH - 70) + 'px');
+      el.innerHTML = VRART.svg('r_' + k, 44) + `<b>${esc(who || '')}</b>`;
+      side.appendChild(el); setTimeout(() => el.remove(), 2900);
+    }
+    async function sendReact(k) {
+      if (Date.now() - (st.rxSent || 0) < 2500) return;
+      st.rxSent = Date.now();
+      const l = q('vrRList'); l.classList.add('cool'); setTimeout(() => l.classList.remove('cool'), 2500);
+      sideReact(k, SOC.name() || 'أنا');
+      st.rxMine = st.rxMine || {}; st.rxMine[k] = Date.now() + 8000;
+      try { const d = await SOC.voiceMsgSend(st.roomId, 'sound', { payload: k }); if (d && d.id) { if (!st.shownGiftIds.has(num0(d.id))) st.rxMine[k] = 0; st.shownGiftIds.add(num0(d.id)); } }
+      catch (e) { toast(e.message || 'تعذّر إرسال المؤثر'); }
+    }
+    function vrWireSide() {
+      q('vrRList').querySelectorAll('[data-rx]').forEach(b => b.onclick = () => sendReact(b.dataset.rx));
+      heartTeam('red');
+      q('vrHeart').onclick = tapHeart;
+      q('vrHSwap').onclick = () => heartTeam(st.hTeam === 'red' ? 'blue' : 'red');
+      q('vrCLine').onclick = () => chatOpen(!ov.classList.contains('copen'));
+      q('vrCClose').onclick = () => chatOpen(false);
+      ov.addEventListener('click', e => { if (ov.classList.contains('copen') && e.target.isConnected && !e.target.closest('#vrChat,#vrCLine,.vr-foot,#vrRBar')) chatOpen(false); });
+      window.addEventListener('resize', vrLayout);
+    }
     function handleMsg(m) {
       const old = !st.giftMarked || num0(m.id) <= st.lastSeenGiftId;   // كل ما سبق لحظة الدخول لا يُعاد تشغيله
       if (m.kind === 'sys') { logAdd('<div class="sys">' + esc(m.payload || '') + '</div>'); return; }
@@ -6359,13 +6724,13 @@
         if (old || st.shownGiftIds.has(gid)) return;
         st.shownGiftIds.add(gid);
         let p = {}; try { p = JSON.parse(m.payload || '{}') || {}; } catch (e) { }
-        if (!document.hidden) { giftFx(m.name, p); showGiftStrip(m.name, p); }
+        if (!document.hidden) giftFx(m.name, p);
         logAdd(`<div class="giftline">${VRART.svg(p.key, 24)} ${esc(m.name || 'مستخدم')} أهدى ${esc(p.name || 'هدية')} إلى ${esc(giftTo(p))}</div>`);
         if (p.team) vrPollOnce();
         return;
       }
-      if (m.kind === 'sound') { if (old) return; vrBeep(String(m.payload || '')); logAdd(`<div class="sys">🔊 ${esc(m.name || '')}: ${esc({ clap: 'تصفيق', laugh: 'ضحك', drum: 'طبلة', tada: 'تحية', wow: 'إعجاب', boom: 'قصف' }[m.payload] || m.payload || '')}</div>`); return; }
-      if (m.kind === 'react') { logAdd(`<div class="sys">${esc(m.payload || '❤️')} ${esc(m.name || '')}</div>`); return; }
+      if (m.kind === 'sound') { if (old || st.shownGiftIds.has(num0(m.id))) return; st.shownGiftIds.add(num0(m.id)); if (isMe(m.phone) && st.rxMine && st.rxMine[m.payload] > Date.now()) { st.rxMine[m.payload] = 0; return; } sideReact(String(m.payload || ''), m.name); return; }
+      if (m.kind === 'react') { if (old) return; logAdd(`<div class="sys">${esc(m.payload || '❤️')} ${esc(m.name || '')}</div>`); return; }
       if (m.kind === 'board') { let p = {}; try { p = JSON.parse(m.payload || '{}'); } catch (e) { } logAdd(`<div class="giftline">🏆 فاز ${esc(p.name || '')} في ${esc((GAMES[p.game] && GAMES[p.game].name) || 'لعبة')}</div>`); if (!old) loadBoard(); }
     }
 
@@ -6413,6 +6778,7 @@
         ytTake(num0(d.yt_is_playing), d.yt_target, num0(st.room.yt_updated_at), d.yt_volume);
         paintStage();
       } else if (st.stageSig) paintStage();
+      vrLayout();
       vrSync();
     }
     async function msgPollOnce() {
@@ -6422,8 +6788,9 @@
         const d = await api('voice/msgs?room_id=' + st.roomId + '&since=' + st.cur + (st.msgInit ? '' : '&tail=40') + '&phone=' + encodeURIComponent(st.me));
         if (st.ended || !d || d.enabled === false) return;
         st.msgInit = true;
+        const from = st.cur;
         st.cur = Math.max(st.cur, num0(d.cursor));
-        (d.messages || []).forEach(handleMsg);
+        (d.messages || []).forEach(m => { if (num0(m.id) > from) handleMsg(m); });
       } catch (e) { } finally { st.msgBusy = false; }
     }
     // 🔊 اقتراع إشارات الصوت المخصّصة (WebRTC Signaling) الغرفة — يجلب SDP/ICE الموجّهة إليّ فقط
@@ -6497,11 +6864,12 @@
     q('vrGift').onclick = () => openGifts();
     q('vrYtBtn').onclick = ownerYtDialog;
     q('vrPkBtn').onclick = openPk;
+    vrWireSide();
     q('vrTopup').onclick = () => SOC.openTopup();
     q('vrSound').onclick = () => {
-      const sx = sheet('🔊 مؤثرات صوتية تفاعلية', `<div class="vr-hall" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        ${[['clap', '👏 تصفيق'], ['laugh', '😂 ضحك'], ['drum', '🥁 طبلة'], ['tada', '🎉 تحية'], ['wow', '😮 إعجاب'], ['boom', '💥 قصف']].map(x => `<button class="vr-btn" data-s="${x[0]}">${x[1]}</button>`).join('')}</div>`);
-      sx.body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { SOC.voiceMsgSend(st.roomId, 'sound', { payload: b.dataset.s }).catch(() => { }); sx.close(); });
+      const sx = sheet('مؤثرات تفاعلية', `<div class="vr-hall" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        ${[['laugh', 'ضحكة عالية'], ['clap', 'تصفيق حار'], ['cry', 'بكاء درامي'], ['cheer', 'تشجيع'], ['whistle', 'صافرة']].map(x => `<button class="vr-btn" data-s="${x[0]}">${VRART.svg('r_' + x[0], 30)} ${x[1]}</button>`).join('')}</div>`);
+      sx.body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { sendReact(b.dataset.s); sx.close(); });
     };
     q('vrSend').onclick = async () => {
       const inp = q('vrIn'); const t = (inp.value || '').trim(); if (!t) return;
@@ -7896,8 +8264,8 @@
   // 🔍 تكبير الهدية في وسط الشاشة بحركتها الكاملة وصوتها (Zoom / Replay)
   function showGiftZoom(g, who, autoClose) {
     const ov = document.createElement('div'); ov.className = 'soc-gift-zoom';
-    const key = g.key || g.gift_key || 'rose'; const meta = GIFT_CATALOG_UI[key] || {};
-    const icon = GIFT_FX_ICON[key] || (g.icon || meta.icon || '🎁');
+    const key = g.key || g.gift_key || 'rose'; const meta = GIFT_CATALOG_UI[key] || (key === SANTA.key ? { name: SANTA.name } : {});
+    const icon = key === SANTA.key ? SANTA.thumb(180) : GIFT_FX_ICON[key] || (g.icon || meta.icon || '🎁');
     const nm = meta.name || g.name || 'هدية';
     ov.innerHTML = `<div class="soc-gift-stage">
       <div class="big ${key === 'heart' ? 'soc-heart-glow' : ''}">${icon}</div>
