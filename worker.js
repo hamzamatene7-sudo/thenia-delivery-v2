@@ -12217,7 +12217,9 @@ async function postsFeed(req, env, url) {
   const t = now();
   const rows = who
     ? await safeAll(env, 'SELECT * FROM user_posts WHERE phone=? AND is_deleted=0 ORDER BY id DESC LIMIT 50', who)
-    : await safeAll(env, 'SELECT * FROM user_posts WHERE is_deleted=0 ORDER BY id DESC LIMIT 40');
+    : url.searchParams.get('charity') === '1'
+      ? await safeAll(env, 'SELECT * FROM user_posts WHERE is_deleted=0 AND is_charity=1 ORDER BY id DESC LIMIT 40')
+      : await safeAll(env, 'SELECT * FROM user_posts WHERE is_deleted=0 ORDER BY id DESC LIMIT 40');
   const posts = [];
   for (const p of rows) {
     if (!(await canSeePost(env, p, me))) continue;   // 👥 إخفاء منشورات «الأصدقاء فقط» عن غير الأصدقاء
@@ -14305,7 +14307,7 @@ async function voiceRoomJoin(req, env) {
   if (num(room.is_locked) && !staff) throw bad('🔒 هذه الغرفة أُغلقت من الإدارة', 403);
   if (num(room.is_private) && !staff) {
     const pin = String(b.pin || '').replace(/\D/g, '');
-    if (String(room.pin || '') !== pin) throw bad('🔑 كود الغرفة السري غير صحيح', 403);
+    if (String(room.pin || '') !== pin && !(await notifHubVoicePass(env, roomId, phone))) throw bad('🔑 كود الغرفة السري غير صحيح', 403);
   }
   // 🚫 فحص الحظر: المحظور لا يدخل الغرفة (الإدارة/المراقبون محصّنون — حصانة مطلقة)
   if (!staff) {
@@ -14462,6 +14464,7 @@ async function voiceSeatSet(req, env) {
     await guardTarget('طرد');
     await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND phone=?').bind(roomId, target.phone).run();
     await env.DB.prepare('UPDATE voice_room_roles SET yt_ctrl=0, is_coh=0 WHERE room_id=? AND phone=?').bind(roomId, target.phone).run();
+    await notifHubVoiceRevoke(env, roomId, target.phone);
     try { await pushCustomer(env, target.phone, 'voice_kick', '🎙️ أُخرجت من الغرفة الصوتية', 'قام صاحب الغرفة أو الإدارة بإخراجك.', '#voice', String(roomId)); } catch { }
   } else if (action === 'mute') {
     // 🎙️ كتم مايك العضو (Mute Seat) — لصاحب الغرفة والمشرفين (مع خيار قفل المايك لمنع إعادة فتحه)
@@ -17634,6 +17637,359 @@ async function arenaRoute(req, env, url, path) {
   throw bad('مسار غير موجود', 404);
 }
 
+// =====================================================================
+//  🔔 مركز الإشعارات الموحّد وطلبات الانضمام (الصفحة الرئيسية)
+//   طلبات الانضمام (المنصة · المجموعات · الغرف الخاصة) · طلبات الصداقة · دعوات اللعب والتحدي · بقية الإشعارات
+// =====================================================================
+let notifHubReady = false;
+const NOTIF_HUB_ADMIN = '__admin__';
+const NOTIF_HUB_VR_TAG = '🎙️VRINV|';
+const NOTIF_HUB_GAME_TAG = '🎮GAME|';
+
+async function notifHubSchema(env) {
+  if (notifHubReady) return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS notif_join_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, target TEXT NOT NULL, target_name TEXT, from_phone TEXT NOT NULL, from_name TEXT, owner TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, decided_at INTEGER, UNIQUE(kind, target, from_phone))"),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_notif_join_owner ON notif_join_requests(owner, status, id)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS notif_hub_dismissed (phone TEXT NOT NULL, k TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(phone, k))')
+  ]);
+  notifHubReady = true;
+}
+const notifHubRun = (env, sql, ...b) => env.DB.prepare(sql).bind(...b).run();
+const notifHubMembers = g => String((g && g.members) || '').split(',').map(x => isOfficial(x) ? OFFICIAL_PHONE : normPhone(x)).filter(Boolean);
+const notifHubReal = p => (p === OFFICIAL_PHONE ? OWNER_ACCOUNT_PHONE : p);
+async function notifHubPush(env, to, kind, title, body, link, ref) {
+  try { await pushCustomer(env, notifHubReal(to), kind, title, body, link, ref); } catch { }
+}
+async function notifHubIsAdmin(req, env) {
+  if (!req.headers.get('authorization')) return false;
+  try { await requireAdmin(req, env); return true; } catch { return false; }
+}
+async function notifHubUser(env, phone, fallback) {
+  if (isOfficial(phone)) return { name: fallback || OFFICIAL_NAME, avatar_fid: null };
+  const p = await userProfileRow(env, phone);
+  return { name: (p && p.display_name) || fallback || 'مستخدم', avatar_fid: (p && p.avatar_fid) || null };
+}
+// 🔑 هل قَبِل صاحب الغرفة الخاصة طلب انضمام هذا المستخدم؟
+async function notifHubVoicePass(env, roomId, phone) {
+  return !!(await safeFirst(env, "SELECT 1 AS x FROM notif_join_requests WHERE kind='voice' AND target=? AND from_phone=? AND status='accepted'", String(roomId), phone));
+}
+async function notifHubVoiceRevoke(env, roomId, phone) {
+  try { await notifHubRun(env, "UPDATE notif_join_requests SET status='rejected', decided_at=? WHERE kind='voice' AND target=? AND from_phone=?", now(), String(roomId), phone); } catch { }
+}
+// 👥 أصدقاء المستخدم المقبولون (بلا استعلامات إضافية)
+async function notifHubFriends(env, phone) {
+  const out = new Set();
+  for (const r of await safeAll(env, "SELECT from_phone,to_phone FROM friend_requests WHERE (from_phone=? OR to_phone=?) AND status='accepted' LIMIT 400", phone, phone)) out.add(r.from_phone === phone ? r.to_phone : r.from_phone);
+  for (const r of await safeAll(env, "SELECT sender_phone,receiver_phone FROM friendships WHERE (sender_phone=? OR receiver_phone=?) AND status='accepted' LIMIT 400", phone, phone)) out.add(r.sender_phone === phone ? r.receiver_phone : r.sender_phone);
+  out.delete(phone);
+  return out;
+}
+async function notifHubAreFriends(env, a, b) {
+  const rel = await friendRel(env, notifHubReal(a), notifHubReal(b));
+  if (rel === 'friends') return true;
+  if (rel === 'blocked') return false;
+  return !!(await safeFirst(env, "SELECT 1 AS x FROM friendships WHERE status='accepted' AND ((sender_phone=? AND receiver_phone=?) OR (sender_phone=? AND receiver_phone=?)) LIMIT 1", a, b, b, a));
+}
+async function notifHubArenaRoom(env, id) {
+  const r = await safeFirst(env, "SELECT id,game,priv,cap,host,status FROM arena_rooms WHERE id=? AND status<>'closed'", Math.floor(num(id)));
+  if (!r) return null;
+  const m = await safeAll(env, "SELECT phone,name,role FROM arena_members WHERE room=? AND role IN ('play','watch') AND seen>?", r.id, Date.now() - 90000);
+  const players = m.filter(x => x.role === 'play');
+  if (!players.length) return null;
+  const host = players.find(x => x.phone === r.host) || players[0];
+  return { ...r, members: m, players, hostM: host };
+}
+// 🎯 التحقق من هدف طلب الانضمام وإرجاع صاحبه
+async function notifHubTarget(env, kind, target, me) {
+  const id = Math.floor(num(target));
+  if (!id) throw bad('معطيات غير صالحة');
+  if (kind === 'voice') {
+    const r = await safeFirst(env, 'SELECT id,name,owner_phone,is_private,is_locked,is_closed FROM voice_rooms WHERE id=?', id);
+    if (!r || num(r.is_closed) || num(r.is_locked)) throw bad('الغرفة أُغلقت أو لم تعد متاحة', 404);
+    if (!num(r.is_private)) throw bad('هذه غرفة عامة، يمكنك دخولها مباشرة');
+    if (await safeFirst(env, 'SELECT id FROM voice_room_bans WHERE room_id=? AND phone=?', id, me)) throw bad('أنت محظور من هذه الغرفة', 403);
+    return { id, name: r.name || 'غرفة صوتية', owner: officialId(r.owner_phone), label: 'الغرفة الصوتية الخاصة' };
+  }
+  if (kind === 'group') {
+    const g = await safeFirst(env, 'SELECT id,name,owner_phone,members FROM friend_groups WHERE id=?', id);
+    if (!g) throw bad('المجموعة غير موجودة', 404);
+    if (notifHubMembers(g).includes(me)) throw bad('أنت عضو في هذه المجموعة بالفعل');
+    return { id, name: g.name || 'مجموعة', owner: officialId(g.owner_phone), label: 'مجموعة', needFriend: true, g };
+  }
+  if (kind === 'arena') {
+    const r = await notifHubArenaRoom(env, id);
+    if (!r || !num(r.priv)) throw bad('غرفة اللعب أُغلقت أو لم تعد متاحة', 404);
+    const real = notifHubReal(me);
+    if (r.members.some(x => x.phone === real)) throw bad('أنت داخل هذه الغرفة بالفعل');
+    if (arenaGuest(r.hostM.phone)) throw bad('تعذّر إرسال الطلب لهذه الغرفة');
+    return { id, name: (ARENA_NAMES[r.game] || 'لعب') + ' #' + r.id, owner: officialId(r.hostM.phone), label: 'غرفة اللعب الخاصة', needFriend: true, r };
+  }
+  throw bad('نوع الطلب غير معروف');
+}
+
+async function notifHubJoinRequest(req, env) {
+  if (!(await limit(env, 'nhj:' + ipOf(req), 20, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  await notifHubSchema(env);
+  const b = await req.json().catch(() => ({}));
+  const real = normPhone(b.phone);
+  if (!real) throw bad('سجّل الدخول أولاً', 401);
+  await blockGuard(env, real);
+  const me = officialId(real);
+  const kind = String(b.kind || '');
+  const t = await notifHubTarget(env, kind, b.target, me);
+  if (t.owner === me) throw bad('أنت صاحب هذا المكان');
+  if (await isBlockedPair(env, real, notifHubReal(t.owner))) throw bad('تعذّر إرسال الطلب', 403);
+  if (t.needFriend && !(await notifHubAreFriends(env, me, t.owner))) throw bad('يمكنك طلب الانضمام إلى مجموعات وغرف أصدقائك فقط', 403);
+  const prev = await safeFirst(env, 'SELECT id,status,decided_at FROM notif_join_requests WHERE kind=? AND target=? AND from_phone=?', kind, String(t.id), me);
+  if (prev && prev.status === 'pending') return json({ ok: true, status: 'pending' });
+  if (prev && prev.status === 'accepted') return json({ ok: true, status: 'accepted' });
+  if (prev && prev.status === 'rejected' && now() - num(prev.decided_at) < 3600) throw bad('رُفض طلبك مؤخراً، حاول لاحقاً', 429);
+  const u = await notifHubUser(env, me, String(b.name || '').trim().slice(0, 40));
+  await notifHubRun(env, "INSERT INTO notif_join_requests(kind,target,target_name,from_phone,from_name,owner,status,created_at) VALUES(?,?,?,?,?,?,'pending',?) ON CONFLICT(kind,target,from_phone) DO UPDATE SET status='pending', owner=excluded.owner, target_name=excluded.target_name, from_name=excluded.from_name, created_at=excluded.created_at, decided_at=NULL",
+    kind, String(t.id), t.name, me, u.name, t.owner, now());
+  await notifHubPush(env, t.owner, 'join_req', 'طلب انضمام جديد', `${u.name} يطلب الانضمام إلى ${t.label} «${t.name}»`, '#friends', String(t.id));
+  return json({ ok: true, status: 'pending' }, 201);
+}
+
+// 🧭 الأماكن التي يمكن للمستخدم طلب الانضمام إليها
+async function notifHubDiscover(req, env, url) {
+  const real = normPhone(url.searchParams.get('phone'));
+  if (!real) return json({ ok: true, items: [] });
+  await notifHubSchema(env);
+  const me = officialId(real);
+  const friends = await notifHubFriends(env, real);
+  const mine = {};
+  for (const r of await safeAll(env, 'SELECT kind,target,status FROM notif_join_requests WHERE from_phone=?', me)) mine[r.kind + ':' + r.target] = r.status;
+  const items = [];
+  const add = (kind, id, name, sub) => items.push({ kind, target: String(id), name, sub, status: mine[kind + ':' + id] || 'none' });
+  for (const g of await safeAll(env, 'SELECT id,name,owner_phone,members FROM friend_groups ORDER BY updated_at DESC LIMIT 200')) {
+    const mem = notifHubMembers(g);
+    if (mem.includes(me) || !friends.has(g.owner_phone)) continue;
+    const o = await notifHubUser(env, g.owner_phone);
+    add('group', g.id, g.name, `مجموعة ${o.name} · ${mem.length} أعضاء`);
+    if (items.length >= 20) break;
+  }
+  for (const a of await safeAll(env, "SELECT id FROM arena_rooms WHERE priv=1 AND status<>'closed' AND updated>? ORDER BY id DESC LIMIT 30", Date.now() - 6 * 3600e3)) {
+    const r = await notifHubArenaRoom(env, a.id);
+    if (!r || !friends.has(r.hostM.phone) || r.members.some(x => x.phone === real)) continue;
+    add('arena', r.id, (ARENA_NAMES[r.game] || 'لعب') + ' #' + r.id, `غرفة لعب خاصة · ${r.hostM.name || 'صديق'}`);
+  }
+  for (const r of await safeAll(env, 'SELECT id,name,owner_phone,owner_name FROM voice_rooms WHERE is_closed=0 AND is_private=1 AND is_locked=0 ORDER BY updated_at DESC LIMIT 20')) {
+    if (officialId(r.owner_phone) === me || await isBlockedPair(env, real, notifHubReal(r.owner_phone))) continue;
+    add('voice', r.id, r.name, `غرفة صوتية خاصة · ${r.owner_name || ''}`);
+  }
+  return json({ ok: true, items });
+}
+
+function notifHubCat(n) {
+  const k = String(n.kind || ''), title = String(n.title || '');
+  if (k === 'game_social') return /أهداك|هدية/.test(title) ? 'gift' : 'social';
+  if (/gift|donation/.test(k)) return 'gift';
+  if (/^post_|comment/.test(k)) return 'comment';
+  if (n.seller_code || /^(order|track|arrived|rental|mileage|price|settle|market_|topup|go_|cashout|job_chat|contact_reply)/.test(k)) return 'order';
+  if (/^(friend_|group_|official_|call|invite_|join_)/.test(k)) return 'social';
+  return 'other';
+}
+function notifHubClean(body) {
+  const s = String(body || '');
+  const v = s.indexOf(NOTIF_HUB_VR_TAG);
+  if (v >= 0) return s.slice(0, v) + 'دعوة إلى غرفة صوتية';
+  const g = s.indexOf(NOTIF_HUB_GAME_TAG);
+  if (g >= 0) return s.slice(0, g) + 'رسالة من الألعاب';
+  return s;
+}
+
+async function notifHubList(req, env, url) {
+  if (!(await limit(env, 'nhl:' + ipOf(req), 240, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  const real = normPhone(url.searchParams.get('phone'));
+  const admin = await notifHubIsAdmin(req, env);
+  const out = { ok: true, admin: admin ? 1 : 0, items: [], unread: 0, pending: 0, msg_unread: 0 };
+  if (!real && !admin) return json(out);
+  await notifHubSchema(env);
+  const me = real ? officialId(real) : '';
+  const t = now();
+  const items = out.items;
+
+  // 1) طلبات الانضمام للمنصة (للإدارة فقط)
+  if (admin) {
+    const rows = await safeAll(env, "SELECT ref,name,category,area,created_at FROM artisans WHERE approved=0 AND blocked=0 AND active=1 AND ref NOT IN (SELECT target FROM notif_join_requests WHERE kind='platform') ORDER BY id DESC LIMIT 20");
+    for (const a of rows) items.push({ id: 'pl:' + a.ref, type: 'join', kind: 'platform', target: a.ref, name: a.name, title: 'طلب انضمام للمنصة', body: `${a.name} يطلب الانضمام كحرفيّ (${ARTISAN_CAT_AR[a.category] || a.category || 'حرفي'})${a.area ? ' · ' + a.area : ''}`, created_at: num(a.created_at) });
+  }
+  if (!real) { out.pending = out.unread = items.length; return json(out); }
+
+  const gone = new Set((await safeAll(env, 'SELECT k FROM notif_hub_dismissed WHERE phone=? ORDER BY created_at DESC LIMIT 300', me)).map(r => r.k));
+
+  // 2) طلبات الانضمام للمجموعات والغرف الخاصة
+  const labels = { voice: 'الغرفة الصوتية الخاصة', group: 'مجموعة', arena: 'غرفة اللعب الخاصة' };
+  for (const r of await safeAll(env, "SELECT * FROM notif_join_requests WHERE owner=? AND status='pending' ORDER BY id DESC LIMIT 20", me)) {
+    let alive = true;
+    try { await notifHubTarget(env, r.kind, r.target, r.from_phone); } catch { alive = false; }
+    if (!alive) continue;
+    const u = await notifHubUser(env, r.from_phone, r.from_name);
+    items.push({ id: 'j:' + r.id, type: 'join', kind: r.kind, target: String(r.id), name: u.name, avatar_fid: u.avatar_fid, title: 'طلب انضمام', body: `${u.name} يطلب الانضمام إلى ${labels[r.kind] || ''} «${r.target_name}»`, created_at: num(r.created_at) });
+  }
+
+  // 3) طلبات الصداقة
+  const fr = new Map();
+  for (const r of await safeAll(env, "SELECT from_phone,created_at,updated_at FROM friend_requests WHERE to_phone=? AND status='pending' ORDER BY id DESC LIMIT 25", real)) fr.set(r.from_phone, { at: num(r.updated_at) || num(r.created_at) });
+  const meRow = await safeFirst(env, 'SELECT id FROM user_profiles WHERE phone=?', real);
+  for (const r of await safeAll(env, "SELECT sender_phone,sender_name,sender_avatar,created_at FROM friendships WHERE (receiver_id=? OR receiver_phone=?) AND status='pending' ORDER BY id DESC LIMIT 25", meRow ? String(meRow.id) : null, real)) {
+    if (r.sender_phone && r.sender_phone !== real && !fr.has(r.sender_phone)) fr.set(r.sender_phone, { at: num(r.created_at) || t, name: r.sender_name, av: r.sender_avatar });
+  }
+  for (const [from, f] of fr) {
+    const u = await notifHubUser(env, from, f.name);
+    items.push({ id: 'f:' + from, type: 'friend', kind: 'friend', target: from, name: u.name, avatar_fid: u.avatar_fid || f.av || null, title: 'طلب صداقة', body: `${u.name} يريد إضافتك إلى أصدقائه`, created_at: f.at });
+  }
+
+  // 4) دعوات اللعب والتحدي
+  const inv = (o) => { if (!gone.has(o.id)) items.push({ type: 'invite', ...o }); };
+  const liveArena = new Set();
+  for (const i of await safeAll(env, "SELECT i.id,i.room,i.kind,i.from_name,i.created,r.game FROM arena_invites i JOIN arena_rooms r ON r.id=i.room WHERE i.to_phone=? AND i.status='new' AND i.created>? AND r.status<>'closed' ORDER BY i.created DESC LIMIT 10", real, Date.now() - 3600e3)) {
+    liveArena.add(String(i.room));
+    const g = ARENA_NAMES[i.game] || 'لعب';
+    inv({ id: `ai:${i.id}:${i.created}`, kind: 'arena', arena_id: i.id, title: (i.kind === 'watch' ? 'دعوة لمشاهدة ' : 'دعوة للعب ') + g, body: `${i.from_name || 'لاعب'} يدعوك إلى الطاولة #${i.room}`, link: `/games.html?room=${i.room}&mode=${i.kind === 'watch' ? 'watch' : 'play'}`, created_at: Math.floor(num(i.created) / 1000) });
+  }
+  const livePk = new Set();
+  for (let ch of await safeAll(env, "SELECT * FROM pk_challenges WHERE status IN ('pending','accepted','live') AND (opp_phone=? OR host_phone=? OR instr(blue_seats,?)>0 OR instr(red_seats,?)>0) ORDER BY id DESC LIMIT 15", me, me, me, me)) {
+    ch = await pkSyncLive(env, ch);
+    if (!['pending', 'accepted', 'live'].includes(ch.status)) continue;
+    const isOpp = ch.opp_phone === me, isHost = ch.host_phone === me;
+    if (isHost && ch.status === 'pending') continue;
+    if (ch.status === 'pending' && t - num(ch.created_at) > 7 * 86400) continue;
+    livePk.add(String(ch.code));
+    const what = ch.title ? ` «${ch.title}»` : '';
+    inv({ id: `pk:${ch.code}:${ch.status}`, kind: 'pk', code: ch.code, title: isOpp && ch.status === 'pending' ? 'دعوة تحدّي غرف PK' : (ch.status === 'live' ? 'تحدّي PK مباشر الآن' : 'تحدّي PK قادم'),
+      body: isOpp && ch.status === 'pending' ? `${ch.host_name || 'منافس'} يتحدّاك${what}` : `${ch.host_name || 'الأزرق'} ضد ${ch.opp_name || 'الأحمر'}${what}`, created_at: num(ch.updated_at) || num(ch.created_at) });
+  }
+  const seenRoom = new Set();
+  const msgs = await safeAll(env, "SELECT id,from_phone,from_name,body,created_at FROM friend_messages WHERE to_phone=? AND created_at>? AND (body LIKE ? OR body LIKE ?) ORDER BY id DESC LIMIT 20", me, t - 6 * 3600, NOTIF_HUB_VR_TAG + '%', NOTIF_HUB_GAME_TAG + 'invite|%');
+  for (const m of msgs) {
+    const body = String(m.body), who = m.from_name || 'صديق';
+    if (body.startsWith(NOTIF_HUB_VR_TAG)) {
+      const rid = Math.floor(num(body.slice(NOTIF_HUB_VR_TAG.length).split('|')[0]));
+      if (!rid || seenRoom.has(rid)) continue;
+      seenRoom.add(rid);
+      const r = await safeFirst(env, 'SELECT id,name FROM voice_rooms WHERE id=? AND is_closed=0 AND is_locked=0', rid);
+      if (!r) continue;
+      const pk = await safeFirst(env, 'SELECT id FROM voice_team_pk WHERE room_id=? AND ended=0 AND ends_at>? LIMIT 1', rid, Date.now());
+      inv({ id: 'm:' + m.id, kind: 'voice', room: rid, title: pk ? 'دعوة لتحدّي PK في غرفة' : 'دعوة إلى غرفة صوتية', body: `${who} يدعوك إلى «${r.name}»`, created_at: num(m.created_at) });
+    } else {
+      const p = body.slice(NOTIF_HUB_GAME_TAG.length).split('|');
+      const gid = p[1];
+      if (!GAME_KINDS.includes(gid) || seenRoom.has('g' + gid + m.from_phone)) continue;
+      seenRoom.add('g' + gid + m.from_phone);
+      const no = (String(p[2] || '').match(/#(\d+)/) || [])[1];
+      inv({ id: 'm:' + m.id, kind: no ? 'legacy' : 'arena', game: gid, room: no ? Number(no) : 0, link: no ? '' : '/games.html?invite_game=' + gid, title: 'دعوة للعب ' + ARENA_NAMES[gid], body: `${who} يدعوك للعب معه${no ? ' في الغرفة #' + no : ''}`, created_at: num(m.created_at) });
+    }
+  }
+  // تحدّيات PK الجارية في غرف الأصدقاء العامة
+  const livePks = await safeAll(env, 'SELECT k.id,k.room_id,k.started_at,r.name,r.owner_phone,r.owner_name FROM voice_team_pk k JOIN voice_rooms r ON r.id=k.room_id WHERE k.ended=0 AND k.ends_at>? AND r.is_closed=0 AND r.is_locked=0 AND r.is_private=0 LIMIT 20', Date.now());
+  const friends = livePks.length ? await notifHubFriends(env, real) : new Set();
+  for (const pk of livePks) {
+    if (seenRoom.has(num(pk.room_id))) continue;
+    if (!friends.has(pk.owner_phone)) continue;
+    inv({ id: 'tpk:' + pk.id, kind: 'voice', room: num(pk.room_id), title: 'تحدّي PK مباشر في غرفة صديقك', body: `انضم إلى التحدّي في «${pk.name}»`, created_at: Math.floor(num(pk.started_at) / 1000) });
+  }
+  out.pending = items.length;
+
+  // 5) بقية الإشعارات
+  const follow = await safeAll(env, 'SELECT id,seller_code,seller_name,kind,title,body,ref_id,is_read,created_at FROM app_notifications WHERE phone=? ORDER BY id DESC LIMIT 30', real);
+  const smart = (await safeAll(env, 'SELECT id,kind,title,body,link_url,ref_id,is_read,created_at FROM customer_notifications WHERE phone=? ORDER BY id DESC LIMIT 60', real))
+    .map(x => ({ id: 'c' + x.id, kind: x.kind, title: x.title, body: x.body, link: x.link_url, ref_id: x.ref_id, is_read: x.is_read, created_at: x.created_at }));
+  let hidden = 0;
+  for (const n of follow.concat(smart)) {
+    const k = n.kind, ref = String(n.ref_id || ''), body = String(n.body || '');
+    const dup = k === 'friend_req' || k === 'join_req' || k === 'pk_invite'
+      || (k === 'game_invite' && liveArena.has(ref)) || (k === 'pk_accept' && livePk.has(ref))
+      || (k === 'game_social' && fr.has(ref) && notifHubCat(n) !== 'gift')
+      || (k === 'friend_msg' && (body.includes(NOTIF_HUB_VR_TAG) || body.includes(NOTIF_HUB_GAME_TAG + 'invite|')));
+    if (dup) { if (!num(n.is_read)) hidden++; continue; }
+    items.push({ ...n, id: 'n:' + n.id, type: 'note', cat: notifHubCat(n), body: notifHubClean(body), is_read: num(n.is_read) ? 1 : 0, created_at: num(n.created_at) });
+  }
+  items.sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
+  const ua = await safeFirst(env, 'SELECT COUNT(*) AS n FROM app_notifications WHERE phone=? AND is_read=0', real);
+  const uc = await safeFirst(env, 'SELECT COUNT(*) AS n FROM customer_notifications WHERE phone=? AND is_read=0', real);
+  out.unread = Math.max(0, num(ua && ua.n) + num(uc && uc.n) - hidden) + out.pending;
+  const um = await safeFirst(env, 'SELECT COUNT(*) AS n FROM friend_messages WHERE to_phone=? AND is_read=0', me);
+  out.msg_unread = num(um && um.n);
+  return json(out);
+}
+
+async function notifHubAct(req, env) {
+  if (!(await limit(env, 'nha:' + ipOf(req), 120, 300))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
+  await notifHubSchema(env);
+  const b = await req.json().catch(() => ({}));
+  const action = String(b.action || ''), type = String(b.type || ''), target = String(b.target || '');
+  const t = now();
+
+  if (type === 'join' && b.kind === 'platform') {
+    await requireAdmin(req, env);
+    if (action !== 'accept' && action !== 'reject') throw bad('إجراء غير صالح');
+    const a = await safeFirst(env, 'SELECT ref,name,phone FROM artisans WHERE ref=? AND approved=0', target);
+    if (!a) throw bad('هذا الطلب عولج مسبقاً', 404);
+    if (action === 'accept') await adminArtisanAction(arenaInner(req, { ref: a.ref, action: 'approve' }), env);
+    await notifHubRun(env, "INSERT OR REPLACE INTO notif_join_requests(kind,target,target_name,from_phone,from_name,owner,status,created_at,decided_at) VALUES('platform',?,?,?,?,?,?,?,?)", a.ref, 'Theniet Go', String(a.phone || a.ref), a.name, NOTIF_HUB_ADMIN, action === 'accept' ? 'accepted' : 'rejected', t, t);
+    await notifHubPush(env, a.phone, action === 'accept' ? 'join_ok' : 'join_no', action === 'accept' ? 'تم قبول انضمامك للمنصة' : 'لم يُقبل طلب انضمامك', action === 'accept' ? 'اعتمدت الإدارة حسابك كحرفيّ في Theniet Go.' : 'اعتذرت الإدارة عن قبول طلب انضمامك كحرفيّ حالياً.', '/partner.html', null);
+    return json({ ok: true });
+  }
+
+  const real = normPhone(b.phone);
+  if (!real) throw bad('سجّل الدخول أولاً', 401);
+  const me = officialId(real);
+
+  if (type === 'dismiss') {
+    const k = String(b.id || '').slice(0, 80);
+    if (k) await notifHubRun(env, 'INSERT OR REPLACE INTO notif_hub_dismissed(phone,k,created_at) VALUES(?,?,?)', me, k, t);
+    if (num(b.arena_id)) { try { await notifHubRun(env, "UPDATE arena_invites SET status='no' WHERE id=? AND to_phone=? AND status='new'", num(b.arena_id), real); } catch { } }
+    if (Math.random() < 0.1) await notifHubRun(env, 'DELETE FROM notif_hub_dismissed WHERE created_at<?', t - 14 * 86400);
+    return json({ ok: true });
+  }
+  if (action !== 'accept' && action !== 'reject') throw bad('إجراء غير صالح');
+
+  if (type === 'friend') {
+    const from = normPhone(target);
+    if (!from) throw bad('معطيات غير صالحة');
+    const meRow = await safeFirst(env, 'SELECT id FROM user_profiles WHERE phone=?', real);
+    const myId = meRow ? String(meRow.id) : null;
+    const a = await safeFirst(env, "SELECT 1 AS x FROM friend_requests WHERE from_phone=? AND to_phone=? AND status='pending'", from, real);
+    const c = await safeFirst(env, "SELECT 1 AS x FROM friendships WHERE sender_phone=? AND (receiver_phone=? OR receiver_id=?) AND status='pending'", from, real, myId);
+    if (!a && !c) throw bad('هذا الطلب عولج مسبقاً', 404);
+    if (!a && action === 'accept') await notifHubRun(env, "INSERT INTO friend_requests(from_phone,to_phone,status,created_at,updated_at) VALUES(?,?,'pending',?,?) ON CONFLICT(from_phone,to_phone) DO UPDATE SET status='pending', updated_at=excluded.updated_at WHERE friend_requests.status<>'blocked'", from, real, t, t);
+    await friendRequestRespond(arenaInner(req, { phone: real, from_phone: from, action }), env);
+    try { await notifHubRun(env, "UPDATE friendships SET status=? WHERE sender_phone=? AND (receiver_phone=? OR receiver_id=?) AND status='pending'", action === 'accept' ? 'accepted' : 'rejected', from, real, myId); } catch { }
+    try { await notifHubRun(env, "UPDATE customer_notifications SET is_read=1 WHERE phone=? AND kind='friend_req' AND ref_id=?", real, from); } catch { }
+    return json({ ok: true });
+  }
+
+  if (type === 'join') {
+    await blockGuard(env, real);
+    const r = await safeFirst(env, "SELECT * FROM notif_join_requests WHERE id=? AND owner=? AND status='pending'", Math.floor(num(target)), me);
+    if (!r) throw bad('هذا الطلب عولج مسبقاً', 404);
+    const tg = await notifHubTarget(env, r.kind, r.target, r.from_phone);
+    const claim = await notifHubRun(env, "UPDATE notif_join_requests SET status=?, decided_at=? WHERE id=? AND status='pending'", action === 'accept' ? 'accepted' : 'rejected', t, r.id);
+    if (!arenaChanged(claim)) throw bad('هذا الطلب عولج مسبقاً', 404);
+    if (action === 'reject') {
+      await notifHubPush(env, r.from_phone, 'join_no', 'لم يُقبل طلب الانضمام', `اعتذر صاحب ${tg.label} «${tg.name}» عن قبول طلبك.`, '#friends', null);
+      return json({ ok: true });
+    }
+    let link = '';
+    if (r.kind === 'group') {
+      const mem = notifHubMembers(tg.g); mem.push(r.from_phone);
+      await notifHubRun(env, 'UPDATE friend_groups SET members=?, updated_at=? WHERE id=?', mem.join(','), t, tg.id);
+      link = '#group=' + tg.id;
+    } else if (r.kind === 'voice') link = '#room=' + tg.id;
+    else {
+      const mode = (tg.r.status === 'wait' && tg.r.players.length < num(tg.r.cap)) ? 'play' : 'watch';
+      await arenaRun(env, "INSERT INTO arena_invites(room,from_phone,from_name,to_phone,kind,status,created) VALUES(?,?,?,?,?,'new',?) ON CONFLICT(room,to_phone,kind) DO UPDATE SET status='new', created=excluded.created", tg.id, real, tg.r.hostM.name, notifHubReal(r.from_phone), mode, Date.now());
+      link = `/games.html?room=${tg.id}&mode=${mode}`;
+    }
+    await notifHubPush(env, r.from_phone, 'join_ok', 'تم قبول طلب انضمامك', `يمكنك الآن دخول ${tg.label} «${tg.name}».`, link, String(tg.id));
+    return json({ ok: true });
+  }
+  throw bad('إجراء غير صالح');
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), path = url.pathname.replace(/(.)\/+$/, '$1');
@@ -18024,6 +18380,10 @@ export default {
       if (path === '/api/partner/reports' && req.method === 'POST') return await partnerReports(req, env);
       if (path === '/api/notifications' && req.method === 'GET') return await notificationsList(req, env, url);
       if (path === '/api/notifications/read' && req.method === 'POST') return await notificationsRead(req, env);
+      if (path === '/api/notifications/hub' && req.method === 'GET') return await notifHubList(req, env, url);
+      if (path === '/api/notifications/hub/act' && req.method === 'POST') return await notifHubAct(req, env);
+      if (path === '/api/notifications/hub/join' && req.method === 'POST') return await notifHubJoinRequest(req, env);
+      if (path === '/api/notifications/hub/discover' && req.method === 'GET') return await notifHubDiscover(req, env, url);
       // 🛠️ الحرفيون والمهنيون: القائمة العامة + بطاقة الحرفيّ + معرض الأعمال + الطلب بالخريطة + فضاء الحرفيّ + الصور
       if (path === '/api/artisans' && req.method === 'GET') return await artisansPublic(req, env, url);
       if (path === '/api/artisan' && req.method === 'GET') return await artisanDetail(req, env, url);
