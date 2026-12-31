@@ -13619,6 +13619,7 @@ async function gameSocialSend(req, env) {
 // =====================================================================
 const JEWEL_WELCOME = 10000;
 const GIFT_CATALOG = {
+  hamza_santa: { price: 100, icon: '🎅', name: 'بابا نويل والأرز — matene hamza' },   // هدية حصرية: /hamza-santa-gift.png
   rose: { price: 50, icon: '🌹', name: 'وردة فاخرة' },
   heart: { price: 100, icon: '❤️', name: 'قلب متوهج' },
   cedar: { price: 250, icon: '🌲', name: 'أرز المداد الثلجي' },
@@ -14011,6 +14012,7 @@ async function ensureVoicePlus(env) {
     'CREATE TABLE IF NOT EXISTS voice_room_roles ( room_id INTEGER NOT NULL, phone TEXT NOT NULL, yt_ctrl INTEGER NOT NULL DEFAULT 0, is_coh INTEGER NOT NULL DEFAULT 0, mic_locked INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (room_id, phone) )',
     'CREATE TABLE IF NOT EXISTS voice_team_pk ( id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, started_by TEXT, started_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, blue_score INTEGER NOT NULL DEFAULT 0, red_score INTEGER NOT NULL DEFAULT 0, ended INTEGER NOT NULL DEFAULT 0 )',
     'CREATE INDEX IF NOT EXISTS idx_voice_team_pk_room ON voice_team_pk(room_id, id)',
+    'CREATE TABLE IF NOT EXISTS voice_team_pk_hearts ( pk_id INTEGER NOT NULL, phone TEXT NOT NULL, team TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (pk_id, phone, team) )',
     'CREATE TABLE IF NOT EXISTS voice_team_pk_fans ( pk_id INTEGER NOT NULL, phone TEXT NOT NULL, team TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (pk_id, phone) )'
   ];
   await env.DB.batch(sqls.map(s => env.DB.prepare(s)));
@@ -14042,6 +14044,13 @@ async function voiceTeamPkFans(env, pkId) {
   for (const r of rows) if (r.team in o) o[r.team] = num(r.n);
   return o;
 }
+const VOICE_PK_HEART_CAP = 300;        // أقصى عدد قلوب يحتسبه كل مشجّع في التحدي الواحد (كل قلب = نقطة)
+async function voiceTeamPkHearts(env, pkId) {
+  const rows = await safeAll(env, 'SELECT team, SUM(n) AS n FROM voice_team_pk_hearts WHERE pk_id=? GROUP BY team', pkId);
+  const o = { blue: 0, red: 0 };
+  for (const r of rows) if (r.team in o) o[r.team] = num(r.n);
+  return o;
+}
 // ⚔️ آخر تحدٍّ في الغرفة، مع حسم النتيجة تلقائياً عند انتهاء المؤقت
 async function voiceTeamPkLatest(env, roomId) {
   await ensureVoicePlus(env);
@@ -14051,8 +14060,8 @@ async function voiceTeamPkLatest(env, roomId) {
     const r = await env.DB.prepare('UPDATE voice_team_pk SET ended=1 WHERE id=? AND ended=0').bind(pk.id).run();
     pk.ended = 1;
     if (r.meta && r.meta.changes) {
-      const fans = await voiceTeamPkFans(env, pk.id);
-      const bl = num(pk.blue_score) + fans.blue * VOICE_PK_CHEER, rd = num(pk.red_score) + fans.red * VOICE_PK_CHEER;
+      const fans = await voiceTeamPkFans(env, pk.id), hs = await voiceTeamPkHearts(env, pk.id);
+      const bl = num(pk.blue_score) + fans.blue * VOICE_PK_CHEER + hs.blue, rd = num(pk.red_score) + fans.red * VOICE_PK_CHEER + hs.red;
       await voiceSysMsg(env, roomId, null, null, 'انتهى تحدي 50/50 — ' + (bl === rd ? 'تعادل' : 'فاز ' + voiceTeamName(bl > rd ? 'blue' : 'red')) + ` (الأزرق ${bl} · الأحمر ${rd})`);
     }
   }
@@ -14062,20 +14071,20 @@ async function voiceTeamPkView(env, roomId, me) {
   const pk = await voiceTeamPkLatest(env, roomId);
   if (!pk) return null;
   if (num(pk.ended) && Date.now() - num(pk.ends_at) > 20000) return null;   // تبقى النتيجة ظاهرة 20 ثانية
-  const fans = await voiceTeamPkFans(env, pk.id);
+  const fans = await voiceTeamPkFans(env, pk.id), hs = await voiceTeamPkHearts(env, pk.id);
   const mine = me ? await safeFirst(env, 'SELECT team FROM voice_team_pk_fans WHERE pk_id=? AND phone=?', pk.id, me) : null;
-  const blue = num(pk.blue_score) + fans.blue * VOICE_PK_CHEER, red = num(pk.red_score) + fans.red * VOICE_PK_CHEER;
+  const blue = num(pk.blue_score) + fans.blue * VOICE_PK_CHEER + hs.blue, red = num(pk.red_score) + fans.red * VOICE_PK_CHEER + hs.red;
   return {
     id: num(pk.id), live: num(pk.ended) ? 0 : 1, ends_at: num(pk.ends_at), left_ms: Math.max(0, num(pk.ends_at) - Date.now()),
-    blue, red, blue_fans: fans.blue, red_fans: fans.red, cheer_pts: VOICE_PK_CHEER, my_team: (mine && mine.team) || null,
+    blue, red, blue_hearts: hs.blue, red_hearts: hs.red, blue_fans: fans.blue, red_fans: fans.red, cheer_pts: VOICE_PK_CHEER, my_team: (mine && mine.team) || null,
     winner: num(pk.ended) ? (blue === red ? 'draw' : (blue > red ? 'blue' : 'red')) : null
   };
 }
 // ⚔️ بدء / إنهاء تحدي 50/50 + تشجيع «أنا معكم»
 async function voiceTeamPkPost(req, env) {
   if (!(await voiceReady(env))) throw bad('غير مفعّل', 503);
-  if (!(await limit(env, 'vtpk:' + ipOf(req), 90, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   const b = await req.json().catch(() => ({}));
+  if (!(await limit(env, (b.action === 'hearts' ? 'vtpkh:' : 'vtpk:') + ipOf(req), b.action === 'hearts' ? 300 : 90, 60))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   const roomId = Math.floor(num(b.room_id, 0));
   const phone = officialId(normPhone(b.phone));
   if (!roomId || !phone) throw bad('معطيات ناقصة');
@@ -14091,6 +14100,18 @@ async function voiceTeamPkPost(req, env) {
     const here = await safeFirst(env, 'SELECT seat FROM voice_room_seats WHERE room_id=? AND phone=?', roomId, phone);
     if (!here) throw bad('ادخل الغرفة أولاً', 403);
     await env.DB.prepare('INSERT INTO voice_team_pk_fans(pk_id,phone,team,created_at) VALUES(?,?,?,?) ON CONFLICT(pk_id,phone) DO UPDATE SET team=excluded.team').bind(pk.id, phone, team, now()).run();
+  } else if (action === 'hearts') {
+    if (!live) throw bad('لا يوجد تحدٍّ جارٍ الآن');
+    const team = String(b.team || '');
+    if (team !== 'blue' && team !== 'red') throw bad('فريق غير صالح');
+    const here = await safeFirst(env, 'SELECT seat FROM voice_room_seats WHERE room_id=? AND phone=?', roomId, phone);
+    if (!here) throw bad('ادخل الغرفة أولاً', 403);
+    const used = await safeFirst(env, 'SELECT SUM(n) AS n, MAX(updated_at) AS u FROM voice_team_pk_hearts WHERE pk_id=? AND phone=?', pk.id, phone);
+    const ms = Date.now();
+    const allow = Math.min(20, 4 + Math.floor(Math.max(0, ms - num(used && used.u)) / 100));   // حدّ لسرعة النقر
+    const n = Math.max(0, Math.min(allow, Math.floor(num(b.n, 1)), VOICE_PK_HEART_CAP - num(used && used.n)));
+    if (n > 0) await env.DB.prepare('INSERT INTO voice_team_pk_hearts(pk_id,phone,team,n,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(pk_id,phone,team) DO UPDATE SET n=n+excluded.n, updated_at=excluded.updated_at').bind(pk.id, phone, team, n, ms).run();
+    return json({ ok: true, added: n, capped: num(used && used.n) + n >= VOICE_PK_HEART_CAP, team_pk: await voiceTeamPkView(env, roomId, phone) });
   } else if (action === 'start' || action === 'stop') {
     const allowed = phone === officialId(room.owner_phone) || await voiceStaff(env, phone) || await voiceIsCoh(env, roomId, phone);
     if (!allowed) throw bad('بدء التحدي وإنهاؤه لصاحب الغرفة والمشرفين فقط', 403);
@@ -14313,7 +14334,11 @@ async function voiceRoomJoin(req, env) {
   await env.DB.prepare('INSERT INTO voice_room_seats(room_id,seat,phone,name,avatar_fid,is_host,is_coh,hand,mic_on,mic_locked,last_seen) VALUES(?,?,?,?,?,?,?,0,0,?,?)')
     .bind(roomId, seat, phone, name, (prof && prof.avatar_fid) || null, isHost, num(role.is_coh) ? 1 : 0, num(role.mic_locked) ? 1 : 0, t).run();
   await env.DB.prepare('UPDATE voice_rooms SET updated_at=? WHERE id=?').bind(t, roomId).run();
-  try { await env.DB.prepare('INSERT INTO voice_room_messages(room_id,from_phone,from_name,kind,payload,created_at) VALUES(?,?,?,?,?,?)').bind(roomId, phone, name, 'sys', name + ' دخل الغرفة', t).run(); } catch { }
+  try {
+    const last = await safeFirst(env, "SELECT payload,created_at FROM voice_room_messages WHERE room_id=? AND from_phone=? AND kind='sys' ORDER BY id DESC LIMIT 1", roomId, phone);
+    if (!(last && last.payload === name + ' دخل الغرفة' && num(last.created_at) > t - 15))
+      await env.DB.prepare('INSERT INTO voice_room_messages(room_id,from_phone,from_name,kind,payload,created_at) VALUES(?,?,?,?,?,?)').bind(roomId, phone, name, 'sys', name + ' دخل الغرفة', t).run();
+  } catch { }
   // 👁️ عدّاد المشاهدين الحيّ (+1 عند الدخول)
   try { await viewerPulse(env, 'voice', roomId, phone, name, (prof && prof.avatar_fid) || null, isHost ? 'host' : (seat > VROOM_SEATS ? 'viewer' : 'speaker'), null); } catch { }
   const mx = await safeFirst(env, 'SELECT MAX(id) AS m FROM voice_room_messages WHERE room_id=?', roomId);
