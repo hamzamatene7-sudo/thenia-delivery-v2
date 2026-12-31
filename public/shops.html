@@ -103,6 +103,15 @@
   .find-card .fc-count { font-size: 11.5px; color: var(--mut); }
   .find-card .fc-count.has { color: #34d399; font-weight: 800; }
   .find-empty { color: var(--mut); font-size: 12.5px; }
+  .src-card { margin: 18px 0 8px; padding: 16px; border-radius: 20px; border: 1px solid rgba(212,175,55,.45); background: linear-gradient(160deg, rgba(212,175,55,.18), rgba(10,20,15,.5)); }
+  .src-card b { display: block; color: var(--gold2); font-size: 18px; font-weight: 900; }
+  .src-card span { display: block; color: var(--mut); font-size: 13px; margin: 6px 0 12px; line-height: 1.7; }
+  .src-card button { width: 100%; border: 0; border-radius: 14px; padding: 13px; font: 900 15px Cairo, system-ui, sans-serif; cursor: pointer; background: linear-gradient(135deg, #e0b84a, #b8912a); color: #161206; }
+  .src-mine { margin-top: 12px; }
+  .src-item { margin-top: 8px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,.28); font-size: 13px; line-height: 1.7; }
+  .src-item img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; margin-top: 6px; }
+  .src-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .src-acts a, .src-acts button { border: 1px solid rgba(212,175,55,.45); background: rgba(212,175,55,.12); color: var(--gold2); border-radius: 10px; padding: 8px 10px; font: 800 12.5px Cairo, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
   /* نموذج الطلب الموسّع (حقول ذكية + صور + ضمان) */
   .srq-group { margin-top: 6px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; background: rgba(0,0,0,.22); }
   .srq-group .gt { color: var(--gold2); font-size: 12.5px; font-weight: 800; margin-bottom: 4px; }
@@ -246,6 +255,13 @@
     <div class="sellers-grid" id="sellersGrid"><div class="find-empty">⏳ جاري تحميل المتاجر…</div></div>
   </section>
 
+  <section class="src-card" id="sourcing">
+    <b>لم تجد ما تبحث عنه؟ اطلبها ونجيبوهالك</b>
+    <span>اختر الفئة، اكتب اسم السلعة ووصفها، وأرفق صورة توضيحية. خلال أول 24 ساعة تراجع الإدارة الطلب، ثم يُوجَّه تلقائياً لمحلات نفس التخصص إن لم يصل ردّ.</span>
+    <button type="button" id="srcOpen">لم تجد ما تبحث عنه؟ اطلبها ونجيبوهالك</button>
+    <div class="src-mine" id="srcMine"></div>
+  </section>
+
   <!-- 🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك! — يختار الزبون تخصص المحل فيصل طلبه (بعد موافقة المدير) للمحلات المسجّلة في نفس التخصص -->
   <section class="find-sec" id="find">
     <div class="find-head">
@@ -298,6 +314,30 @@
   <div class="modal st-modal">
     <button class="x" data-close type="button">✕</button>
     <div id="stBody"><div class="st-loading">⏳ جارٍ تحميل المتجر…</div></div>
+  </div>
+</div>
+
+<div class="overlay hide" id="srcModal">
+  <div class="modal">
+    <button class="x" type="button" id="srcClose">✕</button>
+    <h3>لم تجد ما تبحث عنه؟ اطلبها ونجيبوهالك</h3>
+    <label>الفئة / التخصص</label>
+    <select id="srcCat">
+      <option value="phones">هواتف وإلكترونيات</option>
+      <option value="clothes">ملابس وأحذية</option>
+      <option value="parts">قطع غيار</option>
+      <option value="appliances">أجهزة كهرومنزلية</option>
+      <option value="build">مواد بناء</option>
+      <option value="other">أخرى</option>
+    </select>
+    <label>اسم السلعة المطلوبة</label><input id="srcTitle" maxlength="120" placeholder="مثال: شاشة هاتف أو حذاء رياضي">
+    <label>وصف السلعة</label><textarea id="srcDesc" maxlength="1000" rows="3" placeholder="اكتب التفاصيل التي تساعد المحل على إيجادها"></textarea>
+    <label>صورة توضيحية (تُضغط تلقائياً)</label><input id="srcImg" type="file" accept="image/*">
+    <div id="srcPrev"></div>
+    <div id="srcExtra"></div>
+    <label>رقم هاتفك</label><input id="srcPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="05XXXXXXXX">
+    <button class="btn-g" id="srcSend" type="button">إرسال الطلب</button>
+    <div class="msg2" id="srcMsg"></div>
   </div>
 </div>
 
@@ -787,6 +827,86 @@ async function findSend() {
   FQ('fSend').disabled = false;
 }
 if (FQ('findGrid')) findLoad();
+
+// 🛒 «لم تجد ما تبحث عنه؟ اطلبها ونجيبوهالك» — طلب ذكي مع توجيه بعد 24 ساعة
+let SRC_IMG = '';
+function srcPhone() { try { return (window.SOC && SOC.phone && SOC.phone()) || localStorage.getItem('th_cust_phone') || ''; } catch (e) { return ''; } }
+function srcExtra() {
+  const cat = FQ('srcCat').value, box = FQ('srcExtra');
+  if (cat === 'clothes') box.innerHTML = '<label>اللون</label><input id="srcColor" maxlength="40" placeholder="مثال: أسود"><label>المقاس (Size)</label><input id="srcSize" maxlength="40" placeholder="مثال: L أو 42">';
+  else if (cat === 'phones') box.innerHTML = '<label>الموديل</label><input id="srcSize" maxlength="60" placeholder="مثال: Samsung A15"><label>اللون</label><input id="srcColor" maxlength="40" placeholder="اختياري">';
+  else box.innerHTML = '<label>اللون (اختياري)</label><input id="srcColor" maxlength="40"><label>المقاس أو الموديل (اختياري)</label><input id="srcSize" maxlength="60">';
+}
+async function srcCompress(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('تعذّر قراءة الصورة')); i.src = url; });
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    let side = Math.min(900, Math.max(img.naturalWidth, img.naturalHeight));
+    for (let round = 0; round < 8; round++) {
+      const k = side / Math.max(img.naturalWidth, img.naturalHeight);
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      for (const q of [.82, .7, .58, .46]) {
+        const d = c.toDataURL('image/jpeg', q);
+        if (Math.ceil((d.length - d.indexOf(',') - 1) * 3 / 4) < 55 * 1000) return d;
+      }
+      side = Math.round(side * .78);
+    }
+    throw new Error('تعذّر ضغط الصورة');
+  } finally { URL.revokeObjectURL(url); }
+}
+async function srcLoadMine() {
+  const box = FQ('srcMine'); if (!box) return;
+  const phone = srcPhone();
+  if (!phone) { box.innerHTML = ''; return; }
+  try {
+    const d = await api('sourcing?phone=' + encodeURIComponent(phone));
+    const list = d.requests || [];
+    const st = { pending: '⏳ لدى الإدارة', routed: '🏪 لدى محلات التخصص', approved: '✅ تمت الموافقة', rejected: '🚫 تعذّر التوفير' };
+    box.innerHTML = list.length ? list.map(r => {
+      const maps = (r.shop_lat != null && r.shop_lng != null) ? `https://www.google.com/maps?q=${r.shop_lat},${r.shop_lng}` : '';
+      return `<div class="src-item"><b>${r.title}</b> · ${st[r.status] || r.status}
+        ${r.image ? `<div><img src="${r.image}" alt=""></div>` : ''}
+        ${r.status === 'approved' ? `<div>📅 ${r.delivery_date || '—'} · 🏪 ${r.shop_name || ''} · 📞 ${r.shop_phone || ''}</div>
+        <div class="src-acts">${maps ? `<a href="${maps}" target="_blank" rel="noopener">📍 موقع المحل على الخريطة (Google Maps)</a>` : ''}${r.shop_ref ? `<button type="button" data-srcchat="${r.shop_ref}" data-srcname="${r.shop_name || 'المحل'}">💬 محادثة فورية عبر التطبيق</button>` : ''}</div>` : ''}</div>`;
+    }).join('') : '';
+    box.querySelectorAll('[data-srcchat]').forEach(b => b.onclick = () => { if (window.SOC) SOC.openContact(b.dataset.srcchat, b.dataset.srcname); });
+  } catch (e) { box.textContent = ''; }
+}
+if (FQ('srcOpen')) FQ('srcOpen').onclick = () => {
+  FQ('srcPhone').value = srcPhone();
+  FQ('srcMsg').className = 'msg2'; FQ('srcMsg').textContent = '';
+  srcExtra(); FQ('srcModal').classList.remove('hide');
+};
+if (FQ('srcClose')) FQ('srcClose').onclick = () => FQ('srcModal').classList.add('hide');
+if (FQ('srcCat')) FQ('srcCat').onchange = srcExtra;
+if (FQ('srcImg')) FQ('srcImg').onchange = async function () {
+  const f = this.files && this.files[0]; SRC_IMG = ''; FQ('srcPrev').innerHTML = '';
+  if (!f) return;
+  FQ('srcMsg').textContent = '⏳ جارٍ ضغط الصورة…';
+  try { SRC_IMG = await srcCompress(f); FQ('srcPrev').innerHTML = `<img src="${SRC_IMG}" alt="" style="width:88px;height:88px;object-fit:cover;border-radius:10px;margin-top:8px">`; FQ('srcMsg').textContent = ''; }
+  catch (e) { FQ('srcMsg').className = 'msg2 err'; FQ('srcMsg').textContent = '❌ ' + e.message; }
+};
+if (FQ('srcSend')) FQ('srcSend').onclick = async () => {
+  const m = FQ('srcMsg'); m.className = 'msg2'; m.textContent = '';
+  const phone = (FQ('srcPhone').value || '').trim();
+  const title = (FQ('srcTitle').value || '').trim();
+  if (title.length < 3) { m.className = 'msg2 err'; m.textContent = '❌ اكتب اسم السلعة المطلوبة'; return; }
+  if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, ''))) { m.className = 'msg2 err'; m.textContent = '❌ رقم الهاتف غير صالح'; return; }
+  FQ('srcSend').disabled = true; m.textContent = '⏳ جارٍ إرسال طلبك…';
+  try {
+    await api('sourcing', { json: { phone, name: (window.SOC && SOC.name && SOC.name()) || '', category: FQ('srcCat').value, title, description: FQ('srcDesc').value.trim(), color: (FQ('srcColor') && FQ('srcColor').value.trim()) || '', size: (FQ('srcSize') && FQ('srcSize').value.trim()) || '', image: SRC_IMG || '' } });
+    m.className = 'msg2 ok';
+    m.textContent = 'تم إرسال طلبك! سيصلك إشعار في حسابك فور الموافقة وتحديد موعد التوفير وموقع المحل على الخريطة';
+    FQ('srcTitle').value = ''; FQ('srcDesc').value = ''; SRC_IMG = ''; FQ('srcPrev').innerHTML = ''; FQ('srcImg').value = '';
+    srcLoadMine();
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+  FQ('srcSend').disabled = false;
+};
+srcLoadMine();
+setTimeout(srcLoadMine, 1200);
+if (location.hash === '#sourcing') { const el = FQ('sourcing'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }
 if (FQ('fSend')) FQ('fSend').onclick = findSend;
 if (FQ('fSpecSel')) FQ('fSpecSel').onchange = () => findApplySpec(FQ('fSpecSel').value);
 if (FQ('fImgs')) FQ('fImgs').onchange = e => { findImgAdd(e.target.files); e.target.value = ''; };
@@ -943,6 +1063,6 @@ loadSellers();
 </script>
 <script src="/js/global-search.js" defer></script>
 <script src="/js/install-bubble.js" defer></script>
-<script src="/js/social.js?v=20261230i" defer></script>
+<script src="/js/social.js?v=20261231up3" defer></script>
 </body>
 </html>

@@ -2492,6 +2492,48 @@
       } catch (e) { list.textContent = '⚠️ ' + e.message; }
     }
 
+    async function shSourcingRequests(out) {
+      const box = document.createElement('div');
+      box.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #253044;border-radius:14px;background:#0b0f17';
+      box.innerHTML = '<div style="color:#e0b84a;font-weight:800;font-size:15px">🛒 طلبات «لم تجد ما تبحث عنه؟»</div><div style="color:#8d9ab0;font-size:12.5px;margin-bottom:6px">تظهر هنا طلبات تخصصك بعد مرور 24 ساعة دون ردّ الإدارة. إن كانت السلعة متوفرة حدّد موعد التوفير واقبل الطلب.</div>';
+      const list = document.createElement('div'); list.style.cssText = 'margin-top:6px;font-size:13.5px;color:#8d9ab0';
+      box.append(list); out.append(box);
+      list.textContent = '⏳ جاري التحميل…';
+      try {
+        const r = await fetch('/api/partner/sourcing', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: SHOP.ref }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'تعذّر التحميل');
+        list.textContent = '';
+        const reqs = d.requests || [];
+        if (!reqs.length) { list.textContent = 'لا توجد طلبات موجّهة لتخصصك حالياً.'; return; }
+        reqs.forEach(q => {
+          const c = document.createElement('div'); c.style.cssText = 'margin-top:8px;padding:10px;border:1px solid #253044;border-radius:11px;background:#0e1520';
+          c.innerHTML = `<b style="color:#e0b84a">${escH(q.title)}</b><div>${escH(q.description || '')}</div><div>${escH([q.color && ('لون: ' + q.color), q.size && ('مقاس/موديل: ' + q.size)].filter(Boolean).join(' · '))}</div>` + (q.image ? `<img src="${escH(q.image)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px;margin-top:6px">` : '');
+          if (q.status === 'approved') {
+            const s = document.createElement('div'); s.style.cssText = 'margin-top:6px;color:#b8f5c4;font-weight:800'; s.textContent = '✅ قبلتَ هذا الطلب · موعد التوفير: ' + (q.delivery_date || '');
+            c.append(s);
+          } else {
+            const date = document.createElement('input'); date.placeholder = 'موعد التوفير'; date.style.cssText = 'width:100%;margin-top:8px';
+            const b = document.createElement('button'); b.type = 'button'; b.textContent = '✅ السلعة متوفرة — قبول الطلب'; b.style.cssText = 'margin-top:8px;background:linear-gradient(135deg,#25d366,#128c4a);color:#04231a;font-weight:900';
+            b.onclick = async () => {
+              if (!date.value.trim()) { alert('حدّد موعد التوفير'); return; }
+              b.disabled = true;
+              try {
+                const rr = await fetch('/api/partner/sourcing/accept', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: SHOP.ref, id: q.id, delivery_date: date.value.trim() }) });
+                const dd = await rr.json().catch(() => ({}));
+                if (!rr.ok) throw new Error(dd.error || 'تعذّر القبول');
+                b.remove(); date.remove();
+                const s = document.createElement('div'); s.style.cssText = 'margin-top:6px;color:#b8f5c4;font-weight:800'; s.textContent = '✅ تم القبول وإشعار الزبون بموعد التوفير وموقع المحل.';
+                c.append(s);
+              } catch (e) { alert('❌ ' + e.message); b.disabled = false; }
+            };
+            c.append(date, b);
+          }
+          list.append(c);
+        });
+      } catch (e) { list.textContent = '⚠️ ' + e.message; }
+    }
+
     // ⏱ قسم تحديد مهلة الحجز العادي (الدفع نقداً) — يظهر للزبون عدّاد تنازلي ويُلغى الحجز تلقائياً بعدها
     function shHoldForm(out, d) {
       const box = document.createElement('div');
@@ -2563,6 +2605,7 @@
 
       // 📨 قسم «طلبات تخصصي» — عدد ونوع طلبات الزبائن الخاصة بتخصص المحل فقط
       shSpecRequests(out);
+      shSourcingRequests(out);
 
       // ⏱ قسم تحديد مهلة الحجز العادي (الدفع نقداً) — العدّاد التنازلي للزبون
       shHoldForm(out, d);
@@ -3590,7 +3633,7 @@
       function relogin() { const c = CODE; if (!c) return; $('art-code').value = c; $('art-go').click(); }
     })();
   </script>
-  <script src="/js/social.js?v=20261230i" defer></script>
+  <script src="/js/social.js?v=20261231up3" defer></script>
   <script src="/js/install-bubble.js" defer></script>
   <script>/* ⬇️ زرّ الهبوط العائم الشفاف */
 (function(){function i(){if(document.getElementById('tgScrollDown'))return;if(!document.getElementById('tgScrollDownCss')){var s=document.createElement('style');s.id='tgScrollDownCss';s.textContent='.tg-scrolldown{position:fixed;bottom:85px;left:14px;z-index:999;width:46px;height:46px;border-radius:50%;background:rgba(212,175,55,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(212,175,55,.5);color:#f5d76e;font-size:20px;line-height:1;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.3);transition:transform .18s ease,opacity .25s ease}.tg-scrolldown:hover{transform:translateY(2px)}.tg-scrolldown:active{transform:scale(.94)}.tg-scrolldown.hide{opacity:0;pointer-events:none;transform:translateY(8px)}';(document.head||document.documentElement).appendChild(s);}var b=document.createElement('button');b.type='button';b.id='tgScrollDown';b.className='tg-scrolldown';b.setAttribute('aria-label','النزول للأسفل');b.title='انزل للأسفل';b.textContent='⬇️';(document.body||document.documentElement).appendChild(b);function H(){return Math.max(document.body.scrollHeight,document.documentElement.scrollHeight);}function A(){return (window.scrollY||document.documentElement.scrollTop||0)+window.innerHeight>=H()-40;}function y(){b.classList.toggle('hide',!((H()-window.innerHeight)>120)||A());}b.addEventListener('click',function(){try{window.scrollBy({top:450,behavior:'smooth'});}catch(e){window.scrollBy(0,450);}setTimeout(y,550);});window.addEventListener('scroll',y,{passive:true});window.addEventListener('resize',y);setTimeout(y,400);setTimeout(y,1600);}if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',i);else setTimeout(i,0);window.addEventListener('load',function(){setTimeout(i,0);});})();

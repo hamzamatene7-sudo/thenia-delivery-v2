@@ -633,6 +633,7 @@
   header.top.hm-bar .soc-ubtn { width: 42px; height: 42px; padding: 2px; border: 0; background: conic-gradient(from 200deg, #fff1b8, #d4af37, #8a6414, #f5d76e, #fff1b8); box-shadow: 0 4px 14px rgba(212,175,55,.28); overflow: hidden; }
   header.top.hm-bar .soc-ubtn img { border-radius: 50%; border: 2px solid #0b0c10; }
   header.top.hm-bar .soc-ubtn > svg { width: 100%; height: 100%; padding: 8px; border-radius: 50%; background: #171922; border: 2px solid #0b0c10; }
+  header.top.hm-bar .soc-ubtn .soc-av-ch { width: 100%; height: 100%; border-radius: 50%; border: 2px solid #0b0c10; background: #171922; color: #f5d76e; display: grid; place-items: center; font-weight: 900; font-size: 18px; }
   header.top.hm-bar #socUserName { display: none; }
   header.top.hm-bar .brand-mini { border: 0; background: none; padding: 10px 0 4px; font-size: 19px; gap: 5px; letter-spacing: .2px; }
   .hm-acts { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -2918,7 +2919,7 @@ document.getElementById('bloodPublish').onclick = async () => {
 <script src="/js/global-search.js?v=20261225" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/zego-express-engine-webrtc@3.13.0/ZegoExpressWebRTC.js" defer></script>
-<script src="/js/social.js?v=20261231market" defer></script>
+<script src="/js/social.js?v=20261231up3" defer></script>
 <script>
 // 👁️ عدّاد الزوار الحيّ (§2): طلب تلقائي خفيف غير محظور لتسجيل الزيارة عند فتح أي زائر للمنصة
 (function () {
@@ -3523,7 +3524,7 @@ window.addEventListener('appinstalled', function () { try { window.thPingInstall
   async function onNotifClick(e) {
     const t = e.target.closest('[data-tab]');
     if (t) { tab = t.dataset.tab; renderNotifs(true); return; }
-    if (e.target.closest('[data-login]')) { closeModal(); soc(S => S.openProfile()); return; }
+    if (e.target.closest('[data-login]')) { closeModal(); soc(S => S.phone() ? S.openUserFile(S.phone()) : S.openProfile()); return; }
     if (e.target.closest('[data-find]')) { discover(); return; }
     const row = e.target.closest('[data-i]'); if (!row) return;
     const n = data.items[+row.dataset.i]; if (!n) return;
@@ -3562,7 +3563,8 @@ window.addEventListener('appinstalled', function () { try { window.thPingInstall
     if (k === 'friend_req' || k === 'friend_accept' || u === '#friends') return soc(S => S.openFriends());
     if (u === '#wall') return soc(S => S.openPosts());
     if (u === '#wallet') return soc(S => S.openWallet());
-    if (u === '#account') return soc(S => S.openProfile());
+    if (u === '#account') return soc(S => S.phone() ? S.openUserFile(S.phone()) : S.openProfile());
+    if (k === 'sourcing' || k === 'sourcing_ok' || (u && String(u).indexOf('sourcing') >= 0)) { location.href = u || '/shops.html#sourcing'; return; }
     if (u === '#contact' && ref) return soc(S => S.openContact(ref));
     if (u === '#voice') return k === 'voice_report' && ref ? enterRoom(ref) : soc(S => S.openVoiceHall());
     if (u === '#admin') { location.href = '/admin.html'; return; }
@@ -3647,7 +3649,7 @@ window.addEventListener('appinstalled', function () { try { window.thPingInstall
       const inst = document.querySelector('.th-ib-silent');
       const o = [
         ['msg', 'الرسائل', 'محادثاتك الخاصة', ACT.msg, data.msg_unread],
-        ['user', 'حسابي', 'الملف الشخصي والإعدادات', () => soc(S => S.openProfile())],
+        ['user', 'حسابي', 'الملف الشخصي والإعدادات', () => soc(S => S.phone() ? S.openUserFile(S.phone()) : S.openProfile())],
         ['social', 'الأصدقاء والمجموعات', 'إدارة الأصدقاء وإنشاء المجموعات', () => soc(S => S.openFriends())],
         ['door', 'طلب الانضمام', 'مجموعات أصدقائك والغرف الخاصة', () => soc(async S => { if (await S.ensurePhone({ title: 'طلب الانضمام' })) discover(); })],
         ['wallet', 'الشحن والرصيد', 'رصيد Go والمجوهرات', ACT.topup],
