@@ -480,6 +480,18 @@
   .soc-kind-btn.danger.on{border-color:#ef4444;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;box-shadow:0 0 12px rgba(239,68,68,.6)}
   .soc-miss-fields{display:flex;flex-direction:column;gap:8px;margin-top:4px;padding:11px;border-radius:13px;border:1px solid rgba(239,68,68,.55);background:linear-gradient(135deg,rgba(239,68,68,.12),rgba(0,0,0,.2))}
   .soc-miss-fields .soc-hint{font-size:11.5px;color:#ffb3b3;font-weight:700}
+  #socComposer[data-mode="normal"] .soc-charity-only,#socComposer[data-mode="normal"] .soc-miss-only,
+  #socComposer[data-mode="charity"] .soc-miss-only,
+  #socComposer[data-mode="missing"] .soc-charity-only,#socComposer[data-mode="missing"] .soc-photo-tool,#socComposer[data-mode="missing"] .soc-normal-media,#socComposer[data-mode="missing"] #socCompBody{display:none!important}
+  .soc-comp-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+  .soc-comp-tools .soc-mini,.soc-comp-tools select{width:100%;min-width:0;margin:0;justify-content:center;text-align:center}
+  .soc-comp-tools .soc-mini{display:flex;align-items:center;gap:6px;min-height:42px;border-radius:12px;padding:8px}
+  .soc-miss-photo{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1.5px dashed rgba(239,68,68,.7);border-radius:12px;background:rgba(239,68,68,.12);color:#fecaca;font-weight:900;cursor:pointer}
+  .soc-vidprev{position:relative;margin-top:8px;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#0b0e11}
+  .soc-vidprev iframe,.soc-vidprev video{display:block;width:100%;aspect-ratio:16/9;border:0;background:#000}
+  .soc-vidprev button{position:absolute;top:8px;left:8px;width:28px;height:28px;border:0;border-radius:50%;background:rgba(0,0,0,.75);color:#fff;cursor:pointer}
+  #socCompGo{width:100%!important;margin-top:10px;min-height:46px;border-radius:12px}
+  @media(max-width:520px){.soc-comp-tools{grid-template-columns:1fr 1fr}}
   .soc-sight-btn{display:block;width:100%;margin:7px 0;border:1px solid rgba(239,68,68,.65);background:linear-gradient(135deg,rgba(239,68,68,.22),rgba(212,175,55,.1));color:#ffd9d3;font-family:inherit;font-weight:900;font-size:13px;border-radius:11px;padding:10px;cursor:pointer}
   .soc-sight-row{margin-top:7px;border:1px solid rgba(239,68,68,.5);border-radius:12px;padding:8px;background:rgba(0,0,0,.3)}
   .soc-sight-row .ss-time{font-size:12px;color:#f5d76e;font-weight:800;margin-bottom:5px}
@@ -5090,6 +5102,11 @@
   .vr-crt{flex:0 0 auto;width:150px;height:104px;border-radius:14px;border:1px dashed rgba(37,99,235,.6);background:rgba(37,99,235,.09);color:#cfe0ff;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:800;font-size:12.5px}
   .vr-crt .ic{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:linear-gradient(140deg,#2563EB,#7C3AED);color:#fff}
   .vr-crt small{font-size:10px;color:#93c5fd;font-weight:600}
+  .vr-saved{flex:0 0 auto;min-width:168px;max-width:220px;border:1px solid rgba(52,211,153,.45);border-radius:14px;padding:8px;background:rgba(16,185,129,.1)}
+  .vr-saved>b{display:block;color:#6ee7b7;font-size:12px;margin-bottom:6px}
+  .vr-saved .vr-card{width:100%;height:92px}
+  .vr-del{width:100%;margin-top:6px;border:0;border-radius:10px;padding:7px 8px;font-family:inherit;font-weight:800;font-size:11.5px;cursor:pointer;background:#7f1d1d;color:#fecaca}
+  .vr-hall-list .vr-saved{max-width:none;width:100%;margin-bottom:10px}
   .vr-sk{display:flex;align-items:center;flex:0 0 auto;color:#93a3b8;font-size:12px;padding:6px 8px}
   /* صالة الغرف */
   .vr-hall{display:flex;flex-direction:column;gap:10px}
@@ -5476,6 +5493,17 @@
       (num0(r.is_private) ? `<span class="pin">${VRI.lock}</span>` : '') +
       `<span class="ov"><b>${esc(r.name || 'غرفة صوتية')}</b><small>${esc(r.topic || r.owner_name || 'غرفة مباشرة')}</small><i class="n">${VRI.users} ${num0(r.online)}</i><i class="n vw" title="المشاهدون الحيّون الآن">${VRI.eye}${num0(r.viewers != null ? r.viewers : r.online)}</i></span></button>`;
   }
+  function vrSavedHTML(r) {
+    if (!r || !r.id) return '';
+    return `<div class="vr-saved"><b>غرفتي الصوتية المحفوظة</b>${vrCardHTML(r)}<button type="button" class="vr-del" data-vrdel="${esc(String(num0(r.id)))}">حذف الغرفة نهائياً</button></div>`;
+  }
+  async function vrDeleteForever(roomId) {
+    const me = SOC.phone(); if (!me || !roomId) return;
+    if (!confirm('حذف الغرفة نهائياً؟ لن تظهر بعد ذلك في القائمة.')) return;
+    await api('voice/room/delete', { json: { room_id: roomId, phone: me } });
+    toast('✅ حُذفت غرفتك نهائياً');
+    SOC.refreshVoiceStrip();
+  }
 
   // 🔗 منظر شريط الغرف أعلى حائط التواصل الاجتماعي
   SOC.mountVoiceStrip = function (el) {
@@ -5494,10 +5522,12 @@
     try { d = await api('voice/rooms?phone=' + encodeURIComponent(SOC.phone() || '')); } catch (e) { }
     if (d && d.enabled === false) { box.innerHTML = '<div class="vr-sk">🎙️ تُفتح الغرف الصوتية بعد تطبيق تحديث قاعدة البيانات.</div>'; return; }
     const rooms = d.rooms || [];
+    const mine = d.my_room || rooms.find(r => SOC.phone() && String(r.owner_phone || r.host_id || '') === String(SOC.phone()));
     const create = `<button type="button" class="vr-crt" id="vrCreateCard"><span class="ic">${VRI.plus}</span><b>إنشاء غرفة صوتية</b><small>افتح غرفتك وادعُ أصدقاءك</small></button>`;
-    box.innerHTML = create + (rooms.length ? rooms.map(vrCardHTML).join('') : '<div class="vr-sk">لا غرف مفتوحة الآن — كن أول من يفتح غرفة 🎙️</div>');
+    box.innerHTML = vrSavedHTML(mine) + create + (rooms.length ? rooms.map(vrCardHTML).join('') : '<div class="vr-sk">لا غرف مفتوحة الآن — كن أول من يفتح غرفة 🎙️</div>');
     box.querySelector('#vrCreateCard').onclick = () => SOC.voiceCreateFlow();
     box.querySelectorAll('[data-vr]').forEach(b => b.onclick = () => { SOC.unlockMedia(); SOC.voiceEnter(Number(b.dataset.vr)); });
+    box.querySelectorAll('[data-vrdel]').forEach(b => b.onclick = async (ev) => { ev.preventDefault(); ev.stopPropagation(); try { await vrDeleteForever(Number(b.dataset.vrdel)); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الحذف')); } });
   };
 
   // 🏛️ صالة الغرف: قائمة كاملة + إنشاء
@@ -5515,9 +5545,11 @@
       try { d = await api('voice/rooms?phone=' + encodeURIComponent(SOC.phone() || '')); } catch (e) { list.innerHTML = `<div class="soc-empty">⚠️ ${esc(e.message)}</div>`; return; }
       if (d && d.enabled === false) { list.innerHTML = '<div class="soc-empty">🎙️ تُفتح الغرف الصوتية بعد تطبيق تحديث قاعدة البيانات.</div>'; return; }
       const rooms = d.rooms || [];
-      if (!rooms.length) { list.innerHTML = '<div class="soc-empty">لا غرف مفتوحة الآن — افتح غرفتك الأولى وادعُ أصدقاءك 🎙️.</div>'; return; }
-      list.innerHTML = rooms.map(vrCardHTML).join('');
+      const mine = d.my_room || rooms.find(r => SOC.phone() && String(r.owner_phone || r.host_id || '') === String(SOC.phone()));
+      if (!rooms.length && !mine) { list.innerHTML = '<div class="soc-empty">لا غرف مفتوحة الآن — افتح غرفتك الأولى وادعُ أصدقاءك 🎙️.</div>'; return; }
+      list.innerHTML = vrSavedHTML(mine) + rooms.map(vrCardHTML).join('');
       list.querySelectorAll('[data-vr]').forEach(b => b.onclick = () => { s.close(); SOC.unlockMedia(); SOC.voiceEnter(Number(b.dataset.vr)); });
+      list.querySelectorAll('[data-vrdel]').forEach(b => b.onclick = async (ev) => { ev.preventDefault(); ev.stopPropagation(); try { await vrDeleteForever(Number(b.dataset.vrdel)); s.close(); SOC.openVoiceHall(); } catch (e) { toast('⚠️ ' + (e.message || 'تعذّر الحذف')); } });
     }
     load();
   };
@@ -5543,7 +5575,7 @@
       </div>
       <input class="soc-field hide" id="vcPin" maxlength="6" inputmode="numeric" placeholder="🔑 كود سري (4 إلى 6 أرقام)" style="margin-top:8px">
       <button class="soc-prime" id="vcGo" style="margin-top:12px">🎙️ فتح الغرفة الآن</button>
-      <div style="font-size:11.5px;color:#9aa8a0;margin-top:8px">غرفة واحدة نشطة لكل مستخدم. إن كانت لديك غرفة مفتوحة يمكنك الدخول إليها أو إغلاقها أولاً. 🎙️</div>`);
+      <div style="font-size:11.5px;color:#9aa8a0;margin-top:8px">غرفتك تبقى محفوظة ويمكنك الدخول إليها دائماً. تُحذف فقط إذا ضغطت «حذف الغرفة نهائياً». 🎙️</div>`);
     let cover = null, coverData = null;
     const cf = s.body.querySelector('#vcCover');
     const covName = s.body.querySelector('#vcCoverName');
@@ -5578,7 +5610,7 @@
         fd.append('is_private', priv ? '1' : '0'); if (priv) fd.append('pin', pv);
         if (cover) fd.append('cover', cover);
         if (coverData) fd.append('cover_data', coverData);
-        const d = await api('voice/create', { body: fd });
+        const d = await api('voice/room/create', { body: fd });
         s.close();
         SOC.refreshVoiceStrip();
         SOC.unlockMedia(); SOC.voiceEnter(d.room_id, { pin: pv, created: true });
@@ -8638,7 +8670,12 @@
     { k: 'haha', e: '😂', t: 'ضحكة' }, { k: 'sad', e: '😢', t: 'بكاء' }
   ];
   const POLICY_LABEL = { all: '🌍 مفتوح للجميع', friends: '👥 للأصدقاء فقط', none: '🔒 ممنوع التعليق' };
-  const postMedia = fid => fid ? ('/api/contact/media?fid=' + encodeURIComponent(fid)) : '';
+  const postMedia = fid => {
+    const s = String(fid || '');
+    if (!s) return '';
+    if (/^(\/api\/|data:|https?:|blob:)/i.test(s)) return s;
+    return '/api/contact/media?fid=' + encodeURIComponent(s);
+  };
 
   // ===============================================================
   //  🎁 صندوق الهدايا الـ7 (تكبير/إعادة + صوت) + 💝 التبرع برصيد Go
@@ -9839,33 +9876,32 @@
     if (!el) return;
     const who = el.dataset.user || null;
     el.innerHTML = `<div class="soc-st-head">🧱 جدار المنشورات <span>انشر · تفاعل · شارك مع مجتمع ثنية الحد</span></div>
-      <div class="soc-post" id="socComposer" style="border-style:dashed">
+      <div class="soc-post" id="socComposer" data-mode="normal" style="border-style:dashed">
         <!-- 🤝🚨 زرّا نوع المنشور (في بداية النموذج): حالة إنسانية | بلاغ اختفاء -->
         <div class="soc-comp-kinds">
           <button type="button" class="soc-kind-btn on" id="socCompKindNormal">📝 منشور عادي</button>
           <button type="button" class="soc-kind-btn" id="socCompKindCharity">🤝 حالة إنسانية<span style="display:block;font-size:10px;font-weight:700;opacity:.85">تبرع موثّق</span></button>
           <button type="button" class="soc-kind-btn danger" id="socCompKindMissing">🚨 إبلاغ عن اختفاء / مفقود<span style="display:block;font-size:10px;font-weight:700;opacity:.9">شخص مفقود</span></button>
         </div>
-        <textarea class="soc-field" id="socCompBody" maxlength="2000" rows="2" placeholder="بمَ تفكّر؟ اكتب منشوراً يظهر في حسابك وفي فضاء الأصدقاء…" style="resize:vertical"></textarea>
-        <input class="soc-field" id="socCompVideo" type="url" inputmode="url" autocomplete="off" placeholder="🎬 رابط فيديو (فيسبوك · ريلز · يوتيوب · MP4) — أو شارك فيديو من تطبيق آخر مباشرةً" style="margin-top:8px">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">
-          <label class="soc-mini">📷 صورة<input id="socCompImg" type="file" accept="image/*" multiple style="display:none"></label>
-          <span id="socCompImgName" style="font-size:11.5px;color:#9aa8a0"></span>
-        </div>
+        <textarea class="soc-field" id="socCompBody" maxlength="2000" rows="3" placeholder="بمَ تفكّر؟ النص اختياري إذا أرفقت صورة…" style="resize:vertical"></textarea>
         <div class="soc-prev hide" id="socCompPrev"></div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">
-          <select class="soc-field" id="socCompAud" style="width:auto;flex:1;min-width:150px;padding:9px 10px">
+        <div class="soc-vidprev hide" id="socCompVidPrev"></div>
+        <input class="soc-field soc-normal-media" id="socCompVideo" type="url" inputmode="url" autocomplete="off" placeholder="🎬 رابط فيديو (فيسبوك · ريلز · يوتيوب · MP4) — أو شارك فيديو من تطبيق آخر مباشرةً" style="margin-top:8px">
+        <div class="soc-comp-tools">
+          <label class="soc-mini soc-photo-tool">📷 صورة<input id="socCompImg" type="file" accept="image/*" multiple style="display:none"></label>
+          <button type="button" class="soc-mini soc-normal-media" id="socCompVidBtn">🎬 فيديو</button>
+          <select class="soc-field" id="socCompAud" aria-label="الخصوصية">
             <option value="public">🌍 عام — يظهر للجميع</option>
             <option value="friends">👥 للأصدقاء فقط</option>
           </select>
-          <select class="soc-field" id="socCompPolicy" style="width:auto;flex:1;min-width:160px;padding:9px 10px">
+          <select class="soc-field" id="socCompPolicy" aria-label="التعليقات">
             <option value="all">🌍 التعليق مفتوح للجميع</option>
             <option value="friends">👥 التعليق للأصدقاء فقط</option>
             <option value="none">🔒 ممنوع التعليق على الجميع</option>
           </select>
-          <button class="soc-prime" type="button" id="socCompGo" style="width:auto;padding:10px 18px">📤 نشر</button>
         </div>
-        <div id="socCompCharityRow" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">
+        <span id="socCompImgName" style="font-size:11.5px;color:#9aa8a0"></span>
+        <div id="socCompCharityRow" class="soc-charity-only" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px">
           <label class="soc-mini" title="نشر المنشور كمبادرة خيرية أو حالة تبرع">🤝 <input id="socCompCharity" type="checkbox" style="transform:scale(1.15);margin-inline-start:4px"> نشر كمبادرة خيرية</label>
           <input class="soc-field hide" id="socCompCharTotal" type="number" min="1" inputmode="numeric" placeholder="💰 المبلغ الإجمالي المطلوب بالدج" style="width:auto;flex:1;min-width:190px;padding:9px 10px">
           <select class="soc-field hide" id="socCompCharShow" style="width:auto;flex:1;min-width:170px;padding:9px 10px">
@@ -9876,15 +9912,15 @@
           <span id="socCompDocsName" style="font-size:11.5px;color:#9aa8a0"></span>
         </div>
         <!-- 🤝 نوع الحالة الإنسانية (يظهر عند اختيار «حالة إنسانية») -->
-        <div class="soc-comp-kinds hide" id="socCompCharKinds" style="margin-top:8px">
+        <div class="soc-comp-kinds hide soc-charity-only" id="socCompCharKinds" style="margin-top:8px">
           <button type="button" class="soc-kind-btn" data-ckind="home_fire">🔥 حريق منزل</button>
           <button type="button" class="soc-kind-btn" data-ckind="severe_illness">🏥 مرض شديد</button>
           <button type="button" class="soc-kind-btn" data-ckind="homeless">🏚️ بدون منزل / مأوى</button>
         </div>
         <!-- 🚨 حقول بلاغ الشخص المفقود (تظهر فقط عند اختيار «بلاغ اختفاء») — وبلا أي تبرع أو مال -->
-        <div class="soc-miss-fields hide" id="socCompMissFields">
+        <div class="soc-miss-fields hide soc-miss-only" id="socCompMissFields">
           <div class="soc-hint">🚨 بلاغ اختفاء / شخص مفقود — املأ البيانات التالية بدقة:</div>
-          <label class="soc-mini" style="display:flex;gap:6px;align-items:center;justify-content:center;text-align:center">📷 صورة واضحة للشخص المفقود<input id="socCompMissImg" type="file" accept="image/*" style="display:none"></label>
+          <label class="soc-miss-photo">📷 صورة المفقود<input id="socCompMissImg" type="file" accept="image/*" style="display:none"></label>
           <span id="socCompMissImgName" style="font-size:11.5px;color:#9aa8a0;text-align:center"></span>
           <input class="soc-field" id="socCompMissName" maxlength="120" placeholder="👤 اسم الشخص المفقود">
           <input class="soc-field" id="socCompMissAge" maxlength="40" placeholder="🎂 العمر (مثال: 9 سنوات)">
@@ -9893,6 +9929,7 @@
           <input class="soc-field" id="socCompMissPlace" maxlength="200" placeholder="📍 مكان الاختفاء (الحي / الشارع / المعلم القريب)">
           <input class="soc-field" id="socCompMissPhone" inputmode="tel" autocomplete="off" placeholder="📞 رقم هاتف أهل المفقود (يظهر للجميع للاتصال الفوري)">
         </div>
+        <button class="soc-prime" type="button" id="socCompGo">📤 نشر</button>
         <div id="socCompMsg" style="font-size:12.5px;color:#f87171;min-height:16px;margin-top:6px"></div>
       </div>
       <div id="socWallList"><div class="soc-empty">⏳ جارٍ تحميل المنشورات…</div></div>`;
@@ -9901,19 +9938,42 @@
     let docFiles = [];   // 📄 صور الوثائق والأدلة الرسمية للمبادرة الخيرية (حتى 12)
     const imgInput = el.querySelector('#socCompImg');
     const prevBox = el.querySelector('#socCompPrev');
+    let photoData = '';
+    const vidPrev = el.querySelector('#socCompVidPrev');
+    const videoEl0 = el.querySelector('#socCompVideo');
     function paintPrev() {
       imgFile = imgFiles[0] || null;
       el.querySelector('#socCompImgName').textContent = imgFiles.length ? ('📎 ' + imgFiles.length + ' صورة') : '';
       if (!prevBox) return;
       prevBox.classList.toggle('hide', !imgFiles.length);
-      prevBox.innerHTML = imgFiles.map((f, i) => `<figure><img src="${URL.createObjectURL(f)}" alt=""><button type="button" data-delimg="${i}" aria-label="حذف الصورة">✕</button></figure>`).join('');
-      prevBox.querySelectorAll('[data-delimg]').forEach(b => b.onclick = () => { imgFiles.splice(Number(b.dataset.delimg), 1); paintPrev(); });
+      prevBox.innerHTML = imgFiles.map((f, i) => `<figure><img src="${URL.createObjectURL(f)}" alt="معاينة الصورة"><button type="button" data-delimg="${i}" aria-label="إلغاء الصورة">✕</button></figure>`).join('');
+      prevBox.querySelectorAll('[data-delimg]').forEach(b => b.onclick = () => { imgFiles.splice(Number(b.dataset.delimg), 1); if (!imgFiles.length) photoData = ''; paintPrev(); });
     }
-    imgInput.onchange = function () {
-      imgFiles = imgFiles.concat(Array.from(this.files || [])).slice(0, 4);
+    function paintVidPrev() {
+      if (!vidPrev || !videoEl0) return;
+      const url = (videoEl0.value || '').trim();
+      const html = url ? videoEmbedHTML(url) : '';
+      vidPrev.classList.toggle('hide', !html);
+      vidPrev.innerHTML = html ? (html + '<button type="button" id="socCompVidClear" aria-label="إلغاء الفيديو">✕</button>') : '';
+      const clr = vidPrev.querySelector('#socCompVidClear');
+      if (clr) clr.onclick = () => { videoEl0.value = ''; paintVidPrev(); };
+    }
+    imgInput.onchange = async function () {
+      const picked = Array.from(this.files || []);
       this.value = '';
+      for (const f of picked) {
+        if (imgFiles.length >= 4) break;
+        try {
+          const blob = await vrCompressImg(f, 1100, 0.78);
+          imgFiles.push(new File([blob], 'post.jpg', { type: 'image/jpeg' }));
+        } catch (e) { imgFiles.push(f); }
+      }
+      try { photoData = imgFiles[0] ? await vrToDataURL(imgFiles[0]) : ''; } catch (e) { photoData = ''; }
       paintPrev();
     };
+    if (videoEl0) videoEl0.addEventListener('input', paintVidPrev);
+    const vidBtn = el.querySelector('#socCompVidBtn');
+    if (vidBtn) vidBtn.onclick = () => { if (videoEl0) { videoEl0.focus(); videoEl0.scrollIntoView({ block: 'center' }); } };
     const docsInput = el.querySelector('#socCompDocs');
     if (docsInput) docsInput.onchange = function () {
       docFiles = Array.from(this.files || []).slice(0, 12);
@@ -9922,9 +9982,21 @@
     // 🚨 صورة المفقود (تغذّي نفس مسار رفع الصورة photo)
     const missImgInput = el.querySelector('#socCompMissImg');
     if (missImgInput) missImgInput.onchange = function () {
-      const f = this.files && this.files[0]; imgFile = f || null; imgFiles = f ? [f] : [];
-      el.querySelector('#socCompMissImgName').textContent = f ? ('📎 ' + f.name.slice(0, 26)) : '';
-      paintPrev();
+      const f = this.files && this.files[0];
+      this.value = '';
+      (async () => {
+        if (!f) { imgFile = null; imgFiles = []; photoData = ''; }
+        else {
+          try {
+            const blob = await vrCompressImg(f, 1100, 0.78);
+            imgFiles = [new File([blob], 'missing.jpg', { type: 'image/jpeg' })];
+          } catch (e) { imgFiles = [f]; }
+          imgFile = imgFiles[0];
+          try { photoData = await vrToDataURL(imgFile); } catch (e) { photoData = ''; }
+        }
+        el.querySelector('#socCompMissImgName').textContent = imgFile ? '📎 صورة المفقود جاهزة' : '';
+        paintPrev();
+      })();
     };
     // 🤝 إظهار خيارات المبادرة الخيرية (المبلغ + 👁️/🔒 الحصيلة + 📄 الوثائق) عند تفعيلها
     const charityChk = el.querySelector('#socCompCharity'), charityShow = el.querySelector('#socCompCharShow'), charityTotal = el.querySelector('#socCompCharTotal'), docsWrap = el.querySelector('#socCompDocsWrap');
@@ -9937,6 +10009,7 @@
       charKinds.querySelectorAll('[data-ckind]').forEach(x => x.classList.toggle('on', x === b));
     });
     function setMissingMode(on) {
+      const box = el.querySelector('#socComposer'); if (box) box.dataset.mode = on ? 'missing' : ((charityChk && charityChk.checked) ? 'charity' : 'normal');
       if (missFields) missFields.classList.toggle('hide', !on);
       if (kindMissing) kindMissing.classList.toggle('on', on);
       if (charityRow) charityRow.classList.toggle('hide', on);   // 🚫 في بلاغ المفقود يختفي أي شيء يخص التبرع والمال تماماً
@@ -9952,6 +10025,7 @@
       } else if (kindNormal && !(charityChk && charityChk.checked)) kindNormal.classList.add('on');
     }
     function setCharityMode(on) {
+      const box = el.querySelector('#socComposer'); if (box && !(missFields && !missFields.classList.contains('hide') && !on)) box.dataset.mode = on ? 'charity' : 'normal';
       if (charityChk) charityChk.checked = on;
       if (charityShow) charityShow.classList.toggle('hide', !on);
       if (charityTotal) charityTotal.classList.toggle('hide', !on);
@@ -10031,9 +10105,10 @@
         }
         if (videoUrl) fd.append('video_url', videoUrl);   // 🎬 رابط فيديو (فيسبوك · ريلز · يوتيوب · MP4)
         if (imgFile) fd.append('photo', imgFile);
+        if (photoData) fd.append('photo_data', photoData);
         if (imgFiles.length > 1) toast('تُنشر الصورة الأولى مع المنشور');
         await api('posts/create', { body: fd });
-        bodyEl.value = ''; videoEl.value = ''; imgFile = null; imgFiles = []; imgInput.value = ''; paintPrev();
+        bodyEl.value = ''; videoEl.value = ''; imgFile = null; imgFiles = []; photoData = ''; imgInput.value = ''; paintPrev(); paintVidPrev();
         docFiles = []; if (docsInput) docsInput.value = ''; if (el.querySelector('#socCompDocsName')) el.querySelector('#socCompDocsName').textContent = '';
         if (charityChk) { charityChk.checked = false; if (charityShow) charityShow.classList.add('hide'); if (charityTotal) { charityTotal.classList.add('hide'); charityTotal.value = ''; } if (docsWrap) docsWrap.classList.add('hide'); }
         // ♻️ تصفير أزرار نوع المنشور وحقول المفقود
