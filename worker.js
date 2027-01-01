@@ -1335,7 +1335,10 @@ const GAME_OG = {
   ludo: { title: 'تحدّي لودو مباشر في Theniet Go', desc: 'صديقك يدعوك إلى طاولة لودو. ادخل الآن وابدأ التحدي.' },
   jackaroo: { title: 'دعوة جاكارو مجنونة — ادخل الطاولة الآن', desc: 'طاولة جاكارو مجنونة بانتظارك في Theniet Go.' },
   pool: { title: 'تحدّي 8 بول بلياردو مباشر', desc: 'مباراة 8 بول بلياردو مباشرة. اضغط للانضمام إلى الطاولة.' },
-  uno: { title: 'مباراة أونو حماسية بانتظارك', desc: 'أوراق أونو جاهزة. ادخل الغرفة والعب الآن.' }
+  uno: { title: 'مباراة أونو حماسية بانتظارك', desc: 'أوراق أونو جاهزة. ادخل الغرفة والعب الآن.' },
+  domino: { title: 'دعوة الدومينو الملكي — Dominoes Pro', desc: 'طاولة دومينو فاخرة بانتظارك. ادخل والعب الآن.' },
+  carrom: { title: 'تحدّي الكيرم — Carrom Pro', desc: 'لوحة كيرم جاهزة. صوّب وأدخل الأقراص.' },
+  liar: { title: 'الكذّابين — هل تجرؤ على الشك؟', desc: 'طاولة الكذّابين بانتظارك. اضغط كذّاب إن شككت.' }
 };
 function gameCoverSvg(game) {
   const g = GAME_OG[game] ? game : 'ludo';
@@ -1343,7 +1346,10 @@ function gameCoverSvg(game) {
     ludo: '<rect x="70" y="70" width="180" height="180" rx="18" fill="#e23b3b"/><rect x="350" y="70" width="180" height="180" rx="18" fill="#2fbf5b"/><rect x="70" y="350" width="180" height="180" rx="18" fill="#f0c230"/><rect x="350" y="350" width="180" height="180" rx="18" fill="#2f6fe0"/><circle cx="300" cy="300" r="46" fill="#fff"/>',
     jackaroo: '<circle cx="300" cy="300" r="210" fill="#8a5226"/><circle cx="300" cy="300" r="150" fill="none" stroke="#f0c230" stroke-width="18"/><circle cx="220" cy="250" r="22" fill="#e23b3b"/><circle cx="380" cy="250" r="22" fill="#2f6fe0"/><circle cx="250" cy="360" r="22" fill="#2fbf5b"/><circle cx="350" cy="360" r="22" fill="#f0c230"/>',
     pool: '<rect x="60" y="140" width="480" height="300" rx="28" fill="#0d4eae"/><circle cx="180" cy="250" r="28" fill="#f4f1e8"/><circle cx="300" cy="300" r="28" fill="#111"/><circle cx="400" cy="230" r="28" fill="#e23b3b"/><circle cx="250" cy="340" r="28" fill="#f0c230"/>',
-    uno: '<rect x="150" y="90" width="150" height="220" rx="16" fill="#e3262e" transform="rotate(-16 225 200)"/><rect x="230" y="80" width="150" height="220" rx="16" fill="#1f6fe0" transform="rotate(8 305 190)"/><rect x="300" y="100" width="150" height="220" rx="16" fill="#f2b705" transform="rotate(18 375 210)"/><text x="300" y="430" text-anchor="middle" font-size="64" font-family="Arial" font-weight="700" fill="#fff">UNO</text>'
+    uno: '<rect x="150" y="90" width="150" height="220" rx="16" fill="#e3262e" transform="rotate(-16 225 200)"/><rect x="230" y="80" width="150" height="220" rx="16" fill="#1f6fe0" transform="rotate(8 305 190)"/><rect x="300" y="100" width="150" height="220" rx="16" fill="#f2b705" transform="rotate(18 375 210)"/><text x="300" y="430" text-anchor="middle" font-size="64" font-family="Arial" font-weight="700" fill="#fff">UNO</text>',
+    domino: '<rect x="80" y="210" width="90" height="180" rx="14" fill="#f7efd8" stroke="#d4a017" stroke-width="6"/><rect x="250" y="180" width="90" height="180" rx="14" fill="#fff8ea" stroke="#d4a017" stroke-width="6"/><rect x="420" y="220" width="90" height="180" rx="14" fill="#f3e6c4" stroke="#d4a017" stroke-width="6"/><circle cx="125" cy="270" r="10" fill="#222"/><circle cx="295" cy="250" r="10" fill="#222"/><circle cx="465" cy="300" r="10" fill="#222"/>',
+    carrom: '<rect x="70" y="70" width="460" height="460" rx="28" fill="#e2bc7a" stroke="#6a3a14" stroke-width="16"/><circle cx="120" cy="120" r="28" fill="#1a0c06"/><circle cx="480" cy="120" r="28" fill="#1a0c06"/><circle cx="120" cy="480" r="28" fill="#1a0c06"/><circle cx="480" cy="480" r="28" fill="#1a0c06"/><circle cx="300" cy="300" r="26" fill="#e23b4a"/><circle cx="250" cy="280" r="22" fill="#f7f1e4"/><circle cx="350" cy="280" r="22" fill="#222"/><circle cx="300" cy="470" r="28" fill="#f0d48a"/>',
+    liar: '<rect x="140" y="120" width="140" height="210" rx="16" fill="#fff" transform="rotate(-14 210 225)"/><rect x="310" y="110" width="140" height="210" rx="16" fill="#fff" transform="rotate(12 380 215)"/><text x="210" y="250" text-anchor="middle" font-size="72" font-family="Georgia" fill="#c0142c">A</text><circle cx="300" cy="430" r="54" fill="#e23b3b"/><text x="300" y="442" text-anchor="middle" font-size="28" font-family="Arial" fill="#fff">LIAR</text>'
   }[g];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600"><rect width="600" height="600" fill="#12081f"/>${art}<text x="300" y="560" text-anchor="middle" font-size="36" font-family="Arial" fill="#f5d76e">Theniet Go</text></svg>`;
 }
@@ -1357,7 +1363,7 @@ async function ogGameImageResponse(req, env, url, path) {
 }
 async function gameOgResponse(req, env, url) {
   let game = '', room = '', key = '', mode = 'play';
-  const m = url.pathname.match(/^\/game-invite\/(ludo|jackaroo|pool|uno)\/([A-Za-z0-9_-]+)$/);
+  const m = url.pathname.match(/^\/game-invite\/(ludo|jackaroo|pool|uno|domino|carrom|liar)\/([A-Za-z0-9_-]+)$/);
   if (m) { game = m[1]; room = m[2]; key = url.searchParams.get('k') || ''; mode = url.searchParams.get('mode') === 'watch' ? 'watch' : 'play'; }
   else if ((url.pathname === '/games.html' || url.pathname === '/games') && url.searchParams.get('game') && url.searchParams.get('room')) {
     game = String(url.searchParams.get('game')); room = String(url.searchParams.get('room')); key = url.searchParams.get('k') || '';
@@ -13841,7 +13847,7 @@ const PAGES = {
 //   الألعاب: 🎲 لودو (Ludo) · 🎱 8 بول بلياردو (8 Ball Pool) · 🃏 أونو (UNO) · 👑 جاكارو مجنونة (Crazy Jackaroo)
 //   لاعبان لكل غرفة · تُزال الغرف الخاملة تلقائياً · لا تُكشف أرقام الغرباء أبداً
 // =====================================================================
-const GAME_KINDS = ['ludo', 'pool', 'uno', 'jackaroo'];
+const GAME_KINDS = ['ludo', 'pool', 'uno', 'jackaroo', 'domino', 'carrom', 'liar'];
 const GAME_ROOM_TTL = 20;    // ⏱ ثانية: يُعتبر اللاعب حاضراً في الغرفة إن نبض خلالها
 const GAME_ROOM_MAX = 2;     // السعة القديمة للغرف بلا عمود capacity (مبارزة social.js تبقى لاعبَين)
 const GAME_BOT_PREFIX = 'bot:';   // بادئة رقم الروبوت التلقائي (لا يُكشف أبداً كلاعب حقيقي)
@@ -15358,7 +15364,7 @@ async function voiceStageSet(req, env) {
       sets.push('yt_updated_at=?'); vals.push(t0);
     }
   }
-  if ('game' in b) { sets.push('game=?'); vals.push(['ludo', 'pool', 'uno', 'jackaroo'].includes(String(b.game)) ? String(b.game) : null); }
+  if ('game' in b) { sets.push('game=?'); vals.push(['ludo', 'pool', 'uno', 'jackaroo', 'domino', 'carrom', 'liar'].includes(String(b.game)) ? String(b.game) : null); }
   if ('topic' in b) { if (!canHost) throw bad('صلاحية غير كافية', 403); sets.push('topic=?'); vals.push(String(b.topic || '').trim().slice(0, 160) || null); }
   if ('is_locked' in b) { if (!canHost) throw bad('صلاحية غير كافية', 403); sets.push('is_locked=?'); vals.push(num(b.is_locked) ? 1 : 0); }
   if ('is_closed' in b) { if (!canHost) throw bad('صلاحية غير كافية', 403); sets.push('is_closed=?'); vals.push(num(b.is_closed) ? 1 : 0); sets.push('status=?'); vals.push(num(b.is_closed) ? 'closed' : 'active'); }
@@ -17881,7 +17887,319 @@ function arenaEngineFactory() {
     view(s) { return s; }
   };
 
-  const G = { ludo: Ludo, uno: Uno, jackaroo: Jack, pool: Pool };
+
+  /* ---------------------------- DOMINO ---------------------------- */
+  const Domino = {
+    all() { const d = []; for (let a = 0; a <= 6; a++) for (let b = a; b <= 6; b++) d.push([a, b]); return d; },
+    pip(t) { return t[0] + t[1]; },
+    key(t) { return t[0] + '-' + t[1]; },
+    init(n) {
+      const deck = shuffle(Domino.all());
+      const h = Array.from({ length: n }, () => []);
+      for (let k = 0; k < 7; k++) for (let i = 0; i < n; i++) h[i].push(deck.pop());
+      let turn = 0, best = -1;
+      for (let i = 0; i < n; i++) for (const t of h[i]) if (t[0] === t[1] && t[0] > best) { best = t[0]; turn = i; }
+      return { g: 'domino', n, turn, h, yard: deck, chain: [], L: -1, R: -1, pass: 0, open: best, win: -1 };
+    },
+    fits(s, t) {
+      if (!s.chain.length) return [1];
+      const o = [];
+      if (t[0] === s.L || t[1] === s.L) o.push('L');
+      if (s.L !== s.R && (t[0] === s.R || t[1] === s.R)) o.push('R');
+      else if (s.L === s.R && (t[0] === s.R || t[1] === s.R) && !o.includes('L')) o.push('R');
+      else if (s.L === s.R && (t[0] === s.R || t[1] === s.R)) o.push('R');
+      return o;
+    },
+    legal(s, i) { return s.h[i].map((t, k) => Domino.fits(s, t).length ? k : -1).filter(k => k >= 0); },
+    place(s, t, side) {
+      if (!s.chain.length) { s.chain.push([t[0], t[1]]); s.L = t[0]; s.R = t[1]; return; }
+      if (side === 'L') {
+        if (t[1] === s.L) s.chain.unshift([t[0], t[1]]);
+        else s.chain.unshift([t[1], t[0]]);
+        s.L = s.chain[0][0];
+      } else {
+        if (t[0] === s.R) s.chain.push([t[0], t[1]]);
+        else s.chain.push([t[1], t[0]]);
+        s.R = s.chain[s.chain.length - 1][1];
+      }
+    },
+    blocked(s) {
+      const sc = s.h.map(h => h.reduce((a, t) => a + Domino.pip(t), 0));
+      const m = Math.min(...sc), w = [];
+      sc.forEach((v, i) => { if (v === m) w.push(i); });
+      finish(s, w[0], w); s.ev.block = sc;
+    },
+    act(s, i, a) {
+      if (a.t === 'draw') {
+        if (Domino.legal(s, i).length) fail('لديك قطعة مناسبة');
+        if (!s.yard.length) fail('الكومة فارغة');
+        const t = s.yard.pop(); s.h[i].push(t);
+        s.ev = { t: 'draw', i, n: s.yard.length }; return;
+      }
+      if (a.t === 'pass') {
+        if (Domino.legal(s, i).length) fail('لديك قطعة مناسبة');
+        if (s.yard.length) fail('اسحب من الكومة أولاً');
+        s.pass++; s.ev = { t: 'pass', i };
+        if (s.pass >= s.n) { Domino.blocked(s); return; }
+        s.turn = next(s); return;
+      }
+      if (a.t !== 'play') fail('حركة غير معروفة');
+      const k = int(a.k), t = s.h[i][k];
+      if (!t) fail('قطعة غير موجودة');
+      const sides = Domino.fits(s, t);
+      if (!sides.length) fail('القطعة لا تطابق طرفي السلسلة');
+      if (!s.chain.length && s.open >= 0 && !(t[0] === s.open && t[1] === s.open)) fail('ابدأ بأعلى دبل');
+      let side = String(a.side || sides[0]);
+      if (!sides.includes(side)) side = sides[0];
+      s.h[i].splice(k, 1); Domino.place(s, t, side); s.pass = 0;
+      s.ev = { t: 'play', i, tile: t, side, L: s.L, R: s.R };
+      if (!s.h[i].length) { finish(s, i); return; }
+      s.turn = next(s);
+    },
+    bot(s, i) {
+      const leg = Domino.legal(s, i);
+      if (!leg.length) return s.yard.length ? { t: 'draw' } : { t: 'pass' };
+      let best = leg[0], bs = -1e9;
+      for (const k of leg) {
+        const t = s.h[i][k]; let sc = Domino.pip(t) + (t[0] === t[1] ? 3 : 0) + Math.random();
+        if (!s.chain.length && t[0] === s.open && t[1] === s.open) sc += 50;
+        if (sc > bs) { bs = sc; best = k; }
+      }
+      const sides = Domino.fits(s, s.h[i][best]);
+      return { t: 'play', k: best, side: sides[0] };
+    },
+    view(s, i) {
+      const o = Object.assign({}, s);
+      o.cnt = s.h.map(x => x.length); o.yard = s.yard.length;
+      o.hand = i >= 0 ? s.h[i].map(t => t.slice()) : [];
+      delete o.h; return o;
+    }
+  };
+
+  /* ---------------------------- CARROM ---------------------------- */
+  const Carrom = {
+    W: 600, R: 15, SR: 19, PR: 30,
+    pockets: [[34, 34], [566, 34], [34, 566], [566, 566]],
+    team(i) { return i % 2; },
+    mine(id, team) { return team === 0 ? id >= 1 && id <= 9 : id >= 10 && id <= 18; },
+    left(s, team) { let n = 0; for (let id = 1; id <= 18; id++) if (s.b[id] && Carrom.mine(id, team)) n++; return n; },
+    base(s, i) {
+      if (s.n === 2) return i === 0 ? { x0: 150, x1: 450, y: 512, horiz: 1, dir: -1 } : { x0: 150, x1: 450, y: 88, horiz: 1, dir: 1 };
+      return [
+        { x0: 150, x1: 450, y: 512, horiz: 1, dir: -1 },
+        { x0: 512, x1: 150, y: 0, horiz: 0, dir: -1, vert: 1 },
+        { x0: 150, x1: 450, y: 88, horiz: 1, dir: 1 },
+        { x0: 88, x1: 150, y: 0, horiz: 0, dir: 1, vert: 1 }
+      ][i];
+    },
+    spot(s, i, u) {
+      const b = Carrom.base(s, i); u = Math.max(0, Math.min(1, u));
+      if (!b.vert) return [b.x0 + (b.x1 - b.x0) * u, b.y];
+      const y0 = i === 1 ? 150 : 150, y1 = 450;
+      return [b.x0, y0 + (y1 - y0) * u];
+    },
+    init(n) {
+      const b = Array(20).fill(null);
+      const cx = 300, cy = 300, d = 32;
+      const ring = [[0, 0]];
+      for (let k = 0; k < 6; k++) ring.push([Math.cos(k * Math.PI / 3) * d, Math.sin(k * Math.PI / 3) * d]);
+      for (let k = 0; k < 6; k++) ring.push([Math.cos(k * Math.PI / 3 + Math.PI / 6) * d * 1.85, Math.sin(k * Math.PI / 3 + Math.PI / 6) * d * 1.85]);
+      for (let k = 0; k < 6; k++) ring.push([Math.cos(k * Math.PI / 3) * d * 2.15, Math.sin(k * Math.PI / 3) * d * 2.15]);
+      b[19] = [cx, cy];
+      let w = 1, bk = 10;
+      for (let k = 1; k < ring.length && (w <= 9 || bk <= 18); k++) {
+        const p = [cx + ring[k][0], cy + ring[k][1]];
+        if (k % 2 && w <= 9) b[w++] = p; else if (bk <= 18) b[bk++] = p; else if (w <= 9) b[w++] = p;
+      }
+      return { g: 'carrom', n, turn: 0, b, q: 0, cover: -1, shot: 0, win: -1 };
+    },
+    sim(balls, sx, sy, dx, dy, pw) {
+      const B = balls.map((p, id) => p ? { id, x: p[0], y: p[1], vx: 0, vy: 0, on: true, r: id === 0 ? Carrom.SR : Carrom.R } : { id, on: false, x: 0, y: 0, vx: 0, vy: 0, r: Carrom.R });
+      B[0] = { id: 0, x: sx, y: sy, vx: 0, vy: 0, on: true, r: Carrom.SR };
+      const v = 280 + 2100 * pw;
+      B[0].vx = dx * v; B[0].vy = dy * v;
+      const S = { B, pots: [], t: 0, done: false, hits: [] };
+      S.step = function () {
+        const dt = 1 / 220; let moving = false; S.t++;
+        for (const a of B) {
+          if (!a.on || (a.vx === 0 && a.vy === 0)) continue;
+          a.x += a.vx * dt; a.y += a.vy * dt;
+          const sp = Math.hypot(a.vx, a.vy), ns = sp - (90 + sp * 0.85) * dt;
+          if (ns < 8) { a.vx = a.vy = 0; } else { a.vx *= ns / sp; a.vy *= ns / sp; moving = true; }
+          for (const P of Carrom.pockets) if ((a.x - P[0]) ** 2 + (a.y - P[1]) ** 2 < Carrom.PR * Carrom.PR) { a.on = false; a.vx = a.vy = 0; S.pots.push(a.id); S.hits.push(['p', a.id]); break; }
+          if (!a.on) continue;
+          if (a.x < a.r) { a.x = a.r; a.vx = Math.abs(a.vx) * 0.72; S.hits.push(['r', sp]); }
+          if (a.x > Carrom.W - a.r) { a.x = Carrom.W - a.r; a.vx = -Math.abs(a.vx) * 0.72; S.hits.push(['r', sp]); }
+          if (a.y < a.r) { a.y = a.r; a.vy = Math.abs(a.vy) * 0.72; S.hits.push(['r', sp]); }
+          if (a.y > Carrom.W - a.r) { a.y = Carrom.W - a.r; a.vy = -Math.abs(a.vy) * 0.72; S.hits.push(['r', sp]); }
+        }
+        for (let i = 0; i < B.length; i++) {
+          const a = B[i]; if (!a.on) continue;
+          for (let j = i + 1; j < B.length; j++) {
+            const c = B[j]; if (!c.on) continue;
+            if (!a.vx && !a.vy && !c.vx && !c.vy) continue;
+            const ex = c.x - a.x, ey = c.y - a.y, rr = a.r + c.r, d2 = ex * ex + ey * ey;
+            if (d2 >= rr * rr || d2 === 0) continue;
+            const d = Math.sqrt(d2), nx = ex / d, ny = ey / d, ov = (rr - d) / 2;
+            a.x -= nx * ov; a.y -= ny * ov; c.x += nx * ov; c.y += ny * ov;
+            const rel = (a.vx - c.vx) * nx + (a.vy - c.vy) * ny;
+            if (rel <= 0) continue;
+            const ma = a.id === 0 ? 1.35 : 1, mc = c.id === 0 ? 1.35 : 1, imp = (2 * rel) / (ma + mc) * 0.96;
+            a.vx -= imp * mc * nx; a.vy -= imp * mc * ny; c.vx += imp * ma * nx; c.vy += imp * ma * ny;
+            moving = true; S.hits.push(['b', rel]);
+          }
+        }
+        if (!moving || S.t > 220 * 12) { S.done = true; for (const a of B) a.vx = a.vy = 0; }
+        return S;
+      };
+      S.run = function () { while (!S.done) S.step(); return S; };
+      return S;
+    },
+    freeSpot(s) {
+      for (let r = 0; r < 80; r += 8) for (let k = 0; k < 8; k++) {
+        const x = 300 + Math.cos(k) * r, y = 300 + Math.sin(k) * r;
+        if (s.b.every((p, id) => !p || id === 0 || (p[0] - x) ** 2 + (p[1] - y) ** 2 > 34 * 34)) return [x, y];
+      }
+      return [300, 300];
+    },
+    act(s, i, a) {
+      if (a.t !== 'shot') fail('حركة غير معروفة');
+      let dx = Number(a.dx), dy = Number(a.dy), pw = Number(a.pw), u = Number(a.u);
+      const l = Math.hypot(dx, dy);
+      if (!(l > 0.4 && l < 1.6) || !(pw > 0) || !(u >= 0 && u <= 1)) fail('ضربة غير صالحة');
+      dx /= l; dy /= l; pw = Math.min(1, Math.max(0.08, pw));
+      const [sx, sy] = Carrom.spot(s, i, u);
+      const before = s.b.map(p => p && [p[0], p[1]]);
+      const S = Carrom.sim(before, sx, sy, dx, dy, pw).run();
+      s.b = S.B.map((o, id) => id === 0 ? null : (o.on ? [Math.round(o.x * 100) / 100, Math.round(o.y * 100) / 100] : null));
+      const team = Carrom.team(i), pots = S.pots.filter(x => x);
+      const foul = S.pots.includes(0);
+      const ev = { t: 'shot', i, before, sx, sy, dx, dy, pw, pots: S.pots, foul: foul ? 'سقط السترايكر' : '', ms: Math.round(S.t / 220 * 1000) };
+      s.ev = ev; s.shot++;
+      const own = pots.filter(id => Carrom.mine(id, team));
+      const queenIn = pots.includes(19);
+      if (foul) {
+        const back = [];
+        for (let id = 1; id <= 18; id++) if (!s.b[id] && Carrom.mine(id, team)) back.push(id);
+        if (back.length) { const id = back[back.length - 1]; s.b[id] = Carrom.freeSpot(s); ev.back = id; }
+        if (queenIn || s.cover === team) { s.b[19] = Carrom.freeSpot(s); s.cover = -1; s.q = 0; ev.queenBack = 1; }
+      } else {
+        if (queenIn) { s.q = 1; s.cover = team; ev.queen = 1; }
+        if (s.cover === team && own.length) { s.q = 2; s.cover = -2; ev.covered = 1; }
+        else if (s.cover === team && !queenIn && !own.length) { s.b[19] = Carrom.freeSpot(s); s.q = 0; s.cover = -1; ev.queenBack = 1; }
+      }
+      const wonTeam = [0, 1].find(tm => Carrom.left(s, tm) === 0 && s.q === 2 && (s.cover === -2) && !s.b[19]);
+      // queen covered flag: s.q===2 means covered this game
+      if (!foul && Carrom.left(s, team) === 0) {
+        if (s.q === 2) {
+          const all = []; for (let k = team; k < s.n; k += 2) all.push(k);
+          finish(s, i, all); return;
+        }
+        // last coins pocketed before queen covered: return one
+        const ids = []; for (let id = 1; id <= 18; id++) if (!s.b[id] && Carrom.mine(id, team)) ids.push(id);
+        if (ids.length) { s.b[ids[0]] = Carrom.freeSpot(s); ev.needQueen = 1; }
+      }
+      const keep = !foul && (own.length || queenIn) && s.win < 0;
+      if (keep) ev.again = 1;
+      else {
+        if (s.n === 2) s.turn = 1 - s.turn;
+        else s.turn = next(s);
+      }
+      void wonTeam;
+    },
+    bot(s, i) {
+      const team = Carrom.team(i);
+      let best = null, bs = 1e9;
+      for (let u = 0.15; u <= 0.85; u += 0.14) {
+        const [sx, sy] = Carrom.spot(s, i, u);
+        for (let id = 1; id <= 19; id++) {
+          const o = s.b[id]; if (!o) continue;
+          if (id !== 19 && !Carrom.mine(id, team) && !(s.cover === team && id === 19)) continue;
+          if (id === 19 && s.q === 2) continue;
+          for (const P of Carrom.pockets) {
+            const ax = o[0] - P[0], ay = o[1] - P[1], L = Math.hypot(ax, ay) || 1;
+            const gx = o[0] + ax / L * (Carrom.R + Carrom.SR - 2), gy = o[1] + ay / L * (Carrom.R + Carrom.SR - 2);
+            const dx = gx - sx, dy = gy - sy, d = Math.hypot(dx, dy);
+            const sc = d + L * 0.35 + (id === 19 ? -40 : 0);
+            if (sc < bs) { bs = sc; best = { u, dx: dx / d, dy: dy / d, pw: Math.min(0.92, 0.38 + d / 900) }; }
+          }
+        }
+      }
+      if (!best) best = { u: 0.5, dx: 0, dy: s.n === 2 && i === 1 ? 1 : -1, pw: 0.55 };
+      return { t: 'shot', u: best.u, dx: best.dx, dy: best.dy, pw: best.pw };
+    },
+    view(s) { return s; }
+  };
+
+  /* ---------------------------- LIAR ---------------------------- */
+  const Liar = {
+    RANKS: ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'],
+    deck() { const d = []; for (const r of Liar.RANKS) for (const su of ['S', 'H', 'D', 'C']) d.push(r + su); return shuffle(d); },
+    rank(c) { return c.slice(0, -1); },
+    init(n) {
+      const deck = Liar.deck(), h = Array.from({ length: n }, () => []);
+      let k = 0; while (deck.length) h[k++ % n].push(deck.pop());
+      return { g: 'liar', n, turn: 0, h, pile: [], need: 'A', last: null, win: -1 };
+    },
+    take(s, who) { while (s.pile.length) s.h[who].push(s.pile.pop()); },
+    advance(s) { const i = Liar.RANKS.indexOf(s.need); s.need = Liar.RANKS[(i + 1) % 13]; },
+    act(s, i, a) {
+      if (a.t === 'doubt') {
+        if (!s.last) fail('لا يوجد إعلان للشك فيه');
+        const cards = s.last.cards, claim = s.last.rank, who = s.last.i;
+        const lie = cards.some(c => Liar.rank(c) !== claim);
+        const loser = lie ? who : i;
+        s.ev = { t: 'doubt', i, who, cards, claim, lie, loser };
+        Liar.take(s, loser); s.last = null; Liar.advance(s);
+        if (s.h[who].length === 0 && !lie) { finish(s, who); return; }
+        s.turn = next({ turn: i, n: s.n });
+        if (!s.h[s.turn].length) s.turn = next(s);
+        return;
+      }
+      if (a.t !== 'play') fail('حركة غير معروفة');
+      if (s.last && s.h[s.last.i] && s.h[s.last.i].length === 0) {
+        // previous player emptied hand and current player chose to play: previous wins
+      }
+      const ks = Array.isArray(a.ks) ? a.ks.map(int) : [];
+      if (ks.length < 1 || ks.length > 4 || new Set(ks).size !== ks.length) fail('اختر من ورقة إلى أربع');
+      const cards = [];
+      const order = ks.slice().sort((x, y) => y - x);
+      for (const k of ks) { if (!s.h[i][k]) fail('ورقة غير موجودة'); cards.push(s.h[i][k]); }
+      for (const k of order) s.h[i].splice(k, 1);
+      for (const c of cards) s.pile.push(c);
+      const prev = s.last;
+      s.last = { i, rank: s.need, n: cards.length, cards };
+      s.ev = { t: 'play', i, n: cards.length, rank: s.need };
+      if (prev && s.h[prev.i].length === 0) { finish(s, prev.i); return; }
+      Liar.advance(s);
+      s.turn = next(s);
+    },
+    bot(s, i) {
+      if (s.last) {
+        const claim = s.last.rank, have = s.h[i].filter(c => Liar.rank(c) === claim).length;
+        const empty = s.h[s.last.i].length === 0;
+        const heat = s.last.n >= 3 || have + s.last.n > 4 || empty;
+        if (heat && Math.random() < (empty ? 0.82 : 0.55)) return { t: 'doubt' };
+      }
+      const match = [], other = [];
+      s.h[i].forEach((c, k) => (Liar.rank(c) === s.need ? match : other).push(k));
+      let ks;
+      if (match.length) ks = match.slice(0, Math.min(match.length, 1 + rnd(Math.min(3, match.length))));
+      else ks = other.slice(0, 1 + (other.length > 2 && Math.random() < 0.35 ? 1 : 0));
+      if (!ks.length) ks = [0];
+      return { t: 'play', ks };
+    },
+    view(s, i) {
+      const o = Object.assign({}, s);
+      o.cnt = s.h.map(x => x.length); o.pileN = s.pile.length;
+      o.hand = i >= 0 ? s.h[i].slice() : [];
+      o.claim = s.last ? { i: s.last.i, n: s.last.n, rank: s.last.rank } : null;
+      if (o.ev && o.ev.t === 'play') o.ev = { t: 'play', i: o.ev.i, n: o.ev.n, rank: o.ev.rank };
+      delete o.h; delete o.pile; delete o.last; return o;
+    }
+  };
+
+  const G = { ludo: Ludo, uno: Uno, jackaroo: Jack, pool: Pool, domino: Domino, carrom: Carrom, liar: Liar };
   return {
     G, TURN_MS,
     init(g, n, now) { const s = G[g].init(n); s.seq = 0; s.ev = null; s.dl = now + TURN_MS + 1500; s.at = now; return s; },
@@ -17895,9 +18213,11 @@ function arenaEngineFactory() {
       s.seq++;
       if (!s.keep) {
         let extra = 0; const e = s.ev || {};
-        if (s.g === 'pool') extra = e.ms || 0;
+        if (s.g === 'pool' || s.g === 'carrom') extra = e.ms || 0;
         else if (s.g === 'ludo') extra = e.t === 'roll' ? 500 : Math.min(700, Math.abs(e.to - Math.max(0, e.from)) * 90);
         else if (s.g === 'jackaroo' && e.mv) extra = Math.min(900, e.mv.reduce((t, m) => t + Math.abs(m[4]), 0) * 60);
+        else if (s.g === 'liar' && e.t === 'doubt') extra = 1600;
+        else if (s.g === 'domino' && e.t === 'play') extra = 280;
         s.at = now + extra; s.dl = s.at + TURN_MS;
       }
       delete s.keep;
@@ -17909,7 +18229,7 @@ function arenaEngineFactory() {
 }
 
 const ARENA = arenaEngineFactory();
-const ARENA_NAMES = { ludo: 'لودو', pool: '8 بول بلياردو', uno: 'أونو', jackaroo: 'جاكارو مجنونة' };
+const ARENA_NAMES = { ludo: 'لودو', pool: '8 بول بلياردو', uno: 'أونو', jackaroo: 'جاكارو مجنونة', domino: 'الدومينو الملكي', carrom: 'الكيرم', liar: 'الكذّابين' };
 const ARENA_BOTS = ['روبوت أرز', 'روبوت صقر', 'روبوت نجم', 'روبوت برق'];
 const ARENA_CHEERS = ['clap', 'fire', 'heart', 'wow', 'star', 'laugh'];
 const ARENA_TTL = 25000;
