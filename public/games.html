@@ -1689,7 +1689,7 @@ function openWatchers() {
 }
 async function openInvite(kind) {
   const w = kind === 'watch', room = R.room;
-  const link = `${location.origin}/game-invite/${R.game}/${room}?mode=${kind}&k=${R.keys[kind]}`;
+  const link = `${location.origin}/invite-game?game=${encodeURIComponent(R.game)}&room=${encodeURIComponent(room)}&mode=${encodeURIComponent(kind)}&k=${encodeURIComponent(R.keys[kind] || '')}`;
   const text = `${myName()} يدعوك ${w ? 'لمشاهدة مباراة' : 'للعب'} ${GAMES[R.game].n} على Theniet Go — ادخل الطاولة من البطاقة`;
   const m = modal(w ? 'دعوة للمشاهدة' : 'دعوة للعب', `<div class="shares"><button data-s="wa">${ic('wa', 38)}واتساب</button><button data-s="msgr">${ic('msgr', 38)}ماسنجر</button><button data-s="snap">${ic('snap', 38)}سناب شات</button><button data-s="copy">${ic('link', 38)}نسخ الرابط</button></div>
     <div class="lbl">دعوة مباشرة داخل التطبيق</div><div id="fl">${loading}</div>`, w ? 'watch' : 'invite');

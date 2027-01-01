@@ -46,6 +46,9 @@
   .city-badge span { pointer-events: auto; background: rgba(8,14,12,.82); border: 1px solid rgba(52,211,153,.45); color: #d1fae5; border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: 13px; backdrop-filter: blur(12px); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
   .city-back { position: absolute; top: 12px; right: 12px; z-index: 520; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(212,175,55,.4); background: rgba(8,14,12,.86); color: #f5d76e; font-size: 20px; }
   .city-sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 510; max-height: 58vh; overflow: auto; background: rgba(10,16,14,.92); border-top: 1px solid rgba(212,175,55,.28); border-radius: 22px 22px 0 0; padding: 12px 14px 18px; backdrop-filter: blur(16px); box-shadow: 0 -16px 40px rgba(0,0,0,.4); }
+  .city-brand { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+  .city-brand b { display: block; color: #f5d76e; font-size: 16px; }
+  .city-brand small { display: block; color: #c9b56a; font-size: 12px; font-weight: 700; }
   .city-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .city-tabs button { border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); color: #d7e3dc; border-radius: 12px; padding: 10px 8px; font-weight: 800; }
   .city-tabs button.on { background: linear-gradient(135deg, #e0b84a, #d4af37); color: #161206; border-color: transparent; }
@@ -141,9 +144,13 @@ $('got-go').onclick = async () => {
   <div class="city-badge"><span id="cityBadge">🟢 0 سائق طاكسي متصل الآن في وسط المدينة</span></div>
   <div class="city-pop" id="cityPop"></div>
   <div class="city-sheet" id="citySheet">
+    <div class="city-brand" id="cityBrand">
+      <svg viewBox="0 0 64 64" width="46" height="46" aria-hidden="true"><path d="M10 24l22-12 22 12v24L32 60 10 48z" fill="#e07a2f"/><path d="M32 36l22-12v24L32 60z" fill="#7a2c05" opacity=".38"/><path d="M10 24l22-12 22 12-22 12z" fill="#fff" opacity=".28"/><rect x="24" y="8" width="16" height="12" rx="3" fill="#d4af37"/><path d="M28 8h8v-3a4 4 0 0 0-8 0z" fill="none" stroke="#f5d76e" stroke-width="2"/><circle cx="46" cy="46" r="11" fill="#d4af37"/><circle cx="46" cy="46" r="6.2" fill="#161206"/><path d="M43 46.5l2.2 2.2 4.4-5" fill="none" stroke="#7ef0b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><b>التوصيل السريع</b><small>توصيل الطلبات والأغراض — Livraison</small></div>
+    </div>
     <div class="city-tabs" id="cityTabs">
       <button type="button" data-svc="taxi">طاكسي وسط المدينة</button>
-      <button type="button" class="on" data-svc="delivery">التوصيل السريع بالدراجة النارية</button>
+      <button type="button" class="on" data-svc="delivery">التوصيل السريع</button>
     </div>
     <div id="cityBook">
       <div class="city-field"><b>موقعك</b><span id="cityPick">موقعي الحالي</span></div>
@@ -158,7 +165,7 @@ $('got-go').onclick = async () => {
       <div class="city-lands" id="cityLands"></div>
       <div class="city-row"><input id="cityName" maxlength="60" placeholder="الاسم"><input id="cityPhone" type="tel" maxlength="10" placeholder="05XXXXXXXX"></div>
       <div class="city-quote"><div><b id="cityDist">—</b><small>المسافة</small></div><div><b id="cityFee">—</b><small>السعر</small></div><div><b id="cityEta">—</b><small>وصول أقرب سائق</small></div></div>
-      <button class="city-go" type="button" id="cityGo">اطلب التوصيل بالدراجة النارية الآن</button>
+      <button class="city-go" type="button" id="cityGo">اطلب التوصيل السريع الآن</button>
       <div class="msg2" id="cityMsg"></div>
     </div>
     <div id="cityTrack" hidden>
@@ -241,7 +248,8 @@ $('got-go').onclick = async () => {
   document.querySelectorAll('.city-tabs button').forEach(b => b.onclick = () => {
     service = b.dataset.svc;
     document.querySelectorAll('.city-tabs button').forEach(x => x.classList.toggle('on', x === b));
-    $id('cityGo').textContent = service === 'taxi' ? 'اطلب أقرب طاكسي الآن' : 'اطلب التوصيل بالدراجة النارية الآن';
+    $id('cityGo').textContent = service === 'taxi' ? 'اطلب أقرب طاكسي الآن' : 'اطلب التوصيل السريع الآن';
+    const brand = $id('cityBrand'); if (brand) brand.style.display = service === 'delivery' ? 'flex' : 'none';
     loadDrivers(); refreshQuote();
   });
   $id('cityDropIn').addEventListener('change', () => {
@@ -304,7 +312,7 @@ $('got-go').onclick = async () => {
         service, phone, name, zone: (quote && quote.zone) || 'local',
         pickup: { lat: me.lat, lng: me.lng, label: me.label },
         drop: { lat: drop.lat, lng: drop.lng, label: drop.label },
-        note: note || (service === 'delivery' ? 'توصيل سريع بالدراجة النارية' : 'طاكسي وسط المدينة'),
+        note: note || (service === 'delivery' ? 'توصيل الطلبات والأغراض — Livraison' : 'طاكسي وسط المدينة'),
         phone_visible: vis && vis.value === '0' ? 0 : 1,
         driver_id: quote && quote.nearest ? quote.nearest.id : 0
       };

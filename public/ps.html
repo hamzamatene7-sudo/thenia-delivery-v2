@@ -108,14 +108,15 @@ async function loadPS() {
   try {
     const d = await api('ps');
     const box = $('ps-list'); box.textContent = '';
-    if (!d.consoles.length) box.textContent = 'لا توجد أجهزة مضافة بعد — قريباً.';
+    if (!d.consoles.length) box.innerHTML = '<span style="color:#34d399;font-weight:800">🟢 متوفر للكراء الآن</span><br>لا توجد أجهزة مضافة بعد — قريباً.';
     const sel = $('ps-sel'); sel.textContent = '';
     d.consoles.forEach(c => {
       const it = document.createElement('div');
       it.className = 'p-item';
-      it.innerHTML = `<b>${c.label}</b> <span class="ref">${c.status === 'available' ? '🟢 متاح' : c.status === 'busy' ? '🔴 مشغول' : '🛠 صيانة'}</span><br>⏱ ${c.price_hour} دج/سا`;
+      const open = c.status !== 'maintenance';
+      it.innerHTML = `<b>${c.label}</b> <span class="ref" style="color:${open ? '#34d399' : '#f87171'};font-weight:800">${open ? '🟢 متوفر للكراء الآن' : '🛠 مغلق من صاحب الجهاز'}</span><br>⏱ ${c.price_hour} دج/سا`;
       box.append(it);
-      sel.append(new Option(`${c.label} — ${c.price_hour} دج/سا${c.status !== 'available' ? ' (مشغول)' : ''}`, c.id));
+      sel.append(new Option(`${c.label} — ${c.price_hour} دج/سا${open ? '' : ' (مغلق)'}`, c.id));
     });
     const games = new Set(); d.consoles.forEach(c => (c.games || []).forEach(g => games.add(g)));
     $('ps-games').textContent = '';
