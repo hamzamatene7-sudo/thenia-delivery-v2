@@ -17626,8 +17626,16 @@ function arenaEngineFactory() {
       if (r >= 0 && r <= ENT) {
         const ex = Jack.spin(Jack.abs(s, i, r));
         if (ex >= 0) {
-          const o = Jack.at(s, ex);
-          if (o && !(o[0] === i && o[1] === m)) { if (Jack.prot(s, o)) return null; kills.push(o); }
+          let a = (Jack.abs(s, i, r) + 1) % TR;
+          for (let g = 0; g < 8; g++) {
+            const o = Jack.at(s, a);
+            if (o && !(o[0] === i && o[1] === m) && (o[0] !== i || a === ex)) {
+              if (Jack.prot(s, o)) return null;
+              if (!kills.some(k => k[0] === o[0] && k[1] === o[1])) kills.push(o);
+            }
+            if (a === ex) break;
+            a = (a + 1) % TR;
+          }
           r = Jack.relOf(s, i, ex); boost = 1;
         }
       }
@@ -18029,19 +18037,18 @@ function arenaEngineFactory() {
     mine(id, team) { return team === 0 ? id >= 1 && id <= 9 : id >= 10 && id <= 18; },
     left(s, team) { let n = 0; for (let id = 1; id <= 18; id++) if (s.b[id] && Carrom.mine(id, team)) n++; return n; },
     base(s, i) {
-      if (s.n === 2) return i === 0 ? { x0: 156, x1: 444, y: 516, horiz: 1, dir: -1 } : { x0: 156, x1: 444, y: 84, horiz: 1, dir: 1 };
+      if (s.n === 2) return i === 0 ? { x0: 180, x1: 420, y: 470, horiz: 1, dir: -1 } : { x0: 180, x1: 420, y: 130, horiz: 1, dir: 1 };
       return [
-        { x0: 156, x1: 444, y: 516, horiz: 1, dir: -1 },
-        { x0: 516, x1: 156, y: 0, horiz: 0, dir: -1, vert: 1 },
-        { x0: 156, x1: 444, y: 84, horiz: 1, dir: 1 },
-        { x0: 84, x1: 156, y: 0, horiz: 0, dir: 1, vert: 1 }
+        { x0: 180, x1: 420, y: 470, horiz: 1, dir: -1 },
+        { x0: 470, x1: 180, y: 0, horiz: 0, dir: -1, vert: 1 },
+        { x0: 180, x1: 420, y: 130, horiz: 1, dir: 1 },
+        { x0: 130, x1: 180, y: 0, horiz: 0, dir: 1, vert: 1 }
       ][i];
     },
     spot(s, i, u) {
       const b = Carrom.base(s, i); u = Math.max(0, Math.min(1, u));
       if (!b.vert) return [b.x0 + (b.x1 - b.x0) * u, b.y];
-      const y0 = i === 1 ? 150 : 150, y1 = 450;
-      return [b.x0, y0 + (y1 - y0) * u];
+      return [b.x0, 180 + 240 * u];
     },
     init(n) {
       const b = Array(20).fill(null);
@@ -18063,7 +18070,7 @@ function arenaEngineFactory() {
       B[0] = { id: 0, x: sx, y: sy, vx: 0, vy: 0, on: true, r: Carrom.SR };
       const v = 280 + 2100 * pw;
       B[0].vx = dx * v; B[0].vy = dy * v;
-      const S = { B, pots: [], t: 0, done: false, hits: [] };
+      const S = { B, pots: [], t: 0, done: false, hits: [], isShooting: true, sx, sy };
       S.step = function () {
         const dt = 1 / 220; let moving = false; S.t++;
         for (const a of B) {
@@ -18071,7 +18078,8 @@ function arenaEngineFactory() {
           a.x += a.vx * dt; a.y += a.vy * dt;
           const sp = Math.hypot(a.vx, a.vy), ns = sp - (90 + sp * 0.85) * dt;
           if (ns < 8) { a.vx = a.vy = 0; } else { a.vx *= ns / sp; a.vy *= ns / sp; moving = true; }
-          for (const P of Carrom.pockets) if ((a.x - P[0]) ** 2 + (a.y - P[1]) ** 2 < Carrom.PR * Carrom.PR) { a.on = false; a.vx = a.vy = 0; S.pots.push(a.id); S.hits.push(['p', a.id]); break; }
+          const strikerIdle = a.id === 0 && (!S.isShooting || (Math.hypot(a.x - S.sx, a.y - S.sy) < 2 && a.vx === 0 && a.vy === 0));
+          if (!strikerIdle) for (const P of Carrom.pockets) if ((a.x - P[0]) ** 2 + (a.y - P[1]) ** 2 < Carrom.PR * Carrom.PR) { a.on = false; a.vx = a.vy = 0; S.pots.push(a.id); S.hits.push(['p', a.id]); break; }
           if (!a.on) continue;
           const M = Carrom.PAD;
           if (a.x < M + a.r) { a.x = M + a.r; a.vx = Math.abs(a.vx) * 0.72; S.hits.push(['r', sp]); }
@@ -18182,26 +18190,35 @@ function arenaEngineFactory() {
     RANKS: ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'],
     deck() { const d = []; for (const r of Liar.RANKS) for (const su of ['S', 'H', 'D', 'C']) d.push(r + su); return shuffle(d); },
     rank(c) { return c.slice(0, -1); },
+    suit(c) { return c.slice(-1); },
+    fit(c, rank, suit) { return Liar.rank(c) === rank || Liar.suit(c) === suit; },
     init(n) {
       const deck = Liar.deck(), h = Array.from({ length: n }, () => []);
       let k = 0; while (deck.length) h[k++ % n].push(deck.pop());
-      return { g: 'liar', n, turn: 0, h, pile: [], need: 'A', last: null, win: -1 };
+      return { g: 'liar', n, turn: 0, h, pile: [], need: '', suit: '', pick: 1, last: null, win: -1 };
     },
     take(s, who) { while (s.pile.length) s.h[who].push(s.pile.pop()); },
     advance(s) { const i = Liar.RANKS.indexOf(s.need); s.need = Liar.RANKS[(i + 1) % 13]; },
     act(s, i, a) {
+      if (a.t === 'rank') {
+        if (!s.pick) fail('تم اختيار الورقة');
+        const rank = String(a.rank || ''), suit = String(a.suit || '');
+        if (!Liar.RANKS.includes(rank) || suit.length !== 1 || !'SHDC'.includes(suit)) fail('اختر الرقم واللون');
+        s.need = rank; s.suit = suit; s.pick = 0; s.ev = { t: 'rank', i, rank, suit }; s.keep = 1; return;
+      }
       if (a.t === 'doubt') {
-        if (!s.last) fail('لا يوجد إعلان للشك فيه');
-        const cards = s.last.cards, claim = s.last.rank, who = s.last.i;
-        const lie = cards.some(c => Liar.rank(c) !== claim);
+        if (s.pick || !s.last) fail('لا يوجد إعلان للشك فيه');
+        const cards = s.last.cards, claim = s.last.rank, suit = s.last.suit, who = s.last.i;
+        const lie = cards.some(c => !Liar.fit(c, claim, suit));
         const loser = lie ? who : i;
-        s.ev = { t: 'doubt', i, who, cards, claim, lie, loser };
-        Liar.take(s, loser); s.last = null; Liar.advance(s);
+        s.ev = { t: 'doubt', i, who, cards, claim, suit, lie, loser };
+        Liar.take(s, loser); s.last = null; s.need = ''; s.suit = ''; s.pick = 1;
         if (s.h[who].length === 0 && !lie) { finish(s, who); return; }
         s.turn = next({ turn: i, n: s.n });
         if (!s.h[s.turn].length) s.turn = next(s);
         return;
       }
+      if (s.pick) fail('اختر الورقة المطلوبة أولاً');
       if (a.t !== 'play') fail('حركة غير معروفة');
       if (s.last && s.h[s.last.i] && s.h[s.last.i].length === 0) {
         // previous player emptied hand and current player chose to play: previous wins
@@ -18214,24 +18231,30 @@ function arenaEngineFactory() {
       for (const k of order) s.h[i].splice(k, 1);
       for (const c of cards) s.pile.push(c);
       const prev = s.last;
-      s.last = { i, rank: s.need, n: cards.length, cards };
-      s.ev = { t: 'play', i, n: cards.length, rank: s.need };
+      s.last = { i, rank: s.need, suit: s.suit, n: cards.length, cards };
+      s.ev = { t: 'play', i, n: cards.length, rank: s.need, suit: s.suit };
+      if (prev) {
+        const top = prev.cards[prev.cards.length - 1];
+        s.need = Liar.rank(top); s.suit = Liar.suit(top);
+      }
       if (prev && s.h[prev.i].length === 0) { finish(s, prev.i); return; }
-      Liar.advance(s);
       s.turn = next(s);
     },
     bot(s, i) {
+      if (s.pick) {
+        const cnt = {};
+        for (const c of s.h[i]) { const r = Liar.rank(c); cnt[r] = (cnt[r] || 0) + 1; }
+        let best = Liar.RANKS[0], n = -1;
+        for (const r of Liar.RANKS) if ((cnt[r] || 0) > n) { n = cnt[r] || 0; best = r; }
+        const card = s.h[i].find(c => Liar.rank(c) === best) || s.h[i][0];
+        return { t: 'rank', rank: best, suit: Liar.suit(card) };
+      }
       if (s.last) {
-        const claim = s.last.rank, have = s.h[i].filter(c => Liar.rank(c) === claim).length;
-        const empty = s.h[s.last.i].length === 0;
-        const heavy = s.last.n >= 3 || have + s.last.n > 4 || empty;
-        let p = 0.35 + Math.random() * 0.15;
-        if (heavy) p = 0.50 + Math.random() * 0.15;
-        if (empty) p = Math.max(p, 0.72);
+        const p = s.last.n >= 3 ? 0.38 : 0.15;
         if (Math.random() < p) return { t: 'doubt' };
       }
       const match = [], other = [];
-      s.h[i].forEach((c, k) => (Liar.rank(c) === s.need ? match : other).push(k));
+      s.h[i].forEach((c, k) => (Liar.fit(c, s.need, s.suit) ? match : other).push(k));
       let ks;
       if (match.length) ks = match.slice(0, Math.min(match.length, 1 + rnd(Math.min(3, match.length))));
       else ks = other.slice(0, 1 + (other.length > 2 && Math.random() < 0.35 ? 1 : 0));
@@ -18242,8 +18265,8 @@ function arenaEngineFactory() {
       const o = Object.assign({}, s);
       o.cnt = s.h.map(x => x.length); o.pileN = s.pile.length;
       o.hand = i >= 0 ? s.h[i].slice() : [];
-      o.claim = s.last ? { i: s.last.i, n: s.last.n, rank: s.last.rank } : null;
-      if (o.ev && o.ev.t === 'play') o.ev = { t: 'play', i: o.ev.i, n: o.ev.n, rank: o.ev.rank };
+      o.claim = s.last ? { i: s.last.i, n: s.last.n, rank: s.last.rank, suit: s.last.suit } : null;
+      if (o.ev && o.ev.t === 'play') o.ev = { t: 'play', i: o.ev.i, n: o.ev.n, rank: o.ev.rank, suit: o.ev.suit };
       delete o.h; delete o.pile; delete o.last; return o;
     }
   };
@@ -18264,8 +18287,8 @@ function arenaEngineFactory() {
         let extra = 0; const e = s.ev || {};
         if (s.g === 'pool' || s.g === 'carrom') extra = e.ms || 0;
         else if (s.g === 'ludo') extra = e.t === 'roll' ? 500 : Math.min(700, Math.abs(e.to - Math.max(0, e.from)) * 90);
-        else if (s.g === 'jackaroo' && e.mv) extra = Math.min(1200, e.mv.reduce((t, m) => t + Math.abs(m[4] || 0) + (m[5] ? 4 : 0), 0) * 60);
-        else if (s.g === 'liar' && e.t === 'doubt') extra = 1600;
+        else if (s.g === 'jackaroo' && e.mv) extra = Math.min(3200, e.mv.reduce((t, m) => t + Math.abs(m[4] || 0) + (m[5] ? 8 : 0), 0) * 170);
+        else if (s.g === 'liar' && e.t === 'doubt') extra = 3000;
         else if (s.g === 'domino' && e.t === 'play') extra = 280;
         s.at = now + extra; s.dl = s.at + TURN_MS;
       }
@@ -18484,7 +18507,7 @@ async function arenaTick(env, r, members) {
       const b = r.P.findIndex((p, i) => p.bot && i !== S.vuln);
       if (b >= 0) { arenaApply(r, b, { t: 'catch' }, t); return true; }
     }
-    const due = cur.bot ? S.at + 900 : S.dl + 400;
+    const due = cur.bot ? S.at + (S.g === 'jackaroo' ? 1500 : 900) : S.dl + 400;
     if (t >= due) {
       if (!cur.bot) cur.afk = (cur.afk || 0) + 1;
       arenaApply(r, S.turn, ARENA.bot(S), t);
