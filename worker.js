@@ -1347,17 +1347,28 @@ function gameCoverSvg(game) {
   }[g];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600"><rect width="600" height="600" fill="#12081f"/>${art}<text x="300" y="560" text-anchor="middle" font-size="36" font-family="Arial" fill="#f5d76e">Theniet Go</text></svg>`;
 }
+async function ogGameImageResponse(req, env, url, path) {
+  const file = path.slice('/api/og-game/'.length);
+  const game = file.replace(/\.(svg|png|jpg)$/i, '');
+  if (file.endsWith('.svg')) return new Response(gameCoverSvg(game), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
+  const asset = await env.ASSETS.fetch(new Request(new URL('/game-cover/' + game + '.jpg', url), req));
+  if (asset && asset.ok) return new Response(asset.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } });
+  return new Response(gameCoverSvg(game), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
+}
 async function gameOgResponse(req, env, url) {
   let game = '', room = '', key = '', mode = 'play';
   const m = url.pathname.match(/^\/game-invite\/(ludo|jackaroo|pool|uno)\/([A-Za-z0-9_-]+)$/);
   if (m) { game = m[1]; room = m[2]; key = url.searchParams.get('k') || ''; mode = url.searchParams.get('mode') === 'watch' ? 'watch' : 'play'; }
   else if ((url.pathname === '/games.html' || url.pathname === '/games') && url.searchParams.get('game') && url.searchParams.get('room')) {
     game = String(url.searchParams.get('game')); room = String(url.searchParams.get('room')); key = url.searchParams.get('k') || '';
+  } else if (url.pathname === '/invite-game' && url.searchParams.get('game') && url.searchParams.get('room')) {
+    game = String(url.searchParams.get('game')); room = String(url.searchParams.get('room')); key = url.searchParams.get('k') || '';
+    mode = url.searchParams.get('mode') === 'watch' ? 'watch' : 'play';
   } else return null;
   const metaG = GAME_OG[game];
   if (!metaG) return null;
   const title = metaG.title, desc = metaG.desc;
-  const img = new URL('/game-cover/' + game + '.jpg', url).href;
+  const img = new URL('/api/og-game/' + game + '.png', url).href.replace(/^http:\/\/(?!localhost|127\.0\.0\.1)/, 'https://');
   const dest = '/games.html?room=' + encodeURIComponent(room) + '&mode=' + mode + (key ? '&k=' + encodeURIComponent(key) : '');
   const maybeQuote = s => esc(s).replace(/"/g, '&quot;');
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${maybeQuote(title)}</title>
@@ -1467,10 +1478,15 @@ async function psPublic(env) {
   const consoles = (await env.DB.prepare('SELECT * FROM ps_consoles ORDER BY id').all()).results || [];
   const t = now();
   const busyCount = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ps_bookings WHERE status='confirmed' AND created_at + hours * 3600 > ?`).bind(t).first()).n;
+  const shown = consoles.map(c => {
+    const closed = c.status === 'maintenance';
+    return { id: c.id, label: c.label, games: c.games ? c.games.split('|') : [], price_hour: c.price_hour, status: closed ? 'maintenance' : 'available' };
+  });
   return json({
-    consoles: consoles.map(c => ({ id: c.id, label: c.label, games: c.games ? c.games.split('|') : [], price_hour: c.price_hour, status: c.status })),
-    available_count: consoles.filter(c => c.status === 'available').length,
-    busy_count: busyCount
+    consoles: shown,
+    available_count: shown.filter(c => c.status === 'available').length,
+    busy_count: busyCount,
+    rent_open: shown.some(c => c.status === 'available') || shown.length === 0 ? 1 : 0
   });
 }
 
@@ -1487,7 +1503,7 @@ async function psBook(req, env) {
   const fulfillment = b.fulfillment === 'home' ? 'home' : 'in_place';
   const address = fulfillment === 'home' ? String(b.address || '').trim().slice(0, 200) : null;
   if (fulfillment === 'home' && address.length < 4) throw bad('اكتب عنوان التوصيل للمنزل');
-  const c = await env.DB.prepare('SELECT * FROM ps_consoles WHERE id=? AND status=\'available\'').bind(Number(b.console_id)).first();
+  const c = await env.DB.prepare("SELECT * FROM ps_consoles WHERE id=? AND status!='maintenance'").bind(Number(b.console_id)).first();
   if (!c) throw bad('اختر جهازاً متوفراً', 409);
   const total = c.price_hour * hours;
   const ref = REF.ps();
@@ -12348,7 +12364,7 @@ async function salePostsCols(env) {
   let salePostsSelect = '*';
   {
     const info = await safeAll(env, 'PRAGMA table_info(user_posts)');
-    if (info.length) salePostsSelect = info.map(c => c.name).filter(n => n !== 'images_json').map(n => '"' + n + '"').join(',') + ", CASE WHEN images_json IS NOT NULL AND json_valid(images_json) THEN json_array_length(images_json) ELSE 0 END AS img_n";
+    if (info.length) salePostsSelect = info.map(c => c.name).filter(n => n !== 'images_json' && n !== 'photo_data').map(n => '"' + n + '"').join(',') + ", CASE WHEN images_json IS NOT NULL AND json_valid(images_json) THEN json_array_length(images_json) ELSE 0 END AS img_n, CASE WHEN photo_data IS NOT NULL AND photo_data != '' THEN 1 ELSE 0 END AS has_photo_data";
   }
   return salePostsSelect;
 }
@@ -12474,7 +12490,7 @@ async function postView(env, p, me, t) {
     author_name: p.author_name || (prof && prof.display_name) || maskPhone(p.phone),
     author_avatar: p.author_avatar || (prof && prof.avatar_fid) || null,
     author_owner: isOfficial(p.phone) ? 1 : 0,          // 👑🖋️ إطار ذهبي لصاحب المنشور الرسمي
-    body: p.body || '', photo: p.photo_fid || null,
+    body: p.body || '', photo: p.photo_fid || ((num(p.has_photo_data) || p.photo_data) ? ('/api/posts/photo?id=' + p.id) : null),
     video: p.video_url || null,                                    // 🎬 فيديو المنشور (يُعرض بمشغّل نظيف باسم/صورة الناشر فقط)
     comment_policy: p.comment_policy || 'all',
     audience: (p.audience === 'friends') ? 'friends' : 'public',
@@ -12533,6 +12549,7 @@ async function canSeePost(env, p, me) {
 // 🧱 جدار المنشورات (كل منشورات المنصة أو منشورات مستخدم بعينه) — محكوم بجمهور كل منشور
 async function postsFeed(req, env, url) {
   if (!(await flags(env)).userPosts) return json({ ok: true, posts: [] });
+  await postPhotoEnsure(env);
   const me = officialId(normPhone(url.searchParams.get('me')));
   const who = normPhone(url.searchParams.get('phone'));
   const t = now();
@@ -12567,6 +12584,40 @@ async function postsFeed(req, env, url) {
 }
 
 // ➕ إنشاء منشور شخصي (نص + صورة) مع تحكّم صاحبه في من يُسمح له بالتعليق + 🔁 مشاركة منشور صديق
+async function postPhotoEnsure(env) {
+  try { await env.DB.prepare('ALTER TABLE user_posts ADD COLUMN photo_data TEXT').run(); } catch (e) { }
+}
+function postPhotoDataOk(s) {
+  const m = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(String(s || ''));
+  if (!m || (m[2].length * 3 / 4) > 450000) return null;
+  return 'data:image/' + (m[1] === 'jpg' ? 'jpeg' : m[1]) + ';base64,' + m[2];
+}
+async function postPhotoDataFromBlob(file) {
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    if (!buf.length || buf.length > 450000) return null;
+    let mime = String(file.type || 'image/jpeg').toLowerCase();
+    if (mime === 'image/jpg') mime = 'image/jpeg';
+    if (!/^image\/(jpeg|png|webp)$/.test(mime)) mime = 'image/jpeg';
+    let bin = '';
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    return 'data:' + mime + ';base64,' + btoa(bin);
+  } catch (e) { return null; }
+}
+async function postPhotoServe(req, env, url) {
+  const id = Math.floor(num(url.searchParams.get('id')));
+  if (!id) throw bad('الصورة غير موجودة', 404);
+  await postPhotoEnsure(env);
+  const row = await safeFirst(env, 'SELECT id,phone,audience,is_missing,is_charity,charity_status,photo_data FROM user_posts WHERE id=? AND is_deleted=0', id);
+  if (!row || !row.photo_data) throw bad('الصورة غير موجودة', 404);
+  const me = officialId(normPhone(url.searchParams.get('me')));
+  if (!(await canSeePost(env, row, me))) throw bad('الصورة غير موجودة', 404);
+  const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(row.photo_data));
+  if (!m) throw bad('الصورة غير موجودة', 404);
+  const bin = atob(m[2]), bytes = new Uint8Array(bin.length);
+  for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+  return new Response(bytes, { headers: { 'content-type': 'image/' + m[1], 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', ...CORS } });
+}
 async function postCreate(req, env) {
   if (!(await limit(env, 'pcr:' + ipOf(req), 20, 600))) throw bad('محاولات كثيرة، حاول بعد قليل', 429);
   const f = await flags(env);
@@ -12591,7 +12642,11 @@ async function postCreate(req, env) {
   const sale = await salePostsParse(env, b);      // 🏷️ منشور بيع وتجارة
   const audience = (isBoss || sale) ? 'public' : (String(b.audience || b.post_audience) === 'friends' ? 'friends' : 'public');   // 🌍 عام | 👥 للأصدقاء فقط
   let body = String(b.body || b.text || '').trim().slice(0, 2000);
+  await postPhotoEnsure(env);
   let photo = file ? await uploadToTg(env, file, 'post.jpg') : null;
+  let photoData = postPhotoDataOk(b.photo_data);
+  if (!photo && !photoData && file) photoData = await postPhotoDataFromBlob(file);
+  if (!photo && photoData) photo = null;
   let video = cleanVideoUrl(b.video_url || b.video || b.url);     // 🎬 رابط فيديو مُشارَك (فيسبوك/ريلز · يوتيوب · MP4)
   let sharedFromId = null, sharedFromName = null, saleSrc = null;
   const sfid = Math.floor(num(b.shared_from_id, 0));
@@ -12618,7 +12673,7 @@ async function postCreate(req, env) {
   const missLat = (b.missing_lat != null && b.missing_lat !== '' && !Number.isNaN(Number(b.missing_lat))) ? Number(b.missing_lat) : null;
   const missLng = (b.missing_lng != null && b.missing_lng !== '' && !Number.isNaN(Number(b.missing_lng))) ? Number(b.missing_lng) : null;
   if (isMissing && (!missName || !missPhone)) throw bad('أدخل اسم المفقود ورقم هاتف أهله للتواصل');
-  if (!isMissing && !body && !photo && !video) throw bad('اكتب نصّاً أو أضف صورة أو رابط فيديو');
+  if (!isMissing && !body && !photo && !photoData && !video) throw bad('اكتب نصّاً أو أضف صورة أو رابط فيديو');
   const prof = await userProfileRow(env, phone);
   // 🤝 نشر كمبادرة خيرية/حالة تبرع + 👁️/🔒 إظهار أو إخفاء حصيلة التبرعات عن الزوار
   const isCharity = (!isMissing && f.postCharity && (num(b.is_charity) || b.charity === '1' || b.charity === 'true' || b.charity_kind === 'charity')) ? 1 : 0;
@@ -12662,6 +12717,7 @@ async function postCreate(req, env) {
     vals.push(1, sale.price, sale.images, sale.loc, sale.lat, sale.lng, sale.tel);
   }
   if (saleSrc) { cols.push('sale_src'); vals.push(saleSrc); }
+  if (photoData) { cols.push('photo_data'); vals.push(photoData); }
   cols.push('shared_from_id', 'shared_from_name', 'is_deleted', 'created_at');
   vals.push(sharedFromId, sharedFromName, 0, t);
   const r = await env.DB.prepare(`INSERT INTO user_posts(${cols.join(',')}) VALUES(${cols.map(() => '?').join(',')})`).bind(...vals).run();
@@ -12994,7 +13050,7 @@ async function voiceRoomClose(req, env) {
   const room = await safeFirst(env, 'SELECT id,owner_phone FROM voice_rooms WHERE id=?', roomId);
   if (!room) throw bad('الغرفة غير موجودة', 404);
   if (officialId(room.owner_phone) !== phone && !(await voiceStaff(env, phone))) throw bad('صاحب الغرفة فقط يمكنه إغلاقها', 403);
-  await env.DB.prepare('UPDATE voice_rooms SET is_closed=1, updated_at=? WHERE id=?').bind(now(), roomId).run();
+  await env.DB.prepare("UPDATE voice_rooms SET is_closed=1, status='closed', updated_at=? WHERE id=?").bind(now(), roomId).run();
   return json({ ok: true });
 }
 // 👤 بطاقة الملف الشخصي: العضوية · آخر ظهور · الإحصائيات · الغرفة الصوتية
@@ -14952,9 +15008,7 @@ function voiceYtId(v) {
 async function voiceCleanup(env) {
   const f = await flags(env); if (!f.voiceRooms) return;
   try { await env.DB.prepare('DELETE FROM voice_room_seats WHERE last_seen < ?').bind(now() - VROOM_TTL).run(); } catch { }
-  try {
-    await env.DB.prepare('UPDATE voice_rooms SET is_closed=1, updated_at=? WHERE is_closed=0 AND updated_at < ? AND id NOT IN (SELECT DISTINCT room_id FROM voice_room_seats)').bind(now(), now() - 1800).run();
-  } catch { }
+  // الغرفة تبقى محفوظة حتى يحذفها صاحبها بنفسه — لا إغلاق تلقائي بعد مدة
 }
 // 🎴 بطاقة الغرفة للعرض (مع المقاعد الحاضرة فقط)
 function voiceRoomCard(r, seats, viewers) {
@@ -14977,20 +15031,45 @@ function voiceRoomCard(r, seats, viewers) {
   };
 }
 // 📋 قائمة الغرف المفتوحة (الإدارة ترى حتى المقفلة)
+async function voiceRoomsPersistEnsure(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS voice_rooms (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, topic TEXT, cover_fid TEXT, cover_image TEXT,
+    is_private INTEGER NOT NULL DEFAULT 0, pin TEXT, owner_phone TEXT NOT NULL, owner_name TEXT,
+    stage TEXT NOT NULL DEFAULT 'none', is_locked INTEGER NOT NULL DEFAULT 0, is_closed INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`).run();
+  for (const col of [
+    'ALTER TABLE voice_rooms ADD COLUMN host_id TEXT',
+    'ALTER TABLE voice_rooms ADD COLUMN host_name TEXT',
+    'ALTER TABLE voice_rooms ADD COLUMN host_avatar TEXT',
+    'ALTER TABLE voice_rooms ADD COLUMN title TEXT',
+    'ALTER TABLE voice_rooms ADD COLUMN pin_code TEXT',
+    "ALTER TABLE voice_rooms ADD COLUMN status TEXT DEFAULT 'active'"
+  ]) { try { await env.DB.prepare(col).run(); } catch (e) { } }
+  try { await env.DB.prepare("UPDATE voice_rooms SET status='active' WHERE (status IS NULL OR status='') AND is_closed=0").run(); } catch (e) { }
+  try { await env.DB.prepare("UPDATE voice_rooms SET status='closed' WHERE is_closed=1 AND (status IS NULL OR status='' OR status='active')").run(); } catch (e) { }
+}
 async function voiceRoomsList(req, env, url) {
   if (!(await voiceReady(env))) return json({ ok: true, enabled: false, rooms: [] });
+  await voiceRoomsPersistEnsure(env);
   await ensurePkTables(env);
   await voiceCleanup(env);
+  const phone = officialId(normPhone(url.searchParams.get('phone')));
   const staff = await voiceStaff(env, url.searchParams.get('phone'));
   const vmap = await viewersCountMap(env, 'voice');
-  const rows = await safeAll(env, 'SELECT * FROM voice_rooms WHERE is_closed=0 ORDER BY is_locked ASC, updated_at DESC LIMIT 100');
+  const rows = await safeAll(env, "SELECT * FROM voice_rooms WHERE status='active' OR ((status IS NULL OR status='') AND is_closed=0) ORDER BY created_at DESC");
   const rooms = [];
+  let my_room = null;
   for (const r of rows) {
     if (num(r.is_locked) && !staff) continue;
     const seats = await safeAll(env, 'SELECT * FROM voice_room_seats WHERE room_id=? ORDER BY seat', r.id);
-    rooms.push(voiceRoomCard(r, seats, vmap[num(r.id)]));
+    const card = voiceRoomCard(r, seats, vmap[num(r.id)]);
+    card.status = r.status || 'active';
+    card.title = r.title || r.name;
+    card.host_id = r.host_id || r.owner_phone;
+    rooms.push(card);
+    if (phone && officialId(r.owner_phone) === phone) my_room = card;
   }
-  return json({ ok: true, enabled: true, is_staff: staff ? 1 : 0, rooms });
+  return json({ ok: true, enabled: true, is_staff: staff ? 1 : 0, rooms, my_room });
 }
 // ➕ إنشاء غرفة صوتية جديدة (غلاف اختياري عبر multipart) + جلوس المالك في المقعد 1
 async function voiceRoomCreate(req, env) {
@@ -15019,15 +15098,41 @@ async function voiceRoomCreate(req, env) {
   const coverData = (/^data:image\//i.test(String(b.cover_data || '')) ? String(b.cover_data).slice(0, 300000) : null);
   const storedCover = coverFid || coverData || null;
   const t = now();
-  const openRoom = await safeFirst(env, 'SELECT id,name FROM voice_rooms WHERE owner_phone=? AND is_closed=0 ORDER BY id DESC LIMIT 1', owner);
-  if (openRoom) return json({ ok: false, error: 'لديك غرفة صوتية مفتوحة بالفعل', room_id: openRoom.id, room_name: openRoom.name || '', existing: 1 }, 409);
-  const r = await env.DB.prepare('INSERT INTO voice_rooms(name,topic,cover_fid,cover_image,is_private,pin,owner_phone,owner_name,stage,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(name, topic, storedCover, coverData, is_private, pin, owner, ownerName, 'none', t, t).run();
-  const roomId = r.meta.last_row_id;
+  await voiceRoomsPersistEnsure(env);
+  const openRoom = await safeFirst(env, "SELECT id,name FROM voice_rooms WHERE owner_phone=? AND status='active' ORDER BY id DESC LIMIT 1", owner);
+  if (openRoom) return json({ ok: false, error: 'لديك غرفة صوتية محفوظة بالفعل', room_id: openRoom.id, room_name: openRoom.name || '', existing: 1 }, 409);
   const prof = await userProfileRow(env, owner);
+  const hostAvatar = (prof && prof.avatar_fid) || null;
+  let r;
+  try {
+    r = await env.DB.prepare("INSERT OR REPLACE INTO voice_rooms(name,topic,cover_fid,cover_image,is_private,pin,owner_phone,owner_name,stage,created_at,updated_at,host_id,host_name,host_avatar,title,pin_code,status,is_closed) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',0)")
+      .bind(name, topic, storedCover, coverData, is_private, pin, owner, ownerName, 'none', t, t, owner, ownerName, hostAvatar, name, pin).run();
+  } catch (e) {
+    r = await env.DB.prepare('INSERT INTO voice_rooms(name,topic,cover_fid,cover_image,is_private,pin,owner_phone,owner_name,stage,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(name, topic, storedCover, coverData, is_private, pin, owner, ownerName, 'none', t, t).run();
+  }
+  const roomId = r.meta.last_row_id;
+  try {
+    await env.DB.prepare("UPDATE voice_rooms SET host_id=?, host_name=?, host_avatar=?, title=?, pin_code=?, status='active', is_closed=0 WHERE id=?")
+      .bind(owner, ownerName, hostAvatar, name, pin, roomId).run();
+  } catch (e) { }
   await env.DB.prepare('INSERT INTO voice_room_seats(room_id,seat,phone,name,avatar_fid,is_host,last_seen) VALUES(?,1,?,?,?,1,?)')
     .bind(roomId, owner, ownerName, (prof && prof.avatar_fid) || null, t).run();
-  return json({ ok: true, room_id: roomId, is_private }, 201);
+  const saved = await safeFirst(env, 'SELECT * FROM voice_rooms WHERE id=?', roomId);
+  return json({ ok: true, room_id: roomId, is_private, room: saved || { id: roomId, status: 'active', title: name } }, 201);
+}
+async function voiceRoomDeleteForever(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const roomId = Math.floor(num(b.room_id, 0));
+  const phone = officialId(normPhone(b.phone));
+  if (!roomId || !phone) throw bad('معطيات ناقصة');
+  await voiceRoomsPersistEnsure(env);
+  const room = await safeFirst(env, 'SELECT id,owner_phone FROM voice_rooms WHERE id=?', roomId);
+  if (!room) throw bad('الغرفة غير موجودة', 404);
+  if (officialId(room.owner_phone) !== phone) throw bad('صاحب الغرفة فقط يمكنه حذفها نهائياً', 403);
+  try { await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=?').bind(roomId).run(); } catch (e) { }
+  await env.DB.prepare("UPDATE voice_rooms SET status='deleted', is_closed=1, updated_at=? WHERE id=?").bind(now(), roomId).run();
+  return json({ ok: true, deleted: 1 });
 }
 // 🚪 دخول غرفة (فحص الكود/E، جلوس في مقعد، المستمعون بمقاعد > 8)
 async function voiceRoomJoin(req, env) {
@@ -15256,7 +15361,7 @@ async function voiceStageSet(req, env) {
   if ('game' in b) { sets.push('game=?'); vals.push(['ludo', 'pool', 'uno', 'jackaroo'].includes(String(b.game)) ? String(b.game) : null); }
   if ('topic' in b) { if (!canHost) throw bad('صلاحية غير كافية', 403); sets.push('topic=?'); vals.push(String(b.topic || '').trim().slice(0, 160) || null); }
   if ('is_locked' in b) { if (!canHost) throw bad('صلاحية غير كافية', 403); sets.push('is_locked=?'); vals.push(num(b.is_locked) ? 1 : 0); }
-  if ('is_closed' in b) { if (!canHost) throw bad('صلاحية غير كافية', 403); sets.push('is_closed=?'); vals.push(num(b.is_closed) ? 1 : 0); }
+  if ('is_closed' in b) { if (!canHost) throw bad('صلاحية غير كافية', 403); sets.push('is_closed=?'); vals.push(num(b.is_closed) ? 1 : 0); sets.push('status=?'); vals.push(num(b.is_closed) ? 'closed' : 'active'); }
   if (!sets.length) return json({ ok: true });
   sets.push('updated_at=?'); vals.push(now()); vals.push(roomId);
   await env.DB.prepare('UPDATE voice_rooms SET ' + sets.join(',') + ' WHERE id=?').bind(...vals).run();
@@ -15818,7 +15923,7 @@ async function adminVoiceRoomAction(req, env, staff) {
   const t = now();
   if (action === 'lock') await env.DB.prepare('UPDATE voice_rooms SET is_locked=1, updated_at=? WHERE id=?').bind(t, roomId).run();
   else if (action === 'unlock') await env.DB.prepare('UPDATE voice_rooms SET is_locked=0, updated_at=? WHERE id=?').bind(t, roomId).run();
-  else if (action === 'close') await env.DB.prepare('UPDATE voice_rooms SET is_closed=1, updated_at=? WHERE id=?').bind(t, roomId).run();
+  else if (action === 'close') await env.DB.prepare("UPDATE voice_rooms SET is_closed=1, status='closed', updated_at=? WHERE id=?").bind(t, roomId).run();
   else if (action === 'kick') await env.DB.prepare('DELETE FROM voice_room_seats WHERE room_id=? AND seat=?').bind(roomId, Math.floor(num(b.seat, 0))).run();
   else throw bad('إجراء غير معروف');
   await logModerator(env, by, isOfficial(by) ? OFFICIAL_NAME : maskPhone(by), 'voice_' + action, String(roomId), null);
@@ -18827,6 +18932,7 @@ export default {
       await ensureAllDatabaseTables(env);
       if (path === '/telegram/webhook' && req.method === 'POST') return await webhook(req, env, ctx);
       if (path.startsWith('/api/')) {
+        if (req.method === 'GET' && path.startsWith('/api/og-game/')) return await ogGameImageResponse(req, env, url, path);
         // 🛡️ تصريح «موظف»: المدير العام (توكن الإدارة) أو نائب مراقب نشط (توكن النيابة) — رقابة المبادرات والبلاغات
         if (path === '/api/staff/login' && req.method === 'POST') return await staffLogin(req, env);
         if (path === '/api/admin/charity/queue' && req.method === 'GET') { await requireStaff(req, env); return await adminCharityQueue(env); }
@@ -19042,6 +19148,8 @@ export default {
         // 🎙️ الغرف الصوتية المباشرة: مقاعد 8 + مايك WebRTC + يوتيوب + ألعاب تحدّي + هدايا + تبليغ
         if (path === '/api/voice/rooms' && req.method === 'GET') return await voiceRoomsList(req, env, url);
         if (path === '/api/voice/create' && req.method === 'POST') return await voiceRoomCreate(req, env);
+        if (path === '/api/voice/room/create' && req.method === 'POST') return await voiceRoomCreate(req, env);
+        if (path === '/api/voice/room/delete' && req.method === 'POST') return await voiceRoomDeleteForever(req, env);
         if (path === '/api/voice/room/password' && req.method === 'POST') return await voiceRoomPassword(req, env);
         if (path === '/api/voice/close' && req.method === 'POST') return await voiceRoomClose(req, env);
         if (path === '/api/voice/join' && req.method === 'POST') return await voiceRoomJoin(req, env);
@@ -19111,6 +19219,7 @@ export default {
         if (path === '/api/posts' && req.method === 'GET') return await postsFeed(req, env, url);
         if (path === '/api/posts/create' && req.method === 'POST') return await postCreate(req, env);
         if (path === '/api/posts/sale-img' && req.method === 'GET') return await salePostsImage(req, env, url);       // 🏷️ صور منشورات البيع
+        if (path === '/api/posts/photo' && req.method === 'GET') return await postPhotoServe(req, env, url);
         if (path === '/api/posts/sale-contact' && req.method === 'POST') return await salePostsContact(req, env);     // 💬 مراسلة البائع
         if (path === '/api/posts/react' && req.method === 'POST') return await postReact(req, env);
         if (path === '/api/posts/comment' && req.method === 'POST') return await postCommentCreate(req, env);
@@ -19305,7 +19414,7 @@ export default {
         const game = path.slice('/game-cover/'.length, -4);
         return new Response(gameCoverSvg(game), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
       }
-      if (req.method === 'GET' && (path.startsWith('/game-invite/') || path === '/games.html' || path === '/games')) {
+      if (req.method === 'GET' && (path.startsWith('/game-invite/') || path === '/invite-game' || path === '/games.html' || path === '/games')) {
         const og = await gameOgResponse(req, env, url);
         if (og) return og;
       }
