@@ -85,6 +85,10 @@ body.inroom{overflow:hidden}
 #room[data-g=jackaroo]{--rb1:#7a3a1c;--rb2:#1c0a06}
 #room[data-g=pool]{--rb1:#123a78;--rb2:#050a1c}
 #room[data-g=uno]{--rb1:#8a1a6a;--rb2:#1a0624}
+#room[data-g=domino]{--rb1:#6a3a14;--rb2:#1a0c06}
+#room[data-g=carrom]{--rb1:#8a5a28;--rb2:#1c1008}
+#room[data-g=liar]{--rb1:#146b3a;--rb2:#04180e}
+.liarBtn{min-width:168px;padding:12px 22px;border:0;border-radius:18px;font:900 22px Cairo,sans-serif;color:#fff;background:linear-gradient(#ff5a6a,#c01028);box-shadow:0 0 22px rgba(255,60,80,.85),0 5px 0 #6a0814;animation:takeGlow 1s ease-in-out infinite}
 .rtop{display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;background:rgba(0,0,0,.35);border-bottom:1px solid rgba(255,201,60,.25);z-index:5}
 .rtop .ib{width:36px;height:36px}
 .rtitle{font-weight:900;font-size:13.5px;line-height:1.25}
@@ -115,7 +119,7 @@ body.inroom{overflow:hidden}
 #room:not(.playing) .ctrl:empty,#room[data-g=ludo] .ctrl:empty{display:none}
 #room[data-g=uno] .ctrl{min-height:64px;padding:4px 10px}
 #room[data-g=jackaroo] .ctrl{min-height:44px}
-#room[data-g=pool] .ctrl{direction:ltr;flex-wrap:nowrap;gap:6px;padding:6px 8px}
+#room[data-g=pool] .ctrl,#room[data-g=carrom] .ctrl{direction:ltr;flex-wrap:nowrap;gap:6px;padding:6px 8px}
 #room[data-g=pool] .ctrl .ib{width:34px;height:38px}
 
 /* VS waiting screen */
@@ -147,6 +151,9 @@ body.inroom{overflow:hidden}
 
 /* cards */
 .hand{position:relative;height:128px;flex:none;direction:ltr;margin:0 4px}
+.dtile{width:46px;height:84px;margin:4px 3px;background:linear-gradient(#fffdf6,#ead7a8);color:#1a1208;border:2px solid #d4a017;border-radius:8px;font-weight:900;box-shadow:0 4px 8px rgba(0,0,0,.35)}
+.dtile.dim{opacity:.45}.dtile.ok{outline:2px solid #ffe08a}
+#room[data-g=domino] .hand{display:flex;justify-content:center;align-items:flex-end;flex-wrap:wrap;height:auto;min-height:96px}
 .hand:empty{display:none}
 .card{position:absolute;bottom:8px;left:50%;width:70px;height:102px;margin-left:-35px;border-radius:9px;transform-origin:50% 160%;transition:transform .18s,filter .18s;box-shadow:0 4px 10px rgba(0,0,0,.5);overflow:hidden;background:#fff!important}
 .card svg{width:100%;height:100%;display:block}
@@ -731,7 +738,319 @@ function arenaEngineFactory() {
     view(s) { return s; }
   };
 
-  const G = { ludo: Ludo, uno: Uno, jackaroo: Jack, pool: Pool };
+
+  /* ---------------------------- DOMINO ---------------------------- */
+  const Domino = {
+    all() { const d = []; for (let a = 0; a <= 6; a++) for (let b = a; b <= 6; b++) d.push([a, b]); return d; },
+    pip(t) { return t[0] + t[1]; },
+    key(t) { return t[0] + '-' + t[1]; },
+    init(n) {
+      const deck = shuffle(Domino.all());
+      const h = Array.from({ length: n }, () => []);
+      for (let k = 0; k < 7; k++) for (let i = 0; i < n; i++) h[i].push(deck.pop());
+      let turn = 0, best = -1;
+      for (let i = 0; i < n; i++) for (const t of h[i]) if (t[0] === t[1] && t[0] > best) { best = t[0]; turn = i; }
+      return { g: 'domino', n, turn, h, yard: deck, chain: [], L: -1, R: -1, pass: 0, open: best, win: -1 };
+    },
+    fits(s, t) {
+      if (!s.chain.length) return [1];
+      const o = [];
+      if (t[0] === s.L || t[1] === s.L) o.push('L');
+      if (s.L !== s.R && (t[0] === s.R || t[1] === s.R)) o.push('R');
+      else if (s.L === s.R && (t[0] === s.R || t[1] === s.R) && !o.includes('L')) o.push('R');
+      else if (s.L === s.R && (t[0] === s.R || t[1] === s.R)) o.push('R');
+      return o;
+    },
+    legal(s, i) { return s.h[i].map((t, k) => Domino.fits(s, t).length ? k : -1).filter(k => k >= 0); },
+    place(s, t, side) {
+      if (!s.chain.length) { s.chain.push([t[0], t[1]]); s.L = t[0]; s.R = t[1]; return; }
+      if (side === 'L') {
+        if (t[1] === s.L) s.chain.unshift([t[0], t[1]]);
+        else s.chain.unshift([t[1], t[0]]);
+        s.L = s.chain[0][0];
+      } else {
+        if (t[0] === s.R) s.chain.push([t[0], t[1]]);
+        else s.chain.push([t[1], t[0]]);
+        s.R = s.chain[s.chain.length - 1][1];
+      }
+    },
+    blocked(s) {
+      const sc = s.h.map(h => h.reduce((a, t) => a + Domino.pip(t), 0));
+      const m = Math.min(...sc), w = [];
+      sc.forEach((v, i) => { if (v === m) w.push(i); });
+      finish(s, w[0], w); s.ev.block = sc;
+    },
+    act(s, i, a) {
+      if (a.t === 'draw') {
+        if (Domino.legal(s, i).length) fail('لديك قطعة مناسبة');
+        if (!s.yard.length) fail('الكومة فارغة');
+        const t = s.yard.pop(); s.h[i].push(t);
+        s.ev = { t: 'draw', i, n: s.yard.length }; return;
+      }
+      if (a.t === 'pass') {
+        if (Domino.legal(s, i).length) fail('لديك قطعة مناسبة');
+        if (s.yard.length) fail('اسحب من الكومة أولاً');
+        s.pass++; s.ev = { t: 'pass', i };
+        if (s.pass >= s.n) { Domino.blocked(s); return; }
+        s.turn = next(s); return;
+      }
+      if (a.t !== 'play') fail('حركة غير معروفة');
+      const k = int(a.k), t = s.h[i][k];
+      if (!t) fail('قطعة غير موجودة');
+      const sides = Domino.fits(s, t);
+      if (!sides.length) fail('القطعة لا تطابق طرفي السلسلة');
+      if (!s.chain.length && s.open >= 0 && !(t[0] === s.open && t[1] === s.open)) fail('ابدأ بأعلى دبل');
+      let side = String(a.side || sides[0]);
+      if (!sides.includes(side)) side = sides[0];
+      s.h[i].splice(k, 1); Domino.place(s, t, side); s.pass = 0;
+      s.ev = { t: 'play', i, tile: t, side, L: s.L, R: s.R };
+      if (!s.h[i].length) { finish(s, i); return; }
+      s.turn = next(s);
+    },
+    bot(s, i) {
+      const leg = Domino.legal(s, i);
+      if (!leg.length) return s.yard.length ? { t: 'draw' } : { t: 'pass' };
+      let best = leg[0], bs = -1e9;
+      for (const k of leg) {
+        const t = s.h[i][k]; let sc = Domino.pip(t) + (t[0] === t[1] ? 3 : 0) + Math.random();
+        if (!s.chain.length && t[0] === s.open && t[1] === s.open) sc += 50;
+        if (sc > bs) { bs = sc; best = k; }
+      }
+      const sides = Domino.fits(s, s.h[i][best]);
+      return { t: 'play', k: best, side: sides[0] };
+    },
+    view(s, i) {
+      const o = Object.assign({}, s);
+      o.cnt = s.h.map(x => x.length); o.yard = s.yard.length;
+      o.hand = i >= 0 ? s.h[i].map(t => t.slice()) : [];
+      delete o.h; return o;
+    }
+  };
+
+  /* ---------------------------- CARROM ---------------------------- */
+  const Carrom = {
+    W: 600, R: 15, SR: 19, PR: 30,
+    pockets: [[34, 34], [566, 34], [34, 566], [566, 566]],
+    team(i) { return i % 2; },
+    mine(id, team) { return team === 0 ? id >= 1 && id <= 9 : id >= 10 && id <= 18; },
+    left(s, team) { let n = 0; for (let id = 1; id <= 18; id++) if (s.b[id] && Carrom.mine(id, team)) n++; return n; },
+    base(s, i) {
+      if (s.n === 2) return i === 0 ? { x0: 150, x1: 450, y: 512, horiz: 1, dir: -1 } : { x0: 150, x1: 450, y: 88, horiz: 1, dir: 1 };
+      return [
+        { x0: 150, x1: 450, y: 512, horiz: 1, dir: -1 },
+        { x0: 512, x1: 150, y: 0, horiz: 0, dir: -1, vert: 1 },
+        { x0: 150, x1: 450, y: 88, horiz: 1, dir: 1 },
+        { x0: 88, x1: 150, y: 0, horiz: 0, dir: 1, vert: 1 }
+      ][i];
+    },
+    spot(s, i, u) {
+      const b = Carrom.base(s, i); u = Math.max(0, Math.min(1, u));
+      if (!b.vert) return [b.x0 + (b.x1 - b.x0) * u, b.y];
+      const y0 = i === 1 ? 150 : 150, y1 = 450;
+      return [b.x0, y0 + (y1 - y0) * u];
+    },
+    init(n) {
+      const b = Array(20).fill(null);
+      const cx = 300, cy = 300, d = 32;
+      const ring = [[0, 0]];
+      for (let k = 0; k < 6; k++) ring.push([Math.cos(k * Math.PI / 3) * d, Math.sin(k * Math.PI / 3) * d]);
+      for (let k = 0; k < 6; k++) ring.push([Math.cos(k * Math.PI / 3 + Math.PI / 6) * d * 1.85, Math.sin(k * Math.PI / 3 + Math.PI / 6) * d * 1.85]);
+      for (let k = 0; k < 6; k++) ring.push([Math.cos(k * Math.PI / 3) * d * 2.15, Math.sin(k * Math.PI / 3) * d * 2.15]);
+      b[19] = [cx, cy];
+      let w = 1, bk = 10;
+      for (let k = 1; k < ring.length && (w <= 9 || bk <= 18); k++) {
+        const p = [cx + ring[k][0], cy + ring[k][1]];
+        if (k % 2 && w <= 9) b[w++] = p; else if (bk <= 18) b[bk++] = p; else if (w <= 9) b[w++] = p;
+      }
+      return { g: 'carrom', n, turn: 0, b, q: 0, cover: -1, shot: 0, win: -1 };
+    },
+    sim(balls, sx, sy, dx, dy, pw) {
+      const B = balls.map((p, id) => p ? { id, x: p[0], y: p[1], vx: 0, vy: 0, on: true, r: id === 0 ? Carrom.SR : Carrom.R } : { id, on: false, x: 0, y: 0, vx: 0, vy: 0, r: Carrom.R });
+      B[0] = { id: 0, x: sx, y: sy, vx: 0, vy: 0, on: true, r: Carrom.SR };
+      const v = 280 + 2100 * pw;
+      B[0].vx = dx * v; B[0].vy = dy * v;
+      const S = { B, pots: [], t: 0, done: false, hits: [] };
+      S.step = function () {
+        const dt = 1 / 220; let moving = false; S.t++;
+        for (const a of B) {
+          if (!a.on || (a.vx === 0 && a.vy === 0)) continue;
+          a.x += a.vx * dt; a.y += a.vy * dt;
+          const sp = Math.hypot(a.vx, a.vy), ns = sp - (90 + sp * 0.85) * dt;
+          if (ns < 8) { a.vx = a.vy = 0; } else { a.vx *= ns / sp; a.vy *= ns / sp; moving = true; }
+          for (const P of Carrom.pockets) if ((a.x - P[0]) ** 2 + (a.y - P[1]) ** 2 < Carrom.PR * Carrom.PR) { a.on = false; a.vx = a.vy = 0; S.pots.push(a.id); S.hits.push(['p', a.id]); break; }
+          if (!a.on) continue;
+          if (a.x < a.r) { a.x = a.r; a.vx = Math.abs(a.vx) * 0.72; S.hits.push(['r', sp]); }
+          if (a.x > Carrom.W - a.r) { a.x = Carrom.W - a.r; a.vx = -Math.abs(a.vx) * 0.72; S.hits.push(['r', sp]); }
+          if (a.y < a.r) { a.y = a.r; a.vy = Math.abs(a.vy) * 0.72; S.hits.push(['r', sp]); }
+          if (a.y > Carrom.W - a.r) { a.y = Carrom.W - a.r; a.vy = -Math.abs(a.vy) * 0.72; S.hits.push(['r', sp]); }
+        }
+        for (let i = 0; i < B.length; i++) {
+          const a = B[i]; if (!a.on) continue;
+          for (let j = i + 1; j < B.length; j++) {
+            const c = B[j]; if (!c.on) continue;
+            if (!a.vx && !a.vy && !c.vx && !c.vy) continue;
+            const ex = c.x - a.x, ey = c.y - a.y, rr = a.r + c.r, d2 = ex * ex + ey * ey;
+            if (d2 >= rr * rr || d2 === 0) continue;
+            const d = Math.sqrt(d2), nx = ex / d, ny = ey / d, ov = (rr - d) / 2;
+            a.x -= nx * ov; a.y -= ny * ov; c.x += nx * ov; c.y += ny * ov;
+            const rel = (a.vx - c.vx) * nx + (a.vy - c.vy) * ny;
+            if (rel <= 0) continue;
+            const ma = a.id === 0 ? 1.35 : 1, mc = c.id === 0 ? 1.35 : 1, imp = (2 * rel) / (ma + mc) * 0.96;
+            a.vx -= imp * mc * nx; a.vy -= imp * mc * ny; c.vx += imp * ma * nx; c.vy += imp * ma * ny;
+            moving = true; S.hits.push(['b', rel]);
+          }
+        }
+        if (!moving || S.t > 220 * 12) { S.done = true; for (const a of B) a.vx = a.vy = 0; }
+        return S;
+      };
+      S.run = function () { while (!S.done) S.step(); return S; };
+      return S;
+    },
+    freeSpot(s) {
+      for (let r = 0; r < 80; r += 8) for (let k = 0; k < 8; k++) {
+        const x = 300 + Math.cos(k) * r, y = 300 + Math.sin(k) * r;
+        if (s.b.every((p, id) => !p || id === 0 || (p[0] - x) ** 2 + (p[1] - y) ** 2 > 34 * 34)) return [x, y];
+      }
+      return [300, 300];
+    },
+    act(s, i, a) {
+      if (a.t !== 'shot') fail('حركة غير معروفة');
+      let dx = Number(a.dx), dy = Number(a.dy), pw = Number(a.pw), u = Number(a.u);
+      const l = Math.hypot(dx, dy);
+      if (!(l > 0.4 && l < 1.6) || !(pw > 0) || !(u >= 0 && u <= 1)) fail('ضربة غير صالحة');
+      dx /= l; dy /= l; pw = Math.min(1, Math.max(0.08, pw));
+      const [sx, sy] = Carrom.spot(s, i, u);
+      const before = s.b.map(p => p && [p[0], p[1]]);
+      const S = Carrom.sim(before, sx, sy, dx, dy, pw).run();
+      s.b = S.B.map((o, id) => id === 0 ? null : (o.on ? [Math.round(o.x * 100) / 100, Math.round(o.y * 100) / 100] : null));
+      const team = Carrom.team(i), pots = S.pots.filter(x => x);
+      const foul = S.pots.includes(0);
+      const ev = { t: 'shot', i, before, sx, sy, dx, dy, pw, pots: S.pots, foul: foul ? 'سقط السترايكر' : '', ms: Math.round(S.t / 220 * 1000) };
+      s.ev = ev; s.shot++;
+      const own = pots.filter(id => Carrom.mine(id, team));
+      const queenIn = pots.includes(19);
+      if (foul) {
+        const back = [];
+        for (let id = 1; id <= 18; id++) if (!s.b[id] && Carrom.mine(id, team)) back.push(id);
+        if (back.length) { const id = back[back.length - 1]; s.b[id] = Carrom.freeSpot(s); ev.back = id; }
+        if (queenIn || s.cover === team) { s.b[19] = Carrom.freeSpot(s); s.cover = -1; s.q = 0; ev.queenBack = 1; }
+      } else {
+        if (queenIn) { s.q = 1; s.cover = team; ev.queen = 1; }
+        if (s.cover === team && own.length) { s.q = 2; s.cover = -2; ev.covered = 1; }
+        else if (s.cover === team && !queenIn && !own.length) { s.b[19] = Carrom.freeSpot(s); s.q = 0; s.cover = -1; ev.queenBack = 1; }
+      }
+      const wonTeam = [0, 1].find(tm => Carrom.left(s, tm) === 0 && s.q === 2 && (s.cover === -2) && !s.b[19]);
+      // queen covered flag: s.q===2 means covered this game
+      if (!foul && Carrom.left(s, team) === 0) {
+        if (s.q === 2) {
+          const all = []; for (let k = team; k < s.n; k += 2) all.push(k);
+          finish(s, i, all); return;
+        }
+        // last coins pocketed before queen covered: return one
+        const ids = []; for (let id = 1; id <= 18; id++) if (!s.b[id] && Carrom.mine(id, team)) ids.push(id);
+        if (ids.length) { s.b[ids[0]] = Carrom.freeSpot(s); ev.needQueen = 1; }
+      }
+      const keep = !foul && (own.length || queenIn) && s.win < 0;
+      if (keep) ev.again = 1;
+      else {
+        if (s.n === 2) s.turn = 1 - s.turn;
+        else s.turn = next(s);
+      }
+      void wonTeam;
+    },
+    bot(s, i) {
+      const team = Carrom.team(i);
+      let best = null, bs = 1e9;
+      for (let u = 0.15; u <= 0.85; u += 0.14) {
+        const [sx, sy] = Carrom.spot(s, i, u);
+        for (let id = 1; id <= 19; id++) {
+          const o = s.b[id]; if (!o) continue;
+          if (id !== 19 && !Carrom.mine(id, team) && !(s.cover === team && id === 19)) continue;
+          if (id === 19 && s.q === 2) continue;
+          for (const P of Carrom.pockets) {
+            const ax = o[0] - P[0], ay = o[1] - P[1], L = Math.hypot(ax, ay) || 1;
+            const gx = o[0] + ax / L * (Carrom.R + Carrom.SR - 2), gy = o[1] + ay / L * (Carrom.R + Carrom.SR - 2);
+            const dx = gx - sx, dy = gy - sy, d = Math.hypot(dx, dy);
+            const sc = d + L * 0.35 + (id === 19 ? -40 : 0);
+            if (sc < bs) { bs = sc; best = { u, dx: dx / d, dy: dy / d, pw: Math.min(0.92, 0.38 + d / 900) }; }
+          }
+        }
+      }
+      if (!best) best = { u: 0.5, dx: 0, dy: s.n === 2 && i === 1 ? 1 : -1, pw: 0.55 };
+      return { t: 'shot', u: best.u, dx: best.dx, dy: best.dy, pw: best.pw };
+    },
+    view(s) { return s; }
+  };
+
+  /* ---------------------------- LIAR ---------------------------- */
+  const Liar = {
+    RANKS: ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'],
+    deck() { const d = []; for (const r of Liar.RANKS) for (const su of ['S', 'H', 'D', 'C']) d.push(r + su); return shuffle(d); },
+    rank(c) { return c.slice(0, -1); },
+    init(n) {
+      const deck = Liar.deck(), h = Array.from({ length: n }, () => []);
+      let k = 0; while (deck.length) h[k++ % n].push(deck.pop());
+      return { g: 'liar', n, turn: 0, h, pile: [], need: 'A', last: null, win: -1 };
+    },
+    take(s, who) { while (s.pile.length) s.h[who].push(s.pile.pop()); },
+    advance(s) { const i = Liar.RANKS.indexOf(s.need); s.need = Liar.RANKS[(i + 1) % 13]; },
+    act(s, i, a) {
+      if (a.t === 'doubt') {
+        if (!s.last) fail('لا يوجد إعلان للشك فيه');
+        const cards = s.last.cards, claim = s.last.rank, who = s.last.i;
+        const lie = cards.some(c => Liar.rank(c) !== claim);
+        const loser = lie ? who : i;
+        s.ev = { t: 'doubt', i, who, cards, claim, lie, loser };
+        Liar.take(s, loser); s.last = null; Liar.advance(s);
+        if (s.h[who].length === 0 && !lie) { finish(s, who); return; }
+        s.turn = next({ turn: i, n: s.n });
+        if (!s.h[s.turn].length) s.turn = next(s);
+        return;
+      }
+      if (a.t !== 'play') fail('حركة غير معروفة');
+      if (s.last && s.h[s.last.i] && s.h[s.last.i].length === 0) {
+        // previous player emptied hand and current player chose to play: previous wins
+      }
+      const ks = Array.isArray(a.ks) ? a.ks.map(int) : [];
+      if (ks.length < 1 || ks.length > 4 || new Set(ks).size !== ks.length) fail('اختر من ورقة إلى أربع');
+      const cards = [];
+      const order = ks.slice().sort((x, y) => y - x);
+      for (const k of ks) { if (!s.h[i][k]) fail('ورقة غير موجودة'); cards.push(s.h[i][k]); }
+      for (const k of order) s.h[i].splice(k, 1);
+      for (const c of cards) s.pile.push(c);
+      const prev = s.last;
+      s.last = { i, rank: s.need, n: cards.length, cards };
+      s.ev = { t: 'play', i, n: cards.length, rank: s.need };
+      if (prev && s.h[prev.i].length === 0) { finish(s, prev.i); return; }
+      Liar.advance(s);
+      s.turn = next(s);
+    },
+    bot(s, i) {
+      if (s.last) {
+        const claim = s.last.rank, have = s.h[i].filter(c => Liar.rank(c) === claim).length;
+        const empty = s.h[s.last.i].length === 0;
+        const heat = s.last.n >= 3 || have + s.last.n > 4 || empty;
+        if (heat && Math.random() < (empty ? 0.82 : 0.55)) return { t: 'doubt' };
+      }
+      const match = [], other = [];
+      s.h[i].forEach((c, k) => (Liar.rank(c) === s.need ? match : other).push(k));
+      let ks;
+      if (match.length) ks = match.slice(0, Math.min(match.length, 1 + rnd(Math.min(3, match.length))));
+      else ks = other.slice(0, 1 + (other.length > 2 && Math.random() < 0.35 ? 1 : 0));
+      if (!ks.length) ks = [0];
+      return { t: 'play', ks };
+    },
+    view(s, i) {
+      const o = Object.assign({}, s);
+      o.cnt = s.h.map(x => x.length); o.pileN = s.pile.length;
+      o.hand = i >= 0 ? s.h[i].slice() : [];
+      o.claim = s.last ? { i: s.last.i, n: s.last.n, rank: s.last.rank } : null;
+      if (o.ev && o.ev.t === 'play') o.ev = { t: 'play', i: o.ev.i, n: o.ev.n, rank: o.ev.rank };
+      delete o.h; delete o.pile; delete o.last; return o;
+    }
+  };
+
+  const G = { ludo: Ludo, uno: Uno, jackaroo: Jack, pool: Pool, domino: Domino, carrom: Carrom, liar: Liar };
   return {
     G, TURN_MS,
     init(g, n, now) { const s = G[g].init(n); s.seq = 0; s.ev = null; s.dl = now + TURN_MS + 1500; s.at = now; return s; },
@@ -745,9 +1064,11 @@ function arenaEngineFactory() {
       s.seq++;
       if (!s.keep) {
         let extra = 0; const e = s.ev || {};
-        if (s.g === 'pool') extra = e.ms || 0;
+        if (s.g === 'pool' || s.g === 'carrom') extra = e.ms || 0;
         else if (s.g === 'ludo') extra = e.t === 'roll' ? 500 : Math.min(700, Math.abs(e.to - Math.max(0, e.from)) * 90);
         else if (s.g === 'jackaroo' && e.mv) extra = Math.min(900, e.mv.reduce((t, m) => t + Math.abs(m[4]), 0) * 60);
+        else if (s.g === 'liar' && e.t === 'doubt') extra = 1600;
+        else if (s.g === 'domino' && e.t === 'play') extra = 280;
         s.at = now + extra; s.dl = s.at + TURN_MS;
       }
       delete s.keep;
@@ -855,6 +1176,9 @@ const ICONS = (() => {
     ludo: '<svg viewBox="0 0 160 120"><g transform="rotate(-8 80 60)"><rect x="34" y="14" width="92" height="92" rx="10" fill="#fff" stroke="#ffd866" stroke-width="4"/><rect x="38" y="18" width="34" height="34" rx="5" fill="#ef3b3b"/><rect x="88" y="18" width="34" height="34" rx="5" fill="#22b455"/><rect x="88" y="68" width="34" height="34" rx="5" fill="#f5b921"/><rect x="38" y="68" width="34" height="34" rx="5" fill="#2f7bff"/><path d="M72 52h16v16H72z" fill="#333"/></g><g transform="translate(104 62) rotate(14)"><rect width="40" height="40" rx="9" fill="#fff" stroke="#c9cfe0" stroke-width="3"/><g fill="#222"><circle cx="11" cy="11" r="4"/><circle cx="20" cy="20" r="4"/><circle cx="29" cy="29" r="4"/></g></g><path d="M40 112c-4-14-20-26-20-42a20 20 0 0140 0c0 16-16 28-20 42z" fill="url(#gf-r)" stroke="#fff" stroke-width="3"/><circle cx="40" cy="70" r="8" fill="#fff"/></svg>',
     jackaroo: '<svg viewBox="0 0 160 120"><circle cx="80" cy="62" r="52" fill="url(#gf-b)" stroke="#f5c542" stroke-width="4"/><circle cx="80" cy="62" r="40" fill="none" stroke="#2a1404" stroke-width="7" stroke-dasharray="0.1 10.47" stroke-linecap="round"/><g transform="rotate(-14 70 60)"><rect x="52" y="34" width="36" height="50" rx="5" fill="#fff"/><text x="70" y="68" text-anchor="middle" font-size="24" font-weight="900" fill="#d81e3a" font-family="Georgia">A</text></g><g transform="rotate(12 92 60)"><rect x="74" y="36" width="36" height="50" rx="5" fill="#fff" stroke="#ccc"/><text x="92" y="70" text-anchor="middle" font-size="24" font-weight="900" fill="#111" font-family="Georgia">K</text></g><circle cx="46" cy="84" r="11" fill="url(#gf-e)"/><circle cx="116" cy="44" r="11" fill="url(#gf-c)"/><circle cx="112" cy="90" r="11" fill="url(#gf-r)"/><circle cx="50" cy="38" r="11" fill="url(#gf-g)"/></svg>',
     pool: '<svg viewBox="0 0 160 120"><path d="M10 112L120 30" stroke="#e8c48a" stroke-width="6" stroke-linecap="round"/><path d="M10 112l40-30" stroke="#5a2a10" stroke-width="9" stroke-linecap="round"/><circle cx="92" cy="58" r="40" fill="#111" stroke="#3a3a4a" stroke-width="2"/><circle cx="98" cy="62" r="19" fill="#fff"/><text x="98" y="72" text-anchor="middle" font-size="28" font-weight="900" fill="#111" font-family="Arial">8</text><ellipse cx="76" cy="36" rx="13" ry="7" transform="rotate(-30 76 36)" fill="#fff" opacity=".55"/><circle cx="44" cy="84" r="18" fill="url(#gf-w)"/><circle cx="134" cy="96" r="16" fill="url(#gf-r)"/></svg>',
+    domino: '<svg viewBox="0 0 160 120"><rect x="18" y="78" width="124" height="28" rx="8" fill="#6a3a14"/><g transform="rotate(-18 58 58)"><rect x="40" y="22" width="36" height="68" rx="6" fill="#f7efd8" stroke="#d4a017" stroke-width="2"/><circle cx="58" cy="40" r="4" fill="#222"/><circle cx="58" cy="72" r="4" fill="#222"/><circle cx="50" cy="64" r="4" fill="#222"/><circle cx="66" cy="80" r="4" fill="#222"/></g><g transform="rotate(16 104 60)"><rect x="86" y="24" width="36" height="68" rx="6" fill="#fff8ea" stroke="#d4a017" stroke-width="2"/><circle cx="104" cy="42" r="4" fill="#222"/><circle cx="96" cy="70" r="4" fill="#222"/><circle cx="112" cy="70" r="4" fill="#222"/><circle cx="104" cy="80" r="4" fill="#222"/></g></svg>',
+    carrom: '<svg viewBox="0 0 160 120"><rect x="22" y="12" width="116" height="96" rx="10" fill="#e2bc7a" stroke="#6a3a14" stroke-width="6"/><circle cx="36" cy="26" r="8" fill="#1a0c06"/><circle cx="124" cy="26" r="8" fill="#1a0c06"/><circle cx="36" cy="94" r="8" fill="#1a0c06"/><circle cx="124" cy="94" r="8" fill="#1a0c06"/><circle cx="80" cy="60" r="8" fill="#e23b4a"/><circle cx="64" cy="52" r="7" fill="#f7f1e4"/><circle cx="96" cy="52" r="7" fill="#222"/><circle cx="70" cy="74" r="7" fill="#222"/><circle cx="92" cy="74" r="7" fill="#f7f1e4"/><circle cx="80" cy="96" r="9" fill="#f0d48a" stroke="#a67c2a"/></svg>',
+    liar: '<svg viewBox="0 0 160 120"><rect x="28" y="18" width="46" height="68" rx="6" fill="#fff" transform="rotate(-16 51 52)"/><rect x="78" y="16" width="46" height="68" rx="6" fill="#fff" transform="rotate(12 101 50)"/><text x="58" y="62" font-size="22" font-weight="900" fill="#c0142c" font-family="Georgia">A</text><circle cx="80" cy="92" r="20" fill="#e23b3b"/><text x="80" y="98" text-anchor="middle" font-size="11" font-weight="900" fill="#fff" font-family="Cairo">كذّاب</text></svg>',
     uno: '<svg viewBox="0 0 160 120">' + [['#2f7bff', -24, '7'], ['#22b455', -8, '5'], ['#f5b921', 8, '+2'], ['#ef3b3b', 24, '9']].map(([c, r, t]) => `<g transform="rotate(${r} 80 130)"><rect x="56" y="22" width="48" height="70" rx="7" fill="${c}" stroke="#fff" stroke-width="4"/><ellipse cx="80" cy="57" rx="15" ry="24" transform="rotate(25 80 57)" fill="#fff"/><text x="80" y="65" text-anchor="middle" font-size="${t.length > 1 ? 18 : 24}" font-weight="900" fill="${c}" font-family="Arial">${t}</text></g>`).join('') + '</svg>'
   };
   return { defs: defs + gdefs, icon, gift, COVER };
@@ -890,6 +1214,8 @@ const SFX = (() => {
     marble() { tone(2400, .05, .08); noise(900, 3, .06, .35); },
     cap() { tone(500, .3, .2, 'sawtooth', 0, 90); noise(800, 1, .2, .3); },
     card() { noise(3200, .8, .09, .25, 0, 'highpass'); noise(1200, 1, .05, .2, .06); },
+    tile() { noise(900, 2, .06, .45); tone(180, .08, .16, 'triangle', 0, 90); },
+    liar() { tone(140, .25, .22, 'sawtooth', 0, 70); tone(520, .18, .12, 'square', .12, 180); },
     cue(p) { noise(1400, 2, .05, .3 + p * .5); tone(220, .08, .2 + p * .2, 'triangle', 0, 120); },
     hit(v) { const n = performance.now(); if (n - lastHit < 28) return; lastHit = n; const k = Math.min(1, v / 1200); if (k < .03) return; tone(2900, .035, .18 * k); tone(4300, .02, .1 * k); noise(5000, 3, .025, .5 * k); },
     rail(v) { const k = Math.min(1, v / 1200); if (k > .05) { tone(140, .1, .25 * k, 'sine', 0, 80); noise(400, 1, .06, .3 * k); } },
@@ -1331,6 +1657,185 @@ function PoolView(V) {
   };
 }
 
+
+/* ---------------- DOMINO view ---------------- */
+function DominoView(V) {
+  const S = 720;
+  let bg = null;
+  const pips = (c, x, y, w, h, n, horiz) => {
+    const spots = { 0: [], 1: [[.5, .5]], 2: [[.28, .28], [.72, .72]], 3: [[.28, .28], [.5, .5], [.72, .72]], 4: [[.28, .28], [.72, .28], [.28, .72], [.72, .72]], 5: [[.28, .28], [.72, .28], [.5, .5], [.28, .72], [.72, .72]], 6: [[.28, .22], [.72, .22], [.28, .5], [.72, .5], [.28, .78], [.72, .78]] }[n] || [];
+    c.fillStyle = '#1a1208';
+    for (const [u, v] of spots) { const px = horiz ? x + v * w : x + u * w, py = horiz ? y + u * h : y + v * h; circ(c, px, py, Math.min(w, h) * .09); c.fill(); c.fillStyle = '#3a2a10'; circ(c, px - 1, py - 1, Math.min(w, h) * .035); c.fill(); c.fillStyle = '#1a1208'; }
+  };
+  function tile(c, t, x, y, w, h, rot) {
+    c.save(); c.translate(x, y); c.rotate(rot || 0);
+    c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 10; c.shadowOffsetY = 4;
+    rr(c, -w / 2, -h / 2, w, h, 7); c.fillStyle = lg(c, -w / 2, -h / 2, w / 2, h / 2, '#fffdf6', '#f3e6c4', '#e4d2a4'); c.fill();
+    c.shadowColor = 'transparent';
+    c.strokeStyle = '#c9a24a'; c.lineWidth = 2; rr(c, -w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 6); c.stroke();
+    c.strokeStyle = '#8a6230'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-w / 2 + 6, 0); c.lineTo(w / 2 - 6, 0); c.stroke();
+    circ(c, 0, 0, 3.2); c.fillStyle = '#d4a017'; c.fill();
+    if (t) { pips(c, -w / 2, -h / 2, w, h / 2, t[1], false); pips(c, -w / 2, 0, w, h / 2, t[0], false); }
+    c.restore();
+  }
+  function paint(c) {
+    c.fillStyle = lg(c, 0, 0, S, S, '#5a3214', '#3a1c0a', '#2a1208'); c.fillRect(0, 0, S, S);
+    c.strokeStyle = 'rgba(255,210,120,.08)';
+    for (let y = 0; y < S; y += 18) { c.beginPath(); c.moveTo(0, y); c.lineTo(S, y + 8); c.stroke(); }
+    rr(c, 28, 28, S - 56, S - 56, 28); c.strokeStyle = '#d4a017'; c.lineWidth = 8; c.stroke();
+    rr(c, 40, 40, S - 80, S - 80, 22); c.strokeStyle = 'rgba(255,220,140,.35)'; c.lineWidth = 2; c.stroke();
+  }
+  return {
+    size: () => [S, S], resize() { bg = null; }, reset() { bg = null; }, busy: () => false,
+    event(s, e) { if (e.t === 'play') SFX.tile(); else if (e.t === 'draw') SFX.card(); },
+    draw(c, s) {
+      if (!bg) bg = layer(S, S, V.k, paint);
+      c.drawImage(bg, 0, 0, S, S);
+      const ch = s.chain || [];
+      const n = ch.length, tw = 36, th = 68;
+      ch.forEach((t, i) => {
+        const col = i % 8, row = Math.floor(i / 8);
+        const x = 120 + col * 62, y = 150 + row * 86;
+        tile(c, [t[1], t[0]], x, y, tw, th, 0);
+      });
+      c.fillStyle = '#ffe7a8'; c.font = '800 18px Cairo,sans-serif'; c.textAlign = 'center';
+      c.fillText(ch.length ? ('الطرفان: ' + s.L + '  ·  ' + s.R) : 'الطاولة جاهزة', S / 2, 78);
+      c.fillStyle = '#f3e6c4'; c.font = '700 15px Cairo,sans-serif';
+      c.fillText('الكومة: ' + (s.yard || 0), S / 2, S - 48);
+      if (!n) tile(c, null, S / 2, S / 2, 42, 78, 0.2);
+    },
+    down() { }
+  };
+}
+
+/* ---------------- CARROM view ---------------- */
+function CarromView(V) {
+  const E = ENG.G.carrom, S = 640;
+  let bg = null, sim = null, acc = 0, lastT = 0, drag = null;
+  const st = { u: 0.5, a: -Math.PI / 2, pw: 0 };
+  function paint(c) {
+    rr(c, 0, 0, S, S, 28); c.fillStyle = lg(c, 0, 0, S, S, '#6a3a16', '#3e200c'); c.fill();
+    rr(c, 18, 18, S - 36, S - 36, 16); c.fillStyle = lg(c, 30, 30, S - 30, S - 30, '#e7c48a', '#d7ae6e', '#c99655'); c.fill();
+    c.strokeStyle = '#7a3e12'; c.lineWidth = 3;
+    rr(c, 70, 70, S - 140, S - 140, 8); c.stroke();
+    circ(c, S / 2, S / 2, 78); c.stroke();
+    circ(c, S / 2, S / 2, 18); c.strokeStyle = '#b42318'; c.stroke();
+    c.strokeStyle = 'rgba(90,40,10,.45)'; c.lineWidth = 2;
+    for (const y of [96, S - 96]) { c.beginPath(); c.moveTo(150, y); c.lineTo(S - 150, y); c.stroke(); }
+    for (const P of E.pockets) { circ(c, P[0], P[1], E.PR); c.fillStyle = '#1a0c06'; c.fill(); circ(c, P[0], P[1], E.PR - 6); c.fillStyle = '#0a0604'; c.fill(); }
+    c.strokeStyle = 'rgba(120,60,20,.25)';
+    for (let i = 0; i < 18; i++) { c.beginPath(); c.moveTo(24, 40 + i * 32); c.bezierCurveTo(80, 20 + i * 32, 40, 60 + i * 32, 24, 70 + i * 32); c.stroke(); }
+  }
+  function coin(c, x, y, r, fill, ring) {
+    c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 6; c.shadowOffsetY = 2;
+    circ(c, x, y, r); c.fillStyle = rg(c, x - r * .3, y - r * .3, 2, x, y, r, '#fff', fill, ring); c.fill();
+    c.shadowColor = 'transparent'; circ(c, x, y, r * .62); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.5; c.stroke(); c.restore();
+  }
+  function shoot(pw) {
+    if (!V.mine() || sim) return;
+    V.act({ t: 'shot', u: st.u, dx: Math.cos(st.a), dy: Math.sin(st.a), pw });
+  }
+  return {
+    st, size: () => [S, S + 36], resize() { bg = null; }, reset() { sim = null; bg = null; },
+    busy: () => !!sim,
+    sync() { },
+    event(s, e) {
+      if (e.t !== 'shot') return;
+      SFX.cue(e.pw);
+      sim = E.sim(e.before, e.sx, e.sy, e.dx, e.dy, e.pw); acc = 0; lastT = performance.now();
+    },
+    draw(c, s, now) {
+      if (!bg) bg = layer(S, S, V.k, paint);
+      c.drawImage(bg, 0, 0, S, S);
+      let balls = s.b;
+      if (sim) {
+        const dt = Math.min(40, now - lastT); lastT = now; acc += dt;
+        while (acc > 1000 / 220 && !sim.done) { sim.step(); acc -= 1000 / 220; }
+        balls = sim.B.map(o => o.on ? [o.x, o.y] : null);
+        if (sim.done) { sim = null; V.settled(); }
+      }
+      for (let id = 1; id <= 19; id++) {
+        const p = balls[id]; if (!p) continue;
+        if (id === 19) coin(c, p[0], p[1], E.R, '#e23b4a', '#8a1020');
+        else if (id <= 9) coin(c, p[0], p[1], E.R, '#f7f1e4', '#c8b89a');
+        else coin(c, p[0], p[1], E.R, '#2a2a2e', '#050506');
+      }
+      if (!sim && s.win < 0) {
+        const [sx, sy] = E.spot(s, s.turn, V.mine() ? st.u : 0.5);
+        coin(c, sx, sy, E.SR, '#f0d48a', '#a67c2a');
+        if (V.mine()) {
+          c.save(); c.setLineDash([7, 8]); c.strokeStyle = 'rgba(255,60,70,.9)'; c.lineWidth = 2;
+          c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.cos(st.a) * 220, sy + Math.sin(st.a) * 220); c.stroke(); c.restore();
+        }
+      }
+      // slider
+      rr(c, 80, S + 6, S - 160, 22, 11); c.fillStyle = '#2a1608'; c.fill();
+      const hx = 80 + (S - 160) * st.u;
+      circ(c, hx, S + 17, 12); c.fillStyle = '#f0d48a'; c.fill();
+    },
+    down(x, y) {
+      if (!V.mine() || sim) return;
+      if (y > S) { drag = 'slide'; this.move(x, y); return; }
+      drag = 'aim'; this.move(x, y);
+    },
+    move(x, y) {
+      if (!drag || !V.mine()) return;
+      if (drag === 'slide') { st.u = Math.max(0, Math.min(1, (x - 80) / (S - 160))); return; }
+      const s = V.s, [sx, sy] = E.spot(s, s.turn, st.u);
+      st.a = Math.atan2(y - sy, x - sx);
+    },
+    up() {
+      if (drag === 'aim' && V.mine() && !sim) shoot(0.62);
+      drag = null;
+    },
+    shoot
+  };
+}
+
+/* ---------------- LIAR view ---------------- */
+function LiarView(V) {
+  const S = 720;
+  let bg = null, reveal = null;
+  function paint(c) {
+    c.fillStyle = rg(c, S / 2, S / 2, 40, S / 2, S / 2, 420, '#1f7a45', '#0d4a28', '#062816'); c.fillRect(0, 0, S, S);
+    circ(c, S / 2, S / 2, 250); c.strokeStyle = 'rgba(255,220,120,.35)'; c.lineWidth = 6; c.stroke();
+    c.fillStyle = 'rgba(0,0,0,.18)'; circ(c, S / 2, S / 2, 150); c.fill();
+  }
+  return {
+    size: () => [S, S], resize() { bg = null; }, reset() { reveal = null; }, busy: () => false,
+    event(s, e) {
+      if (e.t === 'play') SFX.card();
+      if (e.t === 'doubt') { SFX.liar(); reveal = { cards: e.cards, lie: e.lie, t0: performance.now() }; }
+    },
+    draw(c, s, now) {
+      if (!bg) bg = layer(S, S, V.k, paint);
+      c.drawImage(bg, 0, 0, S, S);
+      for (let i = 0; i < s.n; i++) {
+        if (i === V.seat) continue;
+        const a = -Math.PI / 2 + (i - V.seat) * TAU / s.n, x = S / 2 + Math.cos(a) * 250, y = S / 2 + Math.sin(a) * 230;
+        const tense = s.turn === i;
+        c.save(); if (tense) { c.shadowColor = '#ff4d4d'; c.shadowBlur = 18 + Math.sin(now / 120) * 8; }
+        circ(c, x, y, 36); c.fillStyle = tense ? '#5a1020' : '#1a1030'; c.fill(); c.restore();
+        c.fillStyle = '#fff'; c.font = '900 16px Cairo'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(String(s.cnt[i]), x, y);
+        const face = tense ? '!' : (s.claim && s.claim.i === i ? '?' : '');
+        if (face) { c.fillStyle = '#ffd24a'; c.font = '900 22px Cairo'; c.fillText(face, x + 28, y - 24); }
+      }
+      const pile = Math.min(8, s.pileN || 0);
+      for (let k = 0; k < pile; k++) drawCard(c, 'jackaroo', null, S / 2 + (k - pile / 2) * 3, S / 2 - 10, 78, (k - 3) * 0.04);
+      c.fillStyle = '#ffe7a8'; c.font = '800 18px Cairo,sans-serif'; c.textAlign = 'center';
+      const claim = s.claim ? (s.claim.n + ' × ' + s.claim.rank) : ('الدور يعلن: ' + s.need);
+      c.fillText(claim, S / 2, 86);
+      if (reveal && now - reveal.t0 < 2200) {
+        reveal.cards.forEach((cd, i) => drawCard(c, 'jackaroo', cd, S / 2 + (i - (reveal.cards.length - 1) / 2) * 70, S / 2 + 70, 64, 0));
+        c.fillStyle = reveal.lie ? '#ff5a6a' : '#7dffb0'; c.font = '900 28px Cairo';
+        c.fillText(reveal.lie ? 'كذّاب!' : 'صادق!', S / 2, S / 2 + 140);
+      } else reveal = null;
+    },
+    down() { }
+  };
+}
+
 const ENG = arenaEngineFactory();
 const $ = id => document.getElementById(id);
 const ic = ICONS.icon;
@@ -1341,7 +1846,10 @@ const GAMES = {
   ludo: { n: 'لودو', en: 'Ludo King Style', a: '#ff6a4d', b: '#a3123a', rules: ['اخرج من البيت برقم 6 فقط.', 'الرقم 6 أو أكل قطعة خصم أو إدخال قطعة للنهاية يمنحك رمية إضافية.', 'ثلاث رميات 6 متتالية تُلغي دورك.', 'النجوم الذهبية ومربعات البداية آمنة لا يُؤكل فيها أحد.', 'تحتاج الرقم المضبوط لدخول المركز. أول من يُدخل قطعه الأربع يفوز.'] },
   jackaroo: { n: 'جاكارو مجنونة', en: 'Crazy Jackaroo', a: '#d98a2b', b: '#6a2c0c', rules: ['A: إخراج كرة أو التقدم 1 أو 11.', 'K: إخراج كرة أو التقدم 13 وأكل كل ما في الطريق.', 'Q: التقدم 12. J: تبديل كرتك مع كرة خصم.', '10: التقدم 10 أو حرق دور اللاعب التالي.', '7: التقدم 7 أو تقسيمها بين كرتين.', '5: تحريك أي كرة 5 خطوات. 4: الرجوع 4 خطوات.', 'الجوكر: يلعب مكان أي ورقة تختارها.', 'لا تتجاوز كرتك، ولا تمس كرة خصم في نقطة بدايته. إن لم تملك حركة فارمِ ورقة.'] },
   pool: { n: '8 بول بلياردو', en: '8 Ball Pool Pro', a: '#2f8ff0', b: '#0c2a7a', rules: ['اسحب على الطاولة للتصويب، واسحب شريط القوة ثم أفلت للضرب.', 'أول كرة تُسقطها بعد الافتتاح تحدد مجموعتك: كاملة أو مخططة.', 'إسقاط كرة من مجموعتك يمنحك ضربة أخرى.', 'الخطأ يمنح الخصم الكرة في يده ليضعها حيث يشاء.', 'أسقط الكرة 8 بعد إنهاء مجموعتك لتفوز. إسقاطها مبكراً خسارة.', 'في الغرف الخاصة بـ3 أو 4 لاعبين يتناوب اللاعبون ضمن فريقين.'] },
-  uno: { n: 'أونو', en: 'UNO Pro', a: '#c04dff', b: '#4a108a', rules: ['طابق اللون أو الرقم أو الرمز.', 'Skip يتخطى التالي، Reverse يعكس الاتجاه، \u2066+2\u2069 يسحب التالي ورقتين.', 'Wild يغيّر اللون، و \u2066+4\u2069 يغيّر اللون ويسحب التالي 4 أوراق.', 'إن لم تلعب فاسحب ورقة واحدة.', 'اضغط \u2066UNO!\u2069 قبل رمي ورقتك قبل الأخيرة، وإلا عوقبت بورقتين إن كشفك أحد.'] }
+  uno: { n: 'أونو', en: 'UNO Pro', a: '#c04dff', b: '#4a108a', rules: ['طابق اللون أو الرقم أو الرمز.', 'Skip يتخطى التالي، Reverse يعكس الاتجاه، \u2066+2\u2069 يسحب التالي ورقتين.', 'Wild يغيّر اللون، و \u2066+4\u2069 يغيّر اللون ويسحب التالي 4 أوراق.', 'إن لم تلعب فاسحب ورقة واحدة.', 'اضغط \u2066UNO!\u2069 قبل رمي ورقتك قبل الأخيرة، وإلا عوقبت بورقتين إن كشفك أحد.'] },
+  domino: { n: 'الدومينو الملكي', en: 'Dominoes Pro', a: '#c9842a', b: '#4a2208', rules: ['تُوزَّع 7 قطع لكل لاعب من أصل 28.', 'طابق رقم أحد طرفي السلسلة.', 'إن لم تملك قطعة مناسبة اسحب من الكومة.', 'إن فرغت الكومة ولا قطعة مناسبة يمر الدور.', 'تفوز بإنهاء قطعك، أو بأقل مجموع نقاط إذا أُغلق اللعب.'] },
+  carrom: { n: 'الكيرم', en: 'Carrom Pro', a: '#d7a15a', b: '#5a2a0c', rules: ['حرّك الشريط أسفل اللوحة لوضع السترايكر ثم صوّب.', 'أدخل أقراصك في الحفر الزاوية.', 'الملكة الحمراء تُغطّى بإدخال قرص من لونك في نفس الضربة أو الضربة التالية.', 'سقوط السترايكر خطأ يعيد قرصاً من أقراصك.', 'تفوز بإدخال أقراصك التسعة بعد تغطية الملكة.'] },
+  liar: { n: 'الكذّابين', en: "Liar's Card Game", a: '#1f8a4c', b: '#0a3a22', rules: ['أعلن العدد والنوع المطلوب ثم ضع أوراقك مقلوبة.', 'اللاعب التالي إما يتابع الرمي أو يضغط كذّاب.', 'إن كان الإعلان كاذباً يأخذ المعلن كل أوراق الطاولة.', 'إن كان صادقاً يأخذها من شكّ فيه.', 'من يفرغ يده يفوز إن لم يُكشف كذبه.'] }
 };
 const CHEERS = { clap: 'برافو', fire: 'نار', heart: 'حب', wow: 'واو', star: 'أسطورة', laugh: 'ههه' };
 
@@ -1614,7 +2122,7 @@ const V = {
   mine: () => !!(R && R.status === 'play' && V.s && V.s.win < 0 && V.seat >= 0 && V.s.turn === V.seat && !pending),
   act: a => doAct(a), settled: () => { paintSeats(); paintCtrl(); checkEnd(); }
 };
-const VIEWS = { ludo: LudoView, jackaroo: JackView, uno: UnoView, pool: PoolView };
+const VIEWS = { ludo: LudoView, jackaroo: JackView, uno: UnoView, pool: PoolView, domino: DominoView, carrom: CarromView, liar: LiarView };
 
 function mount(d) {
   teardown(); closeAll();
@@ -1759,11 +2267,11 @@ function setState(s, fresh) {
   else {
     const e = s.ev;
     if (e) { view.event(s, e); announce(s, e); }
-    if (s.g === 'pool' && view.sync) view.sync();
+    if ((s.g === 'pool' || s.g === 'carrom') && view.sync) view.sync();
     if (!(e && (e.t === 'uno' || e.t === 'catch'))) { sel = null; V.targets = []; }
-    if (old && s.turn === V.seat && old.turn !== V.seat && s.win < 0) setTimeout(() => SFX.turn(), s.g === 'pool' && e ? e.ms : 0);
+    if (old && s.turn === V.seat && old.turn !== V.seat && s.win < 0) setTimeout(() => SFX.turn(), (s.g === 'pool' || s.g === 'carrom') && e ? e.ms : 0);
   }
-  if (s.g === 'pool' && view.busy()) { $('ctrl').innerHTML = ''; $('status').textContent = ''; return; }
+  if ((s.g === 'pool' || s.g === 'carrom') && view.busy()) { $('ctrl').innerHTML = ''; $('status').textContent = ''; return; }
   paintSeats(); paintCtrl(); checkEnd();
 }
 async function doAct(a) {
@@ -1842,11 +2350,12 @@ function paintVS() {
   if (R.auto_at) vsTick = setInterval(() => { if (!R || R.status !== 'wait') { clearInterval(vsTick); return; } const b = $('vR'); if (b && !(R.seats.find(p => p.me) || {}).ready) b.textContent = 'استعد ' + readyLeft(); }, 400);
 }
 function paintSeats() {
-  const s = V.s; if (!s || (s.g === 'pool' && view.busy())) return;
+  const s = V.s; if (!s || ((s.g === 'pool' || s.g === 'carrom') && view.busy())) return;
   $('seats').innerHTML = R.seats.map((p, i) => {
     let sub = `<span class="lv vb">V${p.lvl}</span>`;
-    if (s.cnt) sub = `<span class="cnt">${s.cnt[i]}</span> ${s.g === 'uno' && s.cnt[i] === 1 ? '<b style="color:#ffd24a">UNO</b>' : 'أوراق'}`;
+    if (s.cnt) sub = `<span class="cnt">${s.cnt[i]}</span> ${s.g === 'uno' && s.cnt[i] === 1 ? '<b style="color:#ffd24a">UNO</b>' : (s.g === 'domino' ? 'قطع' : 'أوراق')}`;
     if (s.g === 'ludo') sub = `${s.p[i].filter(v => v === 56).length}/4`;
+    if (s.g === 'carrom') sub = (s.turn % 2 === i % 2 ? 'فريقك' : 'الخصم');
     if (s.g === 'pool') { const g = s.gr[i % 2]; if (g) { const ids = []; for (let k = 1; k < 16; k++) if (s.b[k] && ENG.G.pool.grp(k) === g) ids.push(k); if (!ids.length) ids.push(8); sub = `<span class="balls">${ids.map(k => `<i style="background:${k > 8 ? `linear-gradient(#fff 25%,${ballCol(k)} 25% 75%,#fff 75%)` : ballCol(k)}"></i>`).join('')}</span>`; } }
     const take = R.role !== 'play' && p.bot ? `<span class="takebot" data-take="${i}" role="button">انضم مكان الروبوت (Take Bot's Seat)</span>` : '';
     return `<button class="seat ${s.turn === i && s.win < 0 ? 'turn' : ''}" data-i="${i}" data-u="${p.uid}" style="--c:${seatCol(i)}"><span class="ring">${av(p.uid, p.name)}<span class="tm"></span>${p.mic ? `<span class="mk">${ic('mic', 16)}</span>` : ''}</span><span class="grow"><div class="nm ell">${esc(nameOf(i))}</div><div class="sub">${sub}</div>${take}</span></button>`;
@@ -1874,6 +2383,14 @@ function announce(s, e) {
     else if (e.c && e.c[1] === 'S') banner('تخطي!'); else if (e.c && e.c[1] === 'R') banner('عكس الاتجاه!');
   } else if (s.g === 'jackaroo') {
     if (e.o === 'burn') banner('حرق الدور!'); else if (e.o === 'swap') banner('تبديل!'); else if (e.as) banner('جوكر!'); else if (e.kills && e.kills.length) banner('أكلة!');
+  } else if (s.g === 'carrom') {
+    setTimeout(() => { if (!R) return; if (e.foul) toast('خطأ: ' + e.foul); else if (e.covered) toast('تمت تغطية الملكة'); else if (e.queen) toast('الملكة في الحفرة — غطِّها'); else if (e.queenBack) toast('عادت الملكة إلى الوسط'); }, e.ms || 0);
+  } else if (s.g === 'liar') {
+    if (e.t === 'doubt') banner(e.lie ? 'كذّاب!' : 'صادق!');
+    else if (e.t === 'play') banner(e.n + ' × ' + e.rank);
+  } else if (s.g === 'domino') {
+    if (e.t === 'pass') banner('تمرير');
+    if (e.block) banner('أُغلق اللعب');
   } else if (s.g === 'pool') {
     setTimeout(() => { if (!R) return; if (e.foul) toast('خطأ: ' + e.foul); else if (e.assigned) toast((e.i === V.seat ? 'مجموعتك: ' : 'مجموعة ' + nameOf(e.i) + ': ') + (s.gr[e.i % 2] === 1 ? 'الكرات الكاملة' : 'الكرات المخططة')); }, e.ms);
   }
@@ -1943,6 +2460,9 @@ function paintCtrl() {
     return;
   }
   if (s.g === 'uno') return unoCtrl(s, C, H, mine, st, wait);
+  if (s.g === 'domino') return dominoCtrl(s, C, H, mine, st, wait);
+  if (s.g === 'carrom') return carromCtrl(s, C, H, mine, st, wait);
+  if (s.g === 'liar') return liarCtrl(s, C, H, mine, st, wait);
   jackCtrl(s, C, H, mine, st, wait);
 }
 function fan(H, g, cards, cls, click) {
@@ -1972,6 +2492,56 @@ function unoCtrl(s, C, H, mine, st, wait) {
     if (c[0] !== 'w') return doAct({ t: 'play', k });
     const m = modal('اختر اللون', `<div class="colors">${[['r', 'أحمر'], ['y', 'أصفر'], ['g', 'أخضر'], ['b', 'أزرق']].map(([x, t]) => `<button data-c="${x}" style="background:${UCOL[x]}!important">${t}</button>`).join('')}</div>`);
     on(m.b, '[data-c]', b => { m.close(); doAct({ t: 'play', k, col: b.dataset.c }); });
+  });
+}
+
+
+let liarSel = [];
+function dominoCtrl(s, C, H, mine, st, wait) {
+  const E = ENG.G.domino, hand = s.hand || [];
+  const leg = new Set();
+  if (mine) hand.forEach((t, k) => { if (E.fits(s, t).length) leg.add(k); });
+  const can = mine && leg.size;
+  st(mine ? (can ? 'دورك! اختر قطعة' : (s.yard ? 'لا قطعة مناسبة، اسحب من الكومة' : 'لا قطعة مناسبة، مرّر')) : wait);
+  C.innerHTML = mine ? (can ? '' : (s.yard ? '<button class="btn blue sm" id="dD">اسحب</button>' : '<button class="btn sm" id="dP">تمرير</button>')) : '';
+  if ($('dD')) $('dD').onclick = () => doAct({ t: 'draw' });
+  if ($('dP')) $('dP').onclick = () => doAct({ t: 'pass' });
+  if (V.seat < 0) { H.innerHTML = ''; return; }
+  H.innerHTML = hand.map((t, k) => `<button class="dtile ${mine ? (leg.has(k) ? 'ok' : 'dim') : ''}" data-k="${k}">${t[0]}<br>${t[1]}</button>`).join('');
+  H.onclick = e => {
+    const b = e.target.closest('[data-k]'); if (!b || !V.mine()) return;
+    const k = +b.dataset.k, sides = E.fits(s, hand[k]);
+    if (!sides.length) return toast(s.yard && !leg.size ? 'اسحب من الكومة' : 'هذه القطعة لا تطابق');
+    if (sides.length === 1 || !s.chain.length) return doAct({ t: 'play', k, side: sides[0] || 'L' });
+    const m = modal('أي طرف؟', '<div class="row"><button class="btn gold grow" data-s="L">الطرف ' + s.L + '</button><button class="btn gold grow" data-s="R">الطرف ' + s.R + '</button></div>');
+    on(m.b, '[data-s]', x => { m.close(); doAct({ t: 'play', k, side: x.dataset.s }); });
+  };
+}
+function carromCtrl(s, C, H, mine, st, wait) {
+  H.innerHTML = '';
+  if (!mine) { C.innerHTML = ''; st(wait); return; }
+  st(s.cover === (s.turn % 2) ? 'غطِّ الملكة بإدخال قرص من لونك' : 'حرّك الشريط ثم صوّب وأفلت');
+  C.innerHTML = '<div class="power" id="pw"><div class="fill"></div><span>اسحب للقوة ثم أفلت</span></div>';
+  const P = view.st, pw = $('pw'), fill = pw.firstChild;
+  const setp = e => { const r = pw.getBoundingClientRect(); P.pw = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); fill.style.width = P.pw * 100 + '%'; };
+  let act = false;
+  pw.onpointerdown = e => { act = true; pw.setPointerCapture(e.pointerId); setp(e); };
+  pw.onpointermove = e => act && setp(e);
+  pw.onpointerup = () => { if (!act) return; act = false; if (P.pw > .08 && V.mine()) view.shoot(P.pw); else { P.pw = 0; fill.style.width = 0; } };
+}
+function liarCtrl(s, C, H, mine, st, wait) {
+  const hand = s.hand || [];
+  st(mine ? ('أعلن ' + s.need + ' وضع أوراقك، أو اضغط كذّاب') : wait);
+  const canDoubt = mine && s.claim;
+  C.innerHTML = (canDoubt ? '<button class="liarBtn" id="liarB">كذّاب! (LIAR!)</button>' : '') + (mine ? '<button class="btn gold sm" id="liarP">ضع الأوراق</button>' : '');
+  if ($('liarB')) $('liarB').onclick = () => doAct({ t: 'doubt' });
+  if ($('liarP')) $('liarP').onclick = () => { if (!liarSel.length) return toast('اختر ورقة واحدة على الأقل'); doAct({ t: 'play', ks: liarSel.slice() }); liarSel = []; };
+  if (V.seat < 0 || s.win >= 0) { H.innerHTML = ''; return; }
+  fan(H, 'jackaroo', hand, (c, i) => liarSel.includes(i) ? 'sel' : (mine ? 'ok' : ''), j => {
+    if (!V.mine()) return;
+    const at = liarSel.indexOf(j);
+    if (at >= 0) liarSel.splice(at, 1); else if (liarSel.length < 4) liarSel.push(j);
+    liarCtrl(V.s, $('ctrl'), $('hand'), V.mine(), t => $('status').textContent = t, '');
   });
 }
 
