@@ -17581,8 +17581,8 @@ function arenaEngineFactory() {
   };
 
   /* ---------------------------- JACKAROO ---------------------------- */
-  // card = rank + suit, e.g. 'AS','10H','JK1'. rel: -1 base, 0..74 track, 75..78 home.
-  const TR = 76, SEG = 19, ENT = 74, END = 78;
+  // Crazy Jackaroo. rel: -1 base, 0..63 track CCW, 64..67 home. Spiral landing jumps forward.
+  const TR = 64, SEG = 16, ENT = 63, END = 67;
   const Jack = {
     TR, SEG, ENT, END,
     rank(c) { return c.slice(0, 2) === 'JK' ? 'JK' : c.slice(0, -1); },
@@ -17593,51 +17593,69 @@ function arenaEngineFactory() {
     },
     deal(s) {
       const k = [4, 4, 5][s.round % 3]; s.round++;
-      for (let i = 0; i < s.n; i++) for (let x = 0; x < k; x++) {
-        if (!s.deck.length) { const top = s.pile.pop(); s.deck = shuffle(s.pile); s.pile = top ? [top] : []; }
-        if (s.deck.length) s.h[i].push(s.deck.pop());
-      }
+      for (let i = 0; i < s.n; i++) for (let x = 0; x < k; x++) Jack.draw1(s, i);
     },
-    abs(s, i, r) { return (s.c[i] * SEG + r) % TR; },
+    draw1(s, i) {
+      if (!s.deck.length) { const top = s.pile.pop(); s.deck = shuffle(s.pile); s.pile = top ? [top] : []; }
+      if (s.deck.length) s.h[i].push(s.deck.pop());
+    },
+    start(s, i) { return s.n === 2 ? i * 32 : [0, 1, 3, 2].indexOf(s.c[i]) * SEG; },
+    abs(s, i, r) { return (Jack.start(s, i) + r) % TR; },
+    relOf(s, i, ab) { return (ab - Jack.start(s, i) + TR) % TR; },
+    spin(ab) { const loc = ab % SEG; return loc === 5 ? (ab + 6) % TR : -1; },
     at(s, ab) { for (let j = 0; j < s.n; j++) for (let m = 0; m < 4; m++) { const q = s.p[j][m]; if (q >= 0 && q <= ENT && Jack.abs(s, j, q) === ab) return [j, m]; } return null; },
-    // returns {to, kills:[[j,m]]} or null. mover = seat playing the card.
+    prot(s, o) { return !!o && s.p[o[0]][o[1]] === 0; },
     path(s, mover, i, m, st, king) {
       const from = s.p[i][m];
       if (from < 0) return null;
-      const kills = []; let r = from, passed = 0;
+      const kills = []; let r = from;
       const dir = st < 0 ? -1 : 1, cnt = Math.abs(st);
       for (let x = 1; x <= cnt; x++) {
-        if (dir > 0) { if (i !== mover && r === ENT) return null; r++; if (r > END) return null; }
+        if (dir > 0) { r++; if (r > END) return null; }
         else { if (r > ENT) return null; r = (r - 1 + TR) % TR; }
-        if (r > ENT) { if (s.p[i].includes(r)) return null; continue; }
+        if (r > ENT) { if (i !== mover || s.p[i].includes(r)) return null; continue; }
         const o = Jack.at(s, Jack.abs(s, i, r));
-        if (!o) continue;
-        const last = x === cnt, prot = s.p[o[0]][o[1]] === 0 && o[0] !== mover;
-        if (prot) return null;
+        if (!o || (o[0] === i && o[1] === m)) continue;
+        if (Jack.prot(s, o)) return null;
+        const last = x === cnt;
         if (king) { kills.push(o); continue; }
-        if (last) { if (o[0] === i || o[0] === mover) return null; kills.push(o); }
-        else { if (o[0] === i || o[0] === mover) return null; if (++passed > 1) return null; }
+        if (!last && o[0] === i) return null;
+        if (last) kills.push(o);
       }
-      return { to: r, kills };
+      let boost = 0, land = r;
+      if (r >= 0 && r <= ENT) {
+        const ex = Jack.spin(Jack.abs(s, i, r));
+        if (ex >= 0) {
+          const o = Jack.at(s, ex);
+          if (o && !(o[0] === i && o[1] === m)) { if (Jack.prot(s, o)) return null; kills.push(o); }
+          r = Jack.relOf(s, i, ex); boost = 1;
+        }
+      }
+      return { to: r, kills, boost, land };
     },
-    // moves for a given rank. Each move: {o:'out'|'mv'|'split'|'swap'|'burn', ...}
     moves(s, i, r) {
       const out = [];
-      const mv = (st, king) => { for (let m = 0; m < 4; m++) { const q = Jack.path(s, i, i, m, st, king); if (q) out.push({ o: 'mv', i, m, st, king: king ? 1 : 0, to: q.to, kills: q.kills }); } };
+      const mv = (st, king) => { for (let m = 0; m < 4; m++) { const q = Jack.path(s, i, i, m, st, king); if (q) out.push({ o: 'mv', i, m, st, king: king ? 1 : 0, to: q.to, kills: q.kills, boost: q.boost, land: q.land }); } };
       if (r === 'A' || r === 'K') {
         const m = s.p[i].indexOf(-1);
-        if (m >= 0) { const o = Jack.at(s, Jack.abs(s, i, 0)); if (!o || o[0] !== i) out.push({ o: 'out', i, m, to: 0, kills: o ? [o] : [] }); }
+        if (m >= 0) { const o = Jack.at(s, Jack.abs(s, i, 0)); if (!o || o[0] !== i) out.push({ o: 'out', i, m, to: 0, kills: o && !Jack.prot(s, o) ? [o] : [], boost: 0 }); }
       }
       if (r === 'A') { mv(1); mv(11); }
       else if (r === 'K') mv(13, true);
-      else if (r === 'Q') mv(12);
+      else if (r === 'Q') {
+        mv(12);
+        const nx = (i + 1) % s.n;
+        if (s.h[i].length > 1 && s.h[nx].length) for (let u = 0; u < s.h[i].length; u++) out.push({ o: 'qswap', i, u, kills: [], boost: 0 });
+      }
       else if (r === '4') mv(-4);
-      else if (r === '10') { mv(10); if (s.h[next(s)].length) out.push({ o: 'burn', kills: [] }); }
-      else if (r === '5') { for (let j = 0; j < s.n; j++) for (let m = 0; m < 4; m++) { if (j !== i && s.p[j][m] === 0) continue; const q = Jack.path(s, i, j, m, 5); if (q) out.push({ o: 'mv', i: j, m, st: 5, to: q.to, kills: q.kills }); } }
+      else if (r === '2') { mv(2); if (s.h[(i + 1) % s.n].length) out.push({ o: 'tax', i, kills: [], boost: 0 }); }
+      else if (r === '10') { mv(10); if (s.h[(i + 1) % s.n].length) out.push({ o: 'burn', kills: [], boost: 0 }); }
+      else if (r === '5') { for (let j = 0; j < s.n; j++) for (let m = 0; m < 4; m++) { if (s.p[j][m] === 0) continue; const q = Jack.path(s, i, j, m, 5); if (q) out.push({ o: 'mv', i: j, m, st: 5, to: q.to, kills: q.kills, boost: q.boost, land: q.land }); } }
       else if (r === 'J') {
-        for (let m = 0; m < 4; m++) { const a = s.p[i][m]; if (a < 0 || a > ENT) continue;
+        mv(11);
+        for (let m = 0; m < 4; m++) { const a = s.p[i][m]; if (a <= 0 || a > ENT) continue;
           for (let j = 0; j < s.n; j++) if (j !== i) for (let k = 0; k < 4; k++) { const b = s.p[j][k]; if (b <= 0 || b > ENT) continue;
-            out.push({ o: 'swap', i, m, j, k, to: (Jack.abs(s, j, b) - s.c[i] * SEG + TR) % TR, kills: [] }); } }
+            out.push({ o: 'swap', i, m, j, k, to: Jack.relOf(s, i, Jack.abs(s, j, b)), kills: [], boost: 0 }); } }
       }
       else if (r === '7') {
         mv(7);
@@ -17646,7 +17664,7 @@ function arenaEngineFactory() {
           const save = s.p.map(x => x.slice());
           for (const [j, k] of q.kills) s.p[j][k] = -1;
           s.p[i][m] = q.to;
-          for (let m2 = 0; m2 < 4; m2++) if (m2 !== m) { const q2 = Jack.path(s, i, i, m2, 7 - a); if (q2) out.push({ o: 'split', i, m, st: a, to: q.to, m2, st2: 7 - a, to2: q2.to, k1: q.kills, kills: q.kills.concat(q2.kills) }); }
+          for (let m2 = 0; m2 < 4; m2++) if (m2 !== m) { const q2 = Jack.path(s, i, i, m2, 7 - a); if (q2) out.push({ o: 'split', i, m, st: a, to: q.to, m2, st2: 7 - a, to2: q2.to, k1: q.kills, kills: q.kills.concat(q2.kills), boost: q.boost || q2.boost, land: q.land, land2: q2.land }); }
           s.p = save;
         }
       }
@@ -17654,12 +17672,15 @@ function arenaEngineFactory() {
       else mv(Number(r));
       return out;
     },
-    key(q) { return [q.o, q.as || '', q.i, q.m, q.st, q.m2, q.j, q.k].join(':'); },
+    key(q) { return [q.o, q.as || '', q.i, q.m, q.st, q.m2, q.j, q.k, q.u].join(':'); },
     any(s, i) { const seen = new Set(); for (const c of s.h[i]) { const r = Jack.rank(c); if (seen.has(r)) continue; seen.add(r); if (Jack.moves(s, i, r).length) return true; } return false; },
     endTurn(s) {
-      s.turn = next(s);
+      s.turn = (s.turn + 1) % s.n;
       if (s.h.every(h => !h.length)) Jack.deal(s);
-      let g = 0; while (!s.h[s.turn].length && g++ < 4) { s.burn = 0; s.turn = next(s); }
+      let g = 0; while (!s.h[s.turn].length && g++ < 4) { s.burn = 0; s.turn = (s.turn + 1) % s.n; }
+    },
+    bonus(s, i, ev) {
+      Jack.draw1(s, i); s.turn = i; s.keep = 1; s.at = Date.now(); s.dl = s.at + 15000; ev.again = 1;
     },
     act(s, i, a) {
       const k = int(a.k), c = s.h[i][k];
@@ -17677,37 +17698,57 @@ function arenaEngineFactory() {
       else list = Jack.moves(s, i, r);
       const q = list.find(x => Jack.key(x) === a.key);
       if (!q) fail('حركة غير مسموحة');
+      if (q.o === 'qswap') {
+        const u = int(q.u); if (u === k || !s.h[i][u]) fail('اختر ورقة للتبديل');
+        const nx = (i + 1) % s.n, v = rnd(s.h[nx].length);
+        const mine = s.h[i][u]; s.h[i][u] = s.h[nx][v]; s.h[nx][v] = mine;
+      }
       s.h[i].splice(k, 1); s.pile.push(c);
-      const ev = { t: 'play', i, c, o: q.o, as: q.as || '', mv: [], kills: [] };
-      const kill = l => { for (const [j, m] of l) { ev.kills.push([j, m, s.p[j][m]]); s.p[j][m] = -1; } };
-      if (q.o === 'burn') { s.burn = 1; ev.v = next(s); }
+      const ev = { t: 'play', i, c, o: q.o, as: q.as || '', mv: [], kills: [], again: 0, boost: 0 };
+      const kill = l => { for (const [j, m] of l || []) { if (s.p[j][m] < 0) continue; ev.kills.push([j, m, s.p[j][m]]); s.p[j][m] = -1; } };
+      let home = 0, spun = 0;
+      if (q.o === 'burn') { s.burn = 1; ev.v = (i + 1) % s.n; }
+      else if (q.o === 'tax') {
+        const t = (i + 1) % s.n; ev.v = t;
+        if (s.h[t].length) { const z = rnd(s.h[t].length); s.pile.push(s.h[t].splice(z, 1)[0]); }
+      } else if (q.o === 'qswap') { ev.v = (i + 1) % s.n; }
       else if (q.o === 'swap') {
         const a0 = s.p[i][q.m], b0 = s.p[q.j][q.k];
-        const nb = (Jack.abs(s, i, a0) - s.c[q.j] * SEG + TR) % TR;
+        const nb = Jack.relOf(s, q.j, Jack.abs(s, i, a0));
         s.p[i][q.m] = q.to; s.p[q.j][q.k] = nb;
-        ev.mv.push([i, q.m, a0, q.to, 0], [q.j, q.k, b0, nb, 0]);
+        ev.mv.push([i, q.m, a0, q.to, 0, 0], [q.j, q.k, b0, nb, 0, 0]);
       } else if (q.o === 'split') {
-        kill(q.k1); ev.mv.push([i, q.m, s.p[i][q.m], q.to, q.st]); s.p[i][q.m] = q.to;
-        kill(q.kills.slice(q.k1.length)); ev.mv.push([i, q.m2, s.p[i][q.m2], q.to2, q.st2]); s.p[i][q.m2] = q.to2;
+        const f1 = s.p[i][q.m]; kill(q.k1); ev.mv.push([i, q.m, f1, q.to, q.st, q.boost && q.land !== q.to ? 1 : 0]); s.p[i][q.m] = q.to;
+        if (f1 <= ENT && q.to > ENT) home = 1; if (q.land <= ENT && Jack.spin(Jack.abs(s, i, q.land)) >= 0) spun = 1;
+        const f2 = s.p[i][q.m2]; kill(q.kills.slice(q.k1.length)); ev.mv.push([i, q.m2, f2, q.to2, q.st2, q.land2 !== q.to2 ? 1 : 0]); s.p[i][q.m2] = q.to2;
+        if (f2 <= ENT && q.to2 > ENT) home = 1; if (q.land2 <= ENT && Jack.spin(Jack.abs(s, i, q.land2)) >= 0) spun = 1;
       } else {
-        kill(q.kills); ev.mv.push([q.i, q.m, s.p[q.i][q.m], q.to, q.st || 0]); s.p[q.i][q.m] = q.to;
+        const from = s.p[q.i][q.m];
+        kill(q.kills); ev.mv.push([q.i, q.m, from, q.to, q.st || 0, q.boost ? 1 : 0]); s.p[q.i][q.m] = q.to;
+        if (q.i === i && from >= 0 && from <= ENT && q.to > ENT) home = 1;
+        if (q.i === i && q.boost) spun = 1;
+        if (q.o === 'out') ev.out = 1;
       }
+      ev.boost = spun;
       s.ev = ev;
       if (s.p[i].every(v => v > ENT)) { finish(s, i); return; }
-      Jack.endTurn(s);
+      const again = ev.kills.length || home || spun || ev.out;
+      if (again) Jack.bonus(s, i, ev); else Jack.endTurn(s);
     },
     score(s, i, q) {
       let sc = Math.random() * 2;
-      for (const [j, m] of q.kills) sc += j === i ? -40 : 35 + s.p[j][m] * 0.6;
+      for (const [j, m] of q.kills || []) sc += j === i ? 8 : 35 + Math.max(0, s.p[j][m]) * 0.6;
       if (q.o === 'out') sc += 60;
-      else if (q.o === 'burn') sc += 4;
+      else if (q.o === 'burn' || q.o === 'tax') sc += 6;
+      else if (q.o === 'qswap') sc += 3;
       else if (q.o === 'swap') sc += (q.to - s.p[i][q.m]) * 1.6;
       else if (q.o === 'split') { sc += 5; if (q.to > ENT && s.p[i][q.m] <= ENT) sc += 40; if (q.to2 > ENT && s.p[i][q.m2] <= ENT) sc += 40; }
       else if (q.i !== i) sc -= 12;
       else {
         const f = s.p[i][q.m];
-        sc += q.st < 0 ? (q.to > f ? 90 : -6) : q.st;
+        sc += q.st < 0 ? (q.to > f ? 90 : -6) : (q.st || 0);
         if (q.to > ENT && f <= ENT) sc += 45;
+        if (q.boost) sc += 18;
         if (f === 0 && q.st > 0 && s.p[i].includes(-1)) sc += 8;
       }
       return sc;
@@ -17718,11 +17759,15 @@ function arenaEngineFactory() {
         let best = null, bs = -1e9;
         h.forEach((c, k) => {
           const r = Jack.rank(c);
-          for (const q of Jack.moves(s, i, r)) { const sc = Jack.score(s, i, q) - (r === 'JK' ? 15 : 0) - (q.king ? 6 : 0); if (sc > bs) { bs = sc; best = { t: 'play', k, key: Jack.key(q) }; } }
+          for (const q of Jack.moves(s, i, r)) {
+            if (q.o === 'qswap' && q.u === k) continue;
+            const sc = Jack.score(s, i, q) - (r === 'JK' ? 15 : 0) - (q.king ? 6 : 0);
+            if (sc > bs) { bs = sc; best = { t: 'play', k, key: Jack.key(q) }; }
+          }
         });
         if (best) return best;
       }
-      const val = c => ({ JK: 9, A: 8, K: 8, 7: 6, 4: 5, J: 4, 10: 3 }[Jack.rank(c)] || 1);
+      const val = c => ({ JK: 9, A: 8, K: 8, 7: 6, 4: 5, J: 4, Q: 4, 10: 3, 2: 3 }[Jack.rank(c)] || 1);
       let k = 0; h.forEach((c, x) => { if (val(c) < val(h[k])) k = x; });
       return { t: 'drop', k };
     },
@@ -17978,18 +18023,18 @@ function arenaEngineFactory() {
 
   /* ---------------------------- CARROM ---------------------------- */
   const Carrom = {
-    W: 600, R: 15, SR: 19, PR: 30,
-    pockets: [[34, 34], [566, 34], [34, 566], [566, 566]],
+    W: 600, R: 15, SR: 19, PR: 22, PAD: 46,
+    pockets: [[72, 72], [528, 72], [72, 528], [528, 528]],
     team(i) { return i % 2; },
     mine(id, team) { return team === 0 ? id >= 1 && id <= 9 : id >= 10 && id <= 18; },
     left(s, team) { let n = 0; for (let id = 1; id <= 18; id++) if (s.b[id] && Carrom.mine(id, team)) n++; return n; },
     base(s, i) {
-      if (s.n === 2) return i === 0 ? { x0: 150, x1: 450, y: 512, horiz: 1, dir: -1 } : { x0: 150, x1: 450, y: 88, horiz: 1, dir: 1 };
+      if (s.n === 2) return i === 0 ? { x0: 156, x1: 444, y: 516, horiz: 1, dir: -1 } : { x0: 156, x1: 444, y: 84, horiz: 1, dir: 1 };
       return [
-        { x0: 150, x1: 450, y: 512, horiz: 1, dir: -1 },
-        { x0: 512, x1: 150, y: 0, horiz: 0, dir: -1, vert: 1 },
-        { x0: 150, x1: 450, y: 88, horiz: 1, dir: 1 },
-        { x0: 88, x1: 150, y: 0, horiz: 0, dir: 1, vert: 1 }
+        { x0: 156, x1: 444, y: 516, horiz: 1, dir: -1 },
+        { x0: 516, x1: 156, y: 0, horiz: 0, dir: -1, vert: 1 },
+        { x0: 156, x1: 444, y: 84, horiz: 1, dir: 1 },
+        { x0: 84, x1: 156, y: 0, horiz: 0, dir: 1, vert: 1 }
       ][i];
     },
     spot(s, i, u) {
@@ -18028,10 +18073,11 @@ function arenaEngineFactory() {
           if (ns < 8) { a.vx = a.vy = 0; } else { a.vx *= ns / sp; a.vy *= ns / sp; moving = true; }
           for (const P of Carrom.pockets) if ((a.x - P[0]) ** 2 + (a.y - P[1]) ** 2 < Carrom.PR * Carrom.PR) { a.on = false; a.vx = a.vy = 0; S.pots.push(a.id); S.hits.push(['p', a.id]); break; }
           if (!a.on) continue;
-          if (a.x < a.r) { a.x = a.r; a.vx = Math.abs(a.vx) * 0.72; S.hits.push(['r', sp]); }
-          if (a.x > Carrom.W - a.r) { a.x = Carrom.W - a.r; a.vx = -Math.abs(a.vx) * 0.72; S.hits.push(['r', sp]); }
-          if (a.y < a.r) { a.y = a.r; a.vy = Math.abs(a.vy) * 0.72; S.hits.push(['r', sp]); }
-          if (a.y > Carrom.W - a.r) { a.y = Carrom.W - a.r; a.vy = -Math.abs(a.vy) * 0.72; S.hits.push(['r', sp]); }
+          const M = Carrom.PAD;
+          if (a.x < M + a.r) { a.x = M + a.r; a.vx = Math.abs(a.vx) * 0.72; S.hits.push(['r', sp]); }
+          if (a.x > Carrom.W - M - a.r) { a.x = Carrom.W - M - a.r; a.vx = -Math.abs(a.vx) * 0.72; S.hits.push(['r', sp]); }
+          if (a.y < M + a.r) { a.y = M + a.r; a.vy = Math.abs(a.vy) * 0.72; S.hits.push(['r', sp]); }
+          if (a.y > Carrom.W - M - a.r) { a.y = Carrom.W - M - a.r; a.vy = -Math.abs(a.vy) * 0.72; S.hits.push(['r', sp]); }
         }
         for (let i = 0; i < B.length; i++) {
           const a = B[i]; if (!a.on) continue;
@@ -18178,8 +18224,11 @@ function arenaEngineFactory() {
       if (s.last) {
         const claim = s.last.rank, have = s.h[i].filter(c => Liar.rank(c) === claim).length;
         const empty = s.h[s.last.i].length === 0;
-        const heat = s.last.n >= 3 || have + s.last.n > 4 || empty;
-        if (heat && Math.random() < (empty ? 0.82 : 0.55)) return { t: 'doubt' };
+        const heavy = s.last.n >= 3 || have + s.last.n > 4 || empty;
+        let p = 0.35 + Math.random() * 0.15;
+        if (heavy) p = 0.50 + Math.random() * 0.15;
+        if (empty) p = Math.max(p, 0.72);
+        if (Math.random() < p) return { t: 'doubt' };
       }
       const match = [], other = [];
       s.h[i].forEach((c, k) => (Liar.rank(c) === s.need ? match : other).push(k));
@@ -18215,7 +18264,7 @@ function arenaEngineFactory() {
         let extra = 0; const e = s.ev || {};
         if (s.g === 'pool' || s.g === 'carrom') extra = e.ms || 0;
         else if (s.g === 'ludo') extra = e.t === 'roll' ? 500 : Math.min(700, Math.abs(e.to - Math.max(0, e.from)) * 90);
-        else if (s.g === 'jackaroo' && e.mv) extra = Math.min(900, e.mv.reduce((t, m) => t + Math.abs(m[4]), 0) * 60);
+        else if (s.g === 'jackaroo' && e.mv) extra = Math.min(1200, e.mv.reduce((t, m) => t + Math.abs(m[4] || 0) + (m[5] ? 4 : 0), 0) * 60);
         else if (s.g === 'liar' && e.t === 'doubt') extra = 1600;
         else if (s.g === 'domino' && e.t === 'play') extra = 280;
         s.at = now + extra; s.dl = s.at + TURN_MS;
