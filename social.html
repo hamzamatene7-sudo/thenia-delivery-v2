@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🌐 التواصل الاجتماعي — ثنية الحد | Theniet Go</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0b0c10">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0b0c10;--bg2:#12141b;--card:linear-gradient(160deg,rgba(30,33,43,.92),rgba(20,22,29,.94));--line:rgba(255,255,255,.08);--gold:#d4af37;--gold2:#f5d76e;--emerald:#10b981;--txt:#eef0f5;--mut:#a3a9b8}
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  @supports (overflow:clip){html,body{overflow-x:clip}}
+  body{font-family:'Cairo',system-ui,sans-serif;margin:0;color:var(--txt);min-height:100vh;background:radial-gradient(900px 420px at 50% -120px,rgba(212,175,55,.09),transparent 70%),var(--bg);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  :is(.social-top,.social-wrap,.hm-nav) :focus-visible{outline:2px solid #f5d76e;outline-offset:2px}
+  .hm-ico{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+  .sx-legacy{display:none!important}
+
+  /* الشريط العلوي */
+  header.social-top{position:sticky;top:0;z-index:60;background:rgba(11,12,16,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(212,175,55,.16)}
+  .sx-top{max-width:1240px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;min-height:64px}
+  .sx-id{display:flex;align-items:center;gap:12px;min-width:0}
+  .sx-id #socUserMount{flex:none}
+  .social-top .soc-ubtn{width:42px;height:42px;padding:2px;border:0;border-radius:50%;background:conic-gradient(from 200deg,#fff1b8,#d4af37,#8a6414,#f5d76e,#fff1b8);box-shadow:0 4px 14px rgba(212,175,55,.28);overflow:hidden}
+  .social-top .soc-ubtn img{border-radius:50%;border:2px solid #0b0c10}
+  .social-top .soc-ubtn>svg{width:100%;height:100%;padding:8px;border-radius:50%;background:#171922;border:2px solid #0b0c10}
+  .social-top .soc-ubtn .soc-av-ch{width:100%;height:100%;border-radius:50%;border:2px solid #0b0c10;background:#171922;color:#f5d76e;display:grid;place-items:center;font-weight:900;font-size:18px}
+  .social-top #socUserName{display:none}
+  .st-brand{margin:0;font-weight:900;font-size:18px;line-height:1.3;color:#fff;white-space:nowrap}
+  .st-brand span{color:var(--gold2)}
+  .st-brand small{display:block;font-size:11.5px;font-weight:600;color:var(--mut)}
+  .st-icons{display:flex;align-items:center;gap:8px;flex:none}
+  .st-icons #socBellMount{position:relative;display:flex}
+  .sx-ibtn,.st-icons .soc-txtbtn{position:relative;width:44px;height:44px;padding:7px;display:grid;place-items:center;border-radius:15px;border:1px solid rgba(212,175,55,.26);background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));cursor:pointer;transition:transform .15s,border-color .15s}
+  .sx-ibtn:hover,.st-icons .soc-txtbtn:hover{border-color:rgba(245,215,110,.6)}
+  .sx-ibtn:active,.st-icons .soc-txtbtn:active,.sx-tile:active{transform:scale(.95)}
+  .st-icons .soc-txtbtn .lbl{display:none}
+  .st-icons .soc-txtbtn .hm-ico{width:28px;height:28px}
+  .st-icons .soc-txtbtn .bdg{top:-5px;left:-5px;right:auto;min-width:20px;height:20px;line-height:17px;background:linear-gradient(180deg,#ff5a6a,#d61f3c);border:1.5px solid #f5d76e;color:#fff}
+  .st-icons .soc-drop{background:#16181f}
+
+  /* التخطيط */
+  .social-wrap{max-width:1240px;margin:0 auto;padding:20px 16px calc(104px + env(safe-area-inset-bottom));display:grid;grid-template-columns:240px minmax(0,1fr) 290px;gap:24px;align-items:start}
+  .social-side{position:sticky;top:84px;max-height:calc(100vh - 96px);overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:4px}
+  .side-btn{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:var(--txt);font:700 14px/1.4 Cairo,system-ui,sans-serif;padding:8px 10px;border-radius:14px;cursor:pointer;text-align:right;transition:background .2s}
+  .side-btn:hover{background:rgba(255,255,255,.06)}
+  .side-btn .si{width:34px;height:34px;flex:none;filter:drop-shadow(0 3px 5px rgba(0,0,0,.4))}
+  .side-btn.on{background:rgba(212,175,55,.12);color:var(--gold2)}
+  .social-main{min-width:0;width:100%;max-width:640px;margin:0 auto}
+  .sx-view{display:flex;flex-direction:column;gap:16px;animation:sxIn .3s ease backwards}
+  @keyframes sxIn{from{opacity:0;transform:translateY(10px)}}
+  .social-right{position:sticky;top:84px;display:flex;flex-direction:column;gap:16px}
+  .fr-panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+  .fr-panel h3{margin:0 0 12px;font-size:15px;color:#fff;display:flex;align-items:center;gap:8px}
+  .fr-panel h3 b{margin-inline-start:auto;background:rgba(16,185,129,.16);color:#34d399;font-size:12px;border-radius:999px;padding:1px 10px}
+  .fr-panel h3 button{margin-inline-start:auto;border:0;background:none;color:var(--gold2);font:700 13px Cairo,sans-serif;cursor:pointer}
+  .sf-search{width:100%;padding:11px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--txt);font-family:inherit;font-size:14px;margin-bottom:10px;outline:0}
+  .sf-search:focus{border-color:rgba(212,175,55,.6)}
+  .sf-list{display:flex;flex-direction:column;gap:4px;max-height:360px;overflow:auto}
+  .sf-card{display:flex;align-items:center;gap:12px;border:0;background:none;color:var(--txt);font-family:inherit;font-weight:700;font-size:14px;padding:8px;border-radius:14px;cursor:pointer;text-align:right;transition:background .2s}
+  .sf-card:hover{background:rgba(255,255,255,.06)}
+  .sf-av{position:relative;width:42px;height:42px;border-radius:50%;background:linear-gradient(145deg,#3a4656,#232b35);display:flex;align-items:center;justify-content:center;font-size:17px;flex:0 0 auto}
+  .sf-av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+  .sf-dot{position:absolute;bottom:0;left:0;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid #16181f}
+  .sf-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sf-nm small{display:block;overflow:hidden;text-overflow:ellipsis;color:var(--mut);font-weight:600;font-size:12.5px}
+  .sf-un{min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#2f7cf0;color:#fff;font-size:12px;line-height:22px;text-align:center}
+  .sf-add{border:0;background:rgba(212,175,55,.16);color:var(--gold2);font-family:inherit;font-weight:800;font-size:12.5px;padding:6px 12px;border-radius:999px;cursor:pointer;flex:0 0 auto}
+  .sf-empty{color:var(--mut);font-size:13.5px;padding:6px 2px;line-height:1.7}
+  #sxThreads{max-height:none}
+
+  /* المنشورات */
+  #socWallMount .fb-tabs{position:sticky;top:calc(74px + env(safe-area-inset-top));z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  #socStories{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px}
+  #socStories:empty,#socStories.hide,#socStories:has(.soc-st-load){display:none}
+  #socStories .soc-st-head{color:#fff}
+
+  /* الغرف والرسائل */
+  .sx-head{display:flex;align-items:center;gap:12px}
+  .sx-head i{width:48px;height:48px;flex:none}
+  .sx-head h2{margin:0;font-size:20px;font-weight:900;line-height:1.4}
+  .sx-head p{margin:0;color:var(--mut);font-size:13.5px}
+  .sx-tiles{display:grid;grid-template-columns:repeat(var(--c,3),minmax(0,1fr));gap:12px}
+  .sx-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 6px 12px;border-radius:20px;border:1px solid rgba(212,175,55,.22);background:radial-gradient(90px 70px at 50% 0%,rgba(212,175,55,.13),transparent),var(--card);color:var(--txt);font:800 13px/1.4 Cairo,system-ui,sans-serif;cursor:pointer;transition:transform .18s,border-color .18s}
+  .sx-tile:hover{transform:translateY(-3px);border-color:rgba(245,215,110,.6)}
+  .sx-tile i{width:46px;height:46px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.4))}
+  .sx-tile .hm-bdg{top:8px;left:8px}
+  #socPkArena:empty{display:none}
+  #socVoiceStrip{background:none;border:0;padding:0}
+  #socVoiceStrip .vr-strip-head{font-size:16px;color:#fff;margin-bottom:12px}
+  #socVoiceStrip #vrPk,#socVoiceStrip #vrCreateCard{display:none}
+  #socVoiceStrip .vr-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;overflow:visible}
+  #socVoiceStrip .vr-card{width:auto;height:170px;border-radius:20px;background:linear-gradient(150deg,#7c3aed,#1e1b4b);transition:transform .18s}
+  #socVoiceStrip .vr-card:nth-child(3n+2){background:linear-gradient(150deg,#0e7490,#172554)}
+  #socVoiceStrip .vr-card:nth-child(3n){background:linear-gradient(150deg,#be185d,#3b0764)}
+  #socVoiceStrip .vr-card:hover{transform:translateY(-3px)}
+  #socVoiceStrip .vr-card .ov{padding:24px 12px 12px}
+  #socVoiceStrip .vr-card .ov b{font-size:14.5px}#socVoiceStrip .vr-card .ov small{font-size:12px}
+  #socVoiceStrip .vr-sk{grid-column:1/-1;justify-content:center;text-align:center;padding:36px 16px;border-radius:22px;background:var(--card);border:1px solid var(--line);font-size:14px;color:var(--mut)}
+
+  /* القائمة الجانبية على الهاتف */
+  .sx-shade{display:none}
+  @media(min-width:1081px){#sxMore{display:none}body[data-view=inbox] .social-wrap{grid-template-columns:240px minmax(0,1fr)}#sxInboxSlot .social-right{position:static}}
+  @media(max-width:1080px){
+    .social-wrap{grid-template-columns:minmax(0,1fr);padding-top:16px}
+    .social-side{position:fixed;z-index:90;top:0;bottom:0;left:0;max-height:none;width:min(300px,84vw);padding:20px 12px;overflow:auto;background:#14161d;border-right:1px solid rgba(212,175,55,.25);transform:translateX(-105%);visibility:hidden;transition:transform .28s cubic-bezier(.3,.9,.3,1),visibility .28s}
+    body.sx-open .social-side{transform:none;visibility:visible}
+    body.sx-open .sx-shade{display:block;position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6)}
+    .social-right{position:static}
+    .social-wrap>.social-right{display:none}
+    .st-icons .soc-drop{position:fixed;top:70px;left:50%;transform:translateX(-50%)}
+  }
+  @media(max-width:350px){.sx-top{padding-inline:12px}.st-brand{font-size:16px}.hm-nav>a,.hm-nav>button{font-size:10px!important}.sx-tiles{gap:8px}}
+
+  /* التنقل السفلي (مطابق للصفحة الرئيسية) */
+  .hm-nav{position:fixed;z-index:70;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;display:grid;grid-template-columns:1.15fr .85fr 1fr 1.15fr;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(13,14,19,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid rgba(212,175,55,.22);border-radius:20px 20px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.5)}
+  .hm-nav>a,.hm-nav>button{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px 4px;border:0;background:none;color:#9da2b0;text-decoration:none;font:700 11px/1.3 Cairo,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:color .2s}
+  .hm-nav svg{width:28px;height:28px;filter:saturate(.75) opacity(.8);transition:transform .25s,filter .25s}
+  .hm-nav .on{color:#f5d76e}
+  .hm-nav .on svg{filter:drop-shadow(0 3px 8px rgba(212,175,55,.35));transform:translateY(-1px) scale(1.08)}
+  .hm-nav .on::before{content:'';position:absolute;top:-7px;width:28px;height:3px;border-radius:0 0 4px 4px;background:#f5d76e;box-shadow:0 0 10px #d4af37}
+  .hm-bdg{position:absolute;top:1px;left:calc(50% - 26px);min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:linear-gradient(180deg,#ff5a6a,#d61f3c);border:1.5px solid #f5d76e;color:#fff;font:800 11px/17px Cairo,system-ui,sans-serif;text-align:center;box-shadow:0 2px 8px rgba(214,31,60,.55);direction:ltr}
+  .hm-bdg.live{background:linear-gradient(180deg,#c026d3,#7e22ce)}
+  body.vr-active .hm-nav,body:has(.vr-ov,.pk-ov) .hm-nav,body.vr-active .tg-scrolldown{display:none!important}
+  body .tg-scrolldown{width:38px;height:38px;font-size:16px;z-index:50;opacity:.8}
+  body.sx-open .tg-scrolldown{display:none!important}
+  body .soc-toast,body .tg-flash{bottom:calc(88px + env(safe-area-inset-bottom))}
+  body .th-ib-wrap{bottom:calc(88px + env(safe-area-inset-bottom))}
+  @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body data-view="posts">
+<header class="social-top"><div class="sx-top">
+  <div class="sx-id"><div id="socUserMount"></div><h1 class="st-brand">مجتمع <span>ثنية الحد</span><small>Theniet Go</small></h1></div>
+  <div class="st-icons"><div id="socBellMount"></div><button type="button" class="sx-ibtn" id="sxMore" aria-label="القائمة" aria-expanded="false" aria-controls="sxSide"><span data-ico="menu" style="display:block;width:26px;height:26px"></span></button></div>
+</div></header>
+<div class="sx-legacy" aria-hidden="true"><div id="socMsgMount"></div><div id="tbCartSlot"></div></div>
+<div class="sx-shade" id="sxShade"></div>
+
+<main class="social-wrap">
+  <!-- 🧭 لوحة التنقّل -->
+  <aside class="social-side" id="sxSide" aria-label="أقسام التواصل">
+    <button class="side-btn" type="button" id="navWall" data-go="all"><i class="si" data-ico="feed"></i>المنشورات العامة</button>
+    <button class="side-btn" type="button" id="navSale" data-go="sale"><i class="si" data-ico="market"></i>منشورات التجار والبيع</button>
+    <button class="side-btn" type="button" id="navCare" data-go="care"><i class="si" data-ico="charity"></i>نداءات الدم والمبادرات</button>
+    <button class="side-btn side-voice" type="button" id="navVoice" data-go="voice"><i class="si" data-ico="mic"></i>الغرف الصوتية</button>
+    <button class="side-btn side-pk" type="button" id="navPk"><i class="si" data-ico="swords"></i>برمجة تحدي (PK Battle)</button>
+    <button class="side-btn" type="button" id="navFriends"><i class="si" data-ico="social"></i>الأصدقاء والبحث</button>
+    <button class="side-btn" type="button" id="navMsgs"><i class="si" data-ico="msg"></i>الرسائل والمجموعات</button>
+    <button class="side-btn" type="button" id="navCall"><i class="si" data-ico="call"></i>المكالمات الصوتية</button>
+    <button class="side-btn side-invite" type="button" id="navInvites"><i class="si" data-ico="invite"></i>بطاقة دعوة للمناسبات الذكية</button>
+    <button class="side-btn" type="button" id="navGifts"><i class="si" data-ico="gift"></i>صندوق الهدايا</button>
+    <button class="side-btn" type="button" id="navWallet"><i class="si" data-ico="gem"></i>محفظة المجوهرات</button>
+    <button class="side-btn" type="button" id="navCart"><i class="si" data-ico="cart"></i>سلة المشتريات</button>
+  </aside>
+
+  <section class="social-main">
+    <div class="sx-view" id="viewPosts"><div id="socStories"></div><div id="socWallMount"></div></div>
+
+    <div class="sx-view" id="viewVoice" hidden>
+      <div class="sx-head"><i data-ico="mic"></i><div><h2>الغرف الصوتية</h2><p>استمع وتحدّث مع أهل مدينتك مباشرة</p></div></div>
+      <div class="sx-tiles" style="--c:2">
+        <button type="button" class="sx-tile" data-do="create"><i data-ico="mic"></i>إنشاء غرفة صوتية</button>
+        <button type="button" class="sx-tile" data-do="pk"><i data-ico="swords"></i>برمجة تحدي PK</button>
+      </div>
+      <div id="socPkArena"></div>
+      <div id="socVoiceStrip"></div>
+    </div>
+
+    <div class="sx-view" id="viewInbox" hidden>
+      <div class="sx-head"><i data-ico="msg"></i><div><h2>الرسائل والأصدقاء</h2><p>محادثاتك ومجموعاتك وأصدقاؤك في مكان واحد</p></div></div>
+      <div class="sx-tiles">
+        <button type="button" class="sx-tile" data-do="msgs"><i data-ico="msg"></i>الرسائل<span class="hm-bdg" data-msgb hidden>0</span></button>
+        <button type="button" class="sx-tile" data-do="friends"><i data-ico="social"></i>الأصدقاء</button>
+        <button type="button" class="sx-tile" data-do="msgs"><i data-ico="call"></i>المكالمات</button>
+      </div>
+      <div class="fr-panel"><h3>آخر المحادثات<button type="button" data-do="msgs">عرض الكل</button></h3><div class="sf-list" id="sxThreads"></div></div>
+      <div id="sxInboxSlot"></div>
+    </div>
+  </section>
+
+  <!-- 🟢 الأصدقاء المتصلون الآن + محرّك البحث -->
+  <aside class="social-right" id="sxRight">
+    <div class="fr-panel">
+      <h3>الأصدقاء المتصلون الآن <b id="socOnlCount">0</b></h3>
+      <div class="sf-list" id="socFrPanel"><div class="sf-empty">جارٍ التحميل…</div></div>
+    </div>
+    <div class="fr-panel">
+      <h3>ابحث عن أصدقاء جدد</h3>
+      <input class="sf-search" id="sfSearch" maxlength="60" placeholder="اكتب الاسم الظاهر للبحث…" aria-label="ابحث عن أصدقاء">
+      <div class="sf-list" id="sfResults"><div class="sf-empty">اكتب اسماً للبحث عن مستخدمين وإرسال طلب صداقة.</div></div>
+    </div>
+  </aside>
+</main>
+
+<nav class="hm-nav" aria-label="التنقل الرئيسي">
+  <a href="/" id="navServices"><span data-ico="home"></span>الرئيسية (الخدمات)</a>
+  <button type="button" class="on" data-view="posts" aria-current="page"><span data-ico="feed"></span>المنشورات</button>
+  <button type="button" data-view="voice"><span data-ico="mic"></span>الغرف الصوتية<span class="hm-bdg live" id="sxLiveBdg" hidden>0</span></button>
+  <button type="button" data-view="inbox"><span data-ico="msg"></span>الرسائل والأصدقاء<span class="hm-bdg" data-msgb hidden>0</span></button>
+</nav>
+
+<script src="/js/common.js?v=20261229f"></script>
+<script src="https://cdn.jsdelivr.net/npm/zego-express-engine-webrtc@3.13.0/ZegoExpressWebRTC.js" defer></script>
+<script src="/js/social.js?v=20270102zego" defer></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  // ---------- أيقونات SVG ثلاثية الأبعاد ----------
+  const PAL = {
+    gold: ['#fff0a8', '#f2c23e', '#b07a12'], red: ['#ff9a9a', '#f0444f', '#a3122c'], blue: ['#9fd4ff', '#3b8cf5', '#1d4bb8'],
+    violet: ['#d8b8ff', '#9150f0', '#5521a8'], green: ['#9af2c4', '#22c07a', '#0b7a50'], cyan: ['#a5f3fc', '#22b8d8', '#0e6f91'],
+    orange: ['#ffd29a', '#fb8a2e', '#c24a0c'], pink: ['#ffc0e0', '#f0509a', '#a81a62'], white: ['#ffffff', '#e6e9f2', '#aab1c4'],
+    dark: ['#5b6275', '#2c303d', '#14161d'], cream: ['#fffaf0', '#f6e3bf', '#d4b27a']
+  };
+  const defs = Object.keys(PAL).map(k => `<linearGradient id="hmg-${k}" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="${PAL[k][0]}"/><stop offset=".5" stop-color="${PAL[k][1]}"/><stop offset="1" stop-color="${PAL[k][2]}"/></linearGradient>`).join('')
+    + '<linearGradient id="hmg-shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>';
+  document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>${defs}</defs></svg>`);
+  const F = k => `fill="url(#hmg-${k})"`;
+  // شكل بعمق: نسخة داكنة مزاحة للأسفل ثم الوجه الملوّن
+  const D = (shape, k, d = 3) => `<g transform="translate(0 ${d})" fill="${PAL[k][2]}" style="filter:brightness(.72)">${shape}</g><g ${F(k)}>${shape}</g>`;
+  const S = (d, o = .8) => `<path d="${d}" fill="url(#hmg-shine)" opacity="${o}"/>`;
+  const W = (d, w = 3, c = '#fff', o = 1) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${o}"/>`;
+  const C = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" ${f[0] === '#' || f === 'none' ? `fill="${f}"` : F(f)}/>`;
+  const R = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+  const P = d => `<path d="${d}"/>`;
+  const O = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+  const ICONS = {
+    feed: D(R(16, 6, 40, 42, 8), 'violet', 2) + D(R(7, 14, 42, 42, 8), 'blue') + S('M15 17h26c3 0 5 2 5 4H10c0-2 2-4 5-4z', .7) + C(18, 28, 5, 'gold') + W('M28 26h13M28 32h8M15 41h26M15 48h17', 3.6),
+    call: D(P('M18 8c3-1 5 1 6 4l3 8c1 2 0 4-2 5l-4 3c3 6 7 10 13 13l3-4c1-2 3-3 5-2l8 3c3 1 5 3 4 6l-2 7c-1 3-4 5-7 5C25 54 10 39 8 19c0-3 2-6 5-7z'), 'green') + S('M14 13c2-2 5-2 6 0-3 3-5 8-5 14-3-5-3-11-1-14z') + W('M36 14a14 14 0 0 1 14 14M36 6a22 22 0 0 1 22 22', 4, '#f2c23e'),
+    menu: D(R(8, 8, 21, 21, 6), 'gold', 2) + D(R(35, 8, 21, 21, 6), 'blue', 2) + D(R(8, 34, 21, 21, 6), 'pink', 2) + D(R(35, 34, 21, 21, 6), 'green', 2),
+    msg: D(P('M30 14h20a8 8 0 0 1 8 8v12a8 8 0 0 1-8 8h-2v8l-9-8h-9a8 8 0 0 1-8-8V22a8 8 0 0 1 8-8z'), 'gold')
+      + D(P('M16 8h24a11 11 0 0 1 11 11v10a11 11 0 0 1-11 11H26l-11 9v-9.5A11 11 0 0 1 6 29V19A10.5 10.5 0 0 1 16 8z'), 'blue')
+      + S('M16 11h24a8 8 0 0 1 7 4c-12 5-26 5-38 2a8 8 0 0 1 7-6z') + C(19, 25, 3.4, '#fff') + C(28.5, 25, 3.4, '#fff') + C(38, 25, 3.4, '#fff'),
+    bell: D(O(32, 51, 6), 'orange', 2) + D(O(32, 10, 4.5), 'gold', 1)
+      + D(P('M32 10c10 0 16 8 16 18v8c0 4 3 6 5 8 1.5 1.6.5 4-2 4H13c-2.5 0-3.5-2.4-2-4 2-2 5-4 5-8v-8c0-10 6-18 16-18z'), 'gold')
+      + S('M29 14c-6 2-9 8-9 15v6c4-8 8-14 12-21z', .95) + W('M14 44h36', 2, '#fff3c0', .6),
+    mic: W('M16 30a16 16 0 0 0 32 0', 5, '#8a5a0c') + W('M16 29a16 16 0 0 0 32 0M32 45v9M23 55h18', 4.5, '#f2c23e')
+      + D(R(22, 5, 20, 33, 10), 'pink') + W('M27 17h10M27 23h10M27 29h10', 2.4, '#fff', .55) + S('M27 9c2-2 6-2 8-1-5 3-8 9-9 16-2-5-2-12 1-15z'),
+    social: D(O(43, 20, 9), 'violet', 2) + D(P('M28 50c0-10 6-17 15-17s15 7 15 17z'), 'violet')
+      + D(O(24, 22, 11), 'blue', 2) + D(P('M6 54c0-12 8-18 18-18s18 6 18 18z'), 'blue')
+      + S('M18 15c3-3 8-3 10-1-5 1-9 5-10 10-2-3-2-7 0-9z') + D(P('M46 36c-2-4-8-2-7 2 .6 3 7 7 7 7s6.4-4 7-7c1-4-5-6-7-2z'), 'red', 1.5),
+    games: D(P('M18 16h28c7 0 11 6 12 14l2 12c1 7-7 10-11 5l-6-7H21l-6 7c-4 5-12 2-11-5l2-12c1-8 5-14 12-14z'), 'violet', 4)
+      + S('M18 19h28c4 0 7 2 8 5-14 4-30 4-44 0 1-3 4-5 8-5z', .6) + W('M19 24v12M13 30h12', 4.5)
+      + C(43, 26, 3.6, 'gold') + C(49, 32, 3.6, 'red') + C(41, 34, 3.6, 'green'),
+    shop: D(R(11, 24, 42, 30, 4), 'cream') + D(R(26, 36, 12, 18, 2), 'blue', 0) + D(R(15, 35, 8, 9, 2), 'cyan', 0) + D(R(41, 35, 8, 9, 2), 'cyan', 0)
+      + D(P('M12 10h40l6 14c0 7-10 7-10.4 0 0 7-10.4 7-10.4 0 0 7-10.4 7-10.4 0 0 7-10.4 7-10.4 0C16.4 31 6 31 6 24z'), 'orange')
+      + `<path d="M20 10h8l-1.2 14c0 7-10.4 7-10.4 0zM36 10h8l4.4 14c0 7-10.4 7-10.4 0z" ${F('white')}/>` + S('M13 12h38l2 5H11z', .6),
+    food: D(R(5, 44, 54, 7, 3.5), 'white') + D(O(32, 15, 4.5), 'gold', 1)
+      + D(P('M9 42c0-14 10-24 23-24s23 10 23 24z'), 'gold', 2) + S('M15 37c1-8 7-14 14-15-5 5-8 10-9 16z', .95)
+      + `<rect x="9" y="39" width="46" height="4" rx="2" fill="#b07a12"/>`,
+    taxi: D(R(24, 8, 16, 9, 3), 'dark', 1) + `<rect x="27" y="11" width="10" height="3" rx="1.5" fill="#f5d76e"/>`
+      + D(R(11, 44, 10, 11, 3) + R(43, 44, 10, 11, 3), 'dark', 1)
+      + D(P('M18 16h28c3 0 5 2 6 5l3 10H9l3-10c1-3 3-5 6-5z'), 'gold', 0) + `<path d="M19 20h26c1.5 0 2.5 1 3 2.5L50 30H14l2-7.5c.5-1.5 1.5-2.5 3-2.5z" ${F('cyan')}/>`
+      + S('M20 21h10l-8 8h-6z', .7) + D(R(6, 29, 52, 20, 7), 'gold') + C(15, 38, 4, '#fffbe6') + C(49, 38, 4, '#fffbe6')
+      + `<path d="M24 35h4v4h-4zM32 35h4v4h-4zM28 39h4v4h-4zM36 39h4v4h-4z" fill="#2c303d"/>`,
+    market: W('M22 22v-5a10 10 0 0 1 20 0v5', 4.5, '#f2c23e') + D(P('M13 19h38l4 31a5 5 0 0 1-5 5.5H14A5 5 0 0 1 9 50z'), 'green')
+      + S('M15 22h34l.6 5c-12 4-24 4-35.4 0z', .6) + W('M22 34h20l-5-5M42 44H22l5 5', 3.6),
+    estate: D(R(12, 26, 40, 28, 3), 'cream') + D(R(27, 38, 10, 16, 2), 'orange', 0) + D(R(16, 34, 8, 8, 1.5) + R(40, 34, 8, 8, 1.5), 'cyan', 0)
+      + D(R(42, 10, 7, 14, 1.5), 'red', 0) + D(P('M29 8a4.5 4.5 0 0 1 6 0l23 20c2 2 .5 5-2 5H8c-2.5 0-4-3-2-5z'), 'red') + S('M31 11 10 29h8l15-16z', .7),
+    clinic: W('M25 18v-4a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4', 4.5, '#aab1c4') + D(R(7, 17, 50, 36, 9), 'white')
+      + D(P('M28 24h8v7h7v8h-7v7h-8v-7h-7v-8h7z'), 'red', 2) + S('M14 20h36c3 0 5 2 5 4H9c0-2 2-4 5-4z'),
+    tools: `<g transform="rotate(-45 32 32)">${D(R(28.5, 18, 7, 40, 3.5), 'orange', 2)}${D(P('M18 8h24l6 5v6H18a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z'), 'blue', 2)}</g>`
+      + `<g transform="rotate(45 32 32)">${D(P('M27 6a12 12 0 0 0 1 22v26a4 4 0 0 0 8 0V28a12 12 0 0 0 1-22v10l-5 3-5-3z'), 'white', 2)}</g>`,
+    invite: D(R(14, 7, 36, 34, 4), 'cream', 1) + D(P('M32 18c-2.5-4.5-9-2.5-8 2 .7 3.5 8 8 8 8s7.3-4.5 8-8c1-4.5-5.5-6.5-8-2z'), 'red', 1)
+      + D(P('M6 28l26 16 26-16v22a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z'), 'pink') + W('M9 52l17-13M55 52 38 39', 2, '#ffd6ea', .6)
+      + `<path d="M54 6l1.8 4.2L60 12l-4.2 1.8L54 18l-1.8-4.2L48 12l4.2-1.8z" ${F('gold')}/>`,
+    news: D(R(6, 20, 14, 34, 4), 'blue') + D(P('M18 9h36a4 4 0 0 1 4 4v35a6 6 0 0 1-6 6H12c3 0 4-3 4-6V11a2 2 0 0 1 2-2z'), 'white')
+      + D(R(22, 16, 30, 7, 2), 'dark', 0) + D(R(22, 28, 13, 13, 2), 'cyan', 0) + W('M40 30h11M40 35h11M40 40h8M23 47h28', 3, '#8b93a8'),
+    charity: D(P('M32 17c-5-10-21-6-19 6 1.5 9 19 20 19 20s17.5-11 19-20c2-12-14-16-19-6z'), 'red') + S('M18 16c3-3 8-2 9 1-5 0-9 4-10 9-2-3-2-7 1-10z', .9)
+      + D(P('M8 44c6-3 12-3 18 1h10a4 4 0 0 1 0 8H26l12 0 14-9a4 4 0 0 1 5 6l-15 9H8z'), 'gold', 2),
+    home: D(R(13, 27, 38, 28, 5), 'gold') + D(P('M32 7 59 30c2 2 .5 5-2 5H7c-2.5 0-4-3-2-5z'), 'gold') + D(R(27, 40, 10, 15, 3), 'dark', 0),
+    wallet: D(R(12, 10, 36, 16, 5), 'green', 0) + D(R(6, 17, 52, 36, 9), 'gold') + D(R(38, 28, 22, 14, 6), 'dark', 1) + C(45, 35, 3, 'gold') + S('M13 20h38c3 0 5 2 5 4H8c0-2 2-4 5-4z', .6),
+    gem: D(P('M18 10h28l12 15-26 30L6 25z'), 'cyan') + `<path d="M18 10l4 15L6 25zM46 10l-4 15h16z" fill="#fff" opacity=".3"/><path d="M22 25h20L32 55z" fill="#0e6f91" opacity=".35"/>` + S('M20 12h24l-3 11H23z', .6),
+    cart: W('M6 10h7l7 30h30', 5, '#f2c23e') + D(P('M15 17h42l-6 18H19z'), 'orange') + W('M27 22l1.5 8M36 22v8M45 22l-1.5 8', 2.6, '#fff', .6) + D(O(25, 51, 5) + O(46, 51, 5), 'white', 1.5),
+    star: D(P('M32 6l7.6 16.4 18 2.2-13.3 12.4 3.5 17.8L32 46l-15.8 8.8 3.5-17.8L6.4 24.6l18-2.2z'), 'gold') + S('M32 11l5 12-14 3 4-1z', .8),
+    user: D(O(32, 21, 12), 'gold', 2) + D(P('M10 55c0-12 10-19 22-19s22 7 22 19z'), 'gold') + S('M25 14c3-3 9-3 11-1-6 1-10 5-11 11-2-3-2-8 0-10z'),
+    delivery: D(R(5, 14, 34, 30, 5), 'orange') + D(P('M39 22h10l10 11v11H39z'), 'blue') + `<path d="M43 26h5l6 7H43z" fill="#d9f3ff"/>` + S('M10 17h24c2 0 3 1 3 3H7c0-2 1-3 3-3z', .6)
+      + D(O(17, 46, 7) + O(48, 46, 7), 'dark', 1) + C(17, 46, 2.8, 'white') + C(48, 46, 2.8, 'white'),
+    pill: `<g transform="rotate(-40 32 32)">${D(R(8, 21, 48, 22, 11), 'white', 0)}<path d="M32 21H19a11 11 0 0 0 0 22h13z" ${F('green')}/>${S('M18 24h28c3 0 5 2 5 3H13c0-1 2-3 5-3z')}</g>`,
+    pin: D(P('M32 5c11 0 19 8 19 19 0 13-19 33-19 33S13 37 13 24C13 13 21 5 32 5z'), 'red') + C(32, 24, 8, 'white') + S('M19 20c2-7 8-11 14-11-7 3-11 9-12 16-2-1-2-3-2-5z'),
+    search: W('M40 40l15 15', 8, '#b07a12') + W('M40 39l14 14', 5, '#f2c23e') + D(O(26, 26, 18), 'gold', 2) + C(26, 26, 12.5, 'cyan') + S('M17 25c1-6 6-9 11-9-5 3-8 7-9 12z'),
+    ps: D(R(8, 14, 48, 34, 14), 'blue', 4) + S('M20 17h24c6 0 9 3 10 6-14 4-30 4-44 0 1-3 4-6 10-6z', .6) + W('M20 25v12M14 31h12', 4.5) + `<path d="M44 23l4 6h-8z" fill="none" stroke="#7ef0b8" stroke-width="2.4" stroke-linejoin="round"/><circle cx="38" cy="35" r="3" fill="none" stroke="#ff8a8a" stroke-width="2.4"/>` + W('M47 33l5 5M52 33l-5 5', 2.4, '#ffe08a'),
+    plane: D(P('M54 8c3 0 4 3 2 6L42 28l6 22-6 5-10-18-10 9 1 8-4 3-5-9-9-5 3-4 8 1 9-10L7 20l5-6 22 6L48 10c2-1.5 4-2 6-2z'), 'cyan') + W('M50 13 30 33', 2.5, '#fff', .6),
+    bus: D(R(14, 46, 9, 10, 3) + R(41, 46, 9, 10, 3), 'dark', 1) + D(R(10, 7, 44, 43, 9), 'green') + D(R(15, 15, 34, 17, 4), 'cyan', 0) + S('M18 17h12l-10 13h-3z', .6) + C(19, 41, 3.6, '#fff6c8') + C(45, 41, 3.6, '#fff6c8') + W('M26 11h12', 2.5, '#fff', .7),
+    gift: D(R(11, 28, 42, 27, 4), 'red') + D(R(7, 20, 50, 11, 3), 'red', 2) + `<rect x="28" y="20" width="8" height="35" ${F('gold')}/>` + W('M32 20c-4-10-16-10-14-4 1 3 8 4 14 4zM32 20c4-10 16-10 14-4-1 3-8 4-14 4z', 4, '#f2c23e'),
+    comment: D(P('M14 9h36a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H28l-12 10V47h-2a8 8 0 0 1-8-8V17a8 8 0 0 1 8-8z'), 'cyan') + S('M14 12h36c3 0 5 2 5 4-16 5-30 5-46 1 0-3 2-5 5-5z', .6) + W('M17 24h30M17 33h20', 4),
+    box: D(P('M32 6l24 12v27L32 57 8 45V18z'), 'orange') + `<path d="M32 30l24-12v27L32 57z" fill="#7a2c05" opacity=".35"/><path d="M8 18l24-12 24 12-24 12z" fill="#fff" opacity=".25"/>` + `<path d="M18 13l24 12v10l-6 3V28L12 16z" ${F('cream')}/>`,
+    door: D(R(12, 6, 32, 50, 4), 'gold') + `<rect x="17" y="11" width="22" height="45" ${F('dark')}/><path d="M17 11l14 5v42l-14-4z" ${F('orange')}/>` + D(P('M36 27h12v-7l12 12-12 12v-7H36z'), 'green', 2),
+    swords: `<g transform="rotate(45 32 32)">${D(P('M32 2l5 7v31h-10V9z'), 'white', 1)}${D(R(21, 39, 22, 6, 3), 'gold', 1)}${D(R(29, 45, 6, 12, 2), 'red', 0)}</g><g transform="rotate(-45 32 32)">${D(P('M32 2l5 7v31h-10V9z'), 'white', 1)}${D(R(21, 39, 22, 6, 3), 'gold', 1)}${D(R(29, 45, 6, 12, 2), 'blue', 0)}</g>`,
+    adduser: D(O(25, 20, 11), 'blue', 2) + D(P('M6 54c0-12 8-19 19-19s19 7 19 19z'), 'blue') + D(O(47, 40, 12), 'green', 2) + W('M47 34v12M41 40h12', 4),
+    sun: D(O(24, 22, 14), 'gold', 1) + D(P('M20 52a11 11 0 0 1-1-22 14 14 0 0 1 27-2 12 12 0 0 1 2 24z'), 'white'),
+    moon: D(P('M38 7a25 25 0 1 0 19 36A21 21 0 0 1 38 7z'), 'gold') + `<path d="M47 14l2.4 5.6L55 22l-5.6 2.4L47 30l-2.4-5.6L39 22l5.6-2.4z" ${F('gold')}/>`,
+    work: W('M24 18v-5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v5', 4.5, '#b07a12') + D(R(6, 17, 52, 36, 8), 'orange') + W('M7 33h50', 3, '#8a3406', .6) + D(R(27, 28, 10, 11, 2.5), 'gold', 1),
+    drop: D(P('M32 5s20 22 20 35a20 20 0 0 1-40 0C12 27 32 5 32 5z'), 'red') + S('M20 36c1-6 5-11 8-15-1 7-3 13-3 20-4 0-6-2-5-5z', .9),
+    down: D(O(32, 31, 25), 'green') + W('M32 18v22M23 32l9 9 9-9M22 46h20', 4.5)
+  };
+  const ico = k => `<svg class="hm-ico" viewBox="0 0 64 64" aria-hidden="true" focusable="false">${ICONS[k] || ICONS.bell}</svg>`;
+  document.querySelectorAll('[data-ico]').forEach(e => { e.innerHTML = ico(e.dataset.ico); });
+  const badge = (b, n) => { b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || 0); };
+  const avatar = (fid, name) => { const u = fid && SOC.userAvatarUrl(fid); return u ? `<img src="${esc(u)}" alt="" onerror="this.remove()">` : esc(String(name || '؟').trim()[0] || '؟'); };
+
+  function boot(){
+    if(!window.SOC) return;
+    const wall = $('socWallMount'), right = $('sxRight'), wrap = document.querySelector('.social-wrap');
+    const VIEWS = { posts: 'viewPosts', voice: 'viewVoice', inbox: 'viewInbox' };
+    const menu = on => { document.body.classList.toggle('sx-open', on); $('sxMore').setAttribute('aria-expanded', on); };
+    $('sxMore').onclick = () => menu(!document.body.classList.contains('sx-open'));
+    $('sxShade').onclick = () => menu(false);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
+    $('sxSide').addEventListener('click', e => { if (e.target.closest('.side-btn')) menu(false); });
+
+    const mark = () => {
+      const v = document.body.dataset.view, k = v === 'posts' ? (wall.dataset.tab || 'all') : v;
+      document.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === k));
+    };
+    function view(v) {
+      if (!VIEWS[v]) v = 'posts';
+      const same = document.body.dataset.view === v;
+      document.body.dataset.view = v;
+      for (const k in VIEWS) $(VIEWS[k]).hidden = k !== v;
+      document.querySelectorAll('.hm-nav [data-view]').forEach(b => { const on = b.dataset.view === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+      (v === 'inbox' ? $('sxInboxSlot') : wrap).appendChild(right);
+      window.scrollTo({ top: 0, behavior: same ? 'smooth' : 'auto' });
+      if (v === 'voice') { SOC.refreshVoiceStrip(); SOC.pkRefreshActive(); }
+      if (v === 'inbox') { loadThreads(); loadOnline(); }
+      mark();
+    }
+    SOC.socialView = view;
+    new MutationObserver(mark).observe(wall, { attributes: true, attributeFilter: ['data-tab'] });
+    document.querySelectorAll('.hm-nav [data-view]').forEach(b => b.onclick = () => view(b.dataset.view));
+    const DO = { create: () => SOC.voiceCreateFlow(), pk: () => SOC.pkScheduleFlow(), msgs: () => SOC.openMessages(), friends: () => SOC.openFriends() };
+    document.querySelectorAll('[data-do]').forEach(b => b.onclick = DO[b.dataset.do]);
+    const goTab = t => { view('posts'); if (wall._fbTab) wall._fbTab(t); };
+
+    const bell = document.querySelector('#socBellBtn svg'); if (bell) bell.outerHTML = ico('bell');
+    const mb = $('socMsgBdg');
+    if (mb) { const sync = () => { const n = mb.classList.contains('hide') ? 0 : parseInt(mb.textContent, 10) || 0; document.querySelectorAll('[data-msgb]').forEach(b => badge(b, n)); }; new MutationObserver(sync).observe(mb, { attributes: true, childList: true, characterData: true, subtree: true }); sync(); }
+
+    // 🎙️ الغرف الصوتية + ⚔️ تحديات PK في قسم مستقل
+    SOC.mountVoiceStrip($('socVoiceStrip'));
+    SOC.pkMountArena($('socPkArena'));
+    const live = () => badge($('sxLiveBdg'), document.querySelectorAll('#vrStripList [data-vr]').length + $('socPkArena').children.length);
+    ['vrStripList', 'socPkArena'].forEach(id => { if ($(id)) new MutationObserver(live).observe($(id), { childList: true }); });
+    SOC.consumeVoiceInvite();
+    SOC.pkConsumeLink();
+    $('navWall').onclick = () => goTab('all');
+    $('navSale').onclick = () => goTab('sale');
+    $('navCare').onclick = () => goTab('care');
+    $('navVoice').onclick = () => view('voice');
+    $('navPk').onclick = () => SOC.pkScheduleFlow();
+    $('navFriends').onclick = () => SOC.openFriends();
+    $('navMsgs').onclick = () => SOC.openMessages();
+    $('navCall').onclick = () => SOC.openMessages();
+    $('navInvites').onclick = () => SOC.openInvites();
+    $('navGifts').onclick = () => SOC.openGiftBox({});
+    $('navWallet').onclick = () => SOC.openWallet();
+    $('navCart').onclick = () => { const c = $('tgCartBtn'); if (c) c.click(); };
+
+    async function loadThreads() {
+      const box = $('sxThreads'), ph = SOC.phone();
+      if (!ph) { box.innerHTML = '<div class="sf-empty">سجّل الدخول لعرض محادثاتك.</div><button type="button" class="sf-add" style="align-self:flex-start">تسجيل الدخول</button>'; box.querySelector('button').onclick = async () => { await SOC.ensurePhone({ title: 'تسجيل الدخول' }); if (SOC.phone()) { loadThreads(); loadOnline(); } }; return; }
+      if (!box.children.length) box.innerHTML = '<div class="sf-empty">جارٍ التحميل…</div>';
+      try {
+        const [th, gr] = await Promise.all([window.api('messages/threads?phone=' + encodeURIComponent(ph)), window.api('friends/groups?phone=' + encodeURIComponent(ph)).catch(() => ({}))]);
+        const rows = (th.threads || []).map(t => { const o = t.other_info || {}; const sub0 = t.last_kind === 'location' ? '📍 موقع على الخريطة' : t.last_kind === 'lux_gift' ? '🎁 هدية فاخرة' : (t.last_body || ''); return { at: t.pinned ? Infinity : t.last_at || 0, k: 'dm', id: t.other, name: o.name || 'مستخدم', av: o.avatar_fid, on: o.online && !o.official, sub: (t.last_mine ? 'أنت: ' : '') + sub0, un: t.unread }; })
+          .concat((gr.groups || []).map(g => ({ at: g.last_at || 0, k: 'g', id: g.id, name: g.name || 'مجموعة', sub: g.last_body || 'مجموعة', un: g.unread })))
+          .sort((a, b) => b.at - a.at).slice(0, 8);
+        box.innerHTML = rows.length ? rows.map((r, i) => `<button type="button" class="sf-card" data-i="${i}"><span class="sf-av">${avatar(r.av, r.name)}${r.on ? '<i class="sf-dot"></i>' : ''}</span><span class="sf-nm">${esc(r.name)}<small>${esc(r.sub)}</small></span>${r.un ? `<span class="sf-un">${Number(r.un)}</span>` : ''}</button>`).join('') : '<div class="sf-empty">لا توجد محادثات بعد.</div>';
+        box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const r = rows[+b.dataset.i]; if (r.k === 'g') SOC.openGroupChat(Number(r.id)); else SOC.openChat(r.id); });
+      } catch (e) { box.innerHTML = '<div class="sf-empty">' + esc(e.message || 'تعذّر التحميل') + '</div>'; }
+    }
+    // تحديث المحادثات عند إغلاق أي نافذة
+    let hadOv = false;
+    new MutationObserver(() => { const has = !!document.querySelector('body>.soc-ov'); if (hadOv && !has && document.body.dataset.view === 'inbox') loadThreads(); hadOv = has; }).observe(document.body, { childList: true });
+
+    // 🟢 بطاقات الأصدقاء المتصلين الآن
+    async function loadOnline(){
+      const box = $('socFrPanel'), cnt = $('socOnlCount'), ph = SOC.phone();
+      if(!ph){ box.innerHTML='<div class="sf-empty">سجّل الدخول لعرض أصدقائك المتصلين الآن.</div>'; cnt.textContent='0'; return; }
+      try{
+        const d = await window.api('friends?phone=' + encodeURIComponent(ph));
+        const fr = (d.friends||[]).filter(f=>f.online);
+        cnt.textContent = String(d.online!=null?d.online:fr.length);
+        if(!fr.length){ box.innerHTML='<div class="sf-empty">لا أصدقاء متصلون الآن.</div>'; return; }
+        const GN = { ludo: 'لودو', jackaroo: 'جاكارو', uno: 'أونو', pool: '8 بول' };
+        box.innerHTML = fr.map(f=>{
+          const live = f.playing && !f.playing_private ? '<button type="button" class="soc-playlive" data-live="'+esc(f.phone)+'" data-g="'+esc(f.playing)+'" data-r="'+(Number(f.room_no)||0)+'" data-a="'+(f.playing_arena?1:0)+'">يلعب '+(GN[f.playing]||'لعبة')+' الآن</button>' : '';
+          return '<button class="sf-card" type="button" data-f="'+esc(f.phone)+'"><span class="sf-av">'+avatar(f.avatar_fid,f.name)+'<i class="sf-dot"></i></span><span class="sf-nm">'+esc(f.name||'صديق')+live+'</span></button>';
+        }).join('');
+        box.querySelectorAll('[data-f]').forEach(b=>b.onclick=e=>{ if(e.target.closest('.soc-playlive')) return; SOC.openChat(b.dataset.f); });
+        box.querySelectorAll('.soc-playlive').forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); SOC.joinPublicLive({ game: b.dataset.g, room_no: Number(b.dataset.r)||0, arena: b.dataset.a==='1' }); });
+      }catch(e){ box.innerHTML='<div class="sf-empty">'+esc(e.message||'تعذّر التحميل')+'</div>'; }
+    }
+    // 🔍 محرّك البحث عن أصدقاء جدد
+    let tmr=null;
+    async function doSearch(){
+      const box=document.getElementById('sfResults');
+      const q=(document.getElementById('sfSearch').value||'').trim();
+      const ph=SOC.phone();
+      if(!ph){ box.innerHTML='<div class="sf-empty">سجّل الدخول أولاً للبحث عن أصدقاء وإرسال الإضافات.</div>'; return; }
+      if(!q){ box.innerHTML='<div class="sf-empty">اكتب اسماً للبحث عن مستخدمين جدد وإرسال ➕ إضافة.</div>'; return; }
+      box.innerHTML='<div class="sf-empty">⏳…</div>';
+      try{
+        const d=await window.api('users/search?me='+encodeURIComponent(ph)+'&q='+encodeURIComponent(q));
+        const users=(d.users||[]).filter(u=>u.rel==='none'||u.rel==='incoming'||u.rel==='outgoing');
+        if(!users.length){ box.innerHTML='<div class="sf-empty">لا نتائج — جرّب اسماً آخر.</div>'; return; }
+        box.innerHTML=users.map(u=>{
+          const act = u.rel==='none' ? '<button class="sf-add" type="button" data-add="'+esc(u.phone)+'">➕ إضافة</button>'
+                    : u.rel==='incoming' ? '<button class="sf-add" type="button" data-acc="'+esc(u.phone)+'">✅ قبول</button>'
+                    : '<span style="font-size:11px;color:#9aa8a0">⏳ في الانتظار</span>';
+          return '<div class="sf-card"><span class="sf-av">'+(u.avatar_fid?('<img src="/api/contact/media?fid='+encodeURIComponent(u.avatar_fid)+'" alt="">'):'👤')+'</span><span class="sf-nm">'+esc(u.name||'مستخدم')+'</span>'+act+'</div>';
+        }).join('');
+        box.querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{ b.disabled=true; try{ await window.api('friends/request',{json:{from_phone:ph,to_phone:b.dataset.add}}); b.textContent='⏳ أُرسل'; }catch(e){ b.disabled=false; alert('⚠️ '+(e.message||'تعذّر الإرسال')); } });
+        box.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{ b.disabled=true; try{ await window.api('friends/respond',{json:{phone:ph,from_phone:b.dataset.acc,action:'accept'}}); b.textContent='✅ صديق'; loadOnline(); }catch(e){ b.disabled=false; alert('⚠️ '+(e.message||'تعذّر')); } });
+      }catch(e){ box.innerHTML='<div class="sf-empty">⚠️ '+esc(e.message||'تعذّر البحث')+'</div>'; }
+    }
+    document.getElementById('sfSearch').oninput=()=>{ clearTimeout(tmr); tmr=setTimeout(doSearch,350); };
+    const qv = new URLSearchParams(location.search).get('view');
+    if (qv) view(qv); else mark();
+    loadOnline();
+    setInterval(loadOnline, 60000);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+</body>
+</html>

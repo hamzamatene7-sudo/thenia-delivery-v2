@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>بطاقات الدعوة الذكية — Theniet Go</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Theniet Go">
+<meta property="og:title" content="دعوة حفل خاصة من Theniet Go">
+<meta property="og:description" content="يسرّنا دعوتكم لمشاركتنا فرحتنا — اضغط لفتح بطاقة الدعوة وقراءة الكلمات الجميلة ومعرفة المكان والموعد">
+<meta property="og:image" content="/logo.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Theniet Go">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0f0d;--bg2:#0f1714;--card:rgba(255,255,255,.045);--line:rgba(212,175,55,.28);
+    --gold:#d4af37;--gold2:#f5d76e;--gold3:#b8912a;--emerald:#10b981;--txt:#f4f4f0;--mut:#9aa8a0;
+    --royal:#1b1408;
+  }
+  *{box-sizing:border-box}
+  html,body{width:100%;max-width:100vw;overflow-x:hidden;margin:0;padding:0}
+  body{margin:0;font-family:'Cairo',system-ui,sans-serif;color:var(--txt);min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -8%,#182a21 0%,var(--bg) 58%)}
+  a{color:inherit}
+  .page{max-width:720px;margin:0 auto;padding:12px 12px 40px}
+  .top{display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 4px 14px}
+  /* 🏷️ شعار المنصة + التاج الذهبي المتلاصق */
+  .brand{position:relative;display:inline-flex;align-items:flex-end;gap:7px;text-decoration:none}
+  .brand .logo{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(212,175,55,.08);object-fit:cover}
+  .brand .wm{display:inline-flex;direction:ltr;align-items:flex-end;gap:6px;font-weight:900;font-size:22px;line-height:1;
+    background:linear-gradient(180deg,#fff2c4,#f5d76e 45%,#d4af37 100%);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.4px}
+  .brand .crown{position:relative;top:-2px;width:26px;height:17px;filter:drop-shadow(0 0 5px rgba(212,175,55,.6))}
+  .brand .tag{display:block;font-size:10px;color:var(--mut);text-align:center;font-weight:600;margin-top:3px}
+  h1.title{margin:2px 0 14px;text-align:center;font-size:19px;font-weight:900;color:var(--gold2)}
+  h1.title small{display:block;font-size:12px;color:var(--mut);font-weight:600;margin-top:4px}
+  .panel{background:linear-gradient(160deg,rgba(212,175,55,.07),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:13px}
+  .panel h2{margin:0 0 10px;font-size:15px;color:var(--gold2);display:flex;align-items:center;gap:7px;font-weight:900}
+  .panel h2 .ic{width:19px;height:19px;flex:0 0 auto}
+  label.f{display:block;font-size:12.5px;font-weight:800;color:#d8e0da;margin:11px 0 6px}
+  input[type=text],input[type=tel],input[type=date],input[type=time],textarea,select{
+    width:100%;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:var(--txt);
+    font-family:inherit;font-size:15px}
+  textarea{resize:vertical;min-height:96px;line-height:1.9}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:520px){.row{grid-template-columns:1fr}}
+  /* 🎊 أنواع المناسبات */
+  .kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+  @media(max-width:560px){.kinds{grid-template-columns:repeat(2,1fr)}}
+  .kind{cursor:pointer;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.28);border-radius:14px;padding:11px 8px;text-align:center;transition:.15s}
+  .kind:hover{border-color:rgba(212,175,55,.55)}
+  .kind.on{border-color:var(--gold);background:linear-gradient(150deg,rgba(212,175,55,.22),rgba(212,175,55,.06));box-shadow:0 0 0 1px rgba(212,175,55,.4) inset}
+  .kind .ki{width:30px;height:30px;display:block;margin:0 auto 6px}
+  .kind .kl{font-size:11.5px;font-weight:800;line-height:1.35}
+  /* 🏛️ اختيار المكان */
+  .venues{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  @media(max-width:520px){.venues{grid-template-columns:1fr}}
+  .venue{cursor:pointer;display:flex;align-items:center;gap:10px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.28);border-radius:14px;padding:11px 12px;text-align:right;transition:.15s;font-family:inherit;color:var(--txt)}
+  .venue:hover{border-color:rgba(212,175,55,.55)}
+  .venue.on{border-color:var(--gold);background:linear-gradient(150deg,rgba(212,175,55,.2),rgba(212,175,55,.05))}
+  .venue .vi{width:22px;height:22px;flex:0 0 auto;color:var(--gold2)}
+  .venue .vt{font-size:13px;font-weight:800;line-height:1.4}
+  .venue .vs{display:block;font-size:10.5px;color:var(--mut);font-weight:600;margin-top:2px}
+  .map-sub{margin-top:10px;padding:12px;border:1px dashed rgba(212,175,55,.4);border-radius:14px;background:rgba(212,175,55,.05)}
+  .map-sub .coords{font-size:12px;color:var(--emerald);font-weight:800;direction:ltr;text-align:center;margin-top:8px;min-height:16px}
+  .btn{cursor:pointer;border:0;border-radius:13px;font-family:inherit;font-weight:900;font-size:14.5px;padding:12px 14px;transition:.15s}
+  .btn.gold{background:linear-gradient(135deg,#f7dd86,#d4af37 55%,#a9791d);color:#1a1305;box-shadow:0 8px 24px rgba(212,175,55,.28)}
+  .btn.gold:active{transform:translateY(1px)}
+  .btn.ghost{background:rgba(0,0,0,.3);border:1px solid rgba(212,175,55,.45);color:var(--gold2)}
+  .btn.mini{padding:9px 12px;font-size:12.5px;border-radius:11px}
+  .btn:disabled{opacity:.55;cursor:default}
+  .actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+  .actions .btn{flex:1 1 46%}
+  /* 🚫 toggle */
+  .tog{display:flex;align-items:center;gap:11px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.25);border-radius:14px;padding:12px;cursor:pointer}
+  .tog .sw{width:44px;height:25px;border-radius:999px;background:rgba(255,255,255,.16);position:relative;transition:.2s;flex:0 0 auto}
+  .tog .sw::after{content:'';position:absolute;top:2.5px;right:2.5px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+  .tog.on .sw{background:linear-gradient(135deg,#f7dd86,#d4af37)}
+  .tog.on .sw::after{right:21.5px}
+  .tog .tt{font-size:13px;font-weight:800}
+  .tog .ts{display:block;font-size:11px;color:var(--mut);font-weight:600;margin-top:2px}
+  .hint{font-size:11.5px;color:var(--mut);line-height:1.7;margin-top:8px}
+  .msg{font-size:13px;min-height:20px;margin-top:10px;color:var(--mut);line-height:1.7}
+  .msg.err{color:#fca5a5}.msg.ok{color:#34d399}
+  /* ⚠️ بطاقة الموعد الذهبية */
+  .datecard{position:relative;border:1.5px solid var(--gold);border-radius:16px;padding:14px 14px;text-align:center;
+    background:linear-gradient(160deg,rgba(212,175,55,.2),rgba(212,175,55,.05));margin:12px 0}
+  .datecard .dl{font-size:10.5px;letter-spacing:2px;color:var(--gold2);font-weight:800;text-transform:uppercase}
+  .datecard .dd{font-family:'Amiri',serif;font-size:24px;font-weight:700;color:#fff6da;margin:6px 0 2px;line-height:1.5}
+  .datecard .dt{font-size:14px;color:#ffe9b0;font-weight:800}
+  .datecard .note{font-size:11.5px;color:#e7d9a8;margin-top:8px;font-weight:600}
+  /* 💌 البطاقة الملكية */
+  .invite-card{position:relative;border-radius:22px;padding:3px;background:linear-gradient(140deg,#f7dd86,#b8912a 35%,#fff2c4 55%,#a9791d 100%);box-shadow:0 18px 60px rgba(0,0,0,.5);margin-bottom:16px}
+  .invite-inner{position:relative;border-radius:19px;background:
+      radial-gradient(700px 320px at 50% 0%,#223026 0%,#131c17 60%),linear-gradient(180deg,#121a15,#0d130f);
+    padding:20px 16px 18px;overflow:hidden}
+  .frame-svg{position:absolute;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px);pointer-events:none;opacity:.85}
+  .inv-head{position:relative;text-align:center;padding-top:6px}
+  .inv-cupid{width:120px;height:120px;margin:0 auto -6px;display:block}
+  .inv-kind{display:inline-block;font-size:11px;font-weight:900;letter-spacing:1px;color:#1a1305;background:linear-gradient(135deg,#f7dd86,#d4af37);border-radius:999px;padding:4px 13px}
+  .inv-title{font-family:'Amiri',serif;font-size:26px;font-weight:700;color:#fff6da;margin:10px 0 2px;line-height:1.6}
+  .inv-host{font-size:15px;font-weight:900;color:var(--gold2);margin-top:4px}
+  .inv-guest{font-size:13.5px;color:#e8e0c8;margin-top:8px;font-weight:700}
+  .inv-guest b{color:#fff6da;font-family:'Amiri',serif;font-size:19px}
+  .inv-msg{position:relative;font-size:14.5px;line-height:2.1;color:#eef2ea;margin:14px 4px 0;text-align:center;font-weight:600}
+  .venue-line{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13.5px;font-weight:800;color:#ffe9b0;margin-top:14px}
+  .venue-line .vi{width:19px;height:19px;color:var(--gold2)}
+  .nophoto{position:relative;margin-top:14px;border:1px dashed rgba(212,175,55,.5);border-radius:14px;padding:12px;background:rgba(212,175,55,.07)}
+  .nophoto .nh{display:flex;align-items:center;gap:8px;color:var(--gold2);font-weight:900;font-size:13px;margin-bottom:6px}
+  .nophoto .nh .ic{width:18px;height:18px}
+  .nophoto p{margin:0;font-size:12.5px;line-height:2;color:#efe7cd}
+  .sign{position:relative;text-align:center;margin-top:18px;padding-top:14px;border-top:1px solid rgba(212,175,55,.3)}
+  .sign .sn{font-family:'Amiri',serif;font-size:20px;color:#fff6da;direction:ltr;letter-spacing:.5px}
+  .sign .sb{font-size:11px;color:var(--mut);margin-top:3px;direction:ltr}
+  /* 🎯 بطاقة الحكّ السحرية */
+  .scr-wrap{margin-top:18px}
+  .scr-brand{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:10px}
+  .scr-brand .bl{display:inline-flex;direction:ltr;align-items:flex-end;gap:6px}
+  .scr-brand .logo{width:38px;height:38px;border-radius:11px;border:1px solid var(--line)}
+  .scr-brand .wm{font-weight:900;font-size:19px;background:linear-gradient(180deg,#fff2c4,#f5d76e 45%,#d4af37);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .scr-brand .crown{width:24px;height:16px;position:relative;top:-1px}
+  .scr-choose{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .scr-choose .grp{flex:1 1 45%;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.28);border-radius:14px;padding:10px}
+  .scr-choose .gl{font-size:11.5px;color:var(--mut);font-weight:800;margin-bottom:7px}
+  .scr-choose .opts{display:flex;gap:7px}
+  .scr-choose .opt{flex:1;cursor:pointer;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.3);border-radius:11px;padding:8px 6px;text-align:center;font-size:12px;font-weight:800;color:var(--txt);font-family:inherit;transition:.15s}
+  .scr-choose .opt.on{border-color:var(--gold);background:linear-gradient(150deg,rgba(212,175,55,.22),rgba(212,175,55,.05));color:#fff6da}
+  .scr-box{position:relative;border:1.5px solid var(--gold);border-radius:18px;overflow:hidden;min-height:290px;background:linear-gradient(160deg,#141d17,#0d130f)}
+  .scr-reveal{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px 16px}
+  .scr-reveal .art{width:118px;height:118px;margin-bottom:10px}
+  .scr-reveal .ph{font-family:'Amiri',serif;font-size:21px;font-weight:700;color:#fff6da;line-height:1.9;max-width:520px}
+  .scr-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;transition:opacity .6s}
+  .scr-box.done .scr-canvas{opacity:0;pointer-events:none}
+  .scr-hint{text-align:center;font-size:12px;color:var(--mut);margin-top:9px;font-weight:700}
+  /* 🎟️ RSVP */
+  .rsvp{margin-top:16px;text-align:center}
+  .rsvp .cnt{font-size:12.5px;color:var(--mut);font-weight:700;margin-top:9px}
+  .rsvp .cnt b{color:var(--gold2);font-size:15px}
+  .rsvp-done{display:flex;align-items:center;justify-content:center;gap:9px;border:1.5px solid var(--emerald);border-radius:14px;padding:14px;background:rgba(16,185,129,.12);color:#a7f3d0;font-weight:900;font-size:14.5px}
+  .rsvp-done .ic{width:22px;height:22px;color:#34d399}
+  /* 📲 بطاقة تحميل التطبيق */
+  .appban{margin-top:14px;border:1px solid var(--line);border-radius:18px;padding:14px;background:linear-gradient(160deg,rgba(16,185,129,.1),rgba(212,175,55,.07))}
+  .appban .ah{display:flex;align-items:center;gap:10px;font-weight:900;color:var(--gold2);font-size:14px}
+  .appban .ah img{width:34px;height:34px;border-radius:10px}
+  .appban p{margin:9px 0 12px;font-size:12.5px;line-height:1.95;color:#dfe7e1}
+  .appban .btn{width:100%}
+  /* 📤 المشاركة */
+  .share{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+  .share .btn{flex:1 1 30%}
+  /* 📋 دعواتي */
+  .mine-item{border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.26);border-radius:14px;padding:12px;margin-bottom:9px}
+  .mine-item .mh{display:flex;align-items:center;gap:9px;font-weight:900;font-size:13.5px;color:#fff6da}
+  .mine-item .mh .mi{width:20px;height:20px;color:var(--gold2);flex:0 0 auto}
+  .mine-item .mm{font-size:11.5px;color:var(--mut);margin-top:5px;line-height:1.7}
+  .mine-item .mact{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+  .guestlist{margin-top:10px;border-top:1px dashed rgba(212,175,55,.35);padding-top:9px;display:none}
+  .guestlist.open{display:block}
+  .guestrow{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+  .guestrow .gdot{width:8px;height:8px;border-radius:50%;background:#34d399;flex:0 0 auto}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tabs .tab{flex:1;cursor:pointer;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);color:var(--txt);font-family:inherit;font-weight:900;font-size:13px;padding:11px;border-radius:13px}
+  .tabs .tab.on{border-color:var(--gold);background:linear-gradient(150deg,rgba(212,175,55,.2),rgba(212,175,55,.05));color:#fff6da}
+  .loading{text-align:center;color:var(--mut);padding:40px 0;font-weight:800}
+  /* 🗺️ نافذة الخريطة */
+  .map-ov{position:fixed;inset:0;z-index:9999;background:rgba(5,8,7,.86);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:12px}
+  .map-card{width:100%;max-width:520px;background:#101815;border:1px solid var(--line);border-radius:18px;padding:14px;max-height:94vh;display:flex;flex-direction:column}
+  .map-card h3{margin:0 0 10px;font-size:15px;color:var(--gold2)}
+  #pickMap{width:100%;height:340px;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.14)}
+  .pins{position:absolute;left:-9999px;width:1px;height:1px}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <a class="brand" href="/" id="brandTop"></a>
+  </header>
+  <main id="app"><div class="loading">…جارٍ التحميل</div></main>
+</div>
+
+<div class="pins" id="svgDefs" aria-hidden="true"></div>
+
+<script>
+(function(){
+  'use strict';
+  var LS_P='th_cust_phone', LS_N='th_cust_name';
+  var Q = new URLSearchParams(location.search);
+  var CODE = (Q.get('id') || Q.get('code') || '').trim().toUpperCase();
+  function norm(p){var d=String(p||'').replace(/\D/g,'');if(d.indexOf('00213')===0)d='0'+d.slice(5);else if(d.indexOf('213')===0)d='0'+d.slice(3);else if(/^[567]\d{8}$/.test(d))d='0'+d;return /^0\d{8,9}$/.test(d)?d:null;}
+  function lsPhone(){try{return norm(localStorage.getItem(LS_P));}catch(e){return null;}}
+  function lsName(){try{return (localStorage.getItem(LS_N)||'').trim();}catch(e){return '';}}
+  function lsSet(p,n){try{if(p)localStorage.setItem(LS_P,p);if(n!=null)localStorage.setItem(LS_N,n);}catch(e){}}
+  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function q(sel,root){return (root||document).querySelector(sel);}
+  function qa(sel,root){return Array.prototype.slice.call((root||document).querySelectorAll(sel));}
+
+  async function api(path,o){
+    o=o||{};var h={},body=o.body;
+    if(o.json!==undefined){h['content-type']='application/json';body=JSON.stringify(o.json);}
+    var r;
+    try{r=await fetch('/api/'+path,{method:o.method||(body?'POST':'GET'),headers:h,body:body});}
+    catch(e){throw new Error('تعذّر الاتصال بالخادم، تحقّق من الإنترنت');}
+    var d=await r.json().catch(function(){return {};});
+    if(!r.ok){var er=new Error(d.error||'حدث خطأ');er.status=r.status;er.data=d;throw er;}
+    return d;
+  }
+
+  /* ==================== مكتبة الرموز المتجهة (Custom SVG) ==================== */
+  var ICON={
+    crown:function(){return '<svg class="crown" viewBox="0 0 40 26" aria-hidden="true"><defs><linearGradient id="crcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2c4"/><stop offset=".5" stop-color="#f5d76e"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs><path d="M4 22 L6 8 L13 15 L20 5 L27 15 L34 8 L36 22 Z" fill="url(#crcg)" stroke="#8a6d1f" stroke-width="1.3" stroke-linejoin="round"/><circle cx="20" cy="5" r="2.3" fill="#fff7d8"/><circle cx="6" cy="8" r="1.8" fill="#fff7d8"/><circle cx="34" cy="8" r="1.8" fill="#fff7d8"/></svg>';},
+    pin:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.2-6.5-10A6.5 6.5 0 0 1 18.5 11c0 4.8-6.5 10-6.5 10z"/><circle cx="12" cy="11" r="2.5"/></svg>';},
+    home:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>';},
+    map:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3z"/><path d="M9 3v15M15 6v15"/></svg>';},
+    cameraOff:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l20 16"/><path d="M9 4h3l1.3 2H19a2 2 0 0 1 2 2v8M3 8.5V18a2 2 0 0 0 2 2h11"/><path d="M14.5 13.5A2.5 2.5 0 0 0 10.5 9.5"/></svg>';},
+    calendar:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';},
+    clock:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';},
+    user:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5S20 17 20 21"/></svg>';},
+    share:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';},
+    copy:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';},
+    check:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';},
+    download:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>';},
+    ticket:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M13 6v2M13 11v2M13 16v2"/></svg>';},
+    spark:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.6 5.6L19 9l-5.4 1.4L12 16l-1.6-5.6L5 9l5.4-1.4z"/></svg>';},
+    gift:function(c){return '<svg class="'+(c||'ic')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 12h18M12 8v13"/><path d="M12 8c-2-4-6-3-6-1s3 1 6 1zM12 8c2-4 6-3 6-1s-3 1-6 1z"/></svg>'}
+  };
+  // 🎊 رموز أنواع المناسبات
+  var KIND_ICON={
+    wedding:function(){return '<svg class="ki" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="kw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2c4"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs><circle cx="18" cy="30" r="9" stroke="#f5d76e" stroke-width="2.4"/><circle cx="30" cy="30" r="9" stroke="#d4af37" stroke-width="2.4"/><path d="M24 14l3 5 5 1-4 4 1 5-5-3-5 3 1-5-4-4 5-1z" fill="url(#kw)"/></svg>';},
+    bac:function(){return '<svg class="ki" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="kb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2c4"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs><path d="M24 12 6 20l18 8 18-8z" fill="url(#kb)" stroke="#8a6d1f" stroke-width="1.4" stroke-linejoin="round"/><path d="M14 24v7c0 2 20 2 20 0v-7" stroke="#f5d76e" stroke-width="2.2" fill="none"/><path d="M42 20v9" stroke="#d4af37" stroke-width="2.2"/><circle cx="42" cy="31" r="2" fill="#f5d76e"/></svg>';},
+    bem:function(){return '<svg class="ki" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="ke" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2c4"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs><path d="M24 13 7 20l17 7 17-7z" fill="url(#ke)" stroke="#8a6d1f" stroke-width="1.4" stroke-linejoin="round"/><path d="M15 23v6c0 2 18 2 18 0v-6" stroke="#f5d76e" stroke-width="2.2" fill="none"/><path d="M24 8l1.6 3.6L29 12l-2.5 2.4.6 3.6L24 16l-3.1 2 .6-3.6L19 12l3.4-.4z" fill="#f5d76e"/></svg>';},
+    birthday:function(){return '<svg class="ki" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="kd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2c4"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs><path d="M24 10c1.5-2 1.5-4 0-5-1.5 1-1.5 3 0 5z" fill="#f5d76e"/><rect x="22.5" y="10" width="3" height="7" rx="1.5" fill="#d4af37"/><path d="M8 24c0-3 3-5 16-5s16 2 16 5v3H8z" fill="url(#kd)" stroke="#8a6d1f" stroke-width="1.2"/><rect x="8" y="27" width="32" height="11" rx="3" fill="#1b1408" stroke="#d4af37" stroke-width="1.4"/><path d="M8 31h32M16 27v11M32 27v11" stroke="#d4af37" stroke-width="1.2"/></svg>';},
+    hajj:function(){return '<svg class="ki" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="kh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3a"/><stop offset="1" stop-color="#0d0d0d"/></linearGradient></defs><rect x="14" y="16" width="20" height="22" rx="2" fill="url(#kh)" stroke="#d4af37" stroke-width="1.6"/><path d="M14 22h20" stroke="#d4af37" stroke-width="4"/><path d="M31 8a7 7 0 1 0 3 13 6 6 0 0 1-3-11z" fill="#f5d76e"/></svg>';},
+    family:function(){return '<svg class="ki" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="kf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2c4"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs><circle cx="24" cy="17" r="8" fill="url(#kf)" stroke="#8a6d1f" stroke-width="1.2"/><path d="M12 40c0-7 5.4-11 12-11s12 4 12 11z" fill="#d4af37" stroke="#8a6d1f" stroke-width="1.2"/><path d="M20 16c1.4-2 6.6-2 8 0" stroke="#8a6d1f" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';}
+  };
+  // 🖼️ الإطار الزخرفي الملكي
+  function frameSVG(){
+    return '<svg class="frame-svg" viewBox="0 0 400 620" preserveAspectRatio="none" fill="none" stroke="#d4af37" stroke-width="1.4" aria-hidden="true">'
+      +'<rect x="2" y="2" width="396" height="616" rx="16" opacity=".55"/>'
+      +'<rect x="8" y="8" width="384" height="604" rx="13" opacity=".28"/>'
+      +'<path d="M20 44 q0 -24 24 -24 M380 44 q0 -24 -24 -24 M20 576 q0 24 24 24 M380 576 q0 24 -24 24" opacity=".9"/>'
+      +'<circle cx="24" cy="24" r="3" fill="#f5d76e" stroke="none"/><circle cx="376" cy="24" r="3" fill="#f5d76e" stroke="none"/>'
+      +'<circle cx="24" cy="596" r="3" fill="#f5d76e" stroke="none"/><circle cx="376" cy="596" r="3" fill="#f5d76e" stroke="none"/>'
+      +'</svg>';
+  }
+  // 👼 طفل كيوبيد بأجنحة يطلق سهم الحب
+  function cupidSVG(){
+    return '<svg class="inv-cupid" viewBox="0 0 140 130" aria-hidden="true">'
+      +'<defs><linearGradient id="wingG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f2dcae"/></linearGradient>'
+      +'<linearGradient id="skG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9cf"/><stop offset="1" stop-color="#f7d3a6"/></linearGradient></defs>'
+      +'<path d="M58 56C40 38 18 42 24 58 16 58 14 68 28 72c12 3 24-3 30-8z" fill="url(#wingG)" stroke="#c9a227" stroke-width="1.3"/>'
+      +'<path d="M82 56c18-18 40-14 34 2 8 0 10 10-4 14-12 3-24-3-30-8z" fill="url(#wingG)" stroke="#c9a227" stroke-width="1.3"/>'
+      +'<ellipse cx="70" cy="78" rx="13" ry="17" fill="url(#skG)" stroke="#c9a227" stroke-width="1.3"/>'
+      +'<circle cx="70" cy="52" r="12.5" fill="url(#skG)" stroke="#c9a227" stroke-width="1.3"/>'
+      +'<path d="M70 40c5-6 12-5 14 0" fill="none" stroke="#b3862a" stroke-width="2" stroke-linecap="round"/>'
+      +'<circle cx="65" cy="52" r="1.6" fill="#6b4a12"/><circle cx="75" cy="52" r="1.6" fill="#6b4a12"/>'
+      +'<path d="M67 57q3 2.5 6 0" fill="none" stroke="#c07a4a" stroke-width="1.5" stroke-linecap="round"/>'
+      +'<path d="M92 84q16-8 22 8" fill="none" stroke="#8a6d1f" stroke-width="2.4" stroke-linecap="round"/>'
+      +'<path d="M92 84l22 8" stroke="#8a6d1f" stroke-width="2.2"/>'
+      +'<path d="M112 90l-6-2M112 90l-5 3" stroke="#8a6d1f" stroke-width="2.2" stroke-linecap="round"/>'
+      +'<path d="M118 94c2-2 6-1 6 2 0 2-3 4-6 6-3-2-6-4-6-6 0-3 4-4 6-2z" fill="#e46a8a"/>'
+      +'</svg>';
+  }
+  // 🎯 رسوم بطاقة الحكّ
+  function scratchArt(kind, married){
+    if(kind==='hajj'){
+      return '<svg class="art" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="kbk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3a"/><stop offset="1" stop-color="#0c0c0c"/></linearGradient></defs>'
+        +'<rect x="34" y="42" width="52" height="58" rx="4" fill="url(#kbk)" stroke="#d4af37" stroke-width="2"/>'
+        +'<path d="M34 56h52" stroke="#d4af37" stroke-width="9"/>'
+        +'<path d="M34 74h52" stroke="#d4af37" stroke-width="3" opacity=".8"/>'
+        +'<path d="M96 16a18 18 0 1 0 8 33 15 15 0 0 1-8-28z" fill="#f5d76e"/>'
+        +'<circle cx="60" cy="26" r="1.8" fill="#fff2c4"/><circle cx="26" cy="30" r="1.5" fill="#f5d76e"/><circle cx="100" cy="70" r="1.5" fill="#f5d76e"/></svg>';
+    }
+    if(kind==='bac'||kind==='bem'){
+      return '<svg class="art" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="kgd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2c4"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs>'
+        +'<path d="M60 34 18 54l42 20 42-20z" fill="url(#kgd)" stroke="#8a6d1f" stroke-width="1.6" stroke-linejoin="round"/>'
+        +'<path d="M36 62v16c0 5 48 5 48 0V62" fill="none" stroke="#f5d76e" stroke-width="3"/>'
+        +'<path d="M102 54v22" stroke="#d4af37" stroke-width="3"/><circle cx="102" cy="80" r="3.4" fill="#f5d76e"/>'
+        +'<path d="M24 22l2.4 6 6 2.4-6 2.4-2.4 6-2.4-6-6-2.4 6-2.4z" fill="#f5d76e"/>'
+        +'<path d="M96 18l1.8 4.6 4.6 1.8-4.6 1.8L96 31l-1.8-4.8-4.6-1.8 4.6-1.8z" fill="#fff2c4"/>'
+        +'<path d="M60 96l1.8 4.6L66.4 102l-4.6 1.8L60 108l-1.8-4.2-4.6-1.8 4.6-1.8z" fill="#f5d76e"/></svg>';
+    }
+    if(married){
+      return '<svg class="art" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="khh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb0c4"/><stop offset="1" stop-color="#e0456e"/></linearGradient></defs>'
+        +'<path d="M60 96C38 80 24 68 24 52a18 18 0 0 1 36-6 18 18 0 0 1 36 6c0 16-14 28-36 44z" fill="url(#khh)" stroke="#a9791d" stroke-width="1.6"/>'
+        +'<path d="M60 96C38 80 24 68 24 52a18 18 0 0 1 36-6 18 18 0 0 1 36 6c0 16-14 28-36 44z" fill="none" stroke="#fff" stroke-width="1" opacity=".3"/>'
+        +'<circle cx="24" cy="30" r="6" fill="#7ec98a"/><circle cx="96" cy="30" r="6" fill="#7ec98a"/><circle cx="60" cy="18" r="5" fill="#8fd39a"/></svg>';
+    }
+    return '<svg class="art" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="krr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7d8"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs>'
+      +'<circle cx="60" cy="74" r="26" fill="none" stroke="url(#krr)" stroke-width="6"/>'
+      +'<path d="M60 22l14 16-14 16-14-16z" fill="#bfe6ff" stroke="#8a6d1f" stroke-width="1.6"/>'
+      +'<path d="M46 38h28M60 22v32" stroke="#e8f6ff" stroke-width="1.2" opacity=".8"/>'
+      +'<path d="M33 60l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#f5d76e"/>'
+      +'<path d="M90 56l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff2c4"/>'
+      +'<circle cx="30" cy="86" r="4" fill="#7ec98a"/><circle cx="90" cy="88" r="4" fill="#7ec98a"/><circle cx="60" cy="106" r="3.6" fill="#f5d76e"/></svg>';
+  }
+
+  /* ==================== نصوص المناسبات ==================== */
+  var KIND_TITLE={wedding:'ليلة العمر',bac:'حفل النجاح — بكالوريا',bem:'حفل النجاح — بيام',birthday:'حفل عيد ميلاد سعيد',hajj:'فرحة الحج والعمرة',family:'مناسبة عائلية سعيدة'};
+  var KIND_LABEL={wedding:'خطوبة / عرس',bac:'النجاح في البكالوريا (BAC)',bem:'النجاح في البيام (BEM)',birthday:'عيد ميلاد',hajj:'حجة / عمرة',family:'ختان / مناسبة عائلية'};
+  function kindMsg(kind,host){
+    host=host||'صاحب الدعوة';
+    var m={
+      wedding:'بكل فرح وسرور، وبمشاعر يملؤها الحبّ والامتنان، يتشرّف <b>'+esc(host)+'</b> بدعوتكم لمشاركته أجمل لحظات العمر. حضوركم الكريم هو تاج فرحنا وبهجة قلوبنا.',
+      bac:'بفرحٍ غامرٍ وفخرٍ كبير، يتشرّف <b>'+esc(host)+'</b> بدعوتكم لمشاركته لحظة نجاحه في شهادة البكالوريا. فرحتنا لا تكتمل إلّا بحضوركم الكريم بيننا.',
+      bem:'بقلوبٍ مفعمةٍ بالفرح والاعتزاز، يتشرّف <b>'+esc(host)+'</b> بدعوتكم لمشاركته لحظة نجاحه في شهادة التعليم المتوسط. حضوركم يزيد فرحتنا بهاءً.',
+      birthday:'في يومِ ميلادٍ سعيد، يتشرّف <b>'+esc(host)+'</b> بدعوتكم لمشاركته لحظات الفرح والضحك. وجودكم بيننا هو أجمل هديّة.',
+      hajj:'بقلوبٍ مباركةٍ وشكرٍ لله، يتشرّف <b>'+esc(host)+'</b> بدعوتكم لمشاركته فرحة أداء مناسك الحجّ والعمرة. نسأل الله أن يتقبّل من الجميع صالح الأعمال.',
+      family:'في مناسبةٍ عائليةٍ غالية، يتشرّف <b>'+esc(host)+'</b> بدعوتكم لمشاركته فرحة العائلة. حضوركم الكريم يُسعدنا ويشرّفنا.'
+    };
+    return m[kind]||m.wedding;
+  }
+  var HALLS={aziz:{name:'قاعة حفلات عزيز',url:'https://maps.app.goo.gl/99ezbykPZFoBQJqQ7'},chami:{name:'قاعة حفلات شامي',url:'https://maps.app.goo.gl/hKTeB9vFVAw2Cc2G6?g_st=ac'},misyabis:{name:'قاعة حفلات مسيابيس',url:'https://maps.app.goo.gl/uBo7B7rqoZrgMStH9?g_st=ac'},fasih:{name:'قاعة حفلات فصيح',url:'https://maps.app.goo.gl/aKRoUPHPFNnP8hve6'}};
+  var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  var MONTHS=['جانفي','فيفري','مارس','أفريل','ماي','جوان','جويلية','أوت','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  function fullDate(dstr){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(dstr||''))return '';
+    var p=dstr.split('-'),y=+p[0],mo=+p[1],da=+p[2];
+    var d=new Date(y,mo-1,da);if(isNaN(d.getTime()))return '';
+    return DAYS[d.getDay()]+' '+da+' '+MONTHS[mo-1]+' '+y;
+  }
+  function fullTime(tstr){
+    if(!/^\d{2}:\d{2}$/.test(tstr||''))return '';
+    var h=+tstr.split(':')[0],suf=h<12?'صباحاً':(h<16?'زوالاً':'مساءً');
+    return 'الساعة '+tstr+' '+suf;
+  }
+  // 🎯 عبارة بطاقة الحكّ + الرسم
+  function scratchPhrase(kind,gender,married){
+    if(kind==='hajj')return {t:'العقوبة ليك إن شاء الله بزيارة بيت الله الحرام وأداء الحجّ والعمرة!',art:scratchArt('hajj',0)};
+    if(kind==='bac'||kind==='bem')return {t:'العقوبة ليك إن شاء الله بالنجاح والتفوّق وأعلى المراتب في حياتك!',art:scratchArt('bac',0)};
+    if(!married)return {t:(gender==='f'?'العقوبة ليكِ قريباً إن شاء الله نفرحو بيكِ!':'العقوبة ليك قريباً إن شاء الله نفرحو بيك!'),art:scratchArt('other',0)};
+    return {t:(gender==='f'?'نتمنالكِ حياةً شابّةً وسعيدة مليئة بالحبّ والهناء مع شريك حياتكِ!':'نتمنالك حياةً شابّةً وسعيدة مليئة بالحبّ والهناء مع شريكة حياتك!'),art:scratchArt('other',1)};
+  }
+
+  function brandHTML(){
+    return '<img class="logo" src="/logo.png" alt="Theniet Go" onerror="this.style.display=\'none\'">'
+      +'<span class="wm">Theniet Go'+ICON.crown()+'</span>';
+  }
+
+  /* ==================== نافذة اختيار المكان على الخريطة ==================== */
+  var leafletLoading=null;
+  function ensureLeaflet(){
+    if(window.L&&window.L.map)return Promise.resolve();
+    if(leafletLoading)return leafletLoading;
+    leafletLoading=new Promise(function(res,rej){
+      var css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(css);
+      var s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      s.onload=function(){res();};s.onerror=function(){rej(new Error('تعذّر تحميل الخريطة'));};document.head.appendChild(s);
+    });
+    return leafletLoading;
+  }
+  function pickOnMap(initial){
+    return new Promise(function(resolve){
+      ensureLeaflet().then(function(){
+        var ov=document.getElementById('pickMapOv');
+        var center=initial&&initial.lat?[initial.lat,initial.lng]:[35.8667,2.0167];
+        /* 🧭 نهيّئ حاوية الخريطة مرّة واحدة فقط (تفادي خطأ "Map container is already initialized") */
+        if(!window.inviteMapInstance){
+          ov=document.createElement('div');ov.className='map-ov';ov.id='pickMapOv';
+          ov.innerHTML='<div class="map-card"><h3>'+ICON.map('ic')+' حدّد موقع الحفل على الخريطة</h3>'
+            +'<div id="pickMap"></div>'
+            +'<div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" style="flex:1" id="pickOk">تأكيد الموقع</button>'
+            +'<button class="btn ghost mini" id="pickMe">موقعي الحالي</button>'
+            +'<button class="btn ghost mini" id="pickCancel">إلغاء</button></div></div>';
+          document.body.appendChild(ov);
+          var map0=L.map('pickMap').setView(center,13);
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri'}).addTo(map0);
+          var marker0=L.marker(center,{draggable:true}).addTo(map0);
+          map0.on('click',function(e){marker0.setLatLng(e.latlng);});
+          window.inviteMapInstance=map0;window.inviteMapMarker=marker0;
+        } else {
+          /* ♻️ استخدام الخريطة المهيّأة مسبقاً بدل إنشاء L.map جديدة */
+          window.inviteMapInstance.setView(center,13);
+          try{window.inviteMapMarker.setLatLng(center);}catch(e){}
+        }
+        ov.style.display='flex';
+        var map=window.inviteMapInstance, marker=window.inviteMapMarker;
+        function close(){ov.style.display='none';}
+        q('#pickCancel',ov).onclick=close;
+        q('#pickMe',ov).onclick=function(){
+          if(!navigator.geolocation){return;}
+          navigator.geolocation.getCurrentPosition(function(p){var ll=[p.coords.latitude,p.coords.longitude];map.setView(ll,16);marker.setLatLng(ll);},function(){},{enableHighAccuracy:true,timeout:8000});
+        };
+        q('#pickOk',ov).onclick=function(){var ll=marker.getLatLng();close();resolve({lat:ll.lat,lng:ll.lng});};
+        setTimeout(function(){try{map.invalidateSize();}catch(e){}},250);
+      }).catch(function(e){
+        alert('⚠️ '+(e.message||'تعذّر فتح الخريطة'));
+        resolve(null);
+      });
+    });
+  }
+
+  /* ==================== الوضع 1: نموذج الإنشاء ==================== */
+  var state={kind:'wedding',venue:'hall',hall:'aziz',venueMode:'hall',lat:null,lng:null,noPhoto:0};
+  function renderCreate(){
+    var app=q('#app');
+    app.innerHTML=
+      '<h1 class="title">بطاقات الدعوة الذكية التفاعلية<small>أعراس · خطوبة · نجاح BAC/BEM · عيد ميلاد · حجة/عمرة · مناسبات عائلية</small></h1>'
+      +'<div class="panel"><h2>'+ICON.ticket('ic')+' ماذا نُقيم اليوم؟</h2><div class="kinds" id="kinds"></div></div>'
+      +'<div class="panel"><h2>'+ICON.user('ic')+' صاحب الدعوة والمدعو</h2>'
+        +'<label class="f">اسم صاحب الدعوة</label><input type="text" id="fHost" maxlength="100" placeholder="مثال: عائلة بن عمر" value="'+esc(lsName())+'">'
+        +'<label class="f">اسم المدعو (اتركه فارغاً لدعوة عامة)</label><input type="text" id="fGuest" maxlength="100" placeholder="مثال: السيد محمد وأفراد عائلته">'
+        +'<div class="tog" id="togPublic" style="margin-top:11px"><span class="sw"></span><span><span class="tt">دعوة عامة</span><span class="ts">تظهر البطاقة لكل من فتح الرابط باسم عام</span></span></div>'
+      +'</div>'
+      +'<div class="panel"><h2>'+ICON.calendar('ic')+' تاريخ ووقت الموعد الكامل</h2>'
+        +'<div class="row"><div><label class="f">اليوم (التاريخ)</label><input type="date" id="fDate"></div>'
+        +'<div><label class="f">ساعة البدء</label><input type="time" id="fTime" value="14:00"></div></div>'
+        +'<div class="hint" id="datePreview"></div></div>'
+      +'<div class="panel"><h2>'+ICON.pin('ic')+' مكان الحفل (بنقرة واحدة)</h2><div class="venues" id="venues"></div>'
+        +'<div class="map-sub" id="mapSub" style="display:none"><div class="hint">حدّد موقع الحفل بدقّة ليصل الضيوف بسهولة عبر الخريطة.</div>'
+          +'<div class="actions" style="margin-top:10px"><button class="btn ghost mini" id="btnGeo">موقعي الحالي (GPS)</button>'
+          +'<button class="btn ghost mini" id="btnMap">'+ICON.map('ic')+' اختيار من الخريطة</button></div>'
+          +'<div class="coords" id="coords"></div></div></div>'
+      +'<div class="panel"><h2>'+ICON.spark('ic')+' كلمة الدعوة</h2>'
+        +'<textarea id="fMsg" maxlength="900"></textarea>'
+        +'<div class="hint">يمكنك تعديل الكلمة التي ستظهر داخل البطاقة كما تشاء.</div></div>'
+      +'<div class="panel"><h2>'+ICON.cameraOff('ic')+' خصوصية الحفل</h2>'
+        +'<div class="tog" id="togPhoto"><span class="sw"></span><span><span class="tt">ممنوع التصوير</span><span class="ts">تظهر عبارة مهذّبة للضيوف بترك الهواتف والاستمتاع باللحظة</span></span></div></div>'
+      +'<div class="actions"><button class="btn gold" id="btnCreate" style="flex:1 1 100%">'+ICON.gift('ic')+' إنشاء بطاقة الدعوة ومشاركتها</button></div>'
+      +'<div class="msg" id="msg"></div>'
+      +'<div class="panel" id="minePanel" style="display:none;margin-top:14px"><h2>'+ICON.ticket('ic')+' دعواتي وعدّاد الضيوف المؤكدين</h2><div id="mineList"></div></div>'
+      +'<div class="panel" id="resultPanel" style="display:none"></div>';
+
+    // أنواع المناسبات
+    var kb=q('#kinds');
+    Object.keys(KIND_LABEL).forEach(function(k){
+      var d=document.createElement('div');d.className='kind'+(k===state.kind?' on':'');d.dataset.k=k;
+      d.innerHTML=KIND_ICON[k]()+'<div class="kl">'+esc(KIND_LABEL[k])+'</div>';
+      d.onclick=function(){state.kind=k;qa('.kind',kb).forEach(function(x){x.classList.toggle('on',x.dataset.k===k);});q('#fMsg').value=kindMsg(k,q('#fHost').value.trim()||'صاحب الدعوة').replace(/<[^>]+>/g,'');};
+      kb.appendChild(d);
+    });
+    q('#fMsg').value=kindMsg(state.kind,'صاحب الدعوة');
+    q('#fHost').addEventListener('input',function(){if(!q('#fMsg').dataset.touched)q('#fMsg').value=kindMsg(state.kind,q('#fHost').value.trim()||'صاحب الدعوة').replace(/<[^>]+>/g,'');});
+    q('#fMsg').addEventListener('input',function(){q('#fMsg').dataset.touched='1';});
+
+    // الأماكن
+    var vb=q('#venues');
+    Object.keys(HALLS).forEach(function(hk){
+      var b=document.createElement('button');b.type='button';b.className='venue'+(state.venueMode==='hall'&&state.hall===hk?' on':'');b.dataset.hall=hk;
+      b.innerHTML=ICON.pin('vi')+'<span class="vt">'+esc(HALLS[hk].name)+'<span class="vs">تفتح على الخريطة مباشرة</span></span>';
+      b.onclick=function(){state.venueMode='hall';state.hall=hk;syncVenue();};
+      vb.appendChild(b);
+    });
+    var bHome=document.createElement('button');bHome.type='button';bHome.className='venue'+(state.venueMode==='home'?' on':'');bHome.dataset.ven='home';
+    bHome.innerHTML=ICON.home('vi')+'<span class="vt">الحفل في المنزل<span class="vs">تحديد موقع منزلي على الخريطة (GPS)</span></span>';
+    bHome.onclick=function(){state.venueMode='home';syncVenue();};
+    vb.appendChild(bHome);
+    var bCustom=document.createElement('button');bCustom.type='button';bCustom.className='venue'+(state.venueMode==='custom'?' on':'');bCustom.dataset.ven='custom';
+    bCustom.innerHTML=ICON.map('vi')+'<span class="vt">مكان آخر على الخريطة<span class="vs">حدّد أي نقطة يدوياً على الخريطة</span></span>';
+    bCustom.onclick=function(){state.venueMode='custom';syncVenue();};
+    vb.appendChild(bCustom);
+
+    // تواريخ
+    q('#fDate').addEventListener('input',function(){var s=fullDate(q('#fDate').value);q('#datePreview').textContent=s?('الموعد: '+s+' — '+(fullTime(q('#fTime').value)||'حدّد الساعة')):'';});
+    q('#fTime').addEventListener('input',function(){var s=fullDate(q('#fDate').value);q('#datePreview').textContent=s?('الموعد: '+s+' — '+(fullTime(q('#fTime').value)||'حدّد الساعة')):'';});
+
+    // مفاتيح
+    q('#togPublic').onclick=function(){this.classList.toggle('on');q('#fGuest').disabled=this.classList.contains('on');};
+    q('#togPhoto').onclick=function(){this.classList.toggle('on');state.noPhoto=this.classList.contains('on')?1:0;};
+    q('#btnGeo').onclick=function(){if(!navigator.geolocation){alert('جهازك لا يدعم تحديد الموقع');return;}navigator.geolocation.getCurrentPosition(function(p){state.lat=p.coords.latitude;state.lng=p.coords.longitude;showCoords();},function(){alert('تعذّر الحصول على موقعك — حدّده من الخريطة');},{enableHighAccuracy:true,timeout:9000});};
+    q('#btnMap').onclick=async function(){var r=await pickOnMap(state.lat?{lat:state.lat,lng:state.lng}:null);if(r){state.lat=r.lat;state.lng=r.lng;showCoords();}};
+    q('#btnCreate').onclick=createInvite;
+    syncVenue();
+    if(lsPhone())loadMine();
+  }
+  function showCoords(){var c=q('#coords');if(c)c.textContent=(state.lat!=null&&state.lng!=null)?(state.lat.toFixed(5)+' , '+state.lng.toFixed(5)):'لم يُحدَّد بعد';}
+  function syncVenue(){
+    qa('#venues .venue').forEach(function(b){
+      var on=(b.dataset.hall&&state.venueMode==='hall'&&b.dataset.hall===state.hall)||(b.dataset.ven&&state.venueMode===b.dataset.ven);
+      b.classList.toggle('on',!!on);
+    });
+    var sub=q('#mapSub');if(sub)sub.style.display=state.venueMode==='hall'?'none':'block';
+    if(state.venueMode!=='hall')showCoords();
+  }
+  async function createInvite(){
+    var msg=q('#msg');msg.className='msg';msg.textContent='';
+    var host=q('#fHost').value.trim();
+    if(host.length<2){msg.className='msg err';msg.textContent='اكتب اسم صاحب الدعوة';q('#fHost').focus();return;}
+    var date=q('#fDate').value,time=q('#fTime').value;
+    if(!date){msg.className='msg err';msg.textContent='حدّد تاريخ الموعد';return;}
+    if(state.venueMode!=='hall'&&(state.lat==null||state.lng==null)){msg.className='msg err';msg.textContent='حدّد موقع الحفل على الخريطة (GPS أو اختيار من الخريطة)';return;}
+    var payload={phone:lsPhone(),host_name:host,guest_name:q('#fGuest').disabled?'':q('#fGuest').value.trim(),is_public:q('#togPublic').classList.contains('on')?1:0,event_kind:state.kind,event_title:KIND_TITLE[state.kind],message:q('#fMsg').value.trim(),event_date:date,event_day:fullDate(date),event_time:time,no_photo:state.noPhoto};
+    if(state.venueMode==='hall'){payload.venue_kind='hall';payload.venue_key=state.hall;}
+    else{payload.venue_kind=state.venueMode;payload.venue_lat=state.lat;payload.venue_lng=state.lng;payload.venue_name=state.venueMode==='home'?'حفل في المنزل':'موقع الحفل';}
+    var btn=q('#btnCreate');btn.disabled=true;msg.textContent='…جارٍ إنشاء البطاقة';
+    try{
+      var d=await api('invite/create',{json:payload});
+      var link=location.origin+(d.link||('/invite.html?id='+d.code));
+      lsSet(lsPhone(),host);
+      msg.className='msg ok';msg.textContent='تم إنشاء بطاقة الدعوة بنجاح — انسخ الرابط وشاركه مع المدعوين.';
+      var rp=q('#resultPanel');rp.style.display='block';
+      rp.innerHTML='<h2>'+ICON.check('ic')+' بطاقتك جاهزة</h2>'
+        +'<label class="f">رابط الدعوة</label><input type="text" id="resLink" readonly value="'+esc(link)+'">'
+        +'<div class="share">'
+          +'<button class="btn gold mini" id="cpLink">'+ICON.copy('ic')+' نسخ الرابط</button>'
+          +'<button class="btn ghost mini" id="shWa">واتساب</button>'
+          +'<button class="btn ghost mini" id="shFb">فيسبوك</button>'
+          +'<button class="btn ghost mini" id="shMs">ماسنجر</button>'
+          +'<button class="btn ghost mini" id="shMore">مشاركة أخرى</button>'
+        +'</div>'
+        +'<div class="actions"><button class="btn gold" id="openCard" style="flex:1 1 100%">فتح البطاقة ومعاينتها</button></div>';
+      q('#cpLink').onclick=function(){copyText(link);this.textContent='تم النسخ';};
+      q('#shWa').onclick=function(){window.open('https://wa.me/?text='+encodeURIComponent(shareMsg(host)+' '+link),'_blank');};
+      q('#shFb').onclick=function(){window.open('https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(link),'_blank');};
+      q('#shMs').onclick=function(){window.open('https://www.facebook.com/dialog/send?link='+encodeURIComponent(link)+'&app_id=291494419107518&redirect_uri='+encodeURIComponent(link),'_blank');};
+      q('#shMore').onclick=function(){if(navigator.share){navigator.share({title:'دعوة حفل',text:shareMsg(host),url:link}).catch(function(){});}else copyText(link);};
+      q('#openCard').onclick=function(){CODE=d.code;location.hash='';history.replaceState(null,'','?id='+d.code);renderGuest();};
+      rp.scrollIntoView({behavior:'smooth',block:'start'});
+      btn.disabled=false;
+      if(lsPhone())loadMine();
+    }catch(e){msg.className='msg err';msg.textContent='⚠️ '+(e.message||'تعذّر إنشاء البطاقة');btn.disabled=false;}
+  }
+  function shareMsg(host){return 'دعوة حفل خاصة من '+(host||'صاحب الدعوة')+' — تشرّفنا بحضوركم، افتح البطاقة:';}
+  function copyText(t){try{if(navigator.clipboard)navigator.clipboard.writeText(t);else{var i=document.createElement('textarea');i.value=t;document.body.appendChild(i);i.select();document.execCommand('copy');i.remove();}}catch(e){}}
+  async function loadMine(){
+    var ph=lsPhone();if(!ph)return;
+    var p=q('#minePanel');if(!p)return;p.style.display='block';
+    var list=q('#mineList');list.innerHTML='<div class="loading">…جارٍ التحميل</div>';
+    try{
+      var d=await api('invite/mine?phone='+encodeURIComponent(ph));
+      var inv=d.invitations||[];
+      if(!inv.length){list.innerHTML='<div class="hint">لا توجد دعوات بعد — أنشئ بطاقتك الأولى بالأعلى.</div>';return;}
+      list.innerHTML='';
+      inv.forEach(function(v){
+        var el=document.createElement('div');el.className='mine-item';
+        el.innerHTML='<div class="mh">'+(KIND_ICON[v.event_kind]?KIND_ICON[v.event_kind]().replace('class="ki"','class="mi"'):'')+esc((v.event_title||KIND_LABEL[v.event_kind]))+'</div>'
+          +'<div class="mm">صاحب الدعوة: '+esc(v.host_name||'')+' — '+esc(v.event_day||v.event_date||'')+' '+(v.event_time?('— '+esc(v.event_time)):'')+'<br>'+esc(v.venue_name||'')+'</div>'
+          +'<div class="mm">الضيوف المؤكدون: <b style="color:#f5d76e">'+(v.guest_count||0)+'</b></div>'
+          +'<div class="mact"><button class="btn ghost mini" data-view="'+esc(v.code)+'">فتح البطاقة</button>'
+          +'<button class="btn ghost mini" data-copy="'+esc(v.code)+'">نسخ الرابط</button>'
+          +'<button class="btn ghost mini" data-guests="'+esc(v.code)+'">قائمة الضيوف</button></div>'
+          +'<div class="guestlist" id="gl_'+esc(v.code)+'"></div>';
+        list.appendChild(el);
+      });
+      qa('[data-view]',list).forEach(function(b){b.onclick=function(){CODE=b.dataset.view;history.replaceState(null,'','?id='+b.dataset.view);renderGuest();};});
+      qa('[data-copy]',list).forEach(function(b){b.onclick=function(){copyText(location.origin+'/invite.html?id='+b.dataset.copy);b.textContent='تم النسخ';};});
+      qa('[data-guests]',list).forEach(function(b){b.onclick=function(){toggleGuests(b.dataset.guests,b);};});
+    }catch(e){list.innerHTML='<div class="hint">⚠️ '+(e.message||'تعذّر التحميل')+'</div>';}
+  }
+  async function toggleGuests(code,btn){
+    var box=q('#gl_'+code);if(!box)return;
+    if(box.classList.contains('open')){box.classList.remove('open');return;}
+    box.innerHTML='<div class="hint">…جارٍ التحميل</div>';box.classList.add('open');
+    try{
+      var d=await api('invite/guests?id='+encodeURIComponent(code));
+      var g=d.guests||[];
+      if(!g.length){box.innerHTML='<div class="hint">لا تأكيدات حضور بعد.</div>';return;}
+      box.innerHTML='<div class="hint" style="margin-bottom:6px">الضيوف المؤكدون ('+g.length+')</div>'+g.map(function(x){return '<div class="guestrow"><span class="gdot"></span><span>'+esc(x.name||'مدعو')+'</span>'+(x.phone?'<span style="color:#9aa8a0;direction:ltr">'+esc(x.phone)+'</span>':'')+'</div>';}).join('');
+    }catch(e){box.innerHTML='<div class="hint">⚠️ '+(e.message||'تعذّر التحميل')+'</div>';}
+  }
+
+  /* ==================== الوضع 2: عرض البطاقة للمدعو ==================== */
+  async function renderGuest(){
+    var app=q('#app');app.innerHTML='<div class="loading">…جارٍ فتح بطاقة الدعوة</div>';
+    var d;
+    try{d=await api('invite/view?id='+encodeURIComponent(CODE));}
+    catch(e){
+      app.innerHTML='<div class="panel" style="text-align:center"><h2 style="justify-content:center">'+ICON.ticket('ic')+' بطاقة الدعوة</h2><p class="hint">'+esc(e.message||'تعذّر فتح الدعوة')+'</p><div class="actions"><a class="btn gold" href="/" style="text-decoration:none;text-align:center;flex:1 1 100%">العودة إلى Theniet Go</a></div></div>';
+      return;
+    }
+    if(d&&d.enabled===false){app.innerHTML='<div class="panel" style="text-align:center"><p class="hint">'+esc(d.error||'منظومة بطاقات الدعوة غير مفعّلة بعد')+'</p></div>';return;}
+    var v=d.invitation;if(!v){app.innerHTML='<div class="panel" style="text-align:center"><p class="hint">الدعوة غير موجودة</p></div>';return;}
+    var link=location.origin+'/invite.html?id='+v.code;
+    var isHost=lsPhone()&&false; // يُبقى عاماً للجميع
+    var dateLine=(v.event_day||v.event_date||'');
+    var timeLine=v.event_time?('الساعة '+v.event_time):'';
+    app.innerHTML=
+      '<div class="invite-card"><div class="invite-inner">'+frameSVG()
+        +'<div class="inv-head">'+cupidSVG()
+          +'<span class="inv-kind">'+esc(v.event_label||'')+'</span>'
+          +'<div class="inv-title">'+esc(v.event_title||KIND_TITLE[v.event_kind]||'دعوة حفل')+'</div>'
+          +'<div class="inv-host">يتشرّف بذلك: '+esc(v.host_name||'')+'</div>'
+          +(v.guest_name?'<div class="inv-guest">إلى الغالي/الغالية <b>'+esc(v.guest_name)+'</b></div>':'<div class="inv-guest">دعوة عامة لكل الأهل والأحباب</div>')
+        +'</div>'
+        +'<div class="inv-msg">'+v.message+'</div>'
+        +(dateLine?'<div class="datecard"><div class="dl">مــوعـد الحفل</div><div class="dd">'+esc(dateLine)+'</div>'+(timeLine?'<div class="dt">'+esc(timeLine)+'</div>':'')+'<div class="note">حضوركم يشرفنا، نرجو الالتزام بالموعد المحدّد</div></div>':'')
+        +(v.venue_name?'<div class="venue-line">'+ICON.pin('vi')+'<span>'+esc(v.venue_name)+'</span></div>':'')
+        +(v.venue_map_url?'<div class="actions"><a class="btn gold" style="text-decoration:none;text-align:center;flex:1 1 100%" href="'+esc(v.venue_map_url)+'" target="_blank" rel="noopener">'+ICON.pin('ic')+' افتح موقع الحفل على الخريطة للوصول</a></div>':'')
+        +(v.no_photo?'<div class="nophoto"><div class="nh">'+ICON.cameraOff('ic')+' احتراماً لخصوصية الحفل</div><p>حفاظاً على خصوصية العائلات وراحة الضيوف، نرجو منكم بلطف ترك الهواتف جانباً والاستمتاع معنا بلحظات الفرح دون تصوير.. تقديركم يسعدنا.</p></div>':'')
+        +'<div class="sign"><div class="sn">matene hamza — Theniet Go</div><div class="sb">توقيع المنصّة الرسمي</div></div>'
+      +'</div></div>'
+
+      // 🎯 بطاقة الحكّ السحرية
+      +'<div class="panel scr-wrap">'
+        +'<div class="scr-brand"><span class="bl"><img class="logo" src="/logo.png" alt="" onerror="this.style.display=\'none\'"><span class="wm">Theniet Go'+ICON.crown()+'</span></span><span class="hint" style="margin:0">بطاقة الحكّ السحرية — واكتشف كلاماً جميلاً من القلب لك</span></div>'
+        +'<div class="scr-choose">'
+          +'<div class="grp"><div class="gl">الجنس</div><div class="opts"><button type="button" class="opt on" data-g="m">رجل</button><button type="button" class="opt" data-g="f">أنثى</button></div></div>'
+          +'<div class="grp"><div class="gl">الحالة الاجتماعية</div><div class="opts"><button type="button" class="opt" data-m="0">غير متزوّج</button><button type="button" class="opt" data-m="1">متزوّج</button></div></div>'
+        +'</div>'
+        +'<div class="scr-box" id="scrBox"><div class="scr-reveal" id="scrReveal"></div><canvas class="scr-canvas" id="scrCanvas"></canvas></div>'
+        +'<div class="scr-hint" id="scrHint">حكّ البطاقة بإصبعك لتقرأ كلاماً جميلاً ودعوة من القلب لك!</div>'
+      +'</div>'
+
+      // 🎟️ RSVP
+      +'<div class="panel rsvp"><h2 style="justify-content:center">'+ICON.check('ic')+' تأكيد الحضور</h2>'
+        +'<div id="rsvpArea"><button class="btn gold" id="btnRsvp" style="width:100%">سأحضر بإذن الله</button></div>'
+        +'<div class="cnt">عدد الضيوف المؤكدين حتى الآن: <b id="cntNum">'+(v.guest_count||0)+'</b></div>'
+      +'</div>'
+
+      // 📤 المشاركة
+      +'<div class="panel"><h2 style="justify-content:center">'+ICON.share('ic')+' شارك الدعوة</h2><div class="share">'
+        +'<button class="btn ghost mini" id="gWa">واتساب</button><button class="btn ghost mini" id="gFb">فيسبوك</button><button class="btn ghost mini" id="gMs">ماسنجر</button><button class="btn ghost mini" id="gMore">مشاركة</button>'
+      +'</div></div>'
+
+      // 📲 بطاقة تحميل التطبيق
+      +'<div class="appban"><div class="ah"><img src="/logo.png" alt="" onerror="this.style.display=\'none\'">'+'ثنية الحد بين يديك — Theniet Go</div>'
+        +'<p>منصّة Theniet Go تجمع لك كل خدمات مدينة ثنية الحد: التوصيل السريع، الطاكسي، المحلات والأسواق، الحرفيون، العقارات، والتواصل الاجتماعي — كل ذلك في تطبيق واحد 24/24.</p>'
+        +'<a class="btn gold" id="btnInstall" href="/" style="text-decoration:none;text-align:center;display:block">'+ICON.download('ic')+' حمّل تطبيق Theniet Go الآن</a></div>';
+
+    initScratch(v);
+    initRsvp(v);
+    initShare(link,v);
+    initInstall();
+  }
+  function initShare(link,v){
+    var txt='دعوة حفل خاصة من '+(v.host_name||'صاحب الدعوة')+' — تشرّفنا بحضوركم:';
+    var el;
+    if((el=q('#gWa')))el.onclick=function(){window.open('https://wa.me/?text='+encodeURIComponent(txt+' '+link),'_blank');};
+    if((el=q('#gFb')))el.onclick=function(){window.open('https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(link),'_blank');};
+    if((el=q('#gMs')))el.onclick=function(){window.open('https://www.facebook.com/dialog/send?link='+encodeURIComponent(link)+'&app_id=291494419107518&redirect_uri='+encodeURIComponent(link),'_blank');};
+    if((el=q('#gMore')))el.onclick=function(){if(navigator.share){navigator.share({title:'دعوة حفل',text:txt,url:link}).catch(function(){});}else copyText(link);};
+  }
+  var deferredPrompt=null;
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredPrompt=e;});
+  function initInstall(){
+    var b=q('#btnInstall');if(!b)return;
+    b.onclick=async function(e){
+      if(deferredPrompt){e.preventDefault();deferredPrompt.prompt();try{await deferredPrompt.userChoice;}catch(err){}deferredPrompt=null;return;}
+    };
+  }
+  function initRsvp(v){
+    var area=q('#rsvpArea'),btn=q('#btnRsvp');
+    btn.onclick=async function(){
+      var ph=lsPhone();var nm=lsName();
+      if(!ph&&!nm){nm=prompt('اكتب اسمك لتأكيد الحضور:')||'';if(!nm.trim())return;}
+      else if(!nm){nm=prompt('اكتب اسمك لتأكيد الحضور:')||'';if(!nm.trim())return;}
+      btn.disabled=true;btn.textContent='…جارٍ التأكيد';
+      try{
+        var d=await api('invite/rsvp',{json:{code:v.code,phone:ph,name:nm,guest_name:nm}});
+        if(ph)lsSet(ph,nm);
+        area.innerHTML='<div class="rsvp-done">'+ICON.check('ic')+' تم تأكيد حضورك بنجاح — تشرفنا بك!</div>';
+        var c=q('#cntNum');if(c)c.textContent=String(d.guest_count!=null?d.guest_count:((v.guest_count||0)+1));
+      }catch(e){btn.disabled=false;btn.textContent='سأحضر بإذن الله';alert('⚠️ '+(e.message||'تعذّر التأكيد'));}
+    };
+  }
+  /* 🎯 بطاقة الحكّ (HTML5 Canvas Scratch Card) */
+  function initScratch(v){
+    var gender='m',married=0;
+    var box=q('#scrBox'),canvas=q('#scrCanvas'),reveal=q('#scrReveal');
+    qa('.scr-choose [data-g]').forEach(function(b){b.onclick=function(){gender=b.dataset.g;qa('.scr-choose [data-g]').forEach(function(x){x.classList.toggle('on',x===b);});reset();};});
+    qa('.scr-choose [data-m]').forEach(function(b){b.onclick=function(){married=b.dataset.m==='1'?1:0;qa('.scr-choose [data-m]').forEach(function(x){x.classList.toggle('on',x===b);});reset();};});
+    var ctx=canvas.getContext('2d');
+    function paintCover(){
+      box.classList.remove('done');
+      var r=box.getBoundingClientRect();
+      var w=Math.max(300,r.width||340),h=Math.max(280,r.height||290);
+      var dpr=Math.min(2,window.devicePixelRatio||1);
+      canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.width=w+'px';canvas.style.height=h+'px';
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.globalCompositeOperation='source-over';
+      var g=ctx.createLinearGradient(0,0,w,h);
+      g.addColorStop(0,'#e9c96a');g.addColorStop(.45,'#d4af37');g.addColorStop(1,'#a9791d');
+      ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+      // زخرفة نقطية
+      ctx.fillStyle='rgba(255,246,214,.35)';
+      for(var i=0;i<70;i++){ctx.beginPath();ctx.arc(Math.random()*w,Math.random()*h,Math.random()*1.8+.4,0,6.28);ctx.fill();}
+      ctx.fillStyle='rgba(26,19,5,.9)';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='900 17px Cairo,system-ui,sans-serif';
+      var lines=['حكّ البطاقة بإصبعك لتقرأ','كلاماً جميلاً ودعوة من القلب لك!'];
+      lines.forEach(function(t,i){ctx.fillText(t,w/2,h/2-12+i*28);});
+      ctx.font='700 12px Cairo,system-ui,sans-serif';ctx.fillStyle='rgba(26,19,5,.7)';
+      ctx.fillText('✦ Theniet Go ✦',w/2,h-26);
+    }
+    function reset(){
+      var p=scratchPhrase(v.event_kind,gender,married);
+      reveal.innerHTML=p.art+'<div class="ph">'+esc(p.t)+'</div>';
+      paintCover();
+      q('#scrHint').textContent='حكّ البطاقة بإصبعك لتقرأ كلاماً جميلاً ودعوة من القلب لك!';
+    }
+    var drawing=false,last=null,cleared=0,checks=0;
+    function pos(e){var r=canvas.getBoundingClientRect();var t=e.touches?e.touches[0]:e;return {x:(t.clientX-r.left),y:(t.clientY-r.top)};}
+    function scratchAt(x,y){
+      ctx.globalCompositeOperation='destination-out';
+      ctx.beginPath();ctx.arc(x,y,24,0,6.28);ctx.fill();
+    }
+    function start(e){drawing=true;last=pos(e);scratchAt(last.x,last.y);e.preventDefault();}
+    function move(e){
+      if(!drawing)return;
+      var p=pos(e);
+      if(last){var sx=(last.x+p.x)/2,sy=(last.y+p.y)/2;ctx.globalCompositeOperation='destination-out';ctx.lineWidth=48;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();scratchAt(sx,sy);}
+      last=p;e.preventDefault();
+      checks++;if(checks%6===0)measure();
+    }
+    function end(){drawing=false;last=null;measure(true);}
+    function measure(force){
+      try{
+        var w=canvas.width,h=canvas.height;
+        var step=Math.max(6,Math.floor(w/60));
+        var data=ctx.getImageData(0,0,w,h).data;var clear=0,total=0;
+        for(var y=0;y<h;y+=step){for(var x=0;x<w;x+=step){total++;var a=data[(y*w+x)*4+3];if(a<40)clear++;}}
+        var ratio=total?clear/total:0;
+        if(ratio>=0.52||force&&ratio>=0.42){finish();}
+      }catch(e){}
+    }
+    function finish(){box.classList.add('done');q('#scrHint').textContent='كل عام وأنتم بخير — نرجو أن تكون الكلمات قد أسعدتكم.';}
+    canvas.addEventListener('pointerdown',start);canvas.addEventListener('pointermove',move);
+    window.addEventListener('pointerup',end);
+    canvas.addEventListener('touchstart',start,{passive:false});canvas.addEventListener('touchmove',move,{passive:false});canvas.addEventListener('touchend',end);
+    window.addEventListener('resize',function(){if(!box.classList.contains('done'))paintCover();});
+    setTimeout(reset,120);
+  }
+
+  /* ==================== الإقلاع ==================== */
+  function boot(){
+    var bt=q('#brandTop');if(bt)bt.innerHTML=brandHTML();
+    if(CODE&&/^INV-[0-9A-F]{8}$/.test(CODE)){renderGuest();}
+    else{renderCreate();}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();
+</script>
+</body>
+</html>

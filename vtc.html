@@ -6,12 +6,14 @@
 <title>🚖 سيارات الأجرة عبر الولايات — Theniet Go</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0a0f0d">
-<link rel="apple-touch-icon" href="/icons/icon.svg">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Theniet Go">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   :root { --bg:#0a0f0d; --card:rgba(255,255,255,.045); --line:rgba(212,175,55,.22); --gold:#d4af37; --gold2:#f5d76e; --txt:#f4f4f0; --mut:#9aa8a0; }
   * { box-sizing: border-box; }
@@ -41,6 +43,17 @@
   .hidden { display: none !important; }
   .opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
   .opts span { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; color: var(--gold2); }
+  /* ===== ⭐ سائقيني المفضّلين (التوصيل والطاكسي) — 🟢 أونلاين + أزرار فورية ===== */
+  .fav-head{display:flex;align-items:center;gap:8px;font-weight:900;color:var(--gold2);font-size:15px}
+  .fav-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:11px;border:1px solid var(--line);border-radius:14px;background:rgba(212,175,55,.06)}
+  .fav-row .nm{flex:1;min-width:120px;font-weight:800;color:var(--txt)}
+  .fav-row .st{font-size:11.5px;font-weight:800}
+  .fav-row .st.on{color:#34d399}
+  .fav-row .st.off{color:var(--mut)}
+  .fav-acts{display:flex;gap:6px;flex-wrap:wrap}
+  .fav-acts button{width:auto;margin:0;padding:8px 11px;border:0;border-radius:10px;font-size:12.5px;font-weight:800;cursor:pointer;background:#1b2231;color:var(--txt)}
+  .fav-acts .fav-gps{background:linear-gradient(135deg,#38bdf8,#0284c7);color:#04202e}
+  .fav-acts .fav-call{background:linear-gradient(135deg,#34d399,#059669);color:#04231a}
 </style>
 </head>
 <body>
@@ -54,6 +67,34 @@
     <h1 class="brand">🚖 سيارات الأجرة عبر الولايات</h1>
     <div class="brand-sub">الولايات الـ 58 + الدوائر — اختر نوع الرحلة وسيارتك واحجز عبر إدارة Theniet Go</div>
   </div>
+
+  <section id="cityTaxi" class="card2 hidden">
+    <h3>🚖 طاكسي وسط المدينة وخارجها</h3>
+    <div class="msg2">داخل وسط ثنية الحد 100 دج — خارج المدينة والضواحي 200 دج.</div>
+    <div id="vtcMap" style="width:100%;height:360px;min-height:360px;margin-top:10px;border-radius:14px;z-index:1"></div>
+    <button class="btn-g" type="button" id="vtcGps">📍 موقعي الحالي</button>
+    <label>اكتب اسم الحي أو المعلم</label>
+    <input id="vtcPlace" maxlength="80" placeholder="مثال: المستشفى أو السوق المغطى">
+    <div class="msg2" id="vtcPickLab">نقطة الانطلاق: غير محدّدة</div>
+    <div class="msg2" id="vtcDropLab">نقطة الوصول: المس الخريطة أو اكتب المعلم</div>
+    <label>عدد المقاعد</label>
+    <div class="opts" id="vtcSeats">
+      <button type="button" class="btn-o" data-seat="1" style="width:auto;margin:0">1</button>
+      <button type="button" class="btn-o" data-seat="2" style="width:auto;margin:0">2</button>
+      <button type="button" class="btn-o" data-seat="3" style="width:auto;margin:0">3</button>
+      <button type="button" class="btn-o" data-seat="4" style="width:auto;margin:0">4</button>
+    </div>
+    <div class="msg2" id="vtcFee">السعر: حدّد الانطلاق والوصول</div>
+    <input id="vtcName" maxlength="60" placeholder="الاسم">
+    <input id="vtcPhone" type="tel" maxlength="10" placeholder="05XXXXXXXX">
+    <button class="btn-g" type="button" id="vtcGo">اطلب الطاكسي الآن</button>
+    <div class="msg2" id="vtcMsg"></div>
+    <div id="vtcTrack" class="hidden">
+      <div class="msg2" id="vtcTrackMsg"></div>
+      <button class="btn-g" type="button" id="vtcShare" style="background:#1877f2;color:#fff">مشاركة مسار الرحلة على فيسبوك (Facebook)</button>
+      <a class="btn-o" href="/track.html" style="display:block;text-align:center;text-decoration:none">تتبع الآن</a>
+    </div>
+  </section>
 
   <!-- 🚖 سيارات الأجرة عبر الولايات (قسم موحّد: ذهاب فقط | يوم كامل | توقف في ولاية أخرى) -->
   <section id="p-taxi">
@@ -73,9 +114,14 @@
     <div id="at-list"></div>
     <div id="at-book"></div>
   </section>
+
+  <!-- ⭐ سائقيني المفضّلين (التوصيل والطاكسي) — 🟢 أونلاين + أزرار 📍💬📞 -->
+  <div class="card2 hidden" id="favCard"></div>
 </main>
 
-<script src="/js/common.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/js/common.js?v=20261229f"></script>
+<script src="/js/social.js?v=20261231up7" defer></script>
 <script>
 const post = (p, j) => api(p, { json: j });
 
@@ -114,7 +160,8 @@ function atRender() {
       ${atCond(o)}<br>
       💰 <span class="price">${o.price_dzd} دج</span><br>
       👤 صاحب السيارة: ${o.owner_label}
-      </div>`;
+      </div>
+      ${(window.SOC && o.code) ? `<div class="soc-row-actions">${SOC.chatBtn(o.code, o.owner_label, { type: 'vtc' })}</div>` : ''}`;
     const btn = document.createElement('button'); btn.className = 'btn-g'; btn.type = 'button'; btn.textContent = '📩 احجز مع هذه السيارة';
     btn.onclick = () => atBook(o);
     c.append(btn); box.append(c);
@@ -173,6 +220,20 @@ function atBook(o) {
       const dmin = d.dispatch_secs ? Math.round(Number(d.dispatch_secs) / 60) : 30;
       m.className = 'msg2 ok';
       m.textContent = `✅ تم إرسال حجزك للإدارة — رقم المتابعة: ${d.ref}\n💰 ${d.price_dzd} دج · ${d.trip_ar}${depLine}\n⏱ يصل طلبك الآن إلى إدارة Theniet Go مع عدّاد ${dmin}:00 دقيقة — إن لم تُسند الرحلة يدوياً خلالها تُحوَّل تلقائياً لأحد أصحاب سيارات الأجرة الذين يغطّون ولايتك.\n📩 ستُبلَّغ سيارة الأجرة بعد موافقة إدارة Theniet Go.`;
+      // 🔗 نحفظ رقم الزبون لتمكين مكالمة السائق داخل التطبيق (POST /api/calls/start بمعرّف رمزي)
+      try { const ph = window.normPhone ? window.normPhone($('ab-p').value) : null; if (ph) localStorage.setItem('th_cust_phone', ph); } catch (e) { }
+      // 📞 زرّ مكالمة صوتية مباشرة مع سائق الرحلة (WebRTC داخل التطبيق) — دون كشف أي رقم هاتف
+      if (d.ref && window.SOC && SOC.startCall) {
+        const callBtn = document.createElement('button'); callBtn.className = 'btn-g'; callBtn.type = 'button';
+        callBtn.style.cssText = 'width:100%;margin-top:10px;background:linear-gradient(135deg,#10b981,#059669);color:#fff';
+        callBtn.textContent = '📞 مكالمة صوتية مع سائق الرحلة (مجانية — دون كشف الأرقام)';
+        callBtn.onclick = async () => {
+          if (!SOC.phone()) { await SOC.ensurePhone({ title: '📞 مكالمة سائق الرحلة', note: 'أكّد رقم هاتفك المستعمل في الحجز لربط المكالمة بحجزك بأمان.' }); }
+          if (!SOC.phone()) return;
+          SOC.startCall(null, { to_alias: 'vob:' + d.ref, context: 'vtc', name: 'صاحب سيارة الأجرة' });
+        };
+        box.append(callBtn);
+      }
     } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
   };
 }
@@ -187,6 +248,172 @@ function atBook(o) {
 })();
 $('at-go').onclick = atLoad;
 $('at-d').addEventListener('keydown', e => { if (e.key === 'Enter') atLoad(); });
+</script>
+<script>
+// ===== ⭐ سائقيني المفضّلين (التوصيل والطاكسي) — مع 🟢 أونلاين + أزرار 📍💬📞 =====
+(function () {
+  const card = document.getElementById('favCard'); if (!card) return;
+  const cityOnly = new URLSearchParams(location.search).get('city') === '1' || location.hash === '#cityTaxi';
+  if (!cityOnly) { card.classList.add('hidden'); return; }
+  let lastPh = '', busy = false;
+  const custPhone = () => { try { return (window.SOC && SOC.phone && SOC.phone()) || (window.normPhone ? window.normPhone(localStorage.getItem('th_cust_phone')) : localStorage.getItem('th_cust_phone')) || null; } catch (e) { return null; } };
+  const custName = () => { try { return (window.SOC && SOC.name && SOC.name()) || localStorage.getItem('th_cust_name') || ''; } catch (e) { return ''; } };
+  const mkBtn = (t, c) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.className = c; return b; };
+  async function loadFav() {
+    const ph = custPhone();
+    if (!ph) {
+      card.classList.remove('hidden'); lastPh = '';
+      card.innerHTML = '<div class="fav-head">⭐ سائقيني المفضّلين (التوصيل والطاكسي)</div><div class="msg2" style="margin-top:6px">📞 احجز رحلة أو أدخل رقم هاتفك لعرض سائقيك المفضّلين المتاحين الآن للتواصل الفوري.</div>';
+      return;
+    }
+    if (ph === lastPh || busy) return; lastPh = ph; busy = true;
+    card.classList.remove('hidden');
+    card.innerHTML = '<div class="fav-head">⭐ سائقيني المفضّلين (التوصيل والطاكسي)</div><div class="msg2" style="margin-top:6px">⏳ جارٍ التحميل…</div>';
+    let d;
+    try { d = await api('favorites/list', { json: { role: 'customer', phone: ph, name: custName() } }); }
+    catch (e) { card.classList.add('hidden'); busy = false; lastPh = ''; return; }
+    busy = false;
+    const items = (d && d.items) || [];
+    card.textContent = '';
+    card.append(el('div', { className: 'fav-head', textContent: '⭐ سائقيني المفضّلين (التوصيل والطاكسي)' }));
+    card.append(el('div', { className: 'msg2', style: 'margin-top:4px', textContent: 'تواصل فوراً مع سائقيك المفضّلين — 🟢 أونلاين يعني متاح الآن للعمل.' }));
+    if (!items.length) {
+      card.append(el('div', { className: 'msg2', style: 'margin-top:8px', textContent: 'لا سائقين مفضّلين بعد — أضِف سائقاً بعد إتمام أول رحلة معه.' }));
+      return;
+    }
+    items.forEach(it => {
+      const row = el('div', { className: 'fav-row' });
+      row.append(el('div', { className: 'nm', textContent: (it.service_ar ? it.service_ar + ' · ' : '') + (it.name || 'سائق') }));
+      row.append(el('div', { className: 'st ' + (it.online ? 'on' : 'off'), textContent: it.online ? '🟢 أونلاين الآن' : '⚪ غير متصل' }));
+      const acts = el('div', { className: 'fav-acts' });
+      const gps = mkBtn('📍 إرسال موقعي', 'fav-gps'), chat = mkBtn('💬 مراسلة', ''), call = mkBtn('📞 اتصال صوتي', 'fav-call');
+      gps.onclick = () => sendLoc(it, gps); chat.onclick = () => sendMsg(it, chat); call.onclick = () => callDriver(it);
+      acts.append(gps, chat, call); row.append(acts); card.append(row);
+    });
+  }
+  async function sendLoc(it, btn) {
+    const ph = custPhone(); if (!ph) return;
+    if (!navigator.geolocation) return alert('⚠️ جهازك لا يدعم تحديد الموقع.');
+    const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ جارٍ تحديد موقعك…';
+    navigator.geolocation.getCurrentPosition(async p => {
+      try {
+        await api('driver/message', { json: { driver_id: it.ref, phone: ph, name: custName(), kind: 'location', lat: p.coords.latitude, lng: p.coords.longitude } });
+        btn.textContent = '✔️ تم الإرسال'; alert('✅ أرسلنا موقعك للسائق ' + (it.name || '') + '.');
+      } catch (e) { alert('❌ ' + e.message); }
+      setTimeout(() => { btn.disabled = false; btn.textContent = old; }, 2500);
+    }, () => { alert('⚠️ تعذّر تحديد موقعك — فعّل GPS واسمح بالوصول للموقع.'); btn.disabled = false; btn.textContent = old; },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+  async function sendMsg(it, btn) {
+    const ph = custPhone(); if (!ph) return;
+    const txt = prompt('اكتب رسالتك للسائق ' + (it.name || '') + ':'); if (!txt || !txt.trim()) return;
+    const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳…';
+    try { await api('driver/message', { json: { driver_id: it.ref, phone: ph, name: custName(), kind: 'text', body: txt.trim() } }); btn.textContent = '✔️ تم الإرسال'; }
+    catch (e) { alert('❌ ' + e.message); }
+    setTimeout(() => { btn.disabled = false; btn.textContent = old; }, 2000);
+  }
+  function callDriver(it) {
+    if (window.SOC && SOC.startCall) SOC.startCall(null, { to_alias: 'favd:' + it.ref, context: 'fav', name: it.name || 'سائق' });
+    else alert('⚠️ خدمة المكالمات غير متاحة الآن — حدّث الصفحة.');
+  }
+  window.__loadFavDrivers = () => { lastPh = ''; loadFav(); };
+  setTimeout(loadFav, 700);
+  setInterval(() => { const ph = custPhone(); if (ph && ph !== lastPh && !busy) loadFav(); }, 4000);
+})();
+</script>
+<script>
+(function () {
+  const cityMode = new URLSearchParams(location.search).get('city') === '1' || location.hash === '#cityTaxi';
+  const cityBox = document.getElementById('cityTaxi');
+  const wilayaBox = document.getElementById('p-taxi');
+  if (cityMode) {
+    if (cityBox) cityBox.classList.remove('hidden');
+    if (wilayaBox) wilayaBox.classList.add('hidden');
+    const h = document.querySelector('.page-head h1'); if (h) h.textContent = '🚖 طاكسي وسط المدينة وخارجها';
+    const sub = document.querySelector('.brand-sub'); if (sub) sub.textContent = 'داخل وسط ثنية الحد 100 دج — خارج المدينة والضواحي 200 دج';
+    const top = document.querySelector('header.top b'); if (top) top.textContent = '🚖 طاكسي وسط المدينة وخارجها';
+  } else if (cityBox) cityBox.classList.add('hidden');
+  if (!cityMode) return;
+  const CENTER = [35.8711, 2.0281];
+  const LANDS = [
+    ['وسط المدينة', 35.8711, 2.0281], ['المستشفى', 35.8748, 2.0316], ['السوق المغطى', 35.8694, 2.0262],
+    ['محطة المسافرين', 35.8662, 2.0338], ['القطب الحضري', 35.8786, 2.0214], ['البلدية', 35.8702, 2.0294]
+  ];
+  const $id = id => document.getElementById(id);
+  let pick = null, drop = null, seats = 1, pinMode = 'drop', ride = null, quote = null;
+  const map = L.map('vtcMap').setView(CENTER, 15);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 }).addTo(map);
+  setTimeout(() => map.invalidateSize(), 300);
+  let pickMark = null, dropMark = null;
+  function setPick(lat, lng, label) {
+    pick = { lat, lng, label: label || 'موقعي الحالي' };
+    $id('vtcPickLab').textContent = 'نقطة الانطلاق: ' + pick.label;
+    if (pickMark) pickMark.setLatLng([lat, lng]); else pickMark = L.marker([lat, lng]).addTo(map);
+    refreshFee();
+  }
+  function setDrop(lat, lng, label) {
+    drop = { lat, lng, label: label || 'وجهة على الخريطة' };
+    $id('vtcDropLab').textContent = 'نقطة الوصول: ' + drop.label;
+    if (dropMark) dropMark.setLatLng([lat, lng]); else dropMark = L.marker([lat, lng]).addTo(map);
+    refreshFee();
+  }
+  map.on('click', e => {
+    if (pinMode === 'pick' || !pick) { setPick(e.latlng.lat, e.latlng.lng, 'انطلاق على الخريطة'); pinMode = 'drop'; }
+    else setDrop(e.latlng.lat, e.latlng.lng, $id('vtcPlace').value.trim() || 'وصول على الخريطة');
+  });
+  $id('vtcGps').onclick = () => {
+    if (!navigator.geolocation) { setPick(CENTER[0], CENTER[1], 'وسط مدينة ثنية الحد'); return; }
+    navigator.geolocation.getCurrentPosition(p => { setPick(p.coords.latitude, p.coords.longitude, 'موقعي الحالي'); map.setView([p.coords.latitude, p.coords.longitude], 16); }, () => setPick(CENTER[0], CENTER[1], 'وسط مدينة ثنية الحد'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+  };
+  $id('vtcPlace').addEventListener('change', () => {
+    const q = $id('vtcPlace').value.trim();
+    if (!q) return;
+    const hit = LANDS.find(x => x[0].includes(q) || q.includes(x[0]));
+    if (hit) setDrop(hit[1], hit[2], hit[0]);
+    else if (pick) setDrop(pick.lat, pick.lng, q);
+    else setDrop(CENTER[0], CENTER[1], q);
+  });
+  document.querySelectorAll('#vtcSeats button').forEach(b => b.onclick = () => {
+    seats = Number(b.dataset.seat) || 1;
+    document.querySelectorAll('#vtcSeats button').forEach(x => x.style.borderColor = x === b ? '#d4af37' : '');
+  });
+  async function refreshFee() {
+    if (!pick || !drop) return;
+    try {
+      quote = await api('city/quote?service=taxi&plat=' + pick.lat + '&plng=' + pick.lng + '&dlat=' + drop.lat + '&dlng=' + drop.lng);
+      $id('vtcFee').textContent = (quote.zone === 'far' ? 'خارج المدينة / الضواحي: 200 دج' : 'داخل وسط المدينة: 100 دج') + ' — ' + quote.fee + ' دج';
+    } catch (e) { $id('vtcFee').textContent = e.message; }
+  }
+  $id('vtcName').value = localStorage.getItem('th_cust_name') || '';
+  $id('vtcPhone').value = localStorage.getItem('th_cust_phone') || '';
+  $id('vtcGo').onclick = async () => {
+    const msg = $id('vtcMsg'); msg.className = 'msg2';
+    const name = $id('vtcName').value.trim(), phone = $id('vtcPhone').value.trim();
+    if (!pick || !drop) { msg.className = 'msg2 err'; msg.textContent = 'حدّد الانطلاق والوصول'; return; }
+    if (name.length < 2 || !/^0\d{9}$/.test(phone)) { msg.className = 'msg2 err'; msg.textContent = 'اكتب الاسم ورقم هاتف صحيح'; return; }
+    try {
+      if (!quote) await refreshFee();
+      const d = await api('order', { json: { service: 'taxi', phone, name, seats, zone: (quote && quote.zone) || 'local', pickup: pick, drop, note: 'طاكسي ثنية الحد — ' + seats + ' مقاعد' } });
+      localStorage.setItem('th_cust_phone', phone); localStorage.setItem('th_cust_name', name);
+      ride = { code: d.code, k: d.k, name: '', vehicle: 'طاكسي', pickup: pick.label, drop: drop.label };
+      $id('vtcTrack').classList.remove('hidden');
+      $id('vtcTrackMsg').className = 'msg2 ok';
+      $id('vtcTrackMsg').textContent = 'تم تسجيل طلبيتك بنجاح! ادخل الآن إلى قسم (تتبع الآن) لمتابعة المندوب خطوة بخطوة';
+    } catch (e) { msg.className = 'msg2 err'; msg.textContent = e.message; }
+  };
+  $id('vtcShare').onclick = async () => {
+    if (!ride) return;
+    try {
+      const d = await api('city/ride?id=' + encodeURIComponent(ride.code) + '&k=' + encodeURIComponent(ride.k));
+      const dr = d.driver || {};
+      const link = location.origin + '/track?id=' + encodeURIComponent(ride.code) + '&k=' + encodeURIComponent(ride.k);
+      const text = 'أنا في رحلة طاكسي. السائق: ' + (dr.name || 'قيد التعيين') + ' — السيارة: ' + (dr.vehicle || 'طاكسي') + ' — من ' + ride.pickup + ' إلى ' + ride.drop + '. تابع المسار: ' + link;
+      window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(link) + '&quote=' + encodeURIComponent(text), '_blank', 'noopener');
+    } catch (e) { $id('vtcTrackMsg').textContent = e.message; }
+  };
+  setPick(CENTER[0], CENTER[1], 'وسط مدينة ثنية الحد');
+  if (location.hash === '#cityTaxi') $id('cityTaxi').scrollIntoView();
+})();
 </script>
 <script src="/js/install-bubble.js" defer></script>
 </body>

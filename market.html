@@ -6,7 +6,8 @@
 <title>رواق المنشورات والسوق — Theniet Go</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0a0f0d">
-<link rel="apple-touch-icon" href="/icons/icon.svg">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -149,6 +150,44 @@
   .conf-btn.call { background: #10b981; color: #04241a; }
   .conf-btn.map { background: rgba(255,255,255,.08); color: var(--txt); border: 1px solid var(--line); }
   .conf-btn.home { background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; font-size: 15px; }
+
+  /* 🏪 واجهة المتجر الفردي للبائع (شعاره + اسمه + موقعه GPS + منتجاته + 🛒 كوموند) */
+  .seller-link { display: block; width: 100%; text-align: center; font-family: inherit; font-size: 12.5px; font-weight: 800; color: #04241a; background: linear-gradient(135deg, #10b981, #059669); border: 0; border-radius: 10px; padding: 9px; cursor: pointer; }
+  .seller-link:hover { filter: brightness(1.06); }
+  .store-chip { font-size: 11px; font-weight: 800; color: #04241a; background: linear-gradient(135deg, #10b981, #059669); border-radius: 999px; padding: 2px 9px; }
+  .st-modal { max-width: 560px; }
+  .st-head { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 16px; padding: 12px; background: linear-gradient(150deg, rgba(212,175,55,.12), transparent); }
+  .st-head .st-logo { width: 64px; height: 64px; flex: 0 0 64px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 30px; background: rgba(212,175,55,.1); }
+  .st-head .st-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .st-head .st-meta { flex: 1; min-width: 0; }
+  .st-head .st-name { font-weight: 900; font-size: 17px; color: var(--gold2); }
+  .st-head .st-loc { font-size: 12.5px; color: var(--mut); margin-top: 4px; }
+  .st-prods { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .st-prod { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 14px; padding: 10px; background: rgba(0,0,0,.22); }
+  .st-prod .st-pimg { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 26px; background: rgba(255,255,255,.04); }
+  .st-prod .st-pimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .st-prod .st-pinfo { flex: 1; min-width: 0; }
+  .st-prod .st-pname { font-weight: 800; font-size: 14.5px; }
+  .st-prod .st-pprice { color: #34d399; font-weight: 900; font-size: 15px; margin-top: 2px; }
+  .st-prod .st-pdet { color: var(--mut); font-size: 12px; margin-top: 3px; white-space: pre-line; }
+  .st-stock { font-size: 11.5px; font-weight: 800; border-radius: 999px; padding: 2px 9px; display: inline-block; margin-top: 4px; }
+  .st-stock.ok { color: #6ee7b7; background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.3); }
+  .st-stock.low { color: #fca5a5; background: rgba(239,68,68,.14); border: 1px solid rgba(239,68,68,.4); }
+  .st-stock.out { color: var(--mut); background: rgba(255,255,255,.05); border: 1px solid var(--line); }
+  .st-order { flex: 0 0 auto; }
+  .st-order button { border: 0; border-radius: 11px; font-weight: 800; font-size: 13px; padding: 9px 12px; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; white-space: nowrap; font-family: inherit; }
+  .st-order button:disabled { opacity: .5; cursor: not-allowed; }
+  .st-empty, .st-loading { text-align: center; color: var(--mut); padding: 26px 0; font-size: 13.5px; }
+  .st-form { margin-top: 14px; border: 1px solid var(--gold); border-radius: 16px; padding: 14px; background: linear-gradient(160deg, rgba(212,175,55,.12), rgba(10,15,13,.4)); }
+  .st-form h4 { margin: 0 0 6px; color: var(--gold2); font-size: 15px; }
+  /* ===== 🛍️ بوابة الاختيار السريعة: بائع أم شاري؟ ===== */
+  .choice-card { border: 1px solid var(--gold); border-radius: 18px; background: linear-gradient(160deg, rgba(212,175,55,.14), rgba(10,15,13,.5)); padding: 16px; margin: 14px 0 6px; text-align: center; }
+  .choice-card .choice-title { font-size: 15.5px; font-weight: 900; color: var(--gold2); line-height: 1.7; }
+  .choice-btns { display: flex; gap: 10px; margin-top: 12px; }
+  .choice-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 14px 10px; border: 0; border-radius: 14px; font-family: inherit; font-size: 16px; font-weight: 900; cursor: pointer; }
+  .choice-btn .choice-sub { font-size: 11.5px; font-weight: 700; opacity: .82; }
+  .choice-btn.buyer { background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .choice-btn.seller { background: linear-gradient(135deg, #2563eb, #1e40af); color: #fff; }
 </style>
 </head>
 <body>
@@ -161,6 +200,15 @@
     <div class="ico">🛍️</div>
     <h1 class="brand">رواق المنشورات والسوق</h1>
     <div class="brand-sub">بيع وشراء بين سكان ثنية الحد — بوساطة منصة Theniet Go</div>
+  </div>
+
+  <!-- 🛍️ بوابة الاختيار السريعة: هل أنت بائع أم شاري؟ -->
+  <div class="choice-card" id="marketGate">
+    <div class="choice-title">مرحباً بك في رواق البيع والشراء والسوق — هل أنت بائع أم شاري؟</div>
+    <div class="choice-btns">
+      <button type="button" class="choice-btn buyer" id="gateBuyer">🛍️ أنا شاري<span class="choice-sub">تصفّح العروض والسلع</span></button>
+      <button type="button" class="choice-btn seller" id="gateSeller">📢 أنا بائع<span class="choice-sub">نشر إعلان بيع جديد</span></button>
+    </div>
   </div>
 
   <!-- 🔍 محرك البحث الذكي الشامل عبر جميع الرواقات والأقسام -->
@@ -223,6 +271,7 @@
       <option value="vehicles">🚗 بيع سيارات ودراجات</option>
       <option value="furniture">🛋️ أثاث ومنزل</option>
       <option value="clothing">👕 ملابس وإكسسوارات</option>
+      <option value="animals">🐾 بيع الحيوانات</option>
       <option value="misc">📦 أغراض متنوعة</option>
     </select>
 
@@ -254,12 +303,76 @@
       <input id="s-askprev" type="number" min="0" placeholder="اختياري">
     </div>
 
+    <!-- 🐾 حقول قسم «بيع الحيوانات» — تظهر فقط عند اختيار القسم -->
+    <div id="s-animal" class="hide">
+      <label>نوع الحيوان</label>
+      <select id="s-atype">
+        <option value="cats">🐱 قطط</option>
+        <option value="dogs">🐶 كلاب</option>
+        <option value="horses">🐎 أحصنة</option>
+        <option value="rabbits">🐇 أرانب</option>
+        <option value="birds">🦅 صقور وطيور (كناري، حسون، ببغاء...)</option>
+        <option value="rodents">🐹 هامستر وفئران الزينة</option>
+        <option value="poultry">🐓 دجاج وحمام ودواجن</option>
+        <option value="livestock">🐑 مواشي (أغنام، ماعز، أبقار)</option>
+        <option value="other">🐾 حيوانات أخرى</option>
+      </select>
+      <div class="row2">
+        <div><label>العمر (Age)</label><input id="s-aage" maxlength="40" placeholder="مثال: 6 أشهر"></div>
+        <div><label>السلالة (Breed)</label><input id="s-abreed" maxlength="60" placeholder="مثال: شيرازي / مالينوا"></div>
+      </div>
+      <div class="msg2" style="margin-top:6px">💬 بعد اعتماد المنشور يظهر للزبائن زرّ محادثة وتواصل مباشر معك عبر منصة Theniet Go.</div>
+    </div>
+
     <label>عنوان الغرض</label><input id="s-title" maxlength="120" placeholder="مثال: هاتف Samsung A54 نظيف">
-    <label>الحالة</label>
-    <select id="s-cond">
-      <option value="used">♻️ مستعمل نظيف</option>
-      <option value="new">✨ جديد</option>
-    </select>
+    <div id="s-cond-wrap">
+      <label>الحالة</label>
+      <select id="s-cond">
+        <option value="used">♻️ مستعمل نظيف</option>
+        <option value="new">✨ جديد</option>
+      </select>
+    </div>
+
+    <!-- 📱 التوثيق الذكي للهواتف النقالة — يظهر فقط عند اختيار قسم الهواتف -->
+    <div id="s-trust" class="hide">
+      <label>📦 هل تتوفّر علبة الهاتف الأصلية (الباطة)؟</label>
+      <div class="checks">
+        <label><input type="radio" name="s-hasbox" value="1" checked> ✅ نعم، تتوفّر الباطة الأصلية</label>
+        <label><input type="radio" name="s-hasbox" value="0"> ❌ لا، الهاتف بدون باطة</label>
+      </div>
+
+      <!-- يظهر فقط عند اختيار «لا، الهاتف بدون باطة» -->
+      <div id="s-nobox" class="hide">
+        <label>🧾 اختر نوع الوثيقة لتوثيق الهاتف</label>
+        <div class="checks">
+          <label><input type="radio" name="s-proof" value="invoice" checked> 🧾 الحالة (أ) — لديّ ورقة / فاتورة شراء الهاتف</label>
+          <label><input type="radio" name="s-proof" value="idcard"> 🪪 الحالة (ب) — لا أملك فاتورة شراء (توثيق ببطاقة التعريف)</label>
+        </div>
+
+        <!-- الحالة (أ): صورة الفاتورة/الورقة (خانة تصوير واحدة فقط — بلا صورة وجه) -->
+        <div id="s-invoice">
+          <label>📄 صورة ورقة / فاتورة شراء الهاتف</label>
+          <label class="upload" for="s-invimg">📷 تصوير الفاتورة / الورقة</label>
+          <input id="s-invimg" type="file" accept="image/*" capture="environment" class="hide">
+          <div class="prev" id="s-invprev"></div>
+          <div class="msg2">🛡️ عند اتفاق الشراء يصل للشاري في 🔔 الإشعارات زرّ لتحميل ملف PDF واحد يحوي صورة فاتورة الشراء وتفاصيل الهاتف.</div>
+        </div>
+
+        <!-- الحالة (ب): بطاقة التعريف + صورة شخصية (خانتان إلزاميّتان) -->
+        <div id="s-idcard" class="hide">
+          <label>🪪 صورة بطاقة التعريف الوطنية (إلزامية)</label>
+          <label class="upload" for="s-idimg">📷 تصوير بطاقة التعريف</label>
+          <input id="s-idimg" type="file" accept="image/*" capture="environment" class="hide">
+          <div class="prev" id="s-idprev"></div>
+          <label>🤳 صورة شخصية لوجه البائع — Selfie (إلزامية)</label>
+          <label class="upload" for="s-selfie">🤳 التقاط صورة شخصية (سيلفي)</label>
+          <input id="s-selfie" type="file" accept="image/*" capture="user" class="hide">
+          <div class="prev" id="s-selfieprev"></div>
+          <div class="msg2">🛡️ عند اتفاق الشراء يصل للشاري في 🔔 الإشعارات إشعار أمان مع زرّين لتحميل ملفّين PDF منفصلين (بطاقة التعريف + الصورة الشخصية).</div>
+        </div>
+      </div>
+    </div>
+
     <label>التفاصيل (اختياري)</label><textarea id="s-details" maxlength="1000" placeholder="وصف الغرض: الحالة، المدة، ملاحظات…"></textarea>
 
     <label>📸 صور الغرض من الهاتف (من 1 إلى 4 صور كحدّ أقصى)</label>
@@ -292,6 +405,14 @@
     <div id="s-status" class="status-box hide"></div>
     <button class="btn-g" id="s-go" type="button">📤 إرسال المنشور للاعتماد</button>
     <div class="msg2" id="s-msg"></div>
+  </div>
+</div>
+
+<!-- 🏪 نافذة المتجر الفردي للبائع — شعاره + اسمه + 📍 موقعه GPS + كل منتجاته بالكمية + 🛒 كوموند (استلام/توصيل) -->
+<div class="overlay hide" id="mStore">
+  <div class="modal st-modal">
+    <button class="x" data-close type="button">✕</button>
+    <div id="stBody"><div class="st-loading">⏳ جارٍ تحميل المتجر…</div></div>
   </div>
 </div>
 
@@ -342,7 +463,7 @@
   </div>
 </div>
 
-<script src="/js/common.js"></script>
+<script src="/js/common.js?v=20261229f"></script>
 <script>
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const byId = id => POSTS.find(p => p.id === Number(id));
@@ -375,19 +496,23 @@ const CATS = [
   { k: 'vehicles',  label: '🚗 بيع سيارات ودراجات' },
   { k: 'furniture', label: '🛋️ أثاث ومنزل' },
   { k: 'clothing',  label: '👕 ملابس وإكسسوارات' },
+  { k: 'animals',   label: '🐾 بيع الحيوانات' },
   { k: 'misc',      label: '📦 أغراض متنوعة' }
 ];
-const FALLBACK_ICON = { phones:'📱', furniture:'🛋️', vehicles:'🚗', clothing:'👕', misc:'🛍️' };
+const FALLBACK_ICON = { phones:'📱', furniture:'🛋️', vehicles:'🚗', clothing:'👕', animals:'🐾', misc:'🛍️' };
 // أمثلة توضيحية ديناميكية حسب الفئة (placeholders)
 const CAT_UI = {
   phones:    { title: 'مثال: هاتف Samsung A54 نظيف',            details: 'الماركة، الذاكرة، حالة الشاشة، مدة الاستعمال…',  price: 'مثال: 42000' },
   vehicles:  { title: 'مثال: سيارة Renault Clio 2018',          details: 'الحالة العامة، الصيانة، ملاحظات…',              price: 'سومة البيع (دج)' },
   furniture: { title: 'مثال: طقم صالون 7 مقاعد',                details: 'النوع، اللون، الحالة، الأبعاد…',                price: 'مثال: 35000' },
   clothing:  { title: 'مثال: جاكيت شتوي مقاس L',                details: 'المقاس، اللون، الحالة…',                        price: 'مثال: 4500' },
+  animals:   { title: 'مثال: قطة شيرازي صغيرة',                 details: 'نوع الحيوان، العمر، السلالة، الحالة الصحية، التلقيح…', price: 'سعر البيع (دج)' },
   misc:      { title: 'مثال: غرض للبيع',                        details: 'وصف الغرض…',                                    price: 'مثال: 3000' }
 };
 const FUEL_AR = { petrol: '⛽ بنزين', diesel: '🛢 مازوت' };
 const SUB_AR = { car: '🚗 سيارة', moto: '🏍️ دراجة نارية', bike: '🚲 دراجة هوائية' };
+// 🐾 تصنيفات قسم بيع الحيوانات (مطابقة لخادم المنصة)
+const ANIMAL_AR = { cats:'🐱 قطط', dogs:'🐶 كلاب', horses:'🐎 أحصنة', rabbits:'🐇 أرانب', birds:'🦅 صقور وطيور', rodents:'🐹 هامستر وفئران الزينة', poultry:'🐓 دجاج وحمام ودواجن', livestock:'🐑 مواشي', other:'🐾 حيوانات أخرى' };
 
 let POSTS = [], FILTER = '', Q = '';
 document.getElementById('yr').textContent = new Date().getFullYear();
@@ -426,6 +551,12 @@ function galleryHTML(p) {
 }
 
 function specLine(p) {
+  if (p.category === 'animals') {
+    let s = ANIMAL_AR[p.animal_type] || '🐾 حيوان';
+    if (p.animal_breed) s += ' · السلالة ' + p.animal_breed;
+    if (p.animal_age) s += ' · العمر ' + p.animal_age;
+    return `<div class="details3">${esc(s)}</div>`;
+  }
   if (p.category !== 'vehicles' || !p.sub_kind) return '';
   let s = SUB_AR[p.sub_kind] || '';
   if (p.sub_kind === 'bike') {
@@ -441,23 +572,34 @@ function specLine(p) {
   return `<div class="details3">🚗 ${esc(s)}</div>${ask}`;
 }
 
+function sellerRowHTML(p) {
+  if (!p.seller_code) return '';
+  const logo = p.seller_logo
+    ? `<img src="${esc(stImgSrc(p.seller_logo))}" alt="" style="width:24px;height:24px;border-radius:7px;object-fit:cover;border:1px solid var(--line);vertical-align:middle;margin-left:6px" onerror="this.style.display='none'">`
+    : '<span style="font-size:16px;vertical-align:middle;margin-left:6px">🏪</span>';
+  return `<button class="seller-link" type="button" data-store="${esc(p.seller_code)}">${logo}عرض متجر البائع — كل منتجاته وأسعاره 🛒</button>`;
+}
+
 function cardHTML(p) {
   const price = (p.price_on_talk || !p.price)
     ? `<div class="price talk">💬 السعر عند التحدث</div>`
     : `<div class="price">${esc(p.price)} دج</div>`;
   const soldBand = p.sold ? `<div class="sold-band">🏷️ تم البيع عبر منصة Theniet Go</div>` : '';
   const actions = p.sold ? '' : `<button class="buy-btn" type="button" data-buy="${p.id}">🛒 أعجبني — أريد الشراء</button>
+      <button class="buy-btn" type="button" data-ask="${p.id}" style="background:linear-gradient(135deg,#2563eb,#1e40af);color:#fff">💬 ممكن تنقصلي في السعر؟</button>
       <button class="owner-sold-btn" type="button" data-sold="${p.id}">✅ تم البيع (تباعت) — لصاحب المنشور</button>`;
   return `<article class="card3${p.sold ? ' sold' : ''}" id="p-${p.id}">
     ${soldBand}
     ${galleryHTML(p)}
     <div class="body3">
       <div class="top3"><b>${esc(p.title)}</b><span class="ref">${esc(p.ref)}</span></div>
+      ${sellerRowHTML(p)}
       <div class="trust">🛡️ عبر منصة Theniet Go — رقم البائع محمي لدى الإدارة والبيع مضمون</div>
       ${specLine(p)}
       ${p.details ? `<div class="details3">${esc(p.details)}</div>` : ''}
       ${price}
       ${shareRowHTML('🛍️ ' + p.title, '/market#p-' + p.id)}
+      ${(p.seller_code && window.SOC) ? `<div class="soc-row-actions">${SOC.chatBtn(p.seller_code, p.seller_name, { type: 'market' })}</div>` : ''}
       ${actions}
     </div>
   </article>`;
@@ -493,8 +635,16 @@ document.getElementById('grid').addEventListener('click', e => {
     g.dataset.i = i; g.querySelector('.g-img').src = imgSrc(all[i]); g.querySelector('.g-cur').textContent = i + 1;
     return;
   }
+  const st = e.target.closest('[data-store]');
+  if (st) return openStore(st.dataset.store);
   const bb = e.target.closest('[data-buy]');
   if (bb) return openBuy(Number(bb.dataset.buy));
+  const ab = e.target.closest('[data-ask]');
+  if (ab && window.TGPriceAsk) {
+    const p = byId(Number(ab.dataset.ask));
+    if (p) window.TGPriceAsk({ kind: 'market', ref_id: p.id, item_title: p.title, seller_code: p.seller_code || null, list_price: (p.price || 0) });
+    return;
+  }
   const sb = e.target.closest('[data-sold]');
   if (sb) markSold(Number(sb.dataset.sold));
 });
@@ -657,6 +807,19 @@ document.getElementById('openSeller').onclick = () => {
   document.getElementById('mSell').classList.remove('hide');
 };
 
+// 🛍️ بوابة الاختيار السريعة: أنا شاري (تصفّح العروض) / أنا بائع (نشر إعلان)
+document.getElementById('gateBuyer').onclick = () => {
+  FILTER = ''; document.querySelectorAll('.fbtn').forEach(x => x.classList.toggle('on', x.dataset.k === ''));
+  Q = ''; const sb = document.getElementById('search'); if (sb) sb.value = '';
+  renderGrid();
+  document.getElementById('grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+document.getElementById('gateSeller').onclick = () => {
+  document.getElementById('openSeller').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const m = document.getElementById('s-msg'); m.className = 'msg2'; m.textContent = '';
+  document.getElementById('mSell').classList.remove('hide');
+};
+
 // أمثلة/حقول ديناميكية حسب الفئة + إظهار حقول قسم السيارات والدراجات
 const $id = i => document.getElementById(i);
 function applyCatUI() {
@@ -665,6 +828,10 @@ function applyCatUI() {
   $id('s-details').placeholder = u.details;
   $id('s-price').placeholder = u.price;
   $id('s-veh').classList.toggle('hide', c !== 'vehicles');
+  $id('s-animal').classList.toggle('hide', c !== 'animals');
+  // 🐾 خانة الحالة (جديد/مستعمل نظيف) مخصّصة للسلع والأجهزة فقط ⇒ تُخفى في قسم بيع الحيوانات
+  $id('s-cond-wrap').classList.toggle('hide', c === 'animals');
+  if (typeof applyPhoneUI === 'function') applyPhoneUI();
   applySubUI();
 }
 function applySubUI() {
@@ -675,6 +842,40 @@ function applySubUI() {
 $id('s-cat').addEventListener('change', applyCatUI);
 $id('s-sub').addEventListener('change', applySubUI);
 applyCatUI();
+
+// ---------- 📱 التوثيق الذكي للهواتف المستعملة (الباطة + نوع الوثيقة) ----------
+let PROOF_INV = null, PROOF_ID = null, PROOF_SELFIE = null;
+function proofPreview(inputId, prevId, onSet) {
+  const el = $id(inputId), box = $id(prevId);
+  if (!el || !box) return;
+  el.addEventListener('change', () => {
+    const f = el.files && el.files[0];
+    box.innerHTML = '';
+    if (!f) { onSet(null); return; }
+    onSet(f);
+    const item = document.createElement('div'); item.className = 'prev-item';
+    const img = document.createElement('img'); img.src = URL.createObjectURL(f);
+    const rm = document.createElement('button'); rm.type = 'button'; rm.textContent = '✕';
+    rm.onclick = () => { onSet(null); box.innerHTML = ''; el.value = ''; };
+    item.append(img, rm); box.append(item);
+  });
+}
+function applyPhoneUI() {
+  const wrap = $id('s-trust'); if (!wrap) return;
+  const isPhone = $id('s-cat').value === 'phones';
+  wrap.classList.toggle('hide', !isPhone);
+  if (!isPhone) return;
+  const hasBox = (document.querySelector('input[name="s-hasbox"]:checked') || {}).value === '1';
+  $id('s-nobox').classList.toggle('hide', hasBox);                 // الباطة متوفّرة ⇒ لا حاجة لأي وثيقة
+  const isInv = (document.querySelector('input[name="s-proof"]:checked') || {}).value !== 'idcard';
+  $id('s-invoice').classList.toggle('hide', !isInv);               // الحالة (أ)
+  $id('s-idcard').classList.toggle('hide', isInv);                 // الحالة (ب)
+}
+document.querySelectorAll('input[name="s-hasbox"],input[name="s-proof"]').forEach(r => r.addEventListener('change', applyPhoneUI));
+proofPreview('s-invimg', 's-invprev', f => { PROOF_INV = f; });
+proofPreview('s-idimg', 's-idprev', f => { PROOF_ID = f; });
+proofPreview('s-selfie', 's-selfieprev', f => { PROOF_SELFIE = f; });
+applyPhoneUI();
 
 // 📱 الفحص الآلي للرقم + محفظة «رصيد Go» (يُفحص بمجرد إدخال رقم الهاتف)
 let PH_STATUS = null;
@@ -729,7 +930,8 @@ document.getElementById('s-go').onclick = async () => {
     const fd = new FormData();
     fd.append('category', cat);
     fd.append('title', $id('s-title').value);
-    fd.append('item_condition', $id('s-cond').value);
+    // 🐾 قسم بيع الحيوانات لا يحتوي خانة الحالة (جديد/مستعمل) ⇒ لا تُرسَل إطلاقاً
+    if (cat !== 'animals') fd.append('item_condition', $id('s-cond').value);
     fd.append('details', $id('s-details').value);
     fd.append('price', $id('s-price').value);
     fd.append('price_on_talk', $id('s-talk').checked ? '1' : '0');
@@ -751,17 +953,48 @@ document.getElementById('s-go').onclick = async () => {
         fd.append('bike_type', $id('s-btype').value);
       }
     }
+    if (cat === 'animals') {
+      fd.append('animal_type', $id('s-atype').value);
+      fd.append('animal_age', $id('s-aage').value);
+      fd.append('animal_breed', $id('s-abreed').value);
+    }
+    // 📱 التوثيق الذكي للهواتف: الباطة + نوع الوثيقة (فاتورة / بطاقة تعريف + سيلفي)
+    if (cat === 'phones') {
+      const hasBox = (document.querySelector('input[name="s-hasbox"]:checked') || {}).value === '1';
+      const proof = (document.querySelector('input[name="s-proof"]:checked') || {}).value || 'invoice';
+      fd.append('has_box', hasBox ? '1' : '0');
+      if (!hasBox) {
+        if (proof === 'invoice') {
+          if (!PROOF_INV) throw new Error('📄 أضف صورة ورقة / فاتورة شراء الهاتف (إلزامية)');
+          fd.append('proof_type', 'invoice');
+          fd.append('proof_invoice', PROOF_INV, 'invoice.jpg');
+        } else {
+          if (!PROOF_ID) throw new Error('🪪 أضف صورة بطاقة التعريف الوطنية (إلزامية)');
+          if (!PROOF_SELFIE) throw new Error('🤳 أضف صورة شخصية لوجهك — Selfie (إلزامية)');
+          fd.append('proof_type', 'idcard');
+          fd.append('id_proof', PROOF_ID, 'idcard.jpg');
+          fd.append('seller_selfie', PROOF_SELFIE, 'selfie.jpg');
+        }
+      }
+    }
     pendingImgs.forEach(b => fd.append('imgs', b, 'market.jpg'));
     const d = await api('market/submit', { body: fd });
     m.className = 'msg2 ok';
     m.textContent = `✅ تم استلام منشورك برقم ${d.ref} — سيُراجع من طرف الإدارة ويُنشر بعد الاعتماد.` +
       (d.gate && d.gate.mode === 'paid' ? ` (خُصم ${d.gate.charged_dzd} دج من رصيد Go)` : '') +
       (d.gate && d.gate.mode === 'free' ? ` 🎁 النشر مجاني حالياً — لم يُخصم أي دينار من رصيدك (هدية من إدارة Theniet Go).` : '');
-    ['s-title','s-details','s-price','s-name','s-phone','s-year','s-km','s-body','s-bsize','s-btype','s-askprev','s-street'].forEach(i => { const el = $id(i); if (el) el.value = ''; });
+    ['s-title','s-details','s-price','s-name','s-phone','s-year','s-km','s-body','s-bsize','s-btype','s-askprev','s-street','s-aage','s-abreed'].forEach(i => { const el = $id(i); if (el) el.value = ''; });
     $id('s-talk').checked = false;
     SELL_GPS = null; $id('s-gps-state').className = 'msg2'; $id('s-gps-state').textContent = '';
     $id('s-status').classList.add('hide'); PH_STATUS = null;
     pendingImgs.length = 0; renderPrev('s-prev', pendingImgs);
+    // ♻️ تصفير حقول التوثيق الذكي للهواتف
+    PROOF_INV = PROOF_ID = PROOF_SELFIE = null;
+    ['s-invprev','s-idprev','s-selfieprev'].forEach(p => { const b = $id(p); if (b) b.innerHTML = ''; });
+    ['s-invimg','s-idimg','s-selfie'].forEach(p => { const el = $id(p); if (el) el.value = ''; });
+    const rb = document.querySelector('input[name="s-hasbox"][value="1"]'); if (rb) rb.checked = true;
+    const rp = document.querySelector('input[name="s-proof"][value="invoice"]'); if (rp) rp.checked = true;
+    applyPhoneUI();
   } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
   btn.disabled = false;
 };
@@ -900,9 +1133,125 @@ $id('jKind').onchange = joinKindChanged;
 $id('jGpsBtn').onclick = joinGps;
 $id('jSend').onclick = joinSend;
 
+// ============================================================
+//  🏪 واجهة المتجر الفردي للبائع أمام الزوار
+//  شعار البائع + اسمه + 📍 موقعه GPS + كل منتجاته بالكمية + 🛒 كوموند (استلام/توصيل)
+// ============================================================
+function stImgSrc(x) { return /^https?:/i.test(x) ? x : ('/api/storefront-photo?fid=' + encodeURIComponent(x)); }
+const stGmaps = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+let STORE = null;
+function openStore(code) {
+  if (!code) return;
+  STORE = null;
+  document.getElementById('stBody').innerHTML = '<div class="st-loading">⏳ جارٍ تحميل المتجر…</div>';
+  document.getElementById('mStore').classList.remove('hide');
+  api('storefront?code=' + encodeURIComponent(code)).then(d => { STORE = d; drawStore(); })
+    .catch(e => { document.getElementById('stBody').innerHTML = `<div class="st-empty">❌ ${esc(e.message)}</div>`; });
+}
+function stProdRow(p) {
+  const img = (p.images && p.images.length)
+    ? `<img src="${esc(stImgSrc(p.images[0]))}" alt="" loading="lazy" onerror="this.parentNode.textContent='🛍️'">` : '🛍️';
+  const stock = p.sold_out ? `<span class="st-stock out">⚠️ نفدت الكمية</span>`
+    : (p.stock_qty <= 3 ? `<span class="st-stock low">⚠️ بقي ${p.stock_qty} قطع فقط</span>`
+                        : `<span class="st-stock ok">✅ متوفر ${p.stock_qty}</span>`);
+  return `<div class="st-prod">
+    <div class="st-pimg">${img}</div>
+    <div class="st-pinfo">
+      <div class="st-pname">${esc(p.name)}</div>
+      <div class="st-pprice">${esc(p.price)} دج</div>
+      ${p.details ? `<div class="st-pdet">${esc(p.details)}</div>` : ''}
+      ${stock}
+    </div>
+    <div class="st-order"><button type="button" data-buy2="${p.id}"${p.sold_out ? ' disabled' : ''}>🛒 اطلب</button>
+      <button type="button" data-scart2="${p.id}"${p.sold_out ? ' disabled' : ''} style="margin-top:6px;background:rgba(212,175,55,.14);color:#f5d76e;border:1px solid rgba(212,175,55,.5)">➕ سلة</button></div>
+  </div>`;
+}
+function drawStore() {
+  const box = document.getElementById('stBody'); if (!STORE) return;
+  const s = STORE.seller || {}, prods = STORE.products || [];
+  const hasGps = s.has_location && s.lat != null && s.lng != null;
+  const loc = [s.street, s.area].filter(Boolean).join(' · ') || 'ثنية الحد';
+  const logo = s.logo
+    ? `<div class="st-logo"><img src="${esc(stImgSrc(s.logo))}" alt="" onerror="this.parentNode.textContent='🏪'"></div>`
+    : `<div class="st-logo">🏪</div>`;
+  const head = `<div class="st-head">${logo}
+    <div class="st-meta"><div class="st-name">${esc(s.name || 'متجر شريك')}</div><div class="st-loc">📍 ${esc(loc)}</div></div>
+    ${hasGps ? `<a class="conf-btn map" style="flex:0 0 auto;padding:8px 12px;margin:0" href="${esc(stGmaps(s.lat, s.lng))}" target="_blank" rel="noopener">🧭 الموقع</a>` : ''}
+  </div>`;
+  const prodsHTML = prods.length
+    ? `<div class="st-prods">${prods.map(stProdRow).join('')}</div>`
+    : `<div class="st-empty">لا توجد منتجات معروضة حالياً.</div>`;
+  box.innerHTML = head + prodsHTML + `<div id="stForm"></div>`;
+  box.querySelectorAll('[data-buy2]').forEach(b => b.onclick = () => storeOrderForm(Number(b.dataset.buy2)));
+  box.querySelectorAll('[data-scart2]').forEach(b => b.onclick = () => storeAddCart(Number(b.dataset.scart2)));
+}
+// ➕ إضافة منتج من متجر البائع إلى السلة الموحّدة
+function storeAddCart(pid) {
+  const prod = (STORE.products || []).find(p => p.id === pid);
+  if (!prod || !window.TGCart) return;
+  window.TGCart.add({ shop_code: (STORE.seller || {}).code, seller_kind: 'shop', product_id: prod.id, name: prod.name, price: Number(prod.price) || 0, shop_name: (STORE.seller || {}).name || '' });
+}
+function storeOrderForm(pid) {
+  const prod = (STORE.products || []).find(p => p.id === pid); if (!prod) return;
+  const f = document.getElementById('stForm');
+  f.innerHTML = `<div class="st-form">
+    <h4>🛒 كوموند: ${esc(prod.name)} — ${esc(prod.price)} دج</h4>
+    <label>الكمية المطلوبة (المتوفر ${prod.stock_qty})</label>
+    <input id="so-q" type="number" min="1" max="${prod.stock_qty}" value="1">
+    <label>طريقة الاستلام</label>
+    <div class="fill-checks" id="so-fill">
+      <label class="on" data-v="pickup"><input type="radio" name="sofill" value="pickup" checked> 🏪 استلام من المتجر (0 دج)</label>
+      <label data-v="delivery"><input type="radio" name="sofill" value="delivery"> 🛵 توصيل للمنزل</label>
+    </div>
+    <label id="so-addr-l" class="hide">الحي / عنوان التوصيل</label>
+    <textarea id="so-addr" class="hide" maxlength="160" placeholder="مثال: حي 20 أوت — قرب المسجد…"></textarea>
+    <label>الاسم واللقب</label><input id="so-n" maxlength="60" placeholder="اسمك ولقبك">
+    <label>رقم الهاتف</label><input id="so-p" type="tel" inputmode="tel" maxlength="10" placeholder="05XXXXXXXX">
+    <label>ملاحظة (اختياري)</label><input id="so-note" maxlength="300" placeholder="أي تفاصيل إضافية">
+    <button class="btn-g" id="so-go" type="button">📩 إرسال الكوموند للبائع</button>
+    <div class="msg2" id="so-msg"></div>
+  </div>`;
+  f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  const fill = document.getElementById('so-fill');
+  const sync = () => {
+    fill.querySelectorAll('label').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    const del = (fill.querySelector('input:checked') || {}).value === 'delivery';
+    document.getElementById('so-addr-l').classList.toggle('hide', !del);
+    document.getElementById('so-addr').classList.toggle('hide', !del);
+  };
+  fill.addEventListener('change', sync); sync();
+  document.getElementById('so-go').onclick = () => storeSend(pid);
+}
+async function storeSend(pid) {
+  const m = document.getElementById('so-msg'); if (!m) return; m.className = 'msg2'; m.textContent = '';
+  const btn = document.getElementById('so-go');
+  const fill = document.getElementById('so-fill');
+  const fulfillment = (fill.querySelector('input:checked') || {}).value || 'pickup';
+  const prod = (STORE.products || []).find(p => p.id === pid);
+  const qty = Math.max(1, Math.min(prod ? prod.stock_qty : 99, Number(document.getElementById('so-q').value) || 1));
+  const name = document.getElementById('so-n').value.trim();
+  const phone = document.getElementById('so-p').value.trim();
+  const address = document.getElementById('so-addr').value.trim();
+  const note = document.getElementById('so-note').value.trim();
+  if (name.length < 2) { m.className = 'msg2 err'; m.textContent = '❌ اكتب اسمك ولقبك'; return; }
+  if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, ''))) { m.className = 'msg2 err'; m.textContent = '❌ رقم الهاتف غير صحيح (05XXXXXXXX)'; return; }
+  if (fulfillment === 'delivery' && address.length < 3) { m.className = 'msg2 err'; m.textContent = '❌ اكتب الحي/عنوان التوصيل'; return; }
+  btn.disabled = true; m.textContent = '⏳ جارٍ إرسال الكوموند…';
+  try {
+    const d = await api('storefront/order', { json: { code: STORE.seller.code, product_id: pid, qty, fulfillment, address, customer_name: name, name, phone, note } });
+    m.className = 'msg2 ok';
+    m.textContent = `✅ تم إرسال كوموندك (${d.ref}) إلى «${STORE.seller.name || 'المتجر'}» — ` +
+      (fulfillment === 'delivery' ? '🛵 توصيل للمنزل.' : '🏪 استلام من المتجر.') +
+      `\n💰 المبلغ: ${d.amount_dzd} دج — بانتظار تأكيد البائع.`;
+    ['so-n', 'so-p', 'so-addr', 'so-note'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
+    btn.disabled = false;
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; btn.disabled = false; }
+}
+
 loadMarket();
 </script>
 <script src="/js/global-search.js" defer></script>
+<script src="/js/social.js?v=20261231up7" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 </body>
 </html>

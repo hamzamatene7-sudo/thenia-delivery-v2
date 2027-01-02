@@ -6,7 +6,8 @@
 <title>العقارات والسيارات — Theniet Go</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0a0f0d">
-<link rel="apple-touch-icon" href="/icons/icon.svg">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -113,6 +114,14 @@
   .cam-btn { flex: 1; min-width: 130px; text-align: center; text-decoration: none; font: inherit; font-size: 12.5px; font-weight: 800; border-radius: 10px; padding: 9px; border: 1px solid var(--line); color: var(--txt); background: transparent; cursor: pointer; }
   .cam-btn.go { background: linear-gradient(135deg, var(--emerald), #059669); color: #04231a; border: 0; }
   .free-badge { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--emerald); background: rgba(16,185,129,.12); color: #6ee7b7; border-radius: 12px; text-align: center; font-weight: 800; font-size: 13.5px; }
+  /* ===== 🏠 بوابة الاختيار السريعة: باحث أم ناشر؟ ===== */
+  .choice-card { border: 1px solid var(--gold); border-radius: 18px; background: linear-gradient(160deg, rgba(212,175,55,.14), rgba(10,15,13,.5)); padding: 16px; margin: 14px 0 6px; text-align: center; }
+  .choice-card .choice-title { font-size: 15.5px; font-weight: 900; color: var(--gold2); line-height: 1.7; }
+  .choice-btns { display: flex; gap: 10px; margin-top: 12px; }
+  .choice-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 14px 10px; border: 0; border-radius: 14px; font-family: inherit; font-size: 16px; font-weight: 900; cursor: pointer; }
+  .choice-btn .choice-sub { font-size: 11.5px; font-weight: 700; opacity: .82; }
+  .choice-btn.buyer { background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
+  .choice-btn.seller { background: linear-gradient(135deg, #2563eb, #1e40af); color: #fff; }
 </style>
 </head>
 <body>
@@ -127,10 +136,20 @@
     <div class="brand-sub">وسيط حصري معتمد — منصة Theniet Go · ثنية الحد</div>
   </div>
 
+  <!-- 🏠 بوابة الاختيار السريعة: باحث أم ناشر؟ -->
+  <div class="choice-card" id="estateGate">
+    <div class="choice-title">مرحباً بك في رواق العقارات وكراء السيارات — هل تبحث أم تنشر إعلانك؟</div>
+    <div class="choice-btns">
+      <button type="button" class="choice-btn buyer" id="gateFinder">🔍 أبحث عن عقار أو سيارة<span class="choice-sub">شاري / مستأجر</span></button>
+      <button type="button" class="choice-btn seller" id="gateOwner">📢 لديّ عقار أو سيارة<span class="choice-sub">انشر إعلانك الآن</span></button>
+    </div>
+  </div>
+
   <!-- 🔍 محرك البحث الذكي الشامل عبر جميع الرواقات والأقسام -->
   <div id="gsearch" data-scope="all"></div>
 
   <div class="filters" id="filters"></div>
+  <div class="filters" id="hoodFilters"></div>
   <div class="grid" id="grid"><div class="loading">⏳ جاري تحميل العروض…</div></div>
 
   <button class="owner-cta" id="openOwner" type="button">➕ اعرض عقارك أو سيارتك معنا (وساطة محمية)</button>
@@ -273,7 +292,7 @@
   </div>
 </div>
 
-<script src="/js/common.js"></script>
+<script src="/js/common.js?v=20261229f"></script>
 <script>
 const post = (p, j) => api(p, { json: j });
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -291,7 +310,7 @@ const HOME_AMENS = [['water','💧 ماء'],['electricity','⚡ كهرباء'],[
 const SHOP_AMENS = [['electricity','⚡ كهرباء'],['water','💧 ماء'],['shutter','🛅 ستار حديدي']];
 const AMEN_ICON = { water:'💧', electricity:'⚡', gas:'🔥', furnished:'🛋', garage:'🚗', shutter:'🛅', ac:'❄️' };
 
-let PROPS = [], FILTER = '', KM_EXTRA = 0;
+let PROPS = [], FILTER = '', HOODS = [], HOOD = '', KM_EXTRA = 0;
 document.getElementById('yr').textContent = new Date().getFullYear();
 
 // تقديم الصور: رابط مباشر أو file_id من مخزن تيليغرام
@@ -323,7 +342,21 @@ document.getElementById('filters').innerHTML = KINDS.map(x =>
 document.getElementById('filters').addEventListener('click', e => {
   const b = e.target.closest('.fbtn'); if (!b) return;
   FILTER = b.dataset.k;
-  document.querySelectorAll('.fbtn').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('#filters .fbtn').forEach(x => x.classList.toggle('on', x === b));
+  renderGrid();
+});
+
+// 🏘️ فلترة حسب الحيّ (تُبنى من أحياء المنصة) — مع الفئة
+function buildHoodFilters() {
+  const box = document.getElementById('hoodFilters');
+  if (!HOODS.length) { box.innerHTML = ''; return; }
+  box.innerHTML = [`<button type="button" class="fbtn${HOOD === '' ? ' on' : ''}" data-h="">🏘️ كل الأحياء</button>`]
+    .concat(HOODS.map(h => `<button type="button" class="fbtn${HOOD === h ? ' on' : ''}" data-h="${esc(h)}">📍 ${esc(h)}</button>`)).join('');
+}
+document.getElementById('hoodFilters').addEventListener('click', e => {
+  const b = e.target.closest('.fbtn'); if (!b) return;
+  HOOD = b.dataset.h || '';
+  document.querySelectorAll('#hoodFilters .fbtn').forEach(x => x.classList.toggle('on', x === b));
   renderGrid();
 });
 
@@ -333,6 +366,7 @@ async function loadProps() {
   try {
     const d = await api('properties');
     PROPS = d.properties || []; KM_EXTRA = Number(d.km_extra_price || 0);
+    HOODS = d.hoods || []; buildHoodFilters();
     document.getElementById('o-kmextra').textContent = KM_EXTRA;
     renderGrid();
   } catch (e) { grid.innerHTML = `<div class="loading">❌ ${esc(e.message)}</div>`; }
@@ -414,7 +448,8 @@ function cardHTML(p) {
   const blocked = p.kind === 'car_rent' && !p.available;
   const btn = blocked
     ? `<button class="req-btn" type="button" disabled>🔴 غير متاحة (مكريّة حالياً)</button>`
-    : `<button class="req-btn" type="button" data-req="${p.id}">${p.kind === 'car_rent' ? '🚗 اطلب كراء هذه السيارة عبر المنصة' : '📞 اطلب هذا العرض'}</button>`;
+    : `<button class="req-btn" type="button" data-req="${p.id}">${p.kind === 'car_rent' ? '🚗 اطلب كراء هذه السيارة عبر المنصة' : '📞 اطلب هذا العرض'}</button>
+       <button class="req-btn" type="button" data-ask="${p.id}" style="margin-top:8px;background:linear-gradient(135deg,#2563eb,#1e40af);color:#fff">💬 ممكن تنقصلي في السعر؟</button>`;
   return `<article class="card3" id="e-${p.id}">
     ${galleryHTML(p)}
     <div class="body3">
@@ -427,6 +462,7 @@ function cardHTML(p) {
       ${p.location_label ? `<div class="loc">📍 ${esc(p.location_label)}</div>` : ''}
       ${price}
       ${shareRowHTML((p.kind === 'car_rent' ? '🚗 ' : '🏠 ') + p.title, '/estate#e-' + p.id)}
+      ${(p.contact_code && window.SOC) ? `<div class="soc-row-actions">${SOC.chatBtn(p.contact_code, (p.owner_name || p.title), { type: 'estate' })}</div>` : ''}
       ${mapHTML(p)}
       ${cdHTML(p)}
       ${btn}
@@ -436,8 +472,9 @@ function cardHTML(p) {
 
 function renderGrid() {
   const grid = document.getElementById('grid');
-  const list = FILTER ? PROPS.filter(p => p.kind === FILTER) : PROPS;
-  if (!list.length) { grid.innerHTML = `<div class="loading">لا توجد عروض معتمدة في هذه الفئة حالياً.</div>`; return; }
+  let list = FILTER ? PROPS.filter(p => p.kind === FILTER) : PROPS;
+  if (HOOD) list = list.filter(p => p.hood === HOOD);
+  if (!list.length) { grid.innerHTML = `<div class="loading">لا توجد عروض معتمدة في هذه الفئة${HOOD ? ' بهذا الحيّ' : ''} حالياً.</div>`; return; }
   grid.innerHTML = list.map(cardHTML).join('');
   bindShareCopy(grid);
   focusHash();
@@ -465,6 +502,11 @@ document.getElementById('grid').addEventListener('click', e => {
   }
   const rb = e.target.closest('[data-req]');
   if (rb) openReq(Number(rb.dataset.req));
+  const ab = e.target.closest('[data-ask]');
+  if (ab && window.TGPriceAsk) {
+    const p = byId(Number(ab.dataset.ask));
+    if (p) window.TGPriceAsk({ kind: 'estate', ref_id: p.id, item_title: p.title, list_price: (p.price || 0) });
+  }
 });
 
 // ---------- رفع الصور من الهاتف + ضغط + معاينة ----------
@@ -541,7 +583,7 @@ bindPicker('o-imgs-out', 'o-prev-out', pendingOut);
 function initOwnerMap() {
   if (omap) { setTimeout(() => omap.invalidateSize(), 80); return; }
   omap = L.map('omap').setView([35.8667, 2.0167], 13);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(omap);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: '&copy; Esri &mdash; OpenStreetMap', maxZoom: 19 }).addTo(omap);
   omap.on('click', ev => setOPt(ev.latlng.lat, ev.latlng.lng));
   setTimeout(() => omap.invalidateSize(), 80);
 }
@@ -575,6 +617,20 @@ document.getElementById('o-kind').onchange = syncKind;
 document.getElementById('o-mileage').onchange = syncMileage;
 
 document.getElementById('openOwner').onclick = () => {
+  const m = document.getElementById('o-msg'); m.className = 'msg2'; m.textContent = '';
+  syncKind();
+  document.getElementById('mOwner').classList.remove('hide');
+  initOwnerMap();
+};
+
+// 🏠 بوابة الاختيار السريعة: باحث (تصفّح العروض) / ناشر (إعلان جديد)
+document.getElementById('gateFinder').onclick = () => {
+  FILTER = ''; document.querySelectorAll('#filters .fbtn').forEach(x => x.classList.toggle('on', x.dataset.k === ''));
+  renderGrid();
+  document.getElementById('grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+document.getElementById('gateOwner').onclick = () => {
+  document.getElementById('openOwner').scrollIntoView({ behavior: 'smooth', block: 'center' });
   const m = document.getElementById('o-msg'); m.className = 'msg2'; m.textContent = '';
   syncKind();
   document.getElementById('mOwner').classList.remove('hide');
@@ -686,6 +742,7 @@ setInterval(() => {
 loadProps();
 </script>
 <script src="/js/global-search.js" defer></script>
+<script src="/js/social.js?v=20261231up7" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 </body>
 </html>

@@ -5,8 +5,8 @@
    - عند انقطاع الإنترنت: نُقدّم نسخة مخزّنة، أو صفحة البداية كبديل.
    - لا نتدخّل في مسارات الـ API (/api/...) ولا في الموارد الخارجية.
    ===================================================================== */
-const CACHE = 'thenia-go-shell-v1';
-const SHELL = ['/', '/index.html', '/manifest.json', '/icons/icon.svg'];
+const CACHE = 'thenia-go-shell-v3';
+const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/logo.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -47,4 +47,55 @@ self.addEventListener('fetch', (e) => {
         )
       )
   );
+});
+
+/* =====================================================================
+   🔔 إشعارات التطبيق الفورية (Push + Notification) لمتابعي المحلات
+   ===================================================================== */
+const NOTIF_ICON = '/icon-192.png';
+
+// إظهار إشعار (يُستدعى من الـ push أو من رسالة الصفحة)
+function showNotif(title, body, url, tag) {
+  return self.registration.showNotification(title || 'Theniet Go', {
+    body: body || '',
+    icon: NOTIF_ICON,
+    badge: NOTIF_ICON,
+    dir: 'rtl',
+    lang: 'ar',
+    tag: tag || undefined,
+    renotify: !!tag,
+    data: { url: url || '/' }
+  });
+}
+
+// 📥 إشعار مُرسَل من السيرفر عبر Push
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { try { d = { title: e.data && e.data.text() }; } catch { d = {}; } }
+  const title = d.title || '🔔 جديد على Theniet Go';
+  const body = d.body || 'هناك منشور جديد — اضغط للمشاهدة!';
+  const url = d.url || d.click_url || '/';
+  e.waitUntil(showNotif(title, body, url, d.tag));
+});
+
+// 🖐️ عند الضغط على الإشعار: فتح التطبيق على الوجهة المطلوبة
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = (e.notification.data && e.notification.data.url) || '/';
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if ('focus' in c) { try { c.postMessage({ type: 'notif-click', url: target }); } catch {} return c.focus(); }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(target);
+    })
+  );
+});
+
+// 📨 رسالة من الصفحة لإظهار إشعار محلي (جرس داخل التطبيق يعمل حتى والتطبيق في الخلفية)
+self.addEventListener('message', (e) => {
+  const d = e.data || {};
+  if (d.type === 'show-notification') {
+    e.waitUntil(showNotif(d.title, d.body, d.url, d.tag));
+  }
 });

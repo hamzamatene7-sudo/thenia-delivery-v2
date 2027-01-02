@@ -6,7 +6,8 @@
 <title>🏪 رواق المحلات والتجار — Theniet Go</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0a0f0d">
-<link rel="apple-touch-icon" href="/icons/icon.svg">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -102,6 +103,15 @@
   .find-card .fc-count { font-size: 11.5px; color: var(--mut); }
   .find-card .fc-count.has { color: #34d399; font-weight: 800; }
   .find-empty { color: var(--mut); font-size: 12.5px; }
+  .src-card { margin: 18px 0 8px; padding: 16px; border-radius: 20px; border: 1px solid rgba(212,175,55,.45); background: linear-gradient(160deg, rgba(212,175,55,.18), rgba(10,20,15,.5)); }
+  .src-card b { display: block; color: var(--gold2); font-size: 18px; font-weight: 900; }
+  .src-card span { display: block; color: var(--mut); font-size: 13px; margin: 6px 0 12px; line-height: 1.7; }
+  .src-card button { width: 100%; border: 0; border-radius: 14px; padding: 13px; font: 900 15px Cairo, system-ui, sans-serif; cursor: pointer; background: linear-gradient(135deg, #e0b84a, #b8912a); color: #161206; }
+  .src-mine { margin-top: 12px; }
+  .src-item { margin-top: 8px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,.28); font-size: 13px; line-height: 1.7; }
+  .src-item img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; margin-top: 6px; }
+  .src-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .src-acts a, .src-acts button { border: 1px solid rgba(212,175,55,.45); background: rgba(212,175,55,.12); color: var(--gold2); border-radius: 10px; padding: 8px 10px; font: 800 12.5px Cairo, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
   /* نموذج الطلب الموسّع (حقول ذكية + صور + ضمان) */
   .srq-group { margin-top: 6px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; background: rgba(0,0,0,.22); }
   .srq-group .gt { color: var(--gold2); font-size: 12.5px; font-weight: 800; margin-bottom: 4px; }
@@ -152,10 +162,65 @@
   .conf-btn.call { background: #10b981; color: #04241a; }
   .conf-btn.map { background: rgba(255,255,255,.08); color: var(--txt); border: 1px solid var(--line); }
   .conf-btn.home { background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; font-size: 15px; }
+
+  /* 🏪 واجهة المتجر الفردي للبائع (شعاره + اسمه + موقعه GPS + منتجاته + 🛒 كوموند) */
+  .store-chip { font-size: 11px; font-weight: 800; color: #04241a; background: linear-gradient(135deg, #10b981, #059669); border-radius: 999px; padding: 2px 9px; }
+  .st-modal { max-width: 560px; }
+  .st-head { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 16px; padding: 12px; background: linear-gradient(150deg, rgba(212,175,55,.12), transparent); }
+  .st-head .st-logo { width: 64px; height: 64px; flex: 0 0 64px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 30px; background: rgba(212,175,55,.1); }
+  .st-head .st-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .st-head .st-meta { flex: 1; min-width: 0; }
+  .st-head .st-name { font-weight: 900; font-size: 17px; color: var(--gold2); }
+  .st-head .st-loc { font-size: 12.5px; color: var(--mut); margin-top: 4px; }
+  .st-prods { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .st-prod { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 14px; padding: 10px; background: rgba(0,0,0,.22); }
+  .st-prod .st-pimg { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 26px; background: rgba(255,255,255,.04); }
+  .st-prod .st-pimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .st-prod .st-pinfo { flex: 1; min-width: 0; }
+  .st-prod .st-pname { font-weight: 800; font-size: 14.5px; }
+  .st-prod .st-pprice { color: #34d399; font-weight: 900; font-size: 15px; margin-top: 2px; }
+  .st-prod .st-pdet { color: var(--mut); font-size: 12px; margin-top: 3px; white-space: pre-line; }
+  .st-stock { font-size: 11.5px; font-weight: 800; border-radius: 999px; padding: 2px 9px; display: inline-block; margin-top: 4px; }
+  .st-stock.ok { color: #6ee7b7; background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.3); }
+  .st-stock.low { color: #fca5a5; background: rgba(239,68,68,.14); border: 1px solid rgba(239,68,68,.4); }
+  .st-stock.out { color: var(--mut); background: rgba(255,255,255,.05); border: 1px solid var(--line); }
+  .st-order { flex: 0 0 auto; }
+  .st-order button { border: 0; border-radius: 11px; font-weight: 800; font-size: 13px; padding: 9px 12px; cursor: pointer; background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; white-space: nowrap; font-family: inherit; }
+  .st-order button:disabled { opacity: .5; cursor: not-allowed; }
+  .st-empty, .st-loading { text-align: center; color: var(--mut); padding: 26px 0; font-size: 13.5px; }
+  .st-form { margin-top: 14px; border: 1px solid var(--gold); border-radius: 16px; padding: 14px; background: linear-gradient(160deg, rgba(212,175,55,.12), rgba(10,15,13,.4)); }
+  .st-form h4 { margin: 0 0 6px; color: var(--gold2); font-size: 15px; }
+
+  /* 🏪 شبكة متاجر البائعين (محلات ثابتة + بائعون في الرواق) — كل بائع مسجّل له متجر */
+  .sellers-sec { margin: 18px 0; border: 1px solid var(--line); border-radius: 20px; padding: 16px; background: linear-gradient(150deg, rgba(16,185,129,.1), rgba(10,15,13,.4) 70%, transparent); }
+  .sellers-sec h2 { margin: 0; font-size: 19px; font-weight: 900; color: #6ee7b7; }
+  .sellers-sec .sub { color: var(--mut); font-size: 13px; margin-top: 5px; line-height: 1.7; }
+  .sellers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; margin-top: 12px; }
+  .seller-card { cursor: pointer; text-align: right; font-family: inherit; border: 1px solid var(--line); border-radius: 14px; background: rgba(0,0,0,.28); color: var(--txt); padding: 11px; display: flex; gap: 9px; align-items: center; }
+  .seller-card:hover { border-color: #10b981; }
+  .seller-card .sc-logo { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 11px; overflow: hidden; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 21px; background: rgba(16,185,129,.1); }
+  .seller-card .sc-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .seller-card .sc-info { flex: 1; min-width: 0; }
+  .seller-card .sc-name { font-weight: 800; font-size: 13.5px; color: var(--gold2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seller-card .sc-meta { font-size: 11.5px; color: var(--mut); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* ❤️ المنظومة التفاعلية: متابعة + ستوريات + تخفيض حصري */
+  .sc-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .sc-wrap .seller-card { width: 100%; }
+  .sc-follow, .st-follow { display: flex; margin-top: 2px; }
+  .st-follow { margin: 8px 0 0; }
+  .st-prod .st-pprice s { color: var(--mut); font-weight: 600; font-size: 12px; margin-inline-start: 5px; }
+  .st-prod .st-promo { color: #fca5a5; font-weight: 800; font-size: 11px; margin-inline-start: 5px; }
+  .st-prod .st-locked { color: #fcd34d; font-size: 12.5px; font-weight: 800; margin-top: 3px; line-height: 1.6; }
+  /* ===== 🎨 الموجة السادسة: تنقية التصميم ليطابق أسلوب التطبيقات الرسمية (Official Native App UI) ===== */
+  .promo-band, .post, .find-sec, .sellers-sec, .modal, .seller-card { border-radius: 16px; }
+  .post { box-shadow: 0 6px 22px rgba(0,0,0,.3); }
+  .seller-card { border-color: rgba(212,175,55,.2); }
+  #socStories, #socFeedMount { max-width: 640px; margin-inline: auto; }
 </style>
 </head>
 <body>
 <header class="top">
+  <div id="socBellMount"></div>
   <b>🏪 رواق المحلات والتجار</b>
   <a href="/">🏠 الرئيسية</a>
 </header>
@@ -165,6 +230,10 @@
     <h1 class="brand">رواق المحلات والتجار</h1>
     <div class="brand-sub">تسوّق من محلات ثنية الحد واطلب لباب الدار — عروض وتخفيضات من تجار المدينة</div>
   </div>
+
+  <!-- 🎬 شريط الستوريات (24h) + ❤️ متابَعاتي — المنظومة التفاعلية -->
+  <div id="socStories"></div>
+  <div id="socFeedMount"></div>
 
   <!-- 🔍 محرك البحث الذكي الشامل عبر جميع الرواقات والأقسام -->
   <div id="gsearch" data-scope="all"></div>
@@ -177,6 +246,20 @@
       <div class="t"><b id="td-title">—</b><span id="td-shop">—</span></div>
       <button class="go" type="button" id="td-go">🏆 أفضل فرصة</button>
     </div>
+  </section>
+
+  <!-- 🏪 متاجر البائعين — محلات ثابتة + بائعون في الرواق (اضغط على أي متجر لعرض منتجاته وموقعه وطلب مباشر) -->
+  <section class="sellers-sec" id="sellersSec">
+    <h2>🏪 متاجر البائعين</h2>
+    <div class="sub">تصفّح متاجر تجار ثنية الحد وبائعي الرواق — اضغط على أي متجر لعرض كل منتجاته بالكمية وأسعاره و📍 موقعه على الخريطة وطلب 🛒 كوموند مباشرة.</div>
+    <div class="sellers-grid" id="sellersGrid"><div class="find-empty">⏳ جاري تحميل المتاجر…</div></div>
+  </section>
+
+  <section class="src-card" id="sourcing">
+    <b>لم تجد ما تبحث عنه؟ اطلبها ونجيبوهالك</b>
+    <span>اختر الفئة، اكتب اسم السلعة ووصفها، وأرفق صورة توضيحية. خلال أول 24 ساعة تراجع الإدارة الطلب، ثم يُوجَّه تلقائياً لمحلات نفس التخصص إن لم يصل ردّ.</span>
+    <button type="button" id="srcOpen">لم تجد ما تبحث عنه؟ اطلبها ونجيبوهالك</button>
+    <div class="src-mine" id="srcMine"></div>
   </section>
 
   <!-- 🔍 مالقيتش حاجتك؟ كوموندي ونجيبوهالك! — يختار الزبون تخصص المحل فيصل طلبه (بعد موافقة المدير) للمحلات المسجّلة في نفس التخصص -->
@@ -224,6 +307,38 @@
 <!-- 🔍 تكبير الصورة -->
 <div class="overlay hide" id="mZoom">
   <div class="lt-box"><button class="x" data-close type="button" style="top:-6px;left:-6px;background:#0a0f0d">✕</button><img id="zoomImg" alt="صورة المنتج"></div>
+</div>
+
+<!-- 🏪 نافذة المتجر الفردي للبائع — شعاره + اسمه + 📍 موقعه GPS + كل منتجاته بالكمية + 🛒 كوموند (استلام/توصيل) -->
+<div class="overlay hide" id="mStore">
+  <div class="modal st-modal">
+    <button class="x" data-close type="button">✕</button>
+    <div id="stBody"><div class="st-loading">⏳ جارٍ تحميل المتجر…</div></div>
+  </div>
+</div>
+
+<div class="overlay hide" id="srcModal">
+  <div class="modal">
+    <button class="x" type="button" id="srcClose">✕</button>
+    <h3>لم تجد ما تبحث عنه؟ اطلبها ونجيبوهالك</h3>
+    <label>الفئة / التخصص</label>
+    <select id="srcCat">
+      <option value="phones">هواتف وإلكترونيات</option>
+      <option value="clothes">ملابس وأحذية</option>
+      <option value="parts">قطع غيار</option>
+      <option value="appliances">أجهزة كهرومنزلية</option>
+      <option value="build">مواد بناء</option>
+      <option value="other">أخرى</option>
+    </select>
+    <label>اسم السلعة المطلوبة</label><input id="srcTitle" maxlength="120" placeholder="مثال: شاشة هاتف أو حذاء رياضي">
+    <label>وصف السلعة</label><textarea id="srcDesc" maxlength="1000" rows="3" placeholder="اكتب التفاصيل التي تساعد المحل على إيجادها"></textarea>
+    <label>صورة توضيحية (تُضغط تلقائياً)</label><input id="srcImg" type="file" accept="image/*">
+    <div id="srcPrev"></div>
+    <div id="srcExtra"></div>
+    <label>رقم هاتفك</label><input id="srcPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="05XXXXXXXX">
+    <button class="btn-g" id="srcSend" type="button">إرسال الطلب</button>
+    <div class="msg2" id="srcMsg"></div>
+  </div>
 </div>
 
 <!-- 🔍 نافذة «مالقيتش حاجتك؟ كوموندي ونجيبوهالك!» — طلب الزبون بالتفصيل حسب التخصص
@@ -288,7 +403,7 @@
   </div>
 </div>
 
-<script src="/js/common.js"></script>
+<script src="/js/common.js?v=20261229f"></script>
 <script>
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const imgSrc = x => /^https?:/i.test(x) ? x : ('/api/photo-promo?fid=' + encodeURIComponent(x));
@@ -378,20 +493,29 @@ function postHTML(p) {
   const cupBar = p.golden_cup
     ? `<div class="cup-bar">🏆 كأس ذهبية — سومة أقل بزاف ما تراطيش الفرصة!</div>` : '';
   const street = [p.shop_street, p.shop_area].filter(Boolean).join(' · ') || 'ثنية الحد';
-  const priceHTML = p.discount_pct > 0
-    ? `<div class="price-row">
+  // 🏪 المتجر الفردي: شعار البائع + اسمه قابلان للنقر لفتح متجره الكامل (شعاره + موقعه + منتجاته)
+  const storeAttr = p.shop_code ? ` data-store="${esc(p.shop_code)}" style="cursor:pointer" title="🛒 افتح متجر البائع"` : '';
+  const avInner = p.shop_logo
+    ? `<img src="${esc(stImgSrc(p.shop_logo))}" alt="" onerror="this.parentNode.textContent='🏪'" style="width:100%;height:100%;object-fit:cover;border-radius:11px">`
+    : '🏪';
+  const storeChip = p.shop_code ? `<span class="store-chip">🛒 المتجر</span>` : '';
+  const priceHTML = p.locked
+    ? `<div class="soc-locked">🔒 عرض حصري لمتابعي المحل — اضغط متابعة للاستفادة من التخفيض</div>`
+    : (p.discount_pct > 0
+      ? `<div class="price-row">
          <span class="price-new">${esc(p.promo_price)} دج</span>
          <span class="price-old">${esc(p.old_price)} دج</span>
          <span class="price-save">وفّر ${esc(p.old_price - p.promo_price)} دج</span>
        </div>`
-    : `<div class="price-row"><span class="price-new">${esc(p.promo_price)} دج</span></div>`;
+      : `<div class="price-row"><span class="price-new">${esc(p.promo_price)} دج</span></div>`);
+  const follow = (p.shop_code && window.SOC) ? `<div class="soc-row-actions">${SOC.followBtn(p.shop_code, { name: p.shop_name, following: p.following })}</div>` : '';
   const soldBand = p.sold ? `<div class="sold-band">🏷️ تم البيع عبر منصة Theniet Go</div>` : '';
   return `<article class="post${p.golden_cup ? ' cup' : ''}${p.sold ? ' sold' : ''}" id="s-${p.id}">
     ${soldBand}
     <div class="post-head">
-      <div class="avatar">🏪</div>
-      <div class="who">
-        <div class="shop-name">${esc(p.shop_name || 'محل شريك')}${vip}</div>
+      <div class="avatar"${storeAttr}>${avInner}</div>
+      <div class="who"${storeAttr}>
+        <div class="shop-name">${esc(p.shop_name || 'محل شريك')}${vip}${storeChip}</div>
         <div class="shop-street">📍 ${esc(street)}</div>
       </div>
       ${gps}
@@ -403,8 +527,12 @@ function postHTML(p) {
       ${p.details ? `<div class="prod-details">${esc(p.details)}</div>` : ''}
       ${priceHTML}
       <div class="trust">🛡️ عبر منصة Theniet Go — الطلب مضمون ويصل مباشرة إلى صاحب المحل</div>
+      ${follow}
+      ${(p.shop_code && window.SOC) ? `<div class="soc-row-actions">${SOC.chatBtn(p.shop_code, p.shop_name, { type: 'shop' })}</div>` : ''}
       ${shareRowHTML('🏪 ' + p.title + ' — ' + (p.shop_name || ''), '/shops#s-' + p.id)}
-      ${p.sold ? '' : `<button class="order-btn" type="button" data-order="${p.id}">🛒 اطلب هذا المنتج الآن</button>`}
+      ${(p.sold || p.locked) ? '' : `<button class="order-btn" type="button" data-order="${p.id}">🛒 اطلب هذا المنتج الآن</button>
+      <button class="order-btn" type="button" data-cart="${p.id}" style="margin-top:8px;background:rgba(212,175,55,.14);color:#f5d76e;border:1px solid rgba(212,175,55,.5)">➕ أضف إلى السلة الموحّدة</button>
+      <button class="order-btn" type="button" data-ask="${p.id}" style="margin-top:8px;background:linear-gradient(135deg,#2563eb,#1e40af);color:#fff">💬 ممكن تنقصلي في السعر؟</button>`}
     </div>
   </article>`;
 }
@@ -414,6 +542,7 @@ function renderFeed() {
   if (!PROMOS.length) { feed.innerHTML = `<div class="loading">لا توجد عروض خاصة معتمدة حالياً — عُد قريباً.</div>`; return; }
   feed.innerHTML = PROMOS.map(postHTML).join('');
   bindShareCopy(feed);
+  if (window.SOC) SOC.wire(feed);
   focusHash();
 }
 
@@ -437,9 +566,25 @@ document.getElementById('feed').addEventListener('click', e => {
   }
   const img = e.target.closest('.g-img');
   if (img && img.dataset.zoom) { openZoom(img.dataset.zoom); return; }
+  const st = e.target.closest('[data-store]');
+  if (st) { openStore(st.dataset.store); return; }
   const ob = e.target.closest('[data-order]');
   if (ob) openOrder(Number(ob.dataset.order));
+  const ab = e.target.closest('[data-ask]');
+  if (ab && window.TGPriceAsk) {
+    const p = byId(Number(ab.dataset.ask));
+    if (p) window.TGPriceAsk({ kind: 'promo', ref_id: p.id, item_title: p.title, shop_name: p.shop_name, seller_code: p.shop_code, list_price: (p.discount_pct > 0 ? p.promo_price : (p.promo_price || p.old_price || 0)) });
+    return;
+  }
+  const cb = e.target.closest('[data-cart]');
+  if (cb) addFeedToCart(byId(Number(cb.dataset.cart)));
 });
+// ➕ إضافة منتج من رواق العروض إلى السلة الموحّدة
+function addFeedToCart(p) {
+  if (!p || !window.TGCart) return;
+  const price = Number(p.discount_pct > 0 ? p.promo_price : (p.promo_price || p.price || 0)) || 0;
+  window.TGCart.add({ shop_code: p.shop_code || '', seller_kind: 'shop', product_id: p.id, name: p.title, price, shop_name: p.shop_name || '' });
+}
 
 function openZoom(src) {
   document.getElementById('zoomImg').src = src;
@@ -556,6 +701,11 @@ document.getElementById('o-go').onclick = async () => {
       m.textContent = `✅ تم دفع ثمن «${title}» عبر رصيد Go وحفظ السلعة باسمك نهائياً.` +
         '\n📩 استُلم لدى إدارة المنصة وسيتواصل معك الفريق لتأكيد الطلب.';
       clearF();
+    }
+    const cf2 = document.getElementById('o-confirm');
+    if (cf2) {
+      cf2.classList.remove('hide');
+      cf2.insertAdjacentHTML('beforeend', '<div class="conf-card" style="margin-top:10px"><div class="ch">تم تسجيل طلبيتك بنجاح! ادخل الآن إلى قسم (تتبع الآن) لمتابعة المندوب خطوة بخطوة</div><a class="conf-btn home" href="/track.html">📍 تتبع الآن</a></div>');
     }
   } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; btn.disabled = false; }
 };
@@ -682,13 +832,242 @@ async function findSend() {
   FQ('fSend').disabled = false;
 }
 if (FQ('findGrid')) findLoad();
+
+// 🛒 «لم تجد ما تبحث عنه؟ اطلبها ونجيبوهالك» — طلب ذكي مع توجيه بعد 24 ساعة
+let SRC_IMG = '';
+function srcPhone() { try { return (window.SOC && SOC.phone && SOC.phone()) || localStorage.getItem('th_cust_phone') || ''; } catch (e) { return ''; } }
+function srcExtra() {
+  const cat = FQ('srcCat').value, box = FQ('srcExtra');
+  if (cat === 'clothes') box.innerHTML = '<label>اللون</label><input id="srcColor" maxlength="40" placeholder="مثال: أسود"><label>المقاس (Size)</label><input id="srcSize" maxlength="40" placeholder="مثال: L أو 42">';
+  else if (cat === 'phones') box.innerHTML = '<label>الموديل</label><input id="srcSize" maxlength="60" placeholder="مثال: Samsung A15"><label>اللون</label><input id="srcColor" maxlength="40" placeholder="اختياري">';
+  else box.innerHTML = '<label>اللون (اختياري)</label><input id="srcColor" maxlength="40"><label>المقاس أو الموديل (اختياري)</label><input id="srcSize" maxlength="60">';
+}
+async function srcCompress(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('تعذّر قراءة الصورة')); i.src = url; });
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    let side = Math.min(900, Math.max(img.naturalWidth, img.naturalHeight));
+    for (let round = 0; round < 8; round++) {
+      const k = side / Math.max(img.naturalWidth, img.naturalHeight);
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      for (const q of [.82, .7, .58, .46]) {
+        const d = c.toDataURL('image/jpeg', q);
+        if (Math.ceil((d.length - d.indexOf(',') - 1) * 3 / 4) < 55 * 1000) return d;
+      }
+      side = Math.round(side * .78);
+    }
+    throw new Error('تعذّر ضغط الصورة');
+  } finally { URL.revokeObjectURL(url); }
+}
+async function srcLoadMine() {
+  const box = FQ('srcMine'); if (!box) return;
+  const phone = srcPhone();
+  if (!phone) { box.innerHTML = ''; return; }
+  try {
+    const d = await api('sourcing?phone=' + encodeURIComponent(phone));
+    const list = d.requests || [];
+    const st = { pending: '⏳ لدى الإدارة', routed: '🏪 لدى محلات التخصص', approved: '✅ تمت الموافقة', rejected: '🚫 تعذّر التوفير' };
+    box.innerHTML = list.length ? list.map(r => {
+      const maps = (r.shop_lat != null && r.shop_lng != null) ? `https://www.google.com/maps?q=${r.shop_lat},${r.shop_lng}` : '';
+      return `<div class="src-item"><b>${r.title}</b> · ${st[r.status] || r.status}
+        ${r.image ? `<div><img src="${r.image}" alt=""></div>` : ''}
+        ${r.status === 'approved' ? `<div>📅 ${r.delivery_date || '—'} · 🏪 ${r.shop_name || ''} · 📞 ${r.shop_phone || ''}</div>
+        <div class="src-acts">${maps ? `<a href="${maps}" target="_blank" rel="noopener">📍 موقع المحل على الخريطة (Google Maps)</a>` : ''}${r.shop_ref ? `<button type="button" data-srcchat="${r.shop_ref}" data-srcname="${r.shop_name || 'المحل'}">💬 محادثة فورية عبر التطبيق</button>` : ''}</div>` : ''}</div>`;
+    }).join('') : '';
+    box.querySelectorAll('[data-srcchat]').forEach(b => b.onclick = () => { if (window.SOC) SOC.openContact(b.dataset.srcchat, b.dataset.srcname); });
+  } catch (e) { box.textContent = ''; }
+}
+if (FQ('srcOpen')) FQ('srcOpen').onclick = () => {
+  FQ('srcPhone').value = srcPhone();
+  FQ('srcMsg').className = 'msg2'; FQ('srcMsg').textContent = '';
+  srcExtra(); FQ('srcModal').classList.remove('hide');
+};
+if (FQ('srcClose')) FQ('srcClose').onclick = () => FQ('srcModal').classList.add('hide');
+if (FQ('srcCat')) FQ('srcCat').onchange = srcExtra;
+if (FQ('srcImg')) FQ('srcImg').onchange = async function () {
+  const f = this.files && this.files[0]; SRC_IMG = ''; FQ('srcPrev').innerHTML = '';
+  if (!f) return;
+  FQ('srcMsg').textContent = '⏳ جارٍ ضغط الصورة…';
+  try { SRC_IMG = await srcCompress(f); FQ('srcPrev').innerHTML = `<img src="${SRC_IMG}" alt="" style="width:88px;height:88px;object-fit:cover;border-radius:10px;margin-top:8px">`; FQ('srcMsg').textContent = ''; }
+  catch (e) { FQ('srcMsg').className = 'msg2 err'; FQ('srcMsg').textContent = '❌ ' + e.message; }
+};
+if (FQ('srcSend')) FQ('srcSend').onclick = async () => {
+  const m = FQ('srcMsg'); m.className = 'msg2'; m.textContent = '';
+  const phone = (FQ('srcPhone').value || '').trim();
+  const title = (FQ('srcTitle').value || '').trim();
+  if (title.length < 3) { m.className = 'msg2 err'; m.textContent = '❌ اكتب اسم السلعة المطلوبة'; return; }
+  if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, ''))) { m.className = 'msg2 err'; m.textContent = '❌ رقم الهاتف غير صالح'; return; }
+  FQ('srcSend').disabled = true; m.textContent = '⏳ جارٍ إرسال طلبك…';
+  try {
+    await api('sourcing', { json: { phone, name: (window.SOC && SOC.name && SOC.name()) || '', category: FQ('srcCat').value, title, description: FQ('srcDesc').value.trim(), color: (FQ('srcColor') && FQ('srcColor').value.trim()) || '', size: (FQ('srcSize') && FQ('srcSize').value.trim()) || '', image: SRC_IMG || '' } });
+    m.className = 'msg2 ok';
+    m.textContent = 'تم إرسال طلبك! سيصلك إشعار في حسابك فور الموافقة وتحديد موعد التوفير وموقع المحل على الخريطة';
+    FQ('srcTitle').value = ''; FQ('srcDesc').value = ''; SRC_IMG = ''; FQ('srcPrev').innerHTML = ''; FQ('srcImg').value = '';
+    srcLoadMine();
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; }
+  FQ('srcSend').disabled = false;
+};
+srcLoadMine();
+setTimeout(srcLoadMine, 1200);
+if (location.hash === '#sourcing') { const el = FQ('sourcing'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }
 if (FQ('fSend')) FQ('fSend').onclick = findSend;
 if (FQ('fSpecSel')) FQ('fSpecSel').onchange = () => findApplySpec(FQ('fSpecSel').value);
 if (FQ('fImgs')) FQ('fImgs').onchange = e => { findImgAdd(e.target.files); e.target.value = ''; };
 
+// ============================================================
+//  🏪 واجهة المتجر الفردي للبائع أمام الزوار
+//  شعار البائع + اسمه + 📍 موقعه GPS + كل منتجاته بالكمية + 🛒 كوموند (استلام/توصيل)
+// ============================================================
+function stImgSrc(x) { return /^https?:/i.test(x) ? x : ('/api/storefront-photo?fid=' + encodeURIComponent(x)); }
+let STORE = null;
+// 🏪 شبكة متاجر كل البائعين المسجّلين (محلات ثابتة + بائعون في الرواق) — تظهر فقط من ثبّت موقع GPS
+async function loadSellers() {
+  const g = document.getElementById('sellersGrid'); if (!g) return;
+  try {
+    const d = await api('sellers');
+    const list = d.sellers || [];
+    if (!list.length) { g.innerHTML = '<div class="find-empty">لا توجد متاجر مفتوحة حالياً — كن أول بائع يعرض منتجاته في متجره!</div>'; return; }
+    g.innerHTML = list.map(s => {
+      const logo = s.logo
+        ? `<div class="sc-logo"><img src="${esc(stImgSrc(s.logo))}" alt="" onerror="this.parentNode.textContent='🏪'"></div>`
+        : `<div class="sc-logo">🏪</div>`;
+      const meta = [s.area, s.street].filter(Boolean).join(' · ') || 'ثنية الحد';
+      const fb = window.SOC ? SOC.followBtn(s.code, { name: s.name }) : '';
+      return `<div class="sc-wrap"><button type="button" class="seller-card" data-store="${esc(s.code)}">${logo}<div class="sc-info"><div class="sc-name">${esc(s.name)}</div><div class="sc-meta">📍 ${esc(meta)} · ${s.available_count} منتج</div></div></button>${fb ? `<div class="sc-follow">${fb}</div>` : ''}</div>`;
+    }).join('');
+    if (window.SOC) SOC.wire(g);
+  } catch (e) { g.innerHTML = '<div class="find-empty">⚠️ ' + esc(e.message) + '</div>'; }
+}
+document.getElementById('sellersGrid').addEventListener('click', e => {
+  const c = e.target.closest('[data-store]');
+  if (c) openStore(c.dataset.store);
+});
+function openStore(code) {
+  if (!code) return;
+  STORE = null;
+  document.getElementById('stBody').innerHTML = '<div class="st-loading">⏳ جارٍ تحميل المتجر…</div>';
+  document.getElementById('mStore').classList.remove('hide');
+  api('storefront?code=' + encodeURIComponent(code)).then(d => { STORE = d; drawStore(); })
+    .catch(e => { document.getElementById('stBody').innerHTML = `<div class="st-empty">❌ ${esc(e.message)}</div>`; });
+}
+function stProdRow(p) {
+  const img = (p.images && p.images.length)
+    ? `<img src="${esc(stImgSrc(p.images[0]))}" alt="" loading="lazy" onerror="this.parentNode.textContent='🛍️'">` : '🛍️';
+  const stock = p.sold_out ? `<span class="st-stock out">⚠️ نفدت الكمية</span>`
+    : (p.stock_qty <= 3 ? `<span class="st-stock low">⚠️ بقي ${p.stock_qty} قطع فقط</span>`
+                        : `<span class="st-stock ok">✅ متوفر ${p.stock_qty}</span>`);
+  // 🔒 تخفيض حصري لمتابعي المحل — يظهر مقفلاً لغير المتابعين
+  const priceHTML = p.locked
+    ? `<div class="st-locked">🔒 عرض حصري لمتابعي المحل — اضغط متابعة للاستفادة من التخفيض</div>`
+    : (p.promo_price > 0
+        ? `<div class="st-pprice">${esc(p.promo_price)} دج <s>${esc(p.price)} دج</s> <span class="st-promo">🔥 تخفيض</span></div>`
+        : `<div class="st-pprice">${esc(p.price)} دج</div>`);
+  return `<div class="st-prod">
+    <div class="st-pimg">${img}</div>
+    <div class="st-pinfo">
+      <div class="st-pname">${esc(p.name)}</div>
+      ${priceHTML}
+      ${p.details ? `<div class="st-pdet">${esc(p.details)}</div>` : ''}
+      ${stock}
+    </div>
+    <div class="st-order"><button type="button" data-buy="${p.id}"${(p.sold_out || p.locked) ? ' disabled' : ''}>${p.locked ? '🔒' : '🛒 اطلب'}</button>
+      <button type="button" data-scart="${p.id}"${(p.sold_out || p.locked) ? ' disabled' : ''} style="margin-top:6px;background:rgba(212,175,55,.14);color:#f5d76e;border:1px solid rgba(212,175,55,.5)">➕ سلة</button>
+      ${(window.SOC && STORE && STORE.seller && STORE.seller.code) ? SOC.chatBtn(STORE.seller.code, STORE.seller.name, { type: 'shop' }) : ''}</div>
+  </div>`;
+}
+function drawStore() {
+  const box = document.getElementById('stBody'); if (!STORE) return;
+  const s = STORE.seller || {}, prods = STORE.products || [];
+  const hasGps = s.has_location && s.lat != null && s.lng != null;
+  const loc = [s.street, s.area].filter(Boolean).join(' · ') || 'ثنية الحد';
+  const logo = s.logo
+    ? `<div class="st-logo"><img src="${esc(stImgSrc(s.logo))}" alt="" onerror="this.parentNode.textContent='🏪'"></div>`
+    : `<div class="st-logo">🏪</div>`;
+  const follow = (window.SOC && s.code) ? SOC.followBtn(s.code, { name: s.name }) : '';
+  const head = `<div class="st-head">${logo}
+    <div class="st-meta"><div class="st-name">${esc(s.name || 'متجر شريك')}</div><div class="st-loc">📍 ${esc(loc)}</div></div>
+    ${hasGps ? `<a class="gps-btn" href="${esc(gmapsLink(s.lat, s.lng))}" target="_blank" rel="noopener">🧭 الموقع</a>` : ''}
+  </div>
+  ${follow ? `<div class="st-follow">${follow}</div>` : ''}`;
+  const prodsHTML = prods.length
+    ? `<div class="st-prods">${prods.map(stProdRow).join('')}</div>`
+    : `<div class="st-empty">لا توجد منتجات معروضة حالياً.</div>`;
+  box.innerHTML = head + prodsHTML + `<div id="stForm"></div>`;
+  if (window.SOC) SOC.wire(box);
+  box.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => storeOrderForm(Number(b.dataset.buy)));
+  box.querySelectorAll('[data-scart]').forEach(b => b.onclick = () => storeAddCart(Number(b.dataset.scart)));
+}
+// ➕ إضافة منتج من متجر البائع إلى السلة الموحّدة
+function storeAddCart(pid) {
+  const prod = (STORE.products || []).find(p => p.id === pid);
+  if (!prod || !window.TGCart) return;
+  const price = Number(prod.promo_price > 0 ? prod.promo_price : prod.price) || 0;
+  window.TGCart.add({ shop_code: STORE.seller.code, seller_kind: 'shop', product_id: prod.id, name: prod.name, price, shop_name: STORE.seller.name || '' });
+}
+function storeOrderForm(pid) {
+  const prod = (STORE.products || []).find(p => p.id === pid); if (!prod) return;
+  const f = document.getElementById('stForm');
+  f.innerHTML = `<div class="st-form">
+    <h4>🛒 كوموند: ${esc(prod.name)} — ${esc(prod.price)} دج</h4>
+    <label>الكمية المطلوبة (المتوفر ${prod.stock_qty})</label>
+    <input id="so-q" type="number" min="1" max="${prod.stock_qty}" value="1">
+    <label>طريقة الاستلام</label>
+    <div class="fill-checks" id="so-fill">
+      <label class="on" data-v="pickup"><input type="radio" name="sofill" value="pickup" checked> 🏪 استلام من المتجر (0 دج)</label>
+      <label data-v="delivery"><input type="radio" name="sofill" value="delivery"> 🛵 توصيل للمنزل</label>
+    </div>
+    <label id="so-addr-l" class="hide">الحي / عنوان التوصيل</label>
+    <textarea id="so-addr" class="hide" maxlength="160" placeholder="مثال: حي 20 أوت — قرب المسجد…"></textarea>
+    <label>الاسم واللقب</label><input id="so-n" maxlength="60" placeholder="اسمك ولقبك">
+    <label>رقم الهاتف</label><input id="so-p" type="tel" inputmode="tel" maxlength="10" placeholder="05XXXXXXXX">
+    <label>ملاحظة (اختياري)</label><input id="so-note" maxlength="300" placeholder="أي تفاصيل إضافية">
+    <button class="btn-g" id="so-go" type="button">📩 إرسال الكوموند للبائع</button>
+    <div class="msg2" id="so-msg"></div>
+  </div>`;
+  f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  const fill = document.getElementById('so-fill');
+  const sync = () => {
+    fill.querySelectorAll('label').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    const del = (fill.querySelector('input:checked') || {}).value === 'delivery';
+    document.getElementById('so-addr-l').classList.toggle('hide', !del);
+    document.getElementById('so-addr').classList.toggle('hide', !del);
+  };
+  fill.addEventListener('change', sync); sync();
+  document.getElementById('so-go').onclick = () => storeSend(pid);
+}
+async function storeSend(pid) {
+  const m = document.getElementById('so-msg'); if (!m) return; m.className = 'msg2'; m.textContent = '';
+  const btn = document.getElementById('so-go');
+  const fill = document.getElementById('so-fill');
+  const fulfillment = (fill.querySelector('input:checked') || {}).value || 'pickup';
+  const prod = (STORE.products || []).find(p => p.id === pid);
+  const qty = Math.max(1, Math.min(prod ? prod.stock_qty : 99, Number(document.getElementById('so-q').value) || 1));
+  const name = document.getElementById('so-n').value.trim();
+  const phone = document.getElementById('so-p').value.trim();
+  const address = document.getElementById('so-addr').value.trim();
+  const note = document.getElementById('so-note').value.trim();
+  if (name.length < 2) { m.className = 'msg2 err'; m.textContent = '❌ اكتب اسمك ولقبك'; return; }
+  if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, ''))) { m.className = 'msg2 err'; m.textContent = '❌ رقم الهاتف غير صحيح (05XXXXXXXX)'; return; }
+  if (fulfillment === 'delivery' && address.length < 3) { m.className = 'msg2 err'; m.textContent = '❌ اكتب الحي/عنوان التوصيل'; return; }
+  btn.disabled = true; m.textContent = '⏳ جارٍ إرسال الكوموند…';
+  try {
+    const d = await api('storefront/order', { json: { code: STORE.seller.code, product_id: pid, qty, fulfillment, address, customer_name: name, name, phone, note } });
+    m.className = 'msg2 ok';
+    m.textContent = `✅ تم إرسال كوموندك (${d.ref}) إلى «${STORE.seller.name || 'المتجر'}» — ` +
+      (fulfillment === 'delivery' ? '🛵 توصيل للمنزل.' : '🏪 استلام من المتجر.') +
+      `\n💰 المبلغ: ${d.amount_dzd} دج — بانتظار تأكيد البائع.`;
+    ['so-n', 'so-p', 'so-addr', 'so-note'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
+    btn.disabled = false;
+  } catch (e) { m.className = 'msg2 err'; m.textContent = '❌ ' + e.message; btn.disabled = false; }
+}
+
 loadShops();
+loadSellers();
 </script>
 <script src="/js/global-search.js" defer></script>
 <script src="/js/install-bubble.js" defer></script>
+<script src="/js/social.js?v=20261231up7" defer></script>
 </body>
 </html>

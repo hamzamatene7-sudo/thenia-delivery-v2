@@ -6,7 +6,8 @@
 <title>تتبع الطلب — Theniet Go</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0a0f0d">
-<link rel="apple-touch-icon" href="/icons/icon.svg">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -33,16 +34,22 @@
     <button class="btn big" id="locBtn" type="button" style="width:100%;background:linear-gradient(135deg,#d4af37,#b8912a);color:#161206;box-shadow:0 6px 16px rgba(212,175,55,.35)">📍 شارك موقعك الدقيق للسائق (GPS) ليصلك بسرعة</button>
     <div class="msg" id="locMsg">شارك موقعك الدقيق مرة واحدة، فيظهر فوراً لسائق التوصيل ليصلك لباب الدار بسرعة.</div>
   </div>
+  <div class="card hide" id="giftCard"></div>
   <div class="card" id="head"></div>
   <div class="card alt hide" id="altBox"></div>
   <div class="card" id="detail"></div>
+  <div class="card hide" id="calcCard"></div>
+  <div class="card hide" id="chatCard"></div>
+  <div class="card hide" id="callCard"></div>
   <div class="card hide" id="mapCard"><div id="tmap" class="mapbox-lg"></div><div id="drvInfo" class="msg hide" style="margin-top:8px"></div></div>
  <div class="card hide" id="rateCard" style="border:2px solid #f59e0b;background:#fffdf5"></div>
   <div class="card hide" id="actions"></div>
  </div>
+ <div class="card hide" id="histBox"></div>
 </main>
-<script src="/js/common.js"></script>
-<script src="/js/track.js"></script>
+<script src="/js/common.js?v=20261229f"></script>
+<script src="/js/track.js?v=20270101tr2"></script>
+<script src="/js/social.js?v=20261231up7" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 </body>
 </html>
