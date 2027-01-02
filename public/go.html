@@ -145,12 +145,12 @@ $('got-go').onclick = async () => {
   <div class="city-pop" id="cityPop"></div>
   <div class="city-sheet" id="citySheet">
     <div class="city-brand" id="cityBrand">
-      <svg viewBox="0 0 64 64" width="46" height="46" aria-hidden="true"><path d="M10 24l22-12 22 12v24L32 60 10 48z" fill="#e07a2f"/><path d="M32 36l22-12v24L32 60z" fill="#7a2c05" opacity=".38"/><path d="M10 24l22-12 22 12-22 12z" fill="#fff" opacity=".28"/><rect x="24" y="8" width="16" height="12" rx="3" fill="#d4af37"/><path d="M28 8h8v-3a4 4 0 0 0-8 0z" fill="none" stroke="#f5d76e" stroke-width="2"/><circle cx="46" cy="46" r="11" fill="#d4af37"/><circle cx="46" cy="46" r="6.2" fill="#161206"/><path d="M43 46.5l2.2 2.2 4.4-5" fill="none" stroke="#7ef0b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div><b>التوصيل السريع</b><small>توصيل الطلبات والأغراض — Livraison</small></div>
+      <svg viewBox="0 0 64 64" width="52" height="52" aria-hidden="true"><defs><linearGradient id="goMotoGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset=".45" stop-color="#e0b84a"/><stop offset="1" stop-color="#8a6414"/></linearGradient><linearGradient id="goMotoBlk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3a3a"/><stop offset="1" stop-color="#0b0b0b"/></linearGradient></defs><ellipse cx="33" cy="56" rx="24" ry="3.2" fill="#000" opacity=".35"/><rect x="39" y="16" width="20" height="18" rx="3" fill="#0b0b0b" stroke="#d4af37" stroke-width="1.4"/><rect x="39" y="16" width="20" height="5.2" rx="2" fill="url(#goMotoGold)"/><path d="M43 24.5h12M43 28.5h12" stroke="#d4af37" stroke-width="1.1"/><circle cx="49" cy="31.2" r="1.5" fill="#f5d76e"/><circle cx="15.5" cy="45.5" r="9.2" fill="#111" stroke="url(#goMotoGold)" stroke-width="2.2"/><circle cx="15.5" cy="45.5" r="3.4" fill="#d4af37"/><circle cx="42.5" cy="45.5" r="9.2" fill="#111" stroke="url(#goMotoGold)" stroke-width="2.2"/><circle cx="42.5" cy="45.5" r="3.4" fill="#d4af37"/><path d="M15.5 45.5h10.5l6.2-12.5h9.5l4.2 12.5" fill="none" stroke="url(#goMotoGold)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 33.2h14.5l3.2 6.4H27.2z" fill="url(#goMotoBlk)" stroke="#d4af37" stroke-width="1"/><path d="M27.5 28.2h8.5l-1.4 5H26.4z" fill="#1c1c1c" stroke="#f5d76e" stroke-width="1"/><path d="M34.8 24.2c2.2-3.4 6.4-3.2 7.2-.2" fill="none" stroke="#f5d76e" stroke-width="1.8" stroke-linecap="round"/><circle cx="42.6" cy="23.2" r="1.7" fill="#fff4c2"/><path d="M12 36.5h7.5" stroke="#f5d76e" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <div><b>موطو ديليفري</b><small>Moto Delivery • توصيل البيتزا والمشتريات</small></div>
     </div>
     <div class="city-tabs" id="cityTabs">
       <button type="button" data-svc="taxi">طاكسي وسط المدينة</button>
-      <button type="button" class="on" data-svc="delivery">التوصيل السريع</button>
+      <button type="button" class="on" data-svc="delivery">موطو ديليفري</button>
     </div>
     <div id="cityBook">
       <div class="city-field"><b>موقعك</b><span id="cityPick">موقعي الحالي</span></div>
@@ -165,7 +165,7 @@ $('got-go').onclick = async () => {
       <div class="city-lands" id="cityLands"></div>
       <div class="city-row"><input id="cityName" maxlength="60" placeholder="الاسم"><input id="cityPhone" type="tel" maxlength="10" placeholder="05XXXXXXXX"></div>
       <div class="city-quote"><div><b id="cityDist">—</b><small>المسافة</small></div><div><b id="cityFee">—</b><small>السعر</small></div><div><b id="cityEta">—</b><small>وصول أقرب سائق</small></div></div>
-      <button class="city-go" type="button" id="cityGo">اطلب التوصيل السريع الآن</button>
+      <button class="city-go" type="button" id="cityGo">اطلب موطو ديليفري الآن</button>
       <div class="msg2" id="cityMsg"></div>
     </div>
     <div id="cityTrack" hidden>
@@ -248,7 +248,7 @@ $('got-go').onclick = async () => {
   document.querySelectorAll('.city-tabs button').forEach(b => b.onclick = () => {
     service = b.dataset.svc;
     document.querySelectorAll('.city-tabs button').forEach(x => x.classList.toggle('on', x === b));
-    $id('cityGo').textContent = service === 'taxi' ? 'اطلب أقرب طاكسي الآن' : 'اطلب التوصيل السريع الآن';
+    $id('cityGo').textContent = service === 'taxi' ? 'اطلب أقرب طاكسي الآن' : 'اطلب موطو ديليفري الآن';
     const brand = $id('cityBrand'); if (brand) brand.style.display = service === 'delivery' ? 'flex' : 'none';
     loadDrivers(); refreshQuote();
   });
@@ -312,7 +312,7 @@ $('got-go').onclick = async () => {
         service, phone, name, zone: (quote && quote.zone) || 'local',
         pickup: { lat: me.lat, lng: me.lng, label: me.label },
         drop: { lat: drop.lat, lng: drop.lng, label: drop.label },
-        note: note || (service === 'delivery' ? 'توصيل الطلبات والأغراض — Livraison' : 'طاكسي وسط المدينة'),
+        note: note || (service === 'delivery' ? 'موطو ديليفري — Moto Delivery' : 'طاكسي وسط المدينة'),
         phone_visible: vis && vis.value === '0' ? 0 : 1,
         driver_id: quote && quote.nearest ? quote.nearest.id : 0
       };

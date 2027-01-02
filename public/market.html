@@ -188,6 +188,29 @@
   .choice-btn .choice-sub { font-size: 11.5px; font-weight: 700; opacity: .82; }
   .choice-btn.buyer { background: linear-gradient(135deg, var(--gold), #b8912a); color: #161206; }
   .choice-btn.seller { background: linear-gradient(135deg, #2563eb, #1e40af); color: #fff; }
+  .mk-pub { display: block; width: 100%; margin: 6px 0 12px; padding: 15px 16px; border: 0; border-radius: 16px; font-family: inherit; font-size: 16px; font-weight: 900; cursor: pointer; color: #161206; background: linear-gradient(135deg, #f5d76e, #d4af37 55%, #b8912a); box-shadow: 0 10px 24px rgba(212,175,55,.28); }
+  .searchbar { margin: 0 0 10px; }
+  .searchbar input { border-radius: 14px; }
+  .filters { display: flex; gap: 8px; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin: 0 0 12px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .filters .fbtn { flex: 0 0 auto; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 8px 0 16px; }
+  .card3 { border-radius: 16px; box-shadow: 0 10px 22px rgba(0,0,0,.26); }
+  .gallery { aspect-ratio: 1 / 1; background: #0c1210; }
+  .g-img { object-fit: contain; background: #0c1210; }
+  .body3 { padding: 10px; gap: 6px; }
+  .top3 b { font-size: 13.5px; color: #f4f4f0; line-height: 1.4; }
+  .price { font-size: 16px; font-weight: 900; color: #f5d76e; }
+  .price.talk { font-size: 13px; color: #f5d76e; }
+  .mk-loc { font-size: 11.5px; color: #c9b56a; font-weight: 700; }
+  .buy-btn { padding: 10px 8px; font-size: 13px; border-radius: 12px; }
+  .trust { display: none; }
+  .details3 { font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .share-row { gap: 4px; }
+  .share-btn { min-width: 0; font-size: 10px; padding: 5px 2px; }
+  .seller-link, .owner-sold-btn { font-size: 11px; padding: 7px; }
+  .buy-btn[data-ask] { padding: 8px; font-size: 11.5px; }
+  .cond-tag, .cat-tag { font-size: 10px; padding: 3px 7px; }
+  @media (min-width: 860px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .top3 b { font-size: 15px; } .price { font-size: 18px; } }
 </style>
 </head>
 <body>
@@ -202,24 +225,10 @@
     <div class="brand-sub">بيع وشراء بين سكان ثنية الحد — بوساطة منصة Theniet Go</div>
   </div>
 
-  <!-- 🛍️ بوابة الاختيار السريعة: هل أنت بائع أم شاري؟ -->
-  <div class="choice-card" id="marketGate">
-    <div class="choice-title">مرحباً بك في رواق البيع والشراء والسوق — هل أنت بائع أم شاري؟</div>
-    <div class="choice-btns">
-      <button type="button" class="choice-btn buyer" id="gateBuyer">🛍️ أنا شاري<span class="choice-sub">تصفّح العروض والسلع</span></button>
-      <button type="button" class="choice-btn seller" id="gateSeller">📢 أنا بائع<span class="choice-sub">نشر إعلان بيع جديد</span></button>
-    </div>
-  </div>
-
-  <!-- 🔍 محرك البحث الذكي الشامل عبر جميع الرواقات والأقسام -->
-  <div id="gsearch" data-scope="all"></div>
-
-  <div class="searchbar"><input id="search" type="search" placeholder="🔎 ابحث في منشورات هذا الرواق… (هاتف، أثاث، دراجة…)"></div>
-
+  <button class="mk-pub" id="openSeller" type="button">+ أضف إعلان بيع جديد</button>
+  <div class="searchbar"><input id="search" type="search" placeholder="ابحث بسرعة عن سلعة…"></div>
   <div class="filters" id="filters"></div>
   <div class="grid" id="grid"><div class="loading">⏳ جاري تحميل المنشورات…</div></div>
-
-  <button class="owner-cta" id="openSeller" type="button">➕ انشر غرضك للبيع مجاناً</button>
 
   <!-- 🤝 «ادخل معنا» — التسجيل الذاتي والحصول على الكود فوراً -->
   <button class="join-cta" id="joinCta" type="button">🤝 ادخل معنا (افتح حسابك واحصل على كودك فوراً)</button>
@@ -492,12 +501,11 @@ function bindShareCopy(root) {
 // أقسام السوق
 const CATS = [
   { k: '',          label: 'الكل' },
-  { k: 'phones',    label: '📱 هواتف وإلكترونيات' },
-  { k: 'vehicles',  label: '🚗 بيع سيارات ودراجات' },
-  { k: 'furniture', label: '🛋️ أثاث ومنزل' },
-  { k: 'clothing',  label: '👕 ملابس وإكسسوارات' },
-  { k: 'animals',   label: '🐾 بيع الحيوانات' },
-  { k: 'misc',      label: '📦 أغراض متنوعة' }
+  { k: 'phones',    label: 'هواتف وإلكترونيات' },
+  { k: 'vehicles',  label: 'سيارات ودراجات' },
+  { k: 'furniture', label: 'أثاث ومنزل' },
+  { k: 'clothing',  label: 'ملابس' },
+  { k: 'misc',      label: 'متنوعات' }
 ];
 const FALLBACK_ICON = { phones:'📱', furniture:'🛋️', vehicles:'🚗', clothing:'👕', animals:'🐾', misc:'🛍️' };
 // أمثلة توضيحية ديناميكية حسب الفئة (placeholders)
@@ -523,7 +531,7 @@ document.getElementById('filters').innerHTML = CATS.map(x =>
 document.getElementById('filters').addEventListener('click', e => {
   const b = e.target.closest('.fbtn'); if (!b) return;
   FILTER = b.dataset.k;
-  document.querySelectorAll('.fbtn').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('#filters .fbtn').forEach(x => x.classList.toggle('on', x === b));
   renderGrid();
 });
 document.getElementById('search').addEventListener('input', e => { Q = e.target.value.trim().toLowerCase(); renderGrid(); });
@@ -532,7 +540,7 @@ document.getElementById('search').addEventListener('input', e => { Q = e.target.
 async function loadMarket() {
   const grid = document.getElementById('grid');
   try {
-    const d = await api('market');
+    const d = await api('market?limit=200');
     POSTS = d.posts || [];
     renderGrid();
   } catch (e) { grid.innerHTML = `<div class="loading">❌ ${esc(e.message)}</div>`; }
@@ -582,22 +590,23 @@ function sellerRowHTML(p) {
 
 function cardHTML(p) {
   const price = (p.price_on_talk || !p.price)
-    ? `<div class="price talk">💬 السعر عند التحدث</div>`
+    ? `<div class="price talk">السعر عند التواصل</div>`
     : `<div class="price">${esc(p.price)} دج</div>`;
   const soldBand = p.sold ? `<div class="sold-band">🏷️ تم البيع عبر منصة Theniet Go</div>` : '';
-  const actions = p.sold ? '' : `<button class="buy-btn" type="button" data-buy="${p.id}">🛒 أعجبني — أريد الشراء</button>
-      <button class="buy-btn" type="button" data-ask="${p.id}" style="background:linear-gradient(135deg,#2563eb,#1e40af);color:#fff">💬 ممكن تنقصلي في السعر؟</button>
-      <button class="owner-sold-btn" type="button" data-sold="${p.id}">✅ تم البيع (تباعت) — لصاحب المنشور</button>`;
+  const actions = p.sold ? '' : `<button class="buy-btn" type="button" data-buy="${p.id}">شراء / تواصل</button>
+      <button class="buy-btn" type="button" data-ask="${p.id}" style="background:linear-gradient(135deg,#2563eb,#1e40af);color:#fff">ممكن تنقصلي في السعر؟</button>
+      <button class="owner-sold-btn" type="button" data-sold="${p.id}">تم البيع (تباعت) — لصاحب المنشور</button>`;
   return `<article class="card3${p.sold ? ' sold' : ''}" id="p-${p.id}">
     ${soldBand}
     ${galleryHTML(p)}
     <div class="body3">
-      <div class="top3"><b>${esc(p.title)}</b><span class="ref">${esc(p.ref)}</span></div>
+      ${price}
+      <div class="top3"><b>${esc(p.title)}</b></div>
+      <div class="mk-loc">📍 ثنية الحد · تيسمسيلت</div>
       ${sellerRowHTML(p)}
       <div class="trust">🛡️ عبر منصة Theniet Go — رقم البائع محمي لدى الإدارة والبيع مضمون</div>
       ${specLine(p)}
       ${p.details ? `<div class="details3">${esc(p.details)}</div>` : ''}
-      ${price}
       ${shareRowHTML('🛍️ ' + p.title, '/market#p-' + p.id)}
       ${(p.seller_code && window.SOC) ? `<div class="soc-row-actions">${SOC.chatBtn(p.seller_code, p.seller_name, { type: 'market' })}</div>` : ''}
       ${actions}
@@ -607,7 +616,8 @@ function cardHTML(p) {
 
 function renderGrid() {
   const grid = document.getElementById('grid');
-  let list = FILTER ? POSTS.filter(p => p.category === FILTER) : POSTS;
+  let list = FILTER === 'misc' ? POSTS.filter(p => p.category === 'misc' || p.category === 'animals')
+    : FILTER ? POSTS.filter(p => p.category === FILTER) : POSTS;
   if (Q) list = list.filter(p => (p.title || '').toLowerCase().includes(Q) || (p.details || '').toLowerCase().includes(Q));
   if (!list.length) { grid.innerHTML = `<div class="loading">لا توجد منشورات معتمدة مطابقة حالياً.</div>`; return; }
   grid.innerHTML = list.map(cardHTML).join('');
@@ -807,18 +817,6 @@ document.getElementById('openSeller').onclick = () => {
   document.getElementById('mSell').classList.remove('hide');
 };
 
-// 🛍️ بوابة الاختيار السريعة: أنا شاري (تصفّح العروض) / أنا بائع (نشر إعلان)
-document.getElementById('gateBuyer').onclick = () => {
-  FILTER = ''; document.querySelectorAll('.fbtn').forEach(x => x.classList.toggle('on', x.dataset.k === ''));
-  Q = ''; const sb = document.getElementById('search'); if (sb) sb.value = '';
-  renderGrid();
-  document.getElementById('grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
-};
-document.getElementById('gateSeller').onclick = () => {
-  document.getElementById('openSeller').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  const m = document.getElementById('s-msg'); m.className = 'msg2'; m.textContent = '';
-  document.getElementById('mSell').classList.remove('hide');
-};
 
 // أمثلة/حقول ديناميكية حسب الفئة + إظهار حقول قسم السيارات والدراجات
 const $id = i => document.getElementById(i);
@@ -1249,8 +1247,8 @@ async function storeSend(pid) {
 }
 
 loadMarket();
+window.addEventListener('load', () => { if (POSTS.length) renderGrid(); });
 </script>
-<script src="/js/global-search.js" defer></script>
 <script src="/js/social.js?v=20261231up7" defer></script>
 <script src="/js/install-bubble.js" defer></script>
 </body>
