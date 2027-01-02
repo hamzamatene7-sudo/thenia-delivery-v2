@@ -17419,7 +17419,9 @@ function arenaEngineFactory() {
     init(n) { return { g: 'ludo', n, c: colorsFor(n), turn: 0, dice: 0, six: 0, ph: 'roll', p: Array.from({ length: n }, () => [-1, -1, -1, -1]), win: -1, last: 0 }; },
     abs(s, i, p) { return (s.c[i] * 13 + p) % 52; },
     safe(a) { return a % 13 === 0 || a % 13 === 8; },
-    legal(s, i, d) { const o = []; for (let k = 0; k < 4; k++) { const p = s.p[i][k]; if (p < 0 ? d === 6 : p + d <= 56) o.push(k); } return o; },
+    mate(s, i) { return s.teams && s.n === 4 ? (i + 2) % 4 : -1; },
+    mover(s, i) { const m = Ludo.mate(s, i); return m >= 0 && s.p[i].every(v => v === 56) && !s.p[m].every(v => v === 56) ? m : i; },
+    legal(s, i, d) { i = Ludo.mover(s, i); const o = []; for (let k = 0; k < 4; k++) { const p = s.p[i][k]; if (p < 0 ? d === 6 : p + d <= 56) o.push(k); } return o; },
     pass(s) { s.turn = next(s); s.six = 0; s.ph = 'roll'; s.dice = 0; },
     act(s, i, a) {
       if (a.t === 'roll') {
@@ -17436,18 +17438,20 @@ function arenaEngineFactory() {
         if (s.ph !== 'move') fail('ارمِ النرد أولاً');
         const k = int(a.k), d = s.dice;
         if (!Ludo.legal(s, i, d).includes(k)) fail('حركة غير مسموحة');
-        const from = s.p[i][k], to = from < 0 ? 0 : from + d;
-        s.p[i][k] = to;
+        const u = Ludo.mover(s, i);
+        const from = s.p[u][k], to = from < 0 ? 0 : from + d;
+        s.p[u][k] = to;
         const cap = [];
         if (to <= 50) {
-          const ab = Ludo.abs(s, i, to);
-          if (!Ludo.safe(ab)) for (let j = 0; j < s.n; j++) if (j !== i) for (let m = 0; m < 4; m++) {
+          const ab = Ludo.abs(s, u, to);
+          if (!Ludo.safe(ab)) for (let j = 0; j < s.n; j++) if (j !== u && !(s.teams && s.n === 4 && j % 2 === u % 2)) for (let m = 0; m < 4; m++) {
             const q = s.p[j][m];
             if (q >= 0 && q <= 50 && Ludo.abs(s, j, q) === ab) { cap.push([j, m, q]); s.p[j][m] = -1; }
           }
         }
-        s.ev = { t: 'move', i, k, from, to, cap };
-        if (s.p[i].every(v => v === 56)) { finish(s, i); s.ph = 'end'; return; }
+        s.ev = { t: 'move', i: u, k, from, to, cap, by: i };
+        const mate = Ludo.mate(s, i);
+        if (s.p[u].every(v => v === 56) && (mate < 0 || s.p[mate].every(v => v === 56))) { finish(s, i, mate < 0 ? [i] : [i, mate]); s.ph = 'end'; return; }
         if (d === 6 || cap.length || to === 56) { s.ph = 'roll'; s.dice = 0; s.ev.again = 1; } else Ludo.pass(s);
         return;
       }
@@ -17462,19 +17466,20 @@ function arenaEngineFactory() {
     bot(s, i) {
       if (s.ph === 'roll') return { t: 'roll' };
       let best = -1, bs = -1e9;
+      const u = Ludo.mover(s, i);
       for (const k of Ludo.legal(s, i, s.dice)) {
-        const p = s.p[i][k], to = p < 0 ? 0 : p + s.dice;
+        const p = s.p[u][k], to = p < 0 ? 0 : p + s.dice;
         let sc = to * 0.3 + Math.random() * 3;
         if (p < 0) sc += 60;
         if (to === 56) sc += 70;
         if (to > 50 && p <= 50) sc += 30;
         if (to <= 50) {
-          const ab = Ludo.abs(s, i, to);
+          const ab = Ludo.abs(s, u, to);
           if (Ludo.safe(ab)) sc += 25;
-          else for (let j = 0; j < s.n; j++) if (j !== i) for (const q of s.p[j]) if (q >= 0 && q <= 50 && Ludo.abs(s, j, q) === ab) sc += 90 + q;
-          sc -= Ludo.danger(s, i, ab) * 22;
+          else for (let j = 0; j < s.n; j++) if (j !== u && !(s.teams && s.n === 4 && j % 2 === u % 2)) for (const q of s.p[j]) if (q >= 0 && q <= 50 && Ludo.abs(s, j, q) === ab) sc += 90 + q;
+          sc -= Ludo.danger(s, u, ab) * 22;
         }
-        if (p >= 0 && p <= 50) sc += Ludo.danger(s, i, Ludo.abs(s, i, p)) * 18;
+        if (p >= 0 && p <= 50) sc += Ludo.danger(s, u, Ludo.abs(s, u, p)) * 18;
         if (sc > bs) { bs = sc; best = k; }
       }
       return { t: 'move', k: best };
@@ -17605,6 +17610,9 @@ function arenaEngineFactory() {
     spin(ab) { const loc = ab % SEG; return loc === 5 ? (ab + 6) % TR : -1; },
     at(s, ab) { for (let j = 0; j < s.n; j++) for (let m = 0; m < 4; m++) { const q = s.p[j][m]; if (q >= 0 && q <= ENT && Jack.abs(s, j, q) === ab) return [j, m]; } return null; },
     prot(s, o) { return !!o && s.p[o[0]][o[1]] === 0; },
+    ally(s, a, b) { return a === b || !!(s.teams && s.n === 4 && a % 2 === b % 2); },
+    actor(s, i) { return s.teams && s.n === 4 && s.p[i].every(v => v > ENT) && !s.p[(i + 2) % 4].every(v => v > ENT) ? (i + 2) % 4 : i; },
+    home(s, i) { return s.p[i].every(v => v > ENT); },
     path(s, mover, i, m, st, king) {
       const from = s.p[i][m];
       if (from < 0) return null;
@@ -17616,7 +17624,7 @@ function arenaEngineFactory() {
         if (r > ENT) { if (i !== mover || s.p[i].includes(r)) return null; continue; }
         const o = Jack.at(s, Jack.abs(s, i, r));
         if (!o || (o[0] === i && o[1] === m)) continue;
-        if (Jack.prot(s, o)) return null;
+        if (Jack.prot(s, o) || (s.teams && Jack.ally(s, mover, o[0]) && o[0] !== i)) return null;
         const last = x === cnt;
         if (king) { kills.push(o); continue; }
         if (!last && o[0] === i) return null;
@@ -17630,7 +17638,7 @@ function arenaEngineFactory() {
           for (let g = 0; g < 8; g++) {
             const o = Jack.at(s, a);
             if (o && !(o[0] === i && o[1] === m) && (o[0] !== i || a === ex)) {
-              if (Jack.prot(s, o)) return null;
+              if (Jack.prot(s, o) || (s.teams && Jack.ally(s, mover, o[0]))) return null;
               if (!kills.some(k => k[0] === o[0] && k[1] === o[1])) kills.push(o);
             }
             if (a === ex) break;
@@ -17642,11 +17650,12 @@ function arenaEngineFactory() {
       return { to: r, kills, boost, land };
     },
     moves(s, i, r) {
+      i = Jack.actor(s, i);
       const out = [];
       const mv = (st, king) => { for (let m = 0; m < 4; m++) { const q = Jack.path(s, i, i, m, st, king); if (q) out.push({ o: 'mv', i, m, st, king: king ? 1 : 0, to: q.to, kills: q.kills, boost: q.boost, land: q.land }); } };
       if (r === 'A' || r === 'K') {
         const m = s.p[i].indexOf(-1);
-        if (m >= 0) { const o = Jack.at(s, Jack.abs(s, i, 0)); if (!o || o[0] !== i) out.push({ o: 'out', i, m, to: 0, kills: o && !Jack.prot(s, o) ? [o] : [], boost: 0 }); }
+        if (m >= 0) { const o = Jack.at(s, Jack.abs(s, i, 0)); if (!o || (o[0] !== i && !(s.teams && Jack.ally(s, i, o[0])))) out.push({ o: 'out', i, m, to: 0, kills: o && !Jack.prot(s, o) && !(s.teams && Jack.ally(s, i, o[0])) ? [o] : [], boost: 0 }); }
       }
       if (r === 'A') { mv(1); mv(11); }
       else if (r === 'K') mv(13, true);
@@ -17662,7 +17671,7 @@ function arenaEngineFactory() {
       else if (r === 'J') {
         mv(11);
         for (let m = 0; m < 4; m++) { const a = s.p[i][m]; if (a <= 0 || a > ENT) continue;
-          for (let j = 0; j < s.n; j++) if (j !== i) for (let k = 0; k < 4; k++) { const b = s.p[j][k]; if (b <= 0 || b > ENT) continue;
+          for (let j = 0; j < s.n; j++) if (j !== i && !(s.teams && Jack.ally(s, i, j))) for (let k = 0; k < 4; k++) { const b = s.p[j][k]; if (b <= 0 || b > ENT) continue;
             out.push({ o: 'swap', i, m, j, k, to: Jack.relOf(s, i, Jack.abs(s, j, b)), kills: [], boost: 0 }); } }
       }
       else if (r === '7') {
@@ -17739,7 +17748,10 @@ function arenaEngineFactory() {
       }
       ev.boost = spun;
       s.ev = ev;
-      if (s.p[i].every(v => v > ENT)) { finish(s, i); return; }
+      if (s.teams && s.n === 4) {
+        const a = Jack.home(s, 0) && Jack.home(s, 2), b = Jack.home(s, 1) && Jack.home(s, 3);
+        if (a || b) { finish(s, a ? 0 : 1, a ? [0, 2] : [1, 3]); return; }
+      } else if (Jack.home(s, i)) { finish(s, i); return; }
       const again = ev.kills.length || home || spun || ev.out;
       if (again) Jack.bonus(s, i, ev); else Jack.endTurn(s);
     },
@@ -17869,9 +17881,11 @@ function arenaEngineFactory() {
       return { t, hit, gx, gy, ox, oy };
     },
     passTurn(s) {
-      const sd = 1 - (s.turn % 2), mem = [];
-      for (let i = sd; i < s.n; i += 2) mem.push(i);
-      s.turn = mem[s.rot[sd] % mem.length]; s.rot[sd]++;
+      const sd = s.turn % 2;
+      s.rot[sd] = (s.rot[sd] || 0) + 1;
+      const nsd = 1 - sd, mem = [];
+      for (let i = nsd; i < s.n; i += 2) mem.push(i);
+      s.turn = mem[(s.rot[nsd] || 0) % mem.length];
     },
     act(s, i, a) {
       if (a.t !== 'shot') fail('حركة غير معروفة');
@@ -17953,7 +17967,35 @@ function arenaEngineFactory() {
       for (let k = 0; k < 7; k++) for (let i = 0; i < n; i++) h[i].push(deck.pop());
       let turn = 0, best = -1;
       for (let i = 0; i < n; i++) for (const t of h[i]) if (t[0] === t[1] && t[0] > best) { best = t[0]; turn = i; }
-      return { g: 'domino', n, turn, h, yard: deck, chain: [], L: -1, R: -1, pass: 0, open: best, win: -1 };
+      return { g: 'domino', n, turn, h, yard: deck, chain: [], L: -1, R: -1, pass: 0, open: best, win: -1, score: Array.from({ length: n }, () => 0), goal: 100 };
+    },
+    handPips(s, i) { return s.h[i].reduce((a, t) => a + Domino.pip(t), 0); },
+    redeal(s) {
+      const deck = shuffle(Domino.all());
+      s.h = Array.from({ length: s.n }, () => []);
+      for (let k = 0; k < 7; k++) for (let i = 0; i < s.n; i++) s.h[i].push(deck.pop());
+      s.yard = deck; s.chain = []; s.L = -1; s.R = -1; s.pass = 0; s.win = -1;
+      let turn = 0, best = -1;
+      for (let i = 0; i < s.n; i++) for (const t of s.h[i]) if (t[0] === t[1] && t[0] > best) { best = t[0]; turn = i; }
+      s.turn = turn; s.open = best;
+    },
+    closeRound(s, winners) {
+      if (!s.score) s.score = Array.from({ length: s.n }, () => 0);
+      let add = 0;
+      const teamWin = s.teams && s.n === 4;
+      const wt = winners[0] % 2;
+      for (let i = 0; i < s.n; i++) if (teamWin ? i % 2 !== wt : !winners.includes(i)) add += Domino.handPips(s, i);
+      if (teamWin) { for (let i = 0; i < s.n; i++) if (i % 2 === wt) s.score[i] += add; }
+      else s.score[winners[0]] += add;
+      const best = Math.max(...s.score);
+      if (best >= (s.goal || 100)) {
+        if (teamWin) { const t = s.score[0] >= s.score[1] ? 0 : 1; finish(s, t, [t, t + 2]); }
+        else { const champs = []; s.score.forEach((v, i) => { if (v === best) champs.push(i); }); finish(s, champs[0], champs); }
+        s.ev = Object.assign(s.ev || {}, { add, score: s.score.slice(), match: 1 });
+        return;
+      }
+      Domino.redeal(s);
+      s.ev = { t: 'round', add, score: s.score.slice() };
     },
     fits(s, t) {
       if (!s.chain.length) return [1];
@@ -17979,9 +18021,18 @@ function arenaEngineFactory() {
     },
     blocked(s) {
       const sc = s.h.map(h => h.reduce((a, t) => a + Domino.pip(t), 0));
+      s.ev = s.ev || {};
+      s.ev.block = sc;
+      if (s.teams && s.n === 4) {
+        const a = sc[0] + sc[2], b = sc[1] + sc[3];
+        if (a === b) { Domino.redeal(s); s.ev = { t: 'round', add: 0, score: (s.score || []).slice(), tie: 1 }; return; }
+        Domino.closeRound(s, a < b ? [0, 2] : [1, 3]);
+        return;
+      }
       const m = Math.min(...sc), w = [];
       sc.forEach((v, i) => { if (v === m) w.push(i); });
-      finish(s, w[0], w); s.ev.block = sc;
+      if (w.length > 1) { Domino.redeal(s); s.ev = { t: 'round', add: 0, score: (s.score || []).slice(), tie: 1 }; return; }
+      Domino.closeRound(s, w);
     },
     act(s, i, a) {
       if (a.t === 'draw') {
@@ -18007,7 +18058,7 @@ function arenaEngineFactory() {
       if (!sides.includes(side)) side = sides[0];
       s.h[i].splice(k, 1); Domino.place(s, t, side); s.pass = 0;
       s.ev = { t: 'play', i, tile: t, side, L: s.L, R: s.R };
-      if (!s.h[i].length) { finish(s, i); return; }
+      if (!s.h[i].length) { Domino.closeRound(s, s.teams && s.n === 4 ? [i, (i + 2) % 4] : [i]); return; }
       s.turn = next(s);
     },
     bot(s, i) {
@@ -18330,6 +18381,7 @@ async function arenaSchema(env) {
 async function arenaReadyEnsure(env) {
   if (arenaReadyCol) return;
   try { await env.DB.prepare('ALTER TABLE arena_members ADD COLUMN ready INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { }
+  try { await env.DB.prepare('ALTER TABLE arena_rooms ADD COLUMN teams INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { }
   arenaReadyCol = true;
 }
 const arenaRun = (env, sql, ...b) => env.DB.prepare(sql).bind(...b).run();
@@ -18378,8 +18430,8 @@ async function arenaRoomRow(env, id) {
   return r;
 }
 async function arenaSave(env, r) {
-  const res = await arenaRun(env, 'UPDATE arena_rooms SET status=?,state=?,seats=?,host=?,solo=?,auto_at=?,round=?,rev=rev+1,updated=? WHERE id=? AND rev=?',
-    r.status, r.S ? JSON.stringify(r.S) : null, JSON.stringify(r.P), r.host, r.solo, r.auto_at, r.round, Date.now(), r.id, r.rev);
+  const res = await arenaRun(env, 'UPDATE arena_rooms SET status=?,state=?,seats=?,host=?,solo=?,auto_at=?,round=?,teams=?,rev=rev+1,updated=? WHERE id=? AND rev=?',
+    r.status, r.S ? JSON.stringify(r.S) : null, JSON.stringify(r.P), r.host, r.solo, r.auto_at, r.round, r.teams ? 1 : 0, Date.now(), r.id, r.rev);
   if (!arenaChanged(res)) return false;
   r.rev++;
   if (r.status === 'end' && r.S && r.award) {
@@ -18432,8 +18484,8 @@ async function arenaSit(env, r, phone, prof, role) {
   if (role === 'play') {
     // atomic seat claim: only succeeds while fewer than cap players are seated
     await arenaRun(env, "INSERT OR IGNORE INTO arena_members(room,phone,uid,name,role,seat,lvl,seen) VALUES(?,?,?,?,'left',-1,?,?)", r.id, phone, uid, prof.name, prof.lvl, t);
-    const res = await arenaRun(env, "UPDATE arena_members SET role='play', seat=?, name=?, lvl=?, seen=? WHERE room=? AND phone=? AND (SELECT COUNT(*) FROM arena_members x WHERE x.room=? AND x.role='play' AND x.phone<>?)<?",
-      t, prof.name, prof.lvl, t, r.id, phone, r.id, phone, r.cap);
+    const res = await arenaRun(env, "UPDATE arena_members SET role='play', seat=(SELECT COUNT(*) FROM arena_members x WHERE x.room=? AND x.role='play' AND x.phone<>?), name=?, lvl=?, seen=? WHERE room=? AND phone=? AND (SELECT COUNT(*) FROM arena_members x WHERE x.room=? AND x.role='play' AND x.phone<>?)<?",
+      r.id, phone, prof.name, prof.lvl, t, r.id, phone, r.id, phone, r.cap);
     if (!arenaChanged(res)) return false;
     await arenaRun(env, 'UPDATE arena_members SET ready=0 WHERE room=? AND phone=?', r.id, phone);
   } else {
@@ -18446,7 +18498,7 @@ function arenaStart(r, players, fill) {
   const P = players.map(m => ({ uid: m.uid, phone: m.phone, name: m.name, lvl: m.lvl, bot: 0 }));
   if (fill) while (P.length < r.cap) P.push({ uid: 'bot' + P.length, phone: '', name: ARENA_BOTS[P.length], lvl: 5, bot: 1 });
   if (P.length < 2) throw bad('يلزم لاعبان على الأقل لبدء المباراة');
-  r.P = P; r.S = ARENA.init(r.game, P.length, Date.now()); r.status = 'play'; r.auto_at = 0; r.round++;
+  r.P = P; r.S = ARENA.init(r.game, P.length, Date.now()); r.S.teams = r.teams && P.length === 4 ? 1 : 0; r.status = 'play'; r.auto_at = 0; r.round++;
   r.solo = players.length === 1 ? 1 : 0;
 }
 function arenaApply(r, i, a, t) {
@@ -18463,16 +18515,21 @@ async function arenaReadyResolve(env, r, members) {
     m.role = 'left';
   }
   if (ready.length >= 2) {
-    const nr = await arenaCreate(env, r.game, r.priv, r.cap, ready[0].phone);
+    const duo = ready.length === 2;
+    const nr = await arenaCreate(env, r.game, 0, duo ? 2 : (ready.length === 3 ? 4 : ready.length), ready[0].phone);
+    nr.teams = 0;
+    await arenaRun(env, 'UPDATE arena_rooms SET teams=0 WHERE id=?', nr.id);
     for (const m of ready) {
       await arenaRun(env, "UPDATE arena_members SET role='left', ready=0 WHERE room=? AND phone=?", r.id, m.phone);
       m.role = 'left';
       await arenaSit(env, nr, m.phone, { name: m.name, lvl: m.lvl }, 'play');
+      await arenaRun(env, 'UPDATE arena_members SET ready=1 WHERE room=? AND phone=?', nr.id, m.phone);
     }
     const seated = (await arenaMembers(env, nr.id)).filter(m => m.role === 'play');
-    arenaStart(nr, seated, false);
+    if (duo || ready.length >= 4) arenaStart(nr, seated, false);
+    else nr.auto_at = -1;
     await arenaSave(env, nr);
-    r.S = { goto: nr.id, k: r.priv ? nr.play_key : '' };
+    r.S = { goto: nr.id, k: '' };
     r.auto_at = 0;
     r.status = 'wait';
     return;
@@ -18497,10 +18554,10 @@ async function arenaTick(env, r, members) {
     r.status = 'closed'; return true;
   }
   if (!players.some(m => m.phone === r.host)) { r.host = players[0].phone; dirty = true; }
-  if (r.status === 'wait' && players.length >= 2) {
+  if (r.status === 'wait' && players.length >= 2 && !r.priv && r.auto_at !== -1) {
     if (!r.auto_at) { r.auto_at = t + 15000; dirty = true; }
     if (players.every(m => num(m.ready))) { arenaStart(r, players, false); return true; }
-    if (r.auto_at && t >= r.auto_at) { await arenaReadyResolve(env, r, members); return true; }
+    if (r.auto_at > 0 && t >= r.auto_at) { await arenaReadyResolve(env, r, members); return true; }
   }
   if (r.status === 'play' && !r.solo) {
     const S = r.S, cur = r.P[S.turn];
@@ -18530,7 +18587,7 @@ async function arenaView(env, r, members, phone, since) {
   const seats = r.status === 'wait' ? live.filter(m => m.role === 'play').map(pub)
     : r.P.map(p => { const m = live.find(x => x.phone === p.phone && !p.bot); return { uid: p.uid, name: p.name, lvl: p.lvl, bot: p.bot, gone: p.gone || 0, mic: m ? m.mic : 0, me: p.phone === phone && !p.gone ? 1 : 0, host: p.phone && p.phone === r.host ? 1 : 0 }; });
   return {
-    ok: true, now: t, room: r.id, game: r.game, priv: r.priv, cap: r.cap, status: r.status, rev: r.rev, round: r.round, auto_at: r.auto_at,
+    ok: true, now: t, room: r.id, game: r.game, priv: r.priv, cap: r.cap, teams: r.teams ? 1 : 0, pick3: r.auto_at === -1 ? 1 : 0, status: r.status, rev: r.rev, round: r.round, auto_at: r.auto_at > 0 ? r.auto_at : 0,
     me: me.uid, role: me.role, host: r.host === phone ? 1 : 0, seat,
     solo: r.solo && playing && r.status === 'play' ? 1 : 0,
     goto: r.status === 'wait' && r.S && r.S.goto ? r.S.goto : 0,
@@ -18552,7 +18609,7 @@ async function arenaEnterView(env, id, phone) {
   return v;
 }
 async function arenaFindPublic(env, game, cap, exclude, phone, prof) {
-  const rows = await arenaAll(env, "SELECT r.id, (SELECT COUNT(*) FROM arena_members m WHERE m.room=r.id AND m.role='play' AND m.seen>?) AS n FROM arena_rooms r WHERE r.game=? AND r.priv=0 AND r.status='wait' AND r.id<>? AND (?=0 OR r.cap=?) ORDER BY n DESC, r.id DESC LIMIT 8",
+  const rows = await arenaAll(env, "SELECT r.id, (SELECT COUNT(*) FROM arena_members m WHERE m.room=r.id AND m.role='play' AND m.seen>?) AS n FROM arena_rooms r WHERE r.game=? AND r.priv=0 AND r.status='wait' AND r.auto_at<>-1 AND r.id<>? AND (?=0 OR r.cap=?) ORDER BY n DESC, r.id DESC LIMIT 8",
     Date.now() - 30000, game, exclude || 0, cap, cap);
   for (const x of rows) {
     if (!x.n) continue;
@@ -18572,7 +18629,7 @@ async function arenaAfterJoin(env, id, phone, name, bots) {
       if (bots && !r.priv) arenaStart(r, players, true);
       else if (players.length >= 2) {
         await arenaRun(env, "UPDATE arena_members SET ready=0 WHERE room=? AND role='play'", id);
-        r.auto_at = Date.now() + 15000;
+        r.auto_at = r.priv ? 0 : Date.now() + 15000;
       } else r.auto_at = 0;
     }
     if (await arenaSave(env, r)) break;
@@ -18695,7 +18752,10 @@ async function arenaRoute(req, env, url, path) {
       const members = await arenaMembers(env, id);
       const me = members.find(m => m.phone === p);
       if (!me) {
-        if (r.status === 'wait' && r.S && r.S.goto) return json({ ok: true, goto: r.S.goto, goto_key: r.S.k || '', game: r.game, now: Date.now() });
+        if (r.status === 'wait' && r.S && r.S.goto) {
+          const dest = await arenaOne(env, "SELECT 1 AS x FROM arena_members WHERE room=? AND phone=? AND role='play'", r.S.goto, p);
+          if (dest) return json({ ok: true, goto: r.S.goto, goto_key: r.S.k || '', game: r.game, now: Date.now() });
+        }
         throw bad('انتهت جلستك في هذه الغرفة', 403);
       }
       const t = Date.now();
@@ -18757,6 +18817,7 @@ async function arenaRoute(req, env, url, path) {
         const inv = okKey ? 1 : await arenaOne(env, "SELECT 1 AS x FROM arena_invites WHERE room=? AND to_phone=? AND (kind=? OR kind='play')", r.id, p, kind);
         if (!inv && !(cur && cur.role === 'watch' && watch)) throw bad(watch ? 'هذه غرفة خاصة مقفلة. تحتاج دعوة مشاهدة من أحد اللاعبين.' : 'هذه غرفة خاصة مقفلة. تحتاج دعوة لعب من أحد اللاعبين.', 403);
       }
+      if (!watch && r.status === 'wait' && r.auto_at === -1 && !(cur && cur.role === 'play')) throw bad('هذه الطاولة مقفلة على اللاعبين المستعدين', 409);
       if (watch || r.status !== 'wait') {
         if (!watch && !b.fallback) throw bad('المباراة بدأت بالفعل', 409);
         await arenaLeave(env, p, r.id);
@@ -18775,7 +18836,10 @@ async function arenaRoute(req, env, url, path) {
     if (cap < 2 || cap > 4) cap = 0;
     await arenaLeave(env, p, 0);
     if (b.priv) {
-      const r = await arenaCreate(env, game, 1, cap || 2, p);
+      const seats = cap || 2;
+      const r = await arenaCreate(env, game, 1, seats, p);
+      r.teams = b.teams && seats === 4 && ['ludo', 'jackaroo', 'pool', 'domino'].includes(game) ? 1 : 0;
+      await arenaRun(env, 'UPDATE arena_rooms SET teams=? WHERE id=?', r.teams, r.id);
       await arenaSit(env, r, p, prof, 'play');
       return json(await arenaAfterJoin(env, r.id, p, prof.name, false));
     }
@@ -18811,11 +18875,22 @@ async function arenaRoute(req, env, url, path) {
       await arenaRun(env, 'UPDATE arena_members SET ready=1, seen=? WHERE room=? AND phone=?', Date.now(), r.id, p);
       const members = await arenaMembers(env, r.id);
       const players = members.filter(x => x.role === 'play');
-      if (players.length >= 2 && players.every(x => num(x.ready))) arenaStart(r, players, false);
-      else if (players.length >= 2 && !r.auto_at) r.auto_at = Date.now() + 15000;
+      if (!r.priv && players.length >= 2 && players.every(x => num(x.ready))) arenaStart(r, players, false);
+      else if (!r.priv && players.length >= 2 && !r.auto_at) r.auto_at = Date.now() + 15000;
       if (await arenaSave(env, r)) return json(await arenaView(env, r, await arenaMembers(env, r.id), p, num(b.since)));
     }
     throw bad('الغرفة مشغولة، أعد المحاولة', 409);
+  }
+
+  if (op === 'teams') {
+    const m = await arenaMember(env, b.room, p);
+    const r = await arenaRoomRow(env, m.room);
+    if (!r.priv || r.host !== p) throw bad('صاحب الغرفة فقط يختار وضع اللعب', 403);
+    if (r.status !== 'wait') throw bad('لا يمكن تغيير الوضع بعد بدء المباراة', 409);
+    if (r.cap !== 4 || !['ludo', 'jackaroo', 'pool', 'domino'].includes(r.game)) throw bad('وضع الفرق متاح لأربعة لاعبين في هذه اللعبة', 409);
+    r.teams = b.teams ? 1 : 0;
+    if (!(await arenaSave(env, r))) throw bad('الغرفة مشغولة، أعد المحاولة', 409);
+    return json(await arenaEnterView(env, r.id, p));
   }
 
   if (op === 'start' || op === 'act' || op === 'push' || op === 'again') {
@@ -18829,6 +18904,7 @@ async function arenaRoute(req, env, url, path) {
       if (op === 'start') {
         if (r.status !== 'wait') return json(await arenaView(env, r, members, p, num(b.since)));
         if (r.priv && r.host !== p) throw bad('صاحب الغرفة فقط يبدأ المباراة', 403);
+        if (r.auto_at === -1 && r.host !== p) throw bad('صاحب الغرفة يختار إكمال المقعد', 403);
         arenaStart(r, players, !!b.bots);
       } else if (op === 'again') {
         if (r.status !== 'end') return json(await arenaView(env, r, members, p, num(b.since)));
