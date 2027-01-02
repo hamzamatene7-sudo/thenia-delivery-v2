@@ -3336,7 +3336,7 @@
       try { if (zgAudio[uid]) { zgAudio[uid].pause(); delete zgAudio[uid]; } } catch (e) { }
     };
     if (mode === 'room' && SOC.phone()) {
-      SOC.zego.join(zgRid, SOC.phone(), SOC.name(), { onStream: zgPlay, offStream: zgStop })
+      SOC.zego.join('room_' + gid + '_' + num0(net.room_no), String(SOC.phone() || ''), SOC.name(), { onStream: zgPlay, offStream: zgStop })
         .then(ok => { zgOk = !!ok; })
         .catch(() => { zgOk = false; });
     }
@@ -3358,8 +3358,8 @@
       postEv('mic', 'on'); logAdd('<div class="sys">' + gicon('mic', 14) + ' فتحت المايك — تحدّث الآن مع اللاعبين</div>');
       // ☁️ أولاً: البثّ الفوري عبر ZegoCloud (جودة عالية وزمن شبه معدوم)
       if (zgOk) {
-        try { const zok = await SOC.zego.publish('seat_' + zgRid + '_' + (SOC.phone() || ''), micStream, false); if (zok) return; zgOk = false; }
-        catch (e) { zgOk = false; }
+        try { const zok = await SOC.zego.publish('room_' + gid + '_' + num0(net.room_no) + '_' + String(SOC.phone() || ''), null, false); if (zok) return; zgOk = false; }
+        catch (e) { console.error('رفض المتصفح إذن الميكروفون', e); zgOk = false; }
       }
       await newMicPC(true);   // 🔁 البديل التلقائي: WebRTC المحلي
     }
@@ -6392,7 +6392,7 @@
       if (st.ended) return Promise.resolve(false);
       if (st.zgP) return st.zgP;
       if (SOC.isCalling && SOC.isCalling()) return Promise.resolve(false);   // لا نقطع مكالمة خاصة جارية
-      st.zgP = SOC.zego.join(st.roomId, st.zid, SOC.name() || st.zid, {
+      st.zgP = SOC.zego.join(String(st.roomId), String(st.zid), SOC.name() || String(st.zid), {
         voice: true,
         onStream: (sid, ms, uid) => { if (st.ended) return; st.zgUids[uid] = 1; vrClosePeer(uid); vrAnaBind(uid, ms); SOC.zego.voiceMuteRemote(uid, vrSeatMuted(uid)); },
         offStream: (sid, uid) => { delete st.zgUids[uid]; vrAnaUnbind(uid); },
@@ -6440,7 +6440,7 @@
         if (st.mode === 'connecting') await Promise.race([vrZegoConnect(), new Promise(r => setTimeout(r, 15000))]);
         let stream = null;
         if (alive() && st.zgOk && SOC.zego.voiceIn(st.roomId)) {
-          stream = await SOC.zego.voicePublish('zr_' + st.roomId + '_' + st.zid);
+          stream = await SOC.zego.voicePublish('room_' + st.roomId + '_' + String(st.zid));
           if (!stream && alive()) throw new Error('تعذّر بدء البث الصوتي، حاول مجدداً');
           if (stream && alive()) { st.mode = 'zego'; vrFallbackStop(); vrPaintLive(); }
         } else if (alive()) {
@@ -6461,6 +6461,7 @@
         if (alive()) {
           vrMicRelease(); vrMicApi(false).catch(() => { });
           const m = String((e && (e.message || e.msg)) || '');
+          console.error('رفض المتصفح إذن الميكروفون أو تعذّر فتح المايك', e);
           toast(/[\u0600-\u06FF]/.test(m) ? m : 'تعذّر الوصول للميكروفون — اسمح بالإذن من إعدادات المتصفح');
         }
       } finally { st.micBusy = false; paintMic(); }
@@ -8003,7 +8004,7 @@
     if (!eng) { try { eng = new NS(ZG_APP_ID, ''); } catch (e) { eng = null; } }
     if (!eng && typeof NS.createEngine === 'function') { try { eng = NS.createEngine(ZG_APP_ID, ''); } catch (e) { } }
     if (!eng) throw new Error('zego engine create failed');
-    try { eng.on('roomStreamUpdate', function (rid, type, list) { try { zgOnStreams(rid, type, list); } catch (e) { } }); } catch (e) { }
+    try { eng.on('roomStreamUpdate', async (roomID, updateType, streamList) => { try { await zgOnStreams(roomID, updateType, streamList); } catch (e) { console.error('roomStreamUpdate', e); } }); } catch (e) { }
     try { eng.on('roomStateChanged', function (rid, reason) { const R = _zgRoom; if (R && R.opts.voice && R.id === String(rid) && ZG.ok && /^(RECONNECT_FAILED|KICKOUT)$/.test(String(reason))) { ZG.leave(); if (R.opts.onLost && reason === 'RECONNECT_FAILED') R.opts.onLost(); } }); } catch (e) { }
     try { eng.on('tokenWillExpire', function (rid) { try { zgRenew(rid); } catch (e) { } }); } catch (e) { }
     _zgEng = eng; ZG.engine = eng;
@@ -8067,42 +8068,60 @@
     if (sid && R.self && (String(sid) === String(R.self) || String(sid).slice(-String(R.self).length - 1) === ('_' + R.self))) return true;
     return false;
   }
-  async function zgOnStreams(rid, type, list) {
-    const R = _zgRoom; if (!R || String(R.id) !== String(rid)) return;
-    const arr = list || [], up = String(type || '').toUpperCase();
-    const add = up === 'ADD' || up === 'ADDED' || up === '1' || up.indexOf('ADD') === 0;
-    if (R.opts.voice) { zgVoiceStreams(R, add, arr); return; }
-    for (let i = 0; i < arr.length; i++) {
-      const s0 = arr[i] || {}, sid = s0.streamID || s0.streamId;
-      const uid = (s0.user && (s0.user.userID || s0.user.userId)) || s0.userID || null;
-      if (add) await zgPlayOne(R, sid, uid);
-      else if (up === 'DELETE' || up === 'DELETED' || up === '0' || up.indexOf('DEL') === 0) zgStopOne(R, sid);
-    }
+  function zgStreamKey(stream) {
+    return (stream && (stream.streamID || stream.streamId)) || '';
   }
-  async function zgPlayOne(R, sid, uid) {
-    if (!sid || R.streams[sid] || zgSelfSkip(R, sid, uid)) return;
-    let raw = null;
-    try { raw = await _zgEng.startPlayingStream(sid); }
-    catch (e1) {
-      try { raw = await _zgEng.startPlayingStream(sid, { audio: true, video: !!R.opts.video }); } catch (e2) { return; }
-    }
-    if (!raw) return;
-    const ms = zgAttachRemote(R, sid, raw) || raw;
-    const key = uid || sid;
-    R.streams[sid] = raw; R.uidMap[key] = sid; R.uids[key] = 1;
-    try { if (R.opts.onStream) R.opts.onStream(sid, ms, key); } catch (e) { }
+  function zgDropAudio(R, sid) {
+    const audio = R && R.els && R.els[sid];
+    if (!audio) return;
+    try { audio.pause(); audio.srcObject = null; audio.remove(); } catch (e) { }
+    try { const i = _vrRemoteAudio.indexOf(audio); if (i >= 0) _vrRemoteAudio.splice(i, 1); } catch (e) { }
+    delete R.els[sid];
   }
-  function zgStopOne(R, sid) {
-    if (!R || !sid || !R.streams[sid]) return;
-    try { _zgEng.stopPlayingStream(sid); } catch (e) { }
-    try { if (R.views && R.views[sid] && R.views[sid].stop) R.views[sid].stop(); } catch (e) { }
-    try { if (R.els && R.els[sid]) { R.els[sid].srcObject = null; R.els[sid].remove(); delete R.els[sid]; } } catch (e) { }
-    try { if (R.views) delete R.views[sid]; } catch (e) { }
-    let key = sid;
-    try { Object.keys(R.uidMap).forEach(function (k) { if (R.uidMap[k] === sid) { key = k; delete R.uidMap[k]; } }); } catch (e) { }
-    try { delete R.uids[key]; } catch (e) { }
-    try { if (R.opts.offStream) R.opts.offStream(sid, key); } catch (e) { }
-    try { delete R.streams[sid]; } catch (e) { }
+  async function zgOnStreams(roomID, updateType, streamList) {
+    const R = _zgRoom; if (!R || String(R.id) !== String(roomID)) return;
+    const mine = R.pubSid || R.selfStream || '';
+    const list = streamList || [];
+    if (updateType === 'ADD') {
+      for (let i = 0; i < list.length; i++) {
+        const stream = list[i] || {};
+        const sid = zgStreamKey(stream);
+        if (!sid || sid === mine || R.streams[sid]) continue;
+        try {
+          const remoteStream = await _zgEng.startPlayingStream(sid);
+          if (_zgRoom !== R) { try { _zgEng.stopPlayingStream(sid); } catch (e) { } return; }
+          const ms = zgAsMedia(remoteStream) || remoteStream;
+          const audio = document.createElement('audio');
+          audio.autoplay = true;
+          audio.playsInline = true;
+          audio.setAttribute('playsinline', '');
+          audio.setAttribute('autoplay', '');
+          audio.setAttribute('data-zg-stream', sid);
+          audio.srcObject = remoteStream;
+          audio.muted = false;
+          audio.volume = 1.0;
+          document.body.appendChild(audio);
+          R.els[sid] = audio;
+          R.streams[sid] = remoteStream;
+          _vrRemoteAudio.push(audio);
+          const uid = (stream.user && (stream.user.userID || stream.user.userId)) || stream.userID || sid;
+          R.uidMap[uid] = sid; R.uids[uid] = 1;
+          audio.play().catch(err => { console.error('تعذّر تشغيل صوت الطرف الآخر', sid, err); });
+          try { if (R.opts.onStream) R.opts.onStream(sid, ms, uid); } catch (e) { }
+        } catch (e) { console.error('startPlayingStream', sid, e); }
+      }
+    } else if (updateType === 'DELETE') {
+      for (let i = 0; i < list.length; i++) {
+        const sid = zgStreamKey(list[i] || {});
+        if (!sid) continue;
+        try { _zgEng.stopPlayingStream(sid); } catch (e) { }
+        zgDropAudio(R, sid);
+        let key = sid;
+        try { Object.keys(R.uidMap).forEach(k => { if (R.uidMap[k] === sid) { key = k; delete R.uidMap[k]; } }); } catch (e) { }
+        try { delete R.uids[key]; delete R.streams[sid]; } catch (e) { }
+        try { if (R.opts.offStream) R.opts.offStream(sid, key); } catch (e) { }
+      }
+    }
   }
 
   // 🚪 دخول غرفة Zego (true = نجح، false = تعذّر → Auto-Fallback إلى WebRTC)
@@ -8110,7 +8129,8 @@
     try {
       opts = opts || {};
       const eng = await zgGetEngine();
-      const rid = zgSafe(roomId, 128), uid = zgSafe(userId || ('zg' + (++_zgSeq)), 64);
+      const rid = String(roomId || ''), uid = String(userId || '');
+      if (!rid || !uid) throw new Error('zego room or user missing');
       if (_zgRoom && _zgRoom.id === rid && _zgRoom.self === uid) { _zgRoom.opts = opts; ZG.ok = true; ZG.ready = true; return true; }
       if (_zgRoom) { try { await ZG.leave(); } catch (e) { } }
       const token = await zgFetchToken(uid, rid);
@@ -8157,47 +8177,36 @@
   };
   // 🎙️ بدء بثّ صوتي (أو صوتي+مرئي) عالي الجودة — يُنشئ تيار الالتقاط تلقائياً عند الحاجة
   ZG.publish = async function (streamId, mediaStream, video) {
-    const sid = zgSafe(streamId, 128);
+    const sid = String(streamId || '');
     try {
-      const eng = _zgEng; if (!eng || !_zgRoom) return false;
+      const eng = _zgEng; if (!eng || !_zgRoom || !sid) return false;
       try { if (_zgRoom.pubSid && _zgRoom.pubSid !== sid) eng.stopPublishingStream(_zgRoom.pubSid); } catch (e) { }
       _zgRoom.selfStream = sid;
       _zgRoom.pubSid = sid;
-      const cam = { audio: true, video: !!video, facingMode: (window.__callFacing || 'user'), AGC: true, ANS: true };
-      const make = async function (custom) {
-        const opt = (custom && mediaStream) ? { custom: { source: mediaStream } } : { camera: cam };
-        if (typeof eng.createZegoStream === 'function') return await eng.createZegoStream(opt);
-        if (typeof eng.createStream === 'function') return await eng.createStream(opt);
-        return null;
-      };
       let ls = null;
-      try { ls = await make(!!mediaStream); } catch (e) { ls = null; }
-      if (!ls) { try { ls = await make(false); } catch (e) { ls = null; } }
+      try {
+        ls = await eng.createStream({ camera: { audio: true, video: !!video } });
+      } catch (e) {
+        console.error('رفض المتصفح إذن الميكروفون أو تعذّر إنشاء البث', e);
+        _zgRoom.selfStream = null; _zgRoom.pubSid = null;
+        throw e;
+      }
       if (!ls) { _zgRoom.selfStream = null; _zgRoom.pubSid = null; return false; }
       _zgRoom.zegoStream = ls;
       let published = false;
       try {
-        const r = await eng.startPublishingStream(sid, ls, { roomID: _zgRoom.id });
+        const r = await eng.startPublishingStream(sid, ls);
         published = r !== false;
-      } catch (e) { published = false; }
-      if (!published) {
-        try { if (ls && typeof ls.destroy === 'function') ls.destroy(); } catch (e) { }
-        try { ls = await make(false); } catch (e) { ls = null; }
-        if (!ls) { _zgRoom.selfStream = null; _zgRoom.pubSid = null; _zgRoom.zegoStream = null; return false; }
-        _zgRoom.zegoStream = ls;
-        try {
-          const r2 = await eng.startPublishingStream(sid, ls, { roomID: _zgRoom.id });
-          published = r2 !== false;
-        } catch (e) { published = false; }
-      }
+      } catch (e) { console.error('startPublishingStream', sid, e); published = false; }
       if (!published) { _zgRoom.selfStream = null; _zgRoom.pubSid = null; return false; }
       try {
-        ZG.localStream = (typeof ls.getMediaStream === 'function') ? ls.getMediaStream() : (mediaStream || null);
+        ZG.localStream = (typeof ls.getMediaStream === 'function') ? ls.getMediaStream() : (ls instanceof MediaStream ? ls : (mediaStream || null));
       } catch (e) { ZG.localStream = mediaStream || null; }
       if (ZG.localStream && ZG.localStream.getAudioTracks) ZG.localStream.getAudioTracks().forEach(function (t) { t.enabled = true; });
       return true;
     } catch (e) {
       try { if (_zgRoom && _zgRoom.pubSid === sid) { _zgRoom.selfStream = null; _zgRoom.pubSid = null; } } catch (e2) { }
+      if (e && /NotAllowed|Permission|denied/i.test(String(e.name || '') + String(e.message || e.msg || ''))) throw e;
       return false;
     }
   };
@@ -8273,22 +8282,22 @@
     try { const m = zgAsMedia(ls); if (m) m.getTracks().forEach(t => t.stop()); } catch (e) { }
   }
   ZG.voicePublish = async function (streamId) {
-    const R = _zgRoom, eng = _zgEng, sid = zgSafe(streamId, 128);
+    const R = _zgRoom, eng = _zgEng, sid = String(streamId || '');
     if (!R || !R.opts.voice || !eng) return null;
     ZG.voiceUnpublish();
     const gen = R.pubGen;
     const cfg = { camera: { audio: true, video: false, AEC: true, AGC: true, ANS: true } };
     let ls;
-    try { ls = await eng.createStream(cfg); }
+    try { ls = await eng.createStream({ camera: { audio: true, video: false } }); }
     catch (e) {
-      if (e && /NotAllowed|Permission|denied|1103064/i.test(String(e.name) + String(e.msg || e.message) + String(e.code || e.errorCode))) throw e;
-      ls = await eng.createZegoStream(cfg);
+      console.error('رفض المتصفح إذن الميكروفون', e);
+      throw e;
     }
     if (_zgRoom !== R || gen !== R.pubGen) { zgVoiceFree(ls); return null; }
     R.selfStream = R.pubSid = sid; R.zegoStream = ls;
     try { eng.muteMicrophone(false); } catch (e) { }
     let ok = false;
-    try { ok = eng.startPublishingStream(sid, ls, { roomID: R.id, audioBitRate: 48000 }) !== false; } catch (e) { ok = false; }
+    try { ok = (await eng.startPublishingStream(sid, ls)) !== false; } catch (e) { console.error('startPublishingStream', sid, e); ok = false; }
     if (!ok) { ZG.voiceUnpublish(); return null; }
     return zgAsMedia(ls) || true;
   };
@@ -8302,7 +8311,7 @@
   ZG.voiceMuteRemote = function (uid, m) { const R = _zgRoom; const el = R && R.uidMap[uid] && R.els[R.uidMap[uid]]; if (el) el.muted = !!m; };
   ZG.voiceBlocked = function () { const R = _zgRoom; return !!R && Object.keys(R.els).some(k => R.els[k].paused); };
   ZG.voiceResume = function () { const R = _zgRoom; if (R && R.opts.voice) Object.keys(R.els).forEach(k => { if (R.els[k].paused) zgVoiceTryPlay(R, k); }); };
-  ZG.voiceIn = function (roomId) { return !!(_zgRoom && _zgRoom.opts.voice && ZG.ok && _zgRoom.id === zgSafe(roomId, 128)); };
+  ZG.voiceIn = function (roomId) { return !!(_zgRoom && _zgRoom.opts.voice && ZG.ok && _zgRoom.id === String(roomId)); };
   ZG.preload = function () { zgLoadSdk().catch(() => { }); };
 
   // 🎥 التقاط الميكروفون + الكاميرا معاً لمكالمات الفيديو (نفس قيود الصوت النقيّة)
@@ -8332,12 +8341,13 @@
   //    true = نجح (المسار الأساسي) — false = تعذّر → Auto-Fallback إلى WebRTC المحلي
   async function zegoStartCall(callId, me, name, video) {
     try {
-      const rid = 'call:' + callId;
-      const ok = await SOC.zego.join(rid, me, SOC.name() || name || me, { video: !!video, onStream: callZgStream, offStream: callZgOff });
+      const rid = 'call_' + callId;
+      const uid = String(me);
+      const ok = await SOC.zego.join(rid, uid, SOC.name() || name || uid, { video: !!video, onStream: callZgStream, offStream: callZgOff });
       if (!ok) return false;
       if (CURCALL) CURCALL.zgOk = true;
-      // المتصل والمُجيب ينشران تيارهما في اللحظة نفسها (createStream داخل publish ثم startPublishingStream)
-      const pub = await SOC.zego.publish('zc_' + callId + '_' + me, null, !!video);
+      // المتصل والمُجيب: loginRoom ثم createStream ثم startPublishingStream بنفس المعرّف
+      const pub = await SOC.zego.publish('call_' + callId + '_' + uid, null, !!video);
       const stream = SOC.zego.localStream || null;
       if (CURCALL) { CURCALL.stream = stream; CURCALL.zgOk = !!pub; }
       if (!pub) { try { SOC.zego.leave(); } catch (e) { } if (CURCALL) CURCALL.zgOk = false; return false; }
