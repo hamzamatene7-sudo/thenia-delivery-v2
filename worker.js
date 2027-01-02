@@ -13880,7 +13880,7 @@ const gameParse = s => { if (!s) return null; try { return JSON.parse(s); } catc
 // =====================================================================
 const ZEGO_APP_ID = 728298478;
 const ZEGO_SERVER_SECRET = '3389dd5da24f8aa9643a12dd7166cec1';
-const ZEGO_TOKEN_TTL = 86400;   // صلاحية الرمز الافتراضية (24 ساعة)
+const ZEGO_TOKEN_TTL = 3600;   // صلاحية الرمز: 3600 ثانية لكل مستخدم يطلبه
 
 function zegoBytesToB64(bytes) {
   let s = '';
@@ -13930,14 +13930,14 @@ async function zegoTokenGet(req, env, url) {
   try {
     const userId = String(url.searchParams.get('user_id') || '').trim();
     const roomId = String(url.searchParams.get('room_id') || '').trim() || userId;
-    const ttl = Math.min(86400 * 24, Math.max(60, Math.floor(num(url.searchParams.get('ttl'), ZEGO_TOKEN_TTL)) || ZEGO_TOKEN_TTL));
+    const ttl = 3600;
     if (!userId) return json({ error: 'user_id مطلوب' }, 400);
     if (userId.length > 128 || roomId.length > 128) return json({ error: 'المعرّف طويل جداً' }, 400);
     // صلاحيات Token04 الرسمية لكل مستخدم يطلب رمزاً (المتصل، المُجيب، وكل مقعد) — بلا حصر على صاحب الغرفة:
     //   1 / login_room     = 1  دخول الغرفة
     //   2 / publish_stream = 1  بثّ الصوت (Publish Stream)
     // stream_id_list = null ⇒ يُسمح ببثّ أي معرّف تيار (مكالمة أو seat_…)
-    const privilege = { 1: 1, 2: 1 };
+    const privilege = { '1': 1, '2': 1 };
     const payload = JSON.stringify({ room_id: roomId, privilege: privilege, stream_id_list: null });
     const token = await zegoGenerateToken04(ZEGO_APP_ID, userId, ZEGO_SERVER_SECRET, ttl, payload);
     return json({
@@ -17592,7 +17592,7 @@ function arenaEngineFactory() {
       Jack.deal(s); return s;
     },
     deal(s) {
-      const k = [4, 4, 5][s.round % 3]; s.round++;
+      const k = 7; s.round++;
       for (let i = 0; i < s.n; i++) for (let x = 0; x < k; x++) Jack.draw1(s, i);
     },
     draw1(s, i) {
@@ -17653,7 +17653,7 @@ function arenaEngineFactory() {
       else if (r === 'Q') {
         mv(12);
         const nx = (i + 1) % s.n;
-        if (s.h[i].length > 1 && s.h[nx].length) for (let u = 0; u < s.h[i].length; u++) out.push({ o: 'qswap', i, u, kills: [], boost: 0 });
+        if (s.h[nx].length) for (let u = 0; u < s.h[nx].length; u++) out.push({ o: 'qsteal', j: nx, k: u, kills: [], boost: 0 });
       }
       else if (r === '4') mv(-4);
       else if (r === '2') { mv(2); if (s.h[(i + 1) % s.n].length) out.push({ o: 'tax', i, kills: [], boost: 0 }); }
@@ -17706,12 +17706,12 @@ function arenaEngineFactory() {
       else list = Jack.moves(s, i, r);
       const q = list.find(x => Jack.key(x) === a.key);
       if (!q) fail('حركة غير مسموحة');
-      if (q.o === 'qswap') {
-        const u = int(q.u); if (u === k || !s.h[i][u]) fail('اختر ورقة للتبديل');
-        const nx = (i + 1) % s.n, v = rnd(s.h[nx].length);
-        const mine = s.h[i][u]; s.h[i][u] = s.h[nx][v]; s.h[nx][v] = mine;
+      if (q.o === 'qsteal') {
+        const nx = (i + 1) % s.n, u = int(q.k);
+        if (q.j !== nx || u < 0 || !s.h[nx][u]) fail('اختر ورقة من أوراق الخصم');
       }
       s.h[i].splice(k, 1); s.pile.push(c);
+      if (q.o === 'qsteal') s.h[i].push(s.h[(i + 1) % s.n].splice(int(q.k), 1)[0]);
       const ev = { t: 'play', i, c, o: q.o, as: q.as || '', mv: [], kills: [], again: 0, boost: 0 };
       const kill = l => { for (const [j, m] of l || []) { if (s.p[j][m] < 0) continue; ev.kills.push([j, m, s.p[j][m]]); s.p[j][m] = -1; } };
       let home = 0, spun = 0;
@@ -17719,7 +17719,7 @@ function arenaEngineFactory() {
       else if (q.o === 'tax') {
         const t = (i + 1) % s.n; ev.v = t;
         if (s.h[t].length) { const z = rnd(s.h[t].length); s.pile.push(s.h[t].splice(z, 1)[0]); }
-      } else if (q.o === 'qswap') { ev.v = (i + 1) % s.n; }
+      } else if (q.o === 'qsteal') { ev.v = (i + 1) % s.n; }
       else if (q.o === 'swap') {
         const a0 = s.p[i][q.m], b0 = s.p[q.j][q.k];
         const nb = Jack.relOf(s, q.j, Jack.abs(s, i, a0));
@@ -17748,7 +17748,7 @@ function arenaEngineFactory() {
       for (const [j, m] of q.kills || []) sc += j === i ? 8 : 35 + Math.max(0, s.p[j][m]) * 0.6;
       if (q.o === 'out') sc += 60;
       else if (q.o === 'burn' || q.o === 'tax') sc += 6;
-      else if (q.o === 'qswap') sc += 3;
+      else if (q.o === 'qsteal') { const card = s.h[q.j] && s.h[q.j][q.k]; sc += card ? ({ JK: 14, A: 12, K: 12, Q: 9, J: 8, 7: 7, 10: 6, 5: 6, 4: 5, 2: 5 }[Jack.rank(card)] || 3) : 0; }
       else if (q.o === 'swap') sc += (q.to - s.p[i][q.m]) * 1.6;
       else if (q.o === 'split') { sc += 5; if (q.to > ENT && s.p[i][q.m] <= ENT) sc += 40; if (q.to2 > ENT && s.p[i][q.m2] <= ENT) sc += 40; }
       else if (q.i !== i) sc -= 12;
@@ -17768,7 +17768,6 @@ function arenaEngineFactory() {
         h.forEach((c, k) => {
           const r = Jack.rank(c);
           for (const q of Jack.moves(s, i, r)) {
-            if (q.o === 'qswap' && q.u === k) continue;
             const sc = Jack.score(s, i, q) - (r === 'JK' ? 15 : 0) - (q.king ? 6 : 0);
             if (sc > bs) { bs = sc; best = { t: 'play', k, key: Jack.key(q) }; }
           }
@@ -17782,7 +17781,9 @@ function arenaEngineFactory() {
     view(s, i) {
       const o = Object.assign({}, s);
       o.cnt = s.h.map(x => x.length); o.left = s.deck.length; o.pile = s.pile.slice(-3);
-      o.hand = i >= 0 ? s.h[i] : []; delete o.h; delete o.deck; return o;
+      o.hand = i >= 0 ? s.h[i] : [];
+      if (i === s.turn && i >= 0 && s.h[i].some(c => { const r = Jack.rank(c); return r === 'Q' || r === 'JK'; })) o.peek = { j: (i + 1) % s.n, cards: s.h[(i + 1) % s.n].slice() };
+      delete o.h; delete o.deck; return o;
     }
   };
 
