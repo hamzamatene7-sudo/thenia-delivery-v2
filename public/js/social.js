@@ -2467,13 +2467,26 @@
       }, () => toast('⚠️ تعذّر قراءة الموقع — اسمح بالوصول إلى الموقع'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
     };
     ov.querySelector('#chGameBar').onclick = () => {
-      const names = { ludo: 'لودو', jackaroo: 'جاكارو مجنونة', pool: '8 بول بلياردو', uno: 'أونو' };
-      const sx = sheet('اختر لعبة', `<div class="soc-gpick">${['ludo', 'jackaroo', 'pool', 'uno'].map(id => `<button type="button" data-ag="${id}">${gameIco(id, 28)}<div>${names[id]}</div></button>`).join('')}</div>`);
+      const names = { ludo: 'لودو', jackaroo: 'جاكارو مجنونة', pool: '8 بول بلياردو', uno: 'أونو', domino: 'الدومينو الملكي' };
+      const sx = sheet('اختر لعبة', `<div class="soc-gpick">${['ludo', 'jackaroo', 'pool', 'uno', 'domino'].map(id => `<button type="button" data-ag="${id}">${gameIco(id, 28)}<div>${names[id]}</div></button>`).join('')}</div>`);
       sx.body.querySelectorAll('[data-ag]').forEach(b => b.onclick = async () => {
         const gid = b.dataset.ag; sx.close();
+        const teamGame = ['ludo', 'jackaroo', 'pool', 'domino'].includes(gid);
+        let teams = 0;
+        if (teamGame) {
+          teams = await new Promise(resolve => {
+            const pick = sheet('وضع اللعب', `<div class="soc-gpick"><button type="button" data-tm="0">فردي</button><button type="button" data-tm="1">2 ضد 2</button></div>`);
+            let done = false;
+            const finish = v => { if (done) return; done = true; pick.close(); resolve(v); };
+            pick.body.querySelectorAll('[data-tm]').forEach(x => x.onclick = () => finish(+x.dataset.tm));
+            pick.ov.querySelector('.x').onclick = () => finish(-1);
+            pick.ov.addEventListener('click', e => { if (e.target === pick.ov) finish(-1); });
+          });
+          if (teams < 0) return;
+        }
         toast('جارٍ إنشاء غرفة خاصة…');
         try {
-          const d = await api('games/arena/join', { json: { phone: me, name: SOC.name() || '', game: gid, priv: 1, cap: gid === 'pool' ? 2 : 4 } });
+          const d = await api('games/arena/join', { json: { phone: me, name: SOC.name() || '', game: gid, priv: 1, cap: teams ? 4 : (gid === 'pool' ? 2 : 4), teams } });
           const key = (d.keys && d.keys.play) || '';
           const sender = String(SOC.name() || 'صديقك').replace(/[~|]/g, ' ');
           await sendText(gameTag('challenge', gid, 'A~' + d.room + '~' + sender + '~' + key));
@@ -5144,6 +5157,16 @@
   .vr-cap{display:flex;align-items:center;gap:8px;margin:4px 2px 10px}
   .vr-vbar{display:flex;align-items:center;gap:8px;width:100%}
   .vr-vb{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:900;color:#ffe6f0;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:4px 11px}
+  button.vr-vb{cursor:pointer;font-family:inherit}
+  button.vr-vb:active{transform:scale(.97)}
+  .soc-ov.vr-people{align-items:flex-end;justify-content:center;padding:0;background:rgba(3,6,5,.72)}
+  .soc-ov.vr-people .soc-sheet{width:100%;max-width:520px;max-height:78vh;border-radius:20px 20px 0 0;padding:16px 14px 22px}
+  .vr-plist{display:flex;flex-direction:column;gap:8px}
+  .vr-prow{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:14px;border:1px solid rgba(212,175,55,.28);background:#161822;color:#fff;font-family:inherit;cursor:pointer;text-align:right}
+  .vr-prow .av{width:42px;height:42px;border-radius:50%;overflow:hidden;flex:0 0 auto;display:flex;align-items:center;justify-content:center;background:#2a1430;font-size:18px}
+  .vr-prow .av img,.vr-prow .av .soc-u-av,.vr-prow .av .soc-u-av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+  .vr-prow b{display:block;font-size:14px;color:#fff}
+  .vr-prow small{display:block;font-size:11.5px;color:#d4af37;margin-top:2px}
   .vr-vb .vr-ic{width:15px;height:15px;color:#7dd3fc}
   .vr-vstack{display:flex;align-items:center}
   .vr-vstack span{width:28px;height:28px;border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,.35);margin-inline-start:-9px;background:#2a1430;display:flex;align-items:center;justify-content:center;font-size:14px}
@@ -5286,6 +5309,10 @@
   .vr-tool.pk{flex:1.25;background:linear-gradient(100deg,#c8102e 0%,#6a1b9a 50%,#1d4ed8 100%);box-shadow:0 5px 16px rgba(120,60,255,.35),inset 0 1px 0 rgba(255,255,255,.3)}
   .vr-tool.pk small{font-size:10.5px;font-weight:700;opacity:.9}
   .vr-tool.on{border-color:#ffe08a;box-shadow:0 0 0 2px rgba(255,224,138,.45),0 5px 16px rgba(0,0,0,.4)}
+  #vrRxCtl{flex:0 0 auto;width:auto;min-width:0;height:42px;padding:6px 10px;font-size:12px;white-space:nowrap;background:#161822;border:1px solid #D4AF37;color:#FFFFFF;box-shadow:none}
+  #vrRxCtl .vr-ic{width:15px;height:15px;color:#FFFFFF}
+  #vrRxCtl span{color:#FFFFFF}
+  @media(max-width:420px){.vr-tool.pk small{display:none}}
   @media(max-width:360px){.vr-tool{font-size:12px;gap:4px}.vr-tool.pk small{font-size:9px}.vr-av{width:46px;height:46px}.vr-fb,.vr-micbig{width:38px}}
   .vr-stage .yta .vr-yt-veil{pointer-events:auto}
   .vr-ytbar{display:none;flex-wrap:wrap;gap:6px;padding:8px;align-items:center;justify-content:center}
@@ -6128,7 +6155,7 @@
         <div class="vr-seats" id="vrSeats"></div>
         <div class="vr-cap">
           <div class="vr-vbar">
-            <span class="vr-vb" id="vrCount">${VRI.users} ⏳…</span>
+            <button type="button" class="vr-vb" id="vrCount" title="المتواجدون في الغرفة الآن">${VRI.users} ⏳…</button>
             <span class="vr-vstack" id="vrViewStack"></span>
             <span class="vr-vsp"></span><span class="vr-live" id="vrLive">جارٍ الاتصال…</span>
           </div>
@@ -6145,7 +6172,7 @@
       <div class="vr-tools" role="toolbar" aria-label="أدوات الغرفة">
         <button type="button" class="vr-tool yt" id="vrYtBtn">${VR_YT_LOGO(30)}<span>YouTube</span></button>
         <button type="button" class="vr-tool pk" id="vrPkBtn">${VRART.svg('pk', 30)}<span>تحدي 50/50 <small dir="ltr">(PK Battle)</small></span></button>
-        <button type="button" class="vr-tool" id="vrRxCtl" style="display:none"><span>صوت المؤثرات</span></button>
+        <button type="button" class="vr-tool" id="vrRxCtl" style="display:none">${VRI.sound}<span>المؤثرات</span></button>
       </div>
       <div class="vr-foot">
         <button class="vr-micbig" id="vrMic" type="button" style="display:none" title="الصوت العام — فتح/كتم المايك">${VRI.mic}</button>
@@ -6672,7 +6699,7 @@
         rxb.disabled = pkLive();
         rxb.title = pkLive() ? 'صوت المؤثرات مقفل أثناء تحدي 50/50' : 'التحكم في صوت المؤثرات التفاعلية';
         const lab = rxb.querySelector('span');
-        if (lab) lab.textContent = pkLive() ? 'المؤثرات مقفلة' : (VRSFX.rx() <= 0 ? 'صمت المؤثرات' : (VRSFX.rx() < 1 ? 'مؤثرات منخفضة' : 'صوت المؤثرات'));
+        if (lab) lab.textContent = pkLive() ? 'مقفلة' : (VRSFX.rx() <= 0 ? 'كتم الصوت' : 'المؤثرات');
       }
       if (!p) return;
       if (st.hFor !== p.id) { st.hFor = p.id; heartTeam(p.my_team || teamOf(st.mySeat) || 'red'); }
@@ -6716,6 +6743,30 @@
       if (!phone || isMe(phone)) return;
       const t = (st.seats || []).find(x => String(x.phone) === String(phone)) || { name: '', avatar_fid: null, mic_locked: 0 };
       vrSeatCard(num0(t.seat), phone, t);
+    }
+    function vrRoleOf(s) {
+      if (num0(s && s.is_host)) return 'صاحب الغرفة';
+      if (num0(s && s.seat) >= 1 && num0(s.seat) <= VR_SEATS) return 'في مقعد';
+      return 'مستمع';
+    }
+    function vrPeopleSheet() {
+      const rows = (st.seats || []).filter(s => s && s.phone).slice().sort((a, b) => {
+        const rank = s => num0(s.is_host) ? 0 : (num0(s.seat) >= 1 && num0(s.seat) <= VR_SEATS ? 1 : 2);
+        return rank(a) - rank(b) || num0(a.seat) - num0(b.seat);
+      });
+      const body = rows.length
+        ? `<div class="vr-plist">${rows.map(s => `<button type="button" class="vr-prow" data-ph="${esc(s.phone)}"><span class="av">${vrAv(s)}</span><span><b>${esc(isMe(s.phone) ? 'أنا' : (s.name || 'مستخدم'))}</b><small>${vrRoleOf(s)}</small></span></button>`).join('')}</div>`
+        : '<div class="soc-empty">لا أحد في الغرفة الآن</div>';
+      const sx = sheet('المتواجدون في الغرفة الآن', body);
+      sx.ov.classList.add('vr-people');
+      sx.body.querySelectorAll('[data-ph]').forEach(b => {
+        b.onclick = () => {
+          const ph = b.dataset.ph;
+          sx.close();
+          if (isMe(ph)) { try { SOC.openProfile(); } catch (e) { } return; }
+          vrOpenMember(ph);
+        };
+      });
     }
     // 🗂️ بطاقة الحساب المصغّرة عند الضغط على أي شخص في المقعد (صورة + اسم + شارة + إضافة صديق/هدية + أدوات الإدارة للمضيف/المشرفين)
     function vrSeatCard(seat, phone, t) {
@@ -7318,6 +7369,7 @@
     q('vrGift').onclick = () => openGifts();
     q('vrYtBtn').onclick = ownerYtDialog;
     q('vrPkBtn').onclick = openPk;
+    if (q('vrCount')) q('vrCount').onclick = () => vrPeopleSheet();
     if (q('vrRxCtl')) q('vrRxCtl').onclick = () => {
       if (!st.canCtl) return;
       if (pkLive()) { toast('🔒 صوت المؤثرات مقفل طوال تحدي 50/50'); return; }
